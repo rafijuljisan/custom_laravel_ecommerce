@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Order extends Model
+{
+    protected $fillable = [
+        'user_id', 'order_number', 'customer_name', 'customer_email',
+        'customer_phone', 'shipping_address', 'city', 'postal_code',
+        'subtotal', 'shipping_cost', 'total', 'status',
+        'payment_status', 'payment_method', 'notes',
+    ];
+
+    protected $casts = [
+        'subtotal'      => 'decimal:2',
+        'shipping_cost' => 'decimal:2',
+        'total'         => 'decimal:2',
+    ];
+
+    // Auto-generate order number
+    protected static function booted(): void
+    {
+        static::creating(function ($order) {
+            $order->order_number = 'ORD-' . strtoupper(uniqid());
+        });
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(OrderItem::class);
+    }
+
+    public function getStatusColorAttribute(): string
+    {
+        return match($this->status) {
+            'pending'    => 'yellow',
+            'processing' => 'blue',
+            'shipped'    => 'purple',
+            'delivered'  => 'green',
+            'cancelled'  => 'red',
+            default      => 'gray',
+        };
+    }
+
+    public function getPaymentColorAttribute(): string
+    {
+        return match($this->payment_status) {
+            'paid'     => 'green',
+            'unpaid'   => 'red',
+            'refunded' => 'yellow',
+            default    => 'gray',
+        };
+    }
+}
