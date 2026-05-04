@@ -2,37 +2,67 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use App\Models\Order;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
-    /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, HasRoles, Notifiable;
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
+    protected $fillable = [
+        'name',
+        'email',
+        'password',
+        'is_admin',
+    ];
+
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
-            'password' => 'hashed',
+            'password'          => 'hashed',
+            'is_admin'          => 'boolean',
         ];
     }
+
+    // ── Relationships ─────────────────────────────────────────
+
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
+    }
+
+    // ── Permission Helpers ────────────────────────────────────
+
+    /**
+     * Check permission — super admin bypasses everything.
+     * Use this instead of Spatie's hasPermissionTo() directly.
+     */
+    public function hasAdminPermission(string $permission): bool
+    {
+        if ($this->is_admin) return true;
+
+        return $this->hasPermissionTo($permission);
+    }
+
+    /**
+     * Override Laravel's can() so blade @can and middleware
+     * both respect is_admin flag automatically.
+     */
+    public function can($abilities, $arguments = []): bool
+    {
+        // Super admin can do everything
+        if ($this->is_admin) return true;
+
+        return parent::can($abilities, $arguments);
     }
 }

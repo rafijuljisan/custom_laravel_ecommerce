@@ -41,53 +41,38 @@ class Settings extends Component
         }
     }
 
-    public function saveStoreInfo(): void
+    public function saveAllSettings(): void
     {
         $this->validate([
+            // Store Info Validation
             'store_name'    => 'required|string|max:255',
             'store_email'   => 'required|email',
             'store_phone'   => 'nullable|string|max:20',
             'store_address' => 'nullable|string|max:500',
             'store_currency'=> 'required|string|max:5',
-        ]);
 
-        Setting::set('store_name',     $this->store_name);
-        Setting::set('store_email',    $this->store_email);
-        Setting::set('store_phone',    $this->store_phone);
-        Setting::set('store_address',  $this->store_address);
-        Setting::set('store_currency', $this->store_currency);
-
-        session()->flash('success_store', 'Store info saved!');
-    }
-
-    public function saveOrderSettings(): void
-    {
-        $this->validate([
+            // Order Settings Validation
             'shipping_cost'       => 'required|numeric|min:0',
             'free_shipping_above' => 'required|numeric|min:0',
             'order_prefix'        => 'required|string|max:10',
-        ]);
 
-        Setting::set('shipping_cost',       $this->shipping_cost);
-        Setting::set('free_shipping_above', $this->free_shipping_above);
-        Setting::set('order_prefix',        $this->order_prefix);
-
-        session()->flash('success_order', 'Order settings saved!');
-    }
-
-    public function saveSocial(): void
-    {
-        $this->validate([
+            // Social Validation
             'facebook'  => 'nullable|url|max:255',
             'instagram' => 'nullable|url|max:255',
             'whatsapp'  => 'nullable|string|max:20',
         ]);
 
-        Setting::set('facebook',  $this->facebook);
-        Setting::set('instagram', $this->instagram);
-        Setting::set('whatsapp',  $this->whatsapp);
+        $keys = [
+            'store_name', 'store_email', 'store_phone', 'store_address',
+            'store_currency', 'shipping_cost', 'free_shipping_above',
+            'order_prefix', 'facebook', 'instagram', 'whatsapp',
+        ];
 
-        session()->flash('success_social', 'Social links saved!');
+        foreach ($keys as $key) {
+            Setting::set($key, $this->$key);
+        }
+
+        session()->flash('success', 'All settings saved successfully!');
     }
 
     public function render()

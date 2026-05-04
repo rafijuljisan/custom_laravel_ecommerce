@@ -14,10 +14,19 @@ class OrderSuccess extends Component
 
     public function mount(Order $order): void
     {
-        // Only the owner can see this page
-        if ($order->user_id !== auth()->id()) {
-            abort(403);
+        // Check if user is authenticated
+        if (auth()->check()) {
+            // Logged-in user must own the order
+            if ($order->user_id !== auth()->id()) {
+                abort(403, 'Unauthorized.');
+            }
+        } else {
+            // Guest must have the correct order ID in their active session
+            if (session('guest_order_id') !== $order->id) {
+                abort(403, 'Unauthorized or session expired.');
+            }
         }
+
         $this->order = $order->load('items');
     }
 

@@ -44,7 +44,7 @@
         .sidebar-scroll::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 4px; }
     </style>
 </head>
-<body class="bg-gray-50 text-gray-800 antialiased" x-data="{ sidebarOpen: false, mobileSearchOpen: false, scrolled: false }" @scroll.window="scrolled = (window.pageYOffset > 40)">
+<body class="bg-gray-50 text-gray-800 antialiased" x-data="{ sidebarOpen: false, mobileSearchOpen: false, scrolled: false }" @scroll.window="scrolled = (window.pageYOffset > 150)">
 
     {{-- Top Bar Utility --}}
     <div class="bg-gray-100 text-gray-600 text-[11px] font-medium py-1.5 border-b border-gray-200 hidden sm:block">
@@ -73,7 +73,17 @@
                 </a>
 
                 {{-- Desktop Search Bar (Hidden on scroll) --}}
-                <div class="hidden lg:flex flex-1 max-w-3xl transition-all duration-300 origin-left" x-show="!scrolled" x-collapse.horizontal.duration.300ms>
+                {{-- Desktop Search Bar (Hidden on scroll) --}}
+                <div class="hidden lg:flex flex-1 max-w-3xl"
+                     x-show="!scrolled"
+                     x-transition:enter="transition ease-out duration-300"
+                     x-transition:enter-start="opacity-0"
+                     x-transition:enter-end="opacity-100"
+                     x-transition:leave="transition ease-in duration-200"
+                     x-transition:leave-start="opacity-100"
+                     x-transition:leave-end="opacity-0"
+                     style="display: none;">
+
                     <div class="flex w-full rounded-md border border-gray-300 overflow-hidden focus-within:ring-1 focus-within:ring-primary-600 focus-within:border-primary-600 transition-all">
                         <input type="text" placeholder="I am shopping for..."
                                class="w-full px-4 py-2.5 text-sm outline-none text-gray-700 placeholder-gray-400"
@@ -85,7 +95,16 @@
                 </div>
 
                 {{-- Navigation Links (Shown in top bar ONLY on scroll) --}}
-                <nav class="hidden lg:flex items-center gap-6" x-show="scrolled" style="display: none;">
+                <nav class="hidden lg:flex items-center gap-6"
+                     x-show="scrolled"
+                     x-transition:enter="transition ease-out duration-300 delay-100"
+                     x-transition:enter-start="opacity-0 transform translate-x-4"
+                     x-transition:enter-end="opacity-100 transform translate-x-0"
+                     x-transition:leave="transition ease-in duration-200"
+                     x-transition:leave-start="opacity-100 transform translate-x-0"
+                     x-transition:leave-end="opacity-0 transform translate-x-4"
+                     style="display: none;">
+
                     <a href="{{ route('home') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('home') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Home</a>
                     <a href="#" class="text-[14px] font-bold text-orange-500 hover:opacity-80 transition">Flash Sale</a>
                     <a href="{{ route('shop') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('shop') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Shop</a>
@@ -118,13 +137,16 @@
                         <a href="{{ route('cart') }}" class="flex items-center gap-2 bg-primary-600 text-white px-3 lg:px-4 py-2 lg:py-2.5 rounded-md hover:bg-primary-700 transition group">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
                             <span class="font-medium text-sm hidden sm:block">Cart</span>
+
+                            {{-- Count shown as text ONLY on desktop when scrolled --}}
                             <span class="font-medium text-sm hidden sm:block" x-show="scrolled" style="display: none;">
                                 (@livewire('shop.cart-count'))
                             </span>
                         </a>
 
                         {{-- Red Notification Badge --}}
-                        <div x-show="!scrolled" class="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center border border-white px-1 shadow-sm">
+                        {{-- Shows everywhere initially. On scroll, it gets 'sm:hidden' (hides on desktop, stays on mobile) --}}
+                        <div :class="{ 'sm:hidden': scrolled }" class="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center border border-white px-1 shadow-sm transition-opacity duration-300">
                             @livewire('shop.cart-count')
                         </div>
                     </div>
@@ -378,7 +400,7 @@
             {{-- Bottom Copyright Row --}}
             <div class="border-t border-gray-800 mt-6 pt-6 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-gray-500">
                 <p>&copy; {{ date('Y') }} ShopBD. All Rights Reserved.</p>
-                <p>Developed by <a href="#" class="text-white hover:text-primary-400 font-semibold transition inline-flex items-center gap-1">SoftTech ↗</a></p>
+                <p>Developed by <a href="https://jisan.openwindowbd.com" class="text-white hover:text-primary-400 font-semibold transition inline-flex items-center gap-1">Jisan Sheikh ↗</a></p>
             </div>
         </div>
 

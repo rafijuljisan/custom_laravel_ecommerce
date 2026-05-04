@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Providers;
 
 use App\Services\CartService;
@@ -10,8 +11,10 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(CartService::class);
     }
+
     public function boot(): void
     {
-        // nothing here for now
+        // Auto-sync removed — run manually when adding new permissions:
+        // sail artisan permissions:sync
     }
 }

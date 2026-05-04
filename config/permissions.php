@@ -1,0 +1,17 @@
+<?php
+
+return [
+
+    'dashboard'  => ['view'],
+    'products'   => ['view', 'create', 'edit', 'delete'],
+    'categories' => ['view', 'create', 'edit', 'delete'],
+    'orders'     => ['view', 'edit', 'delete'],
+    'customers'  => ['view', 'edit', 'delete'],
+    'coupons'    => ['view', 'create', 'edit', 'delete'],
+    'banners'    => ['view', 'create', 'edit', 'delete'],
+    'settings'   => ['view', 'edit'],
+    'roles'      => ['view', 'create', 'edit', 'delete'],
+
+    // Add new modules here and run: sail artisan permissions:sync
+    // 'reports' => ['view', 'export'],
+];

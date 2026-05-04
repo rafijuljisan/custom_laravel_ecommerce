@@ -107,6 +107,9 @@ class Checkout extends Component
         app(CartService::class)->clear();
         $this->dispatch('cart-updated');
 
+        // NEW: Store order ID in session so the guest can view the success page
+        session()->put('guest_order_id', $order->id);
+
         redirect()->route('order.success', $order);
     }
 

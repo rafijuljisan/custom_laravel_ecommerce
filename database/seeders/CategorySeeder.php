@@ -10,34 +10,48 @@ class CategorySeeder extends Seeder
 {
     public function run(): void
     {
-        // Parent Categories
-        $electronics = Category::create([
-            'name' => 'Electronics',
-            'slug' => Str::slug('Electronics'),
-            'is_active' => true,
-            'parent_id' => null,
-        ]);
+        $categoryTree = [
+            'Electronics' => [
+                'Laptops',
+                'Smartphones',
+                'Audio & Headphones',
+                'Wearables'
+            ],
+            'Clothing' => [
+                'Mens Shirts',
+                'Womens Dresses',
+                'Footwear',
+                'Accessories'
+            ],
+            'Home & Kitchen' => [
+                'Furniture',
+                'Appliances',
+                'Decor'
+            ],
+            'Sports & Outdoors' => [
+                'Fitness Equipment',
+                'Camping Gear'
+            ]
+        ];
 
-        $clothing = Category::create([
-            'name' => 'Clothing',
-            'slug' => Str::slug('Clothing'),
-            'is_active' => true,
-            'parent_id' => null,
-        ]);
+        foreach ($categoryTree as $parentName => $subcategories) {
+            // Create Parent Category
+            $parent = Category::create([
+                'name' => $parentName,
+                'slug' => Str::slug($parentName),
+                'is_active' => true,
+                'parent_id' => null,
+            ]);
 
-        // Subcategories
-        Category::create([
-            'name' => 'Laptops',
-            'slug' => Str::slug('Laptops'),
-            'is_active' => true,
-            'parent_id' => $electronics->id,
-        ]);
-
-        Category::create([
-            'name' => 'Mens Shirts',
-            'slug' => Str::slug('Mens Shirts'),
-            'is_active' => true,
-            'parent_id' => $clothing->id,
-        ]);
+            // Create Subcategories
+            foreach ($subcategories as $subName) {
+                Category::create([
+                    'name' => $subName,
+                    'slug' => Str::slug($subName),
+                    'is_active' => true,
+                    'parent_id' => $parent->id,
+                ]);
+            }
+        }
     }
 }

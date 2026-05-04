@@ -47,40 +47,54 @@
         </a>
 
         {{-- Price --}}
-        <div class="mt-3 flex items-baseline gap-2">
-            <span class="text-lg font-extrabold text-gray-900 tracking-tight">৳{{ number_format($product->selling_price, 2) }}</span>
-            @if ($product->discount_price)
-                <span class="text-xs font-medium text-gray-400 line-through decoration-gray-300">৳{{ number_format($product->base_price, 2) }}</span>
+        <div class="mt-3 flex flex-wrap items-baseline gap-2">
+            {{-- Main Price (Shows Discount if available, otherwise Base) --}}
+            <span class="text-lg font-extrabold text-gray-900 tracking-tight">
+                ৳{{ number_format($product->discount_price ?? $product->base_price, 2) }}
+            </span>
+
+            {{-- Crossed out Base Price (Only shows if there is a discount) --}}
+            @if ($product->discount_price && $product->discount_price < $product->base_price)
+                <span class="text-xs font-medium text-gray-400 line-through decoration-gray-300">
+                    ৳{{ number_format($product->base_price, 2) }}
+                </span>
             @endif
         </div>
 
         {{-- Buttons --}}
-        <div class="mt-4 grid grid-cols-2 gap-2.5">
-            {{-- Add to Cart (Soft Style) --}}
-            {{-- Add to Cart (With Loading State) --}}
+        <div class="mt-4 flex items-center gap-2.5">
+
+            {{-- Add to Cart (Icon only on mobile, Icon + Text on sm and up) --}}
+            {{-- Add to Cart (Icon only on mobile, Icon + Text on sm and up) --}}
             <button wire:click="addToCart({{ $product->id }})"
                     wire:loading.attr="disabled"
                     wire:target="addToCart({{ $product->id }})"
-                    class="relative flex items-center justify-center gap-1.5 text-xs font-bold text-primary-700 bg-primary-50 hover:bg-primary-100 disabled:opacity-70 px-2 py-2.5 rounded-xl transition duration-300 overflow-hidden">
+                    class="relative shrink-0 flex items-center justify-center text-xs font-bold text-primary-700 bg-primary-50 hover:bg-primary-100 disabled:opacity-70 w-10 sm:w-auto sm:px-3 py-2.5 rounded-xl transition duration-300 overflow-hidden">
 
                 {{-- Default State --}}
                 <span wire:loading.remove wire:target="addToCart({{ $product->id }})" class="flex items-center justify-center gap-1.5">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
-                    Cart
+                    {{-- Bag Plus Icon --}}
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 12v6m3-3H9" />
+                    </svg>
+                    <span class="hidden sm:inline">Cart</span>
                 </span>
 
                 {{-- Loading State --}}
                 <span wire:loading wire:target="addToCart({{ $product->id }})" class="flex items-center justify-center gap-1.5">
-                    <svg class="animate-spin w-4 h-4 text-primary-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                    Adding...
+                    <svg class="animate-spin w-5 h-5 text-primary-600 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                    <span class="hidden sm:inline">Adding...</span>
                 </span>
             </button>
 
+            {{-- Buy Now (Takes up remaining space) --}}
             {{-- Buy Now (Solid Style) --}}
             <a href="{{ route('product.detail', $product->slug) }}"
-               class="flex items-center justify-center gap-1.5 text-xs font-bold text-white bg-primary-600 hover:bg-primary-700 shadow-sm hover:shadow px-2 py-2.5 rounded-xl transition duration-300">
+               class="flex-1 flex items-center justify-center gap-1 text-[11px] sm:text-xs font-bold text-white bg-primary-600 hover:bg-primary-700 shadow-sm hover:shadow px-1.5 sm:px-2 py-2.5 rounded-xl transition duration-300 whitespace-nowrap">
                 Buy Now
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                {{-- Arrow icon hidden on mobile to save space --}}
+                <svg class="w-3.5 h-3.5 shrink-0 hidden min-[380px]:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
             </a>
         </div>
     </div>

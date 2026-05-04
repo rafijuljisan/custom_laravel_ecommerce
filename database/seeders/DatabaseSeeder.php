@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             BannerSeeder::class,
             CouponSeeder::class,
             OrderSeeder::class,
+            RoleSeeder::class,
         ]);
     }
 }
