@@ -12,8 +12,22 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                sans: ['Figtree', ...defaultTheme.fontFamily.sans],
+                // Set Inter as the default sans font everywhere
+                sans: ['Inter', ...defaultTheme.fontFamily.sans],
             },
+            colors: {
+                primary: {
+                    50: '#e5f2f1',
+                    100: '#cce5e3',
+                    500: '#239a90',
+                    600: '#1B7B73',  // Root color
+                    700: '#145c56',  // Hover state
+                    800: '#0f4541',
+                }
+            },
+            maxWidth: {
+                '1440': '1440px',
+            }
         },
     },
 

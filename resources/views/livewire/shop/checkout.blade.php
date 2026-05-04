@@ -1,95 +1,98 @@
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+<div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
 
-    <h1 class="text-2xl font-bold text-gray-900 mb-6">Checkout</h1>
+    <div class="mb-8">
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">Checkout</h1>
+        <p class="text-sm text-gray-500 mt-2">Please complete your details below to finalize your order.</p>
+    </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
         {{-- Left: Form --}}
-        <div class="lg:col-span-2 space-y-5">
+        <div class="lg:col-span-2 space-y-6">
 
             {{-- Contact Info --}}
-            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                <h2 class="text-base font-bold text-gray-900 mb-5 flex items-center gap-2">
-                    <span class="w-6 h-6 bg-indigo-600 text-white rounded-full flex items-center justify-center text-xs font-bold">1</span>
+            <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8">
+                <h2 class="text-base font-extrabold text-gray-900 mb-6 flex items-center gap-3">
+                    <span class="w-7 h-7 bg-primary-600 text-white rounded-full flex items-center justify-center text-xs font-bold shadow-sm">1</span>
                     Contact Information
                 </h2>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     <div>
-                        <label class="block text-xs font-semibold text-gray-600 mb-1.5">Full Name *</label>
+                        <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">Full Name <span class="text-red-500">*</span></label>
                         <input type="text" wire:model="customer_name"
-                               class="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        @error('customer_name') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                               class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-shadow bg-gray-50/50 hover:bg-white focus:bg-white">
+                        @error('customer_name') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-gray-600 mb-1.5">Email *</label>
+                        <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">Email Address <span class="text-red-500">*</span></label>
                         <input type="email" wire:model="customer_email"
-                               class="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        @error('customer_email') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                               class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-shadow bg-gray-50/50 hover:bg-white focus:bg-white">
+                        @error('customer_email') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
                     </div>
                     <div class="sm:col-span-2">
-                        <label class="block text-xs font-semibold text-gray-600 mb-1.5">Phone *</label>
+                        <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">Phone Number <span class="text-red-500">*</span></label>
                         <input type="text" wire:model="customer_phone" placeholder="+880..."
-                               class="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        @error('customer_phone') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                               class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-shadow bg-gray-50/50 hover:bg-white focus:bg-white">
+                        @error('customer_phone') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
                     </div>
                 </div>
             </div>
 
             {{-- Shipping --}}
-            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                <h2 class="text-base font-bold text-gray-900 mb-5 flex items-center gap-2">
-                    <span class="w-6 h-6 bg-indigo-600 text-white rounded-full flex items-center justify-center text-xs font-bold">2</span>
+            <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8">
+                <h2 class="text-base font-extrabold text-gray-900 mb-6 flex items-center gap-3">
+                    <span class="w-7 h-7 bg-primary-600 text-white rounded-full flex items-center justify-center text-xs font-bold shadow-sm">2</span>
                     Shipping Address
                 </h2>
-                <div class="space-y-4">
+                <div class="space-y-5">
                     <div>
-                        <label class="block text-xs font-semibold text-gray-600 mb-1.5">Full Address *</label>
-                        <textarea wire:model="shipping_address" rows="2" placeholder="House, Road, Area..."
-                                  class="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
-                        @error('shipping_address') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                        <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">Full Address <span class="text-red-500">*</span></label>
+                        <textarea wire:model="shipping_address" rows="3" placeholder="House, Road, Area..."
+                                  class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-shadow bg-gray-50/50 hover:bg-white focus:bg-white resize-none"></textarea>
+                        @error('shipping_address') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <div>
-                            <label class="block text-xs font-semibold text-gray-600 mb-1.5">City *</label>
+                            <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">City <span class="text-red-500">*</span></label>
                             <input type="text" wire:model="city"
-                                   class="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                            @error('city') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                                   class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-shadow bg-gray-50/50 hover:bg-white focus:bg-white">
+                            @error('city') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-gray-600 mb-1.5">Postal Code</label>
+                            <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">Postal Code</label>
                             <input type="text" wire:model="postal_code"
-                                   class="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                   class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-shadow bg-gray-50/50 hover:bg-white focus:bg-white">
                         </div>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-gray-600 mb-1.5">Order Notes (optional)</label>
-                        <textarea wire:model="notes" rows="2" placeholder="Any special instructions..."
-                                  class="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                        <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">Order Notes <span class="text-gray-400 font-normal lowercase">(optional)</span></label>
+                        <textarea wire:model="notes" rows="2" placeholder="Any special instructions for delivery..."
+                                  class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-shadow bg-gray-50/50 hover:bg-white focus:bg-white resize-none"></textarea>
                     </div>
                 </div>
             </div>
 
             {{-- Payment --}}
-            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-                <h2 class="text-base font-bold text-gray-900 mb-5 flex items-center gap-2">
-                    <span class="w-6 h-6 bg-indigo-600 text-white rounded-full flex items-center justify-center text-xs font-bold">3</span>
+            <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8">
+                <h2 class="text-base font-extrabold text-gray-900 mb-6 flex items-center gap-3">
+                    <span class="w-7 h-7 bg-primary-600 text-white rounded-full flex items-center justify-center text-xs font-bold shadow-sm">3</span>
                     Payment Method
                 </h2>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                     @foreach([
                         ['cod',    '🚚', 'Cash on Delivery'],
                         ['bkash',  '📱', 'bKash'],
                         ['nagad',  '💳', 'Nagad'],
                         ['card',   '💳', 'Card'],
                     ] as [$value, $icon, $label])
-                        <label class="cursor-pointer">
+                        <label class="cursor-pointer group">
                             <input type="radio" wire:model="payment_method" value="{{ $value }}" class="sr-only">
-                            <div class="border-2 rounded-xl p-3 text-center transition
+                            <div class="border-2 rounded-2xl p-4 text-center transition-all duration-200 h-full flex flex-col items-center justify-center
                                         {{ $payment_method === $value
-                                            ? 'border-indigo-600 bg-indigo-50'
-                                            : 'border-gray-200 hover:border-indigo-300' }}">
-                                <span class="text-xl block mb-1">{{ $icon }}</span>
-                                <span class="text-xs font-semibold text-gray-700">{{ $label }}</span>
+                                            ? 'border-primary-600 bg-primary-50 shadow-sm'
+                                            : 'border-gray-100 bg-white hover:border-primary-200 hover:bg-gray-50' }}">
+                                <span class="text-2xl block mb-2">{{ $icon }}</span>
+                                <span class="text-xs font-bold {{ $payment_method === $value ? 'text-primary-700' : 'text-gray-600 group-hover:text-gray-900' }}">{{ $label }}</span>
                             </div>
                         </label>
                     @endforeach
@@ -98,80 +101,105 @@
         </div>
 
         {{-- Right: Summary --}}
-        <div class="space-y-4">
+        <div class="space-y-6">
 
             {{-- Coupon --}}
-            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                <h3 class="text-sm font-bold text-gray-900 mb-3">Coupon Code</h3>
+            <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8">
+                <h3 class="text-base font-extrabold text-gray-900 mb-4 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
+                    Coupon Code
+                </h3>
                 <div class="flex gap-2">
                     <input type="text" wire:model="coupon_code"
-                           placeholder="Enter code"
-                           class="flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 uppercase">
+                           placeholder="Enter code..."
+                           class="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 uppercase transition placeholder-gray-400 font-medium">
                     <button wire:click="applyCoupon"
-                            class="bg-gray-900 text-white text-sm font-semibold px-4 py-2 rounded-xl hover:bg-gray-700 transition">
+                            class="bg-gray-900 text-white text-sm font-bold px-5 py-2.5 rounded-xl hover:bg-gray-800 transition shadow-sm">
                         Apply
                     </button>
                 </div>
                 @if ($couponError)
-                    <p class="text-xs text-red-500 mt-1.5">{{ $couponError }}</p>
+                    <p class="text-xs text-red-500 mt-2 font-medium">{{ $couponError }}</p>
                 @endif
                 @if ($discount > 0)
-                    <p class="text-xs text-green-600 mt-1.5 font-medium">✓ Saved ৳{{ number_format($discount, 2) }}</p>
+                    <div class="flex items-center gap-1.5 mt-3 bg-green-50 text-green-700 px-3 py-2 rounded-lg border border-green-100">
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                        <p class="text-xs font-bold uppercase tracking-wide">Saved ৳{{ number_format($discount, 2) }}</p>
+                    </div>
                 @endif
             </div>
 
             {{-- Order Summary --}}
-            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                <h3 class="text-sm font-bold text-gray-900 mb-4">Order Summary</h3>
+            <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8">
+                <h3 class="text-base font-extrabold text-gray-900 mb-5">Order Summary</h3>
 
-                <div class="space-y-2 mb-4 max-h-48 overflow-y-auto">
+                {{-- Item List (Scrollable) --}}
+                <div class="space-y-3 mb-5 max-h-56 overflow-y-auto pr-2 sidebar-scroll">
                     @foreach ($cart as $item)
-                        <div class="flex items-center gap-3">
+                        <div class="flex items-center gap-3 bg-gray-50/50 p-2 rounded-xl">
                             @if ($item['image'])
-                                <img src="{{ $item['image'] }}" class="w-10 h-10 rounded-lg object-cover flex-shrink-0 border border-gray-100">
+                                <img src="{{ $item['image'] }}" class="w-12 h-12 rounded-lg object-cover flex-shrink-0 border border-gray-200/60 bg-white">
                             @else
-                                <div class="w-10 h-10 rounded-lg bg-gray-100 flex-shrink-0"></div>
+                                <div class="w-12 h-12 rounded-lg bg-gray-100 flex-shrink-0 border border-gray-200/60 flex items-center justify-center">
+                                    <svg class="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14"/></svg>
+                                </div>
                             @endif
                             <div class="flex-1 min-w-0">
-                                <p class="text-xs font-medium text-gray-800 truncate">{{ $item['name'] }}</p>
-                                <p class="text-xs text-gray-400">{{ $item['quantity'] }} × ৳{{ number_format($item['price'], 2) }}</p>
+                                <p class="text-xs font-bold text-gray-800 truncate">{{ $item['name'] }}</p>
+                                <p class="text-[11px] text-gray-500 font-medium mt-0.5">{{ $item['quantity'] }} × ৳{{ number_format($item['price'], 2) }}</p>
                             </div>
-                            <span class="text-xs font-bold text-gray-900">
+                            <span class="text-xs font-extrabold text-gray-900 shrink-0">
                                 ৳{{ number_format($item['price'] * $item['quantity'], 2) }}
                             </span>
                         </div>
                     @endforeach
                 </div>
 
-                <div class="border-t border-gray-100 pt-3 space-y-2 text-sm">
-                    <div class="flex justify-between text-gray-500">
+                {{-- Totals --}}
+                <div class="border-t border-gray-100 pt-4 space-y-3 text-sm">
+                    <div class="flex justify-between text-gray-500 font-medium">
                         <span>Subtotal</span>
-                        <span>৳{{ number_format($subtotal, 2) }}</span>
+                        <span class="text-gray-900 font-bold">৳{{ number_format($subtotal, 2) }}</span>
                     </div>
                     @if ($discount > 0)
-                        <div class="flex justify-between text-green-600">
+                        <div class="flex justify-between text-green-600 font-medium">
                             <span>Discount</span>
-                            <span>−৳{{ number_format($discount, 2) }}</span>
+                            <span class="font-bold">−৳{{ number_format($discount, 2) }}</span>
                         </div>
                     @endif
-                    <div class="flex justify-between text-gray-500">
+                    <div class="flex justify-between text-gray-500 font-medium">
                         <span>Shipping</span>
-                        <span class="{{ $shipping == 0 ? 'text-green-600 font-semibold' : '' }}">
-                            {{ $shipping == 0 ? 'Free' : '৳' . number_format($shipping, 2) }}
-                        </span>
+                        @if ($shipping == 0)
+                            <span class="text-green-600 font-bold bg-green-50 px-2 py-0.5 rounded">Free</span>
+                        @else
+                            <span class="text-gray-900 font-bold">৳{{ number_format($shipping, 2) }}</span>
+                        @endif
                     </div>
-                    <div class="flex justify-between font-bold text-base text-gray-900 pt-2 border-t border-gray-100">
-                        <span>Total</span>
-                        <span>৳{{ number_format($total, 2) }}</span>
+
+                    <div class="flex justify-between items-center pt-4 mt-2 border-t border-gray-100">
+                        <span class="text-base font-bold text-gray-900">Total to Pay</span>
+                        <span class="text-xl font-extrabold text-primary-600 tracking-tight">৳{{ number_format($total, 2) }}</span>
                     </div>
                 </div>
 
+                {{-- Checkout Button --}}
                 <button wire:click="placeOrder"
                         wire:loading.attr="disabled"
-                        class="mt-5 w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-bold py-4 rounded-2xl transition flex items-center justify-center gap-2 text-sm">
-                    <span wire:loading.remove>🛒 Place Order</span>
-                    <span wire:loading>Processing...</span>
+                        class="mt-8 w-full bg-primary-600 hover:bg-primary-700 disabled:opacity-70 disabled:cursor-not-allowed text-white font-bold py-4 rounded-full transition-all duration-300 shadow-md hover:shadow-lg transform hover:-translate-y-0.5 flex items-center justify-center gap-2 text-base relative overflow-hidden group">
+                    <span wire:loading.remove class="flex items-center gap-2">
+                        Place Order Securely
+                        <svg class="w-4 h-4 transform group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                    </span>
+                    <span wire:loading class="flex items-center gap-2">
+                        <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                        Processing...
+                    </span>
                 </button>
+
+                <p class="text-center text-[11px] text-gray-400 mt-4 flex items-center justify-center gap-1">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    Your personal data is encrypted and secure.
+                </p>
             </div>
         </div>
     </div>
