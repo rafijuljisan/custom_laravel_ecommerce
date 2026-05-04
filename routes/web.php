@@ -11,10 +11,20 @@ use App\Livewire\Admin\Settings;
 use App\Livewire\Admin\Coupons;
 use App\Livewire\Admin\ProductVariants;
 use App\Livewire\Admin\Banners;
+use App\Livewire\Shop\Home;
+use App\Livewire\Shop\ProductList;
+use App\Livewire\Shop\ProductDetail;
+use App\Livewire\Shop\CartPage;
+use App\Livewire\Shop\Checkout;
+use App\Livewire\Shop\OrderSuccess;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::get('/',                    Home::class)->name('home');
+Route::get('/shop',                ProductList::class)->name('shop');
+Route::get('/shop/{slug}',         ProductDetail::class)->name('product.detail');
+Route::get('/category/{slug}',     ProductList::class)->name('category');
+Route::get('/cart',                CartPage::class)->name('cart');
+Route::get('/checkout',            Checkout::class)->middleware('auth')->name('checkout');
+Route::get('/order/success/{order}', OrderSuccess::class)->middleware('auth')->name('order.success');
 
 Route::get('/dashboard', function () {
     if (auth()->user()->is_admin) {

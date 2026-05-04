@@ -10,20 +10,24 @@ return new class extends Migration
      * Run the migrations.
      */
     public function up(): void
-{
-    Schema::create('products', function (Blueprint $table) {
-        $table->id();
-        $table->foreignId('category_id')->constrained()->cascadeOnDelete();
-        $table->string('name');
-        $table->string('slug')->unique();
-        $table->text('short_description')->nullable();
-        $table->longText('description')->nullable();
-        $table->decimal('base_price', 10, 2);
-        $table->boolean('is_active')->default(true);
-        $table->boolean('is_featured')->default(false);
-        $table->timestamps();
-    });
-}
+    {
+        Schema::create('products', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('category_id')->constrained()->cascadeOnDelete();
+            $table->string('name');
+            $table->string('slug')->unique();
+            $table->decimal('base_price', 10, 2);
+
+            // Just define it without the "after()" modifier
+            $table->decimal('discount_price', 10, 2)->nullable();
+
+            $table->text('short_description')->nullable();
+            $table->longText('description')->nullable();
+            $table->boolean('is_active')->default(true);
+            $table->boolean('is_featured')->default(false);
+            $table->timestamps();
+        });
+    }
 
     /**
      * Reverse the migrations.
