@@ -17,8 +17,14 @@ class Banner extends Model implements HasMedia
     // Generate a small preview for the Admin table
     public function registerMediaConversions(?Media $media = null): void
     {
+        // Large banner (left)
+        $this->addMediaConversion('banner')
+            ->fit(Fit::Crop, 900, 450)
+            ->nonQueued();
+
+        // Small side banners (right)
         $this->addMediaConversion('thumb')
-              ->fit(Fit::Crop, 300, 100) // Wide aspect ratio for banners
-              ->nonQueued();
+            ->fit(Fit::Crop, 450, 225)
+            ->nonQueued();
     }
 }

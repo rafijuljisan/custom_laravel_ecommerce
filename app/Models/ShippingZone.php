@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class ShippingZone extends Model
+{
+    protected $fillable = [
+        'name',
+        'slug',
+        'base_charge',
+        'per_kg_charge',
+        'free_above',
+        'is_active',
+        'sort_order',
+    ];
+
+    protected $casts = [
+        'base_charge'    => 'float',
+        'per_kg_charge'  => 'float',
+        'free_above'     => 'float',
+        'is_active'      => 'boolean',
+    ];
+
+    // ---------------------------------------------------------------
+    // Relationships
+    // ---------------------------------------------------------------
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    // ---------------------------------------------------------------
+    // Business Logic
+    // ---------------------------------------------------------------
+
+    /**
+     * Calculate the shipping charge for a given subtotal and weight.
+     * Returns 0 if the subtotal meets the free-shipping threshold.
+     */
+    public function calculateCharge(float $subtotal, float $weightKg = 0): float
+    {
+        if ($this->free_above !== null && $subtotal >= $this->free_above) {
+            return 0.0;
+        }
+
+        return $this->base_charge + ($weightKg * $this->per_kg_charge);
+    }
+
+    // ---------------------------------------------------------------
+    // Scopes
+    // ---------------------------------------------------------------
+
+    public function scopeActive($query)
+    {
+        return $query->where('is_active', true)->orderBy('sort_order');
+    }
+}

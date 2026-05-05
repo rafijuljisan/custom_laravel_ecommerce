@@ -13,6 +13,7 @@ class Order extends Model
         'customer_phone', 'shipping_address', 'city', 'postal_code',
         'subtotal', 'shipping_cost', 'total', 'status',
         'payment_status', 'payment_method', 'notes',
+        'shipping_zone_id', 'weight_kg', 'tracking_number', 'tracking_url',
     ];
 
     protected $casts = [
@@ -42,6 +43,10 @@ class Order extends Model
     public function statusHistory(): HasMany
     {
         return $this->hasMany(OrderStatusHistory::class)->orderBy('created_at');
+    }
+    public function shippingZone(): BelongsTo
+    {
+        return $this->belongsTo(ShippingZone::class);
     }
 
     public function getStatusColorAttribute(): string

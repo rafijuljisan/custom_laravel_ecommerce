@@ -17,6 +17,7 @@ use App\Livewire\Admin\Roles;
 use App\Livewire\Admin\ProductReviews;
 use App\Http\Controllers\InvoiceController;
 use App\Livewire\Shop\OrderTracking;
+use App\Livewire\Admin\ShippingZones;
 
 // Shop & Customer Livewire Components
 use App\Livewire\Shop\Home;
@@ -90,6 +91,7 @@ Route::prefix('admin')
         Route::get('/banners',                    Banners::class)->name('admin.banners');
         Route::get('/roles', Roles::class)->name('admin.roles');
         Route::get('/reviews', ProductReviews::class)->name('admin.reviews');
+        Route::get('/shipping-zones', ShippingZones::class)->name('admin.shipping-zones');
     });
 
 require __DIR__.'/auth.php';

@@ -1,70 +1,150 @@
 <div>
     {{-- Hero Banner Slider --}}
-    <section x-data="{ current: 0, total: {{ max($banners->count(), 1) }} }"
-             x-init="setInterval(() => current = (current + 1) % total, 5000)"
-             class="relative overflow-hidden bg-gray-900 group"
-             style="min-height: 440px;">
+    @php
+        $activeBanners = $banners->where('is_active', true)->sortBy('sort_order')->values();
+        $sliderBanners = $activeBanners->where('banner_type', 'slider')->values();
+        $side1 = $activeBanners->where('banner_type', 'side')->values()->get(0);
+        $side2 = $activeBanners->where('banner_type', 'side')->values()->get(1);
+    @endphp
 
-        @forelse ($banners as $i => $banner)
-            <div x-show="current === {{ $i }}"
-                 x-transition:enter="transition-opacity duration-700 ease-in-out"
-                 x-transition:enter-start="opacity-0"
-                 x-transition:enter-end="opacity-100"
-                 x-transition:leave="transition-opacity duration-700 ease-in-out"
-                 x-transition:leave-start="opacity-100"
-                 x-transition:leave-end="opacity-0"
-                 class="absolute inset-0">
+    <section class="w-full bg-white py-3">
+        <div class="max-w-[1440px] mx-auto px-3">
 
-                @if ($banner->getFirstMediaUrl('banners'))
-                    <img src="{{ $banner->getFirstMediaUrl('banners', 'banner') }}"
-                         class="w-full h-full object-cover opacity-70" alt="{{ $banner->title }}">
-                @endif
+            {{-- Mobile: flex-col | Desktop: 4-col grid --}}
+            <div class="flex flex-col lg:grid lg:grid-cols-4 lg:h-[460px] gap-3">
 
-                @if ($banner->title)
-                    <div class="absolute inset-0 flex items-center justify-center bg-black/20">
-                        <div class="text-center text-white px-4 max-w-4xl mx-auto transform transition-transform duration-700 translate-y-0">
-                            <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold mb-5 tracking-tight drop-shadow-lg leading-tight">
-                                {{ $banner->title }}
-                            </h1>
-                            @if ($banner->link_url)
-                                <a href="{{ $banner->link_url }}"
-                                   class="inline-block bg-primary-600 hover:bg-primary-700 text-white font-semibold px-8 py-3.5 rounded-full transition duration-300 shadow-lg hover:shadow-xl text-base sm:text-lg">
-                                    Shop Now
+                {{-- ===== SLIDER: full width mobile, 3 cols desktop ===== --}}
+                <div class="lg:col-span-3 relative rounded-2xl overflow-hidden bg-gray-800 group h-[260px] sm:h-[340px] lg:h-full"
+                    x-data="{
+                        current: 0,
+                        total: {{ max($sliderBanners->count(), 1) }},
+                        timer: null,
+                        start() { this.timer = setInterval(() => { this.current = (this.current + 1) % this.total; }, 5000); },
+                        pause() { clearInterval(this.timer); },
+                        go(i) { this.current = i; }
+                    }"
+                    x-init="start()"
+                    @mouseenter="pause()"
+                    @mouseleave="start()">
+
+                    @forelse ($sliderBanners as $i => $banner)
+                        <div x-show="current === {{ $i }}"
+                            x-transition:enter="transition-opacity duration-700 ease-in-out"
+                            x-transition:enter-start="opacity-0"
+                            x-transition:enter-end="opacity-100"
+                            x-transition:leave="transition-opacity duration-700 ease-in-out"
+                            x-transition:leave-start="opacity-100"
+                            x-transition:leave-end="opacity-0"
+                            class="absolute inset-0">
+
+                            @if($banner->getFirstMediaUrl('banners'))
+                                <img src="{{ $banner->getFirstMediaUrl('banners') }}"
+                                    class="w-full h-full object-cover"
+                                    alt="{{ $banner->title }}">
+                            @endif
+
+                            @if($banner->title || $banner->link_url)
+                                <div class="absolute inset-0 bg-gradient-to-r from-black/50 via-black/10 to-transparent flex items-center px-6 sm:px-10">
+                                    <div class="text-white">
+                                        @if($banner->title)
+                                            <h2 class="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-extrabold leading-tight drop-shadow-lg max-w-md">
+                                                {{ $banner->title }}
+                                            </h2>
+                                        @endif
+                                        @if($banner->link_url)
+                                            <a href="{{ $banner->link_url }}"
+                                            class="mt-4 inline-flex items-center gap-2 bg-white text-gray-900 font-bold px-5 py-2 sm:px-6 sm:py-2.5 rounded-full text-sm hover:bg-primary-500 hover:text-white transition shadow-lg">
+                                                Shop Now →
+                                            </a>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endif
+
+                        </div>
+                    @empty
+                        <div class="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary-800 to-gray-900">
+                            <div class="text-center text-white px-6">
+                                <h2 class="text-3xl sm:text-4xl font-extrabold mb-3">Welcome to Our Store</h2>
+                                <p class="text-primary-200 mb-6">Discover amazing products at great prices.</p>
+                                <a href="{{ route('shop') }}"
+                                class="inline-block bg-white text-primary-700 font-bold px-7 py-3 rounded-full text-sm hover:bg-gray-100 transition shadow-lg">
+                                    Explore Products
                                 </a>
+                            </div>
+                        </div>
+                    @endforelse
+
+                    {{-- Dots --}}
+                    @if($sliderBanners->count() > 1)
+                        <div class="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 z-20">
+                            @foreach($sliderBanners as $i => $b)
+                                <button @click="go({{ $i }})"
+                                        class="rounded-full transition-all duration-300 focus:outline-none"
+                                        :class="current === {{ $i }} ? 'w-7 h-2.5 bg-white' : 'w-2.5 h-2.5 bg-white/40 hover:bg-white/70'">
+                                </button>
+                            @endforeach
+                        </div>
+
+                        {{-- Arrows --}}
+                        <button @click="current = (current - 1 + total) % total"
+                                class="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/30 hover:bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/>
+                            </svg>
+                        </button>
+                        <button @click="current = (current + 1) % total"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/30 hover:bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/>
+                            </svg>
+                        </button>
+                    @endif
+
+                </div>
+
+                {{-- ===== SIDE BANNERS: 2-col grid on mobile, stacked on desktop ===== --}}
+                <div class="lg:col-span-1 grid grid-cols-2 lg:grid-cols-1 gap-3 lg:h-full">
+
+                    @foreach([$side1, $side2] as $sideBanner)
+                        <div class="relative rounded-2xl overflow-hidden bg-gray-100 group h-[140px] sm:h-[160px] lg:h-full lg:flex-1">
+                            @if($sideBanner)
+                                @if($sideBanner->getFirstMediaUrl('banners'))
+                                    <img src="{{ $sideBanner->getFirstMediaUrl('banners') }}"
+                                        class="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                        alt="{{ $sideBanner->title }}">
+                                @endif
+
+                                @if($sideBanner->title || $sideBanner->link_url)
+                                    <div class="absolute inset-0 bg-gradient-to-t from-black/55 to-transparent flex flex-col justify-end p-3 sm:p-4">
+                                        @if($sideBanner->title)
+                                            <h3 class="text-white font-extrabold text-xs sm:text-sm leading-tight drop-shadow line-clamp-2">
+                                                {{ $sideBanner->title }}
+                                            </h3>
+                                        @endif
+                                        @if($sideBanner->link_url)
+                                            <a href="{{ $sideBanner->link_url }}"
+                                            class="mt-1.5 self-start bg-white text-gray-900 text-[10px] sm:text-[11px] font-bold px-3 py-1 rounded-full hover:bg-primary-500 hover:text-white transition shadow">
+                                                View →
+                                            </a>
+                                        @endif
+                                    </div>
+                                @endif
+                            @else
+                                <div class="absolute inset-0 flex flex-col items-center justify-center text-gray-300 gap-2">
+                                    <svg class="w-6 h-6 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                                    </svg>
+                                    <span class="text-[10px] font-bold uppercase tracking-wider opacity-40">No Banner</span>
+                                </div>
                             @endif
                         </div>
-                    </div>
-                @endif
-            </div>
-        @empty
-            {{-- Default hero when no banners --}}
-            <div class="flex items-center justify-center min-h-[440px] bg-gradient-to-br from-primary-800 to-gray-900 relative">
-                <div class="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"></div>
-                <div class="text-center text-white px-6 relative z-10 max-w-3xl">
-                    <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold mb-5 tracking-tight leading-tight">
-                        Welcome to ShopBD
-                    </h1>
-                    <p class="text-lg sm:text-xl text-primary-100 mb-8 font-medium">
-                        Discover premium daily care, medical supplies, and general products at the best prices.
-                    </p>
-                    <a href="{{ route('shop') }}"
-                       class="inline-block bg-white text-primary-700 font-bold px-8 py-3.5 rounded-full hover:bg-gray-100 transition duration-300 shadow-lg text-base">
-                        Explore Products
-                    </a>
-                </div>
-            </div>
-        @endforelse
+                    @endforeach
 
-        {{-- Slider Navigation Dots --}}
-        @if ($banners->count() > 1)
-            <div class="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-2.5 z-20">
-                @foreach ($banners as $i => $b)
-                    <button @click="current = {{ $i }}"
-                            class="rounded-full transition-all duration-300"
-                            :class="current === {{ $i }} ? 'w-8 h-2.5 bg-primary-500' : 'w-2.5 h-2.5 bg-white/50 hover:bg-white/80'"></button>
-                @endforeach
+                </div>
+
             </div>
-        @endif
+        </div>
     </section>
 
     {{-- Trust Badges / Features --}}

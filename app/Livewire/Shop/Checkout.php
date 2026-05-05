@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Livewire\Shop;
 
 use Livewire\Component;
@@ -8,6 +9,7 @@ use App\Services\CartService;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Coupon;
+use App\Models\ShippingZone;
 use App\Notifications\OrderPlacedNotification;
 use Illuminate\Support\Facades\Notification;
 
@@ -28,6 +30,13 @@ class Checkout extends Component
     public float  $discount         = 0;
     public ?string $couponError     = null;
 
+    // --- Shipping zone ---
+    public ?int  $selectedZoneId   = null;
+    public float $weightKg         = 1.0;
+    public float $shippingCharge   = 0;
+
+    // ---------------------------------------------------------------
+
     public function mount(): void
     {
         if (auth()->check()) {
@@ -38,22 +47,71 @@ class Checkout extends Component
         if (app(CartService::class)->count() === 0) {
             redirect()->route('cart');
         }
+
+        // Pre-select the first active zone
+        $firstZone = ShippingZone::active()->first();
+        if ($firstZone) {
+            $this->selectedZoneId = $firstZone->id;
+            $this->recalculateShipping();
+        }
     }
+
+    // ---------------------------------------------------------------
+    // Reactive recalculation when zone or weight changes
+    // ---------------------------------------------------------------
+
+    public function updatedSelectedZoneId(): void
+    {
+        $this->recalculateShipping();
+    }
+
+    public function updatedWeightKg(): void
+    {
+        $this->recalculateShipping();
+    }
+
+    private function recalculateShipping(): void
+    {
+        if (! $this->selectedZoneId) {
+            $this->shippingCharge = 0;
+            return;
+        }
+
+        $zone = ShippingZone::find($this->selectedZoneId);
+        if (! $zone) {
+            $this->shippingCharge = 0;
+            return;
+        }
+
+        $subtotal             = app(CartService::class)->subtotal();
+        $this->shippingCharge = $zone->calculateCharge($subtotal, max(0, (float) $this->weightKg));
+    }
+
+    // ---------------------------------------------------------------
+    // Coupon
+    // ---------------------------------------------------------------
 
     public function applyCoupon(): void
     {
         $this->couponError = null;
-        $coupon = Coupon::where('code', strtoupper($this->coupon_code))->first();
+        $coupon   = Coupon::where('code', strtoupper($this->coupon_code))->first();
         $subtotal = app(CartService::class)->subtotal();
 
         if (! $coupon || ! $coupon->isValid($subtotal)) {
             $this->couponError = 'Invalid or expired coupon.';
-            $this->discount = 0;
+            $this->discount    = 0;
             return;
         }
 
         $this->discount = $coupon->calculateDiscount($subtotal);
+
+        // Shipping might become free after coupon changes effective subtotal
+        $this->recalculateShipping();
     }
+
+    // ---------------------------------------------------------------
+    // Place order
+    // ---------------------------------------------------------------
 
     public function placeOrder(): void
     {
@@ -64,12 +122,13 @@ class Checkout extends Component
             'shipping_address' => 'required|string|max:500',
             'city'             => 'required|string|max:100',
             'payment_method'   => 'required|in:cod,bkash,nagad,card',
+            'selectedZoneId'   => 'required|exists:shipping_zones,id',
+            'weightKg'         => 'required|numeric|min:0',
         ]);
 
         $cart     = app(CartService::class)->all();
         $subtotal = app(CartService::class)->subtotal();
-        $shipping = $subtotal > 999 ? 0 : 60;
-        $total    = max(0, $subtotal - $this->discount + $shipping);
+        $total    = max(0, $subtotal - $this->discount + $this->shippingCharge);
 
         $order = Order::create([
             'user_id'          => auth()->id(),
@@ -79,8 +138,10 @@ class Checkout extends Component
             'shipping_address' => $this->shipping_address,
             'city'             => $this->city,
             'postal_code'      => $this->postal_code,
+            'shipping_zone_id' => $this->selectedZoneId,
+            'weight_kg'        => $this->weightKg,
             'subtotal'         => $subtotal,
-            'shipping_cost'    => $shipping,
+            'shipping_cost'    => $this->shippingCharge,
             'total'            => $total,
             'payment_method'   => $this->payment_method,
             'notes'            => $this->notes,
@@ -99,11 +160,12 @@ class Checkout extends Component
                 'subtotal'     => $item['price'] * $item['quantity'],
             ]);
         }
-        // ✅ ADD 1 — Email the customer
+
+        // Email the customer
         Notification::route('mail', $order->customer_email)
             ->notify(new OrderPlacedNotification($order));
 
-        // ✅ ADD 2 — Log status history
+        // Log status history
         \App\Models\OrderStatusHistory::create([
             'order_id'   => $order->id,
             'status'     => 'pending',
@@ -120,19 +182,22 @@ class Checkout extends Component
         app(CartService::class)->clear();
         $this->dispatch('cart-updated');
 
-        // NEW: Store order ID in session so the guest can view the success page
         session()->put('guest_order_id', $order->id);
 
         redirect()->route('order.success', $order);
     }
 
+    // ---------------------------------------------------------------
+    // Render
+    // ---------------------------------------------------------------
+
     public function render()
     {
         $cart     = app(CartService::class)->all();
         $subtotal = app(CartService::class)->subtotal();
-        $shipping = $subtotal > 999 ? 0 : 60;
-        $total    = max(0, $subtotal - $this->discount + $shipping);
+        $total    = max(0, $subtotal - $this->discount + $this->shippingCharge);
+        $zones    = ShippingZone::active()->get();
 
-        return view('livewire.shop.checkout', compact('cart', 'subtotal', 'shipping', 'total'));
+        return view('livewire.shop.checkout', compact('cart', 'subtotal', 'total', 'zones'));
     }
 }

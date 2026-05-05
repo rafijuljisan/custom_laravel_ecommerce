@@ -7,10 +7,12 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
-        {{-- Left: Form --}}
+        {{-- ============================================================
+             Left column: form steps
+        ============================================================ --}}
         <div class="lg:col-span-2 space-y-6">
 
-            {{-- Contact Info --}}
+            {{-- Step 1 — Contact Info --}}
             <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8">
                 <h2 class="text-base font-extrabold text-gray-900 mb-6 flex items-center gap-3">
                     <span class="w-7 h-7 bg-primary-600 text-white rounded-full flex items-center justify-center text-xs font-bold shadow-sm">1</span>
@@ -38,7 +40,7 @@
                 </div>
             </div>
 
-            {{-- Shipping --}}
+            {{-- Step 2 — Shipping Address --}}
             <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8">
                 <h2 class="text-base font-extrabold text-gray-900 mb-6 flex items-center gap-3">
                     <span class="w-7 h-7 bg-primary-600 text-white rounded-full flex items-center justify-center text-xs font-bold shadow-sm">2</span>
@@ -65,25 +67,101 @@
                         </div>
                     </div>
                     <div>
-                        <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">Order Notes <span class="text-gray-400 font-normal lowercase">(optional)</span></label>
+                        <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">
+                            Order Notes <span class="text-gray-400 font-normal lowercase">(optional)</span>
+                        </label>
                         <textarea wire:model="notes" rows="2" placeholder="Any special instructions for delivery..."
                                   class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-shadow bg-gray-50/50 hover:bg-white focus:bg-white resize-none"></textarea>
                     </div>
                 </div>
             </div>
 
-            {{-- Payment --}}
+            {{-- Step 3 — Shipping Zone --}}
+            <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8">
+                <h2 class="text-base font-extrabold text-gray-900 mb-2 flex items-center gap-3">
+                    <span class="w-7 h-7 bg-primary-600 text-white rounded-full flex items-center justify-center text-xs font-bold shadow-sm">3</span>
+                    Delivery Zone
+                </h2>
+                <p class="text-xs text-gray-500 mb-6 ml-10">Select your delivery area. Charge is calculated by zone + package weight.</p>
+
+                {{-- Zone radio cards --}}
+                <div class="space-y-3 mb-6">
+                    @foreach ($zones as $zone)
+                        <label class="cursor-pointer block">
+                            <input type="radio"
+                                   wire:model.live="selectedZoneId"
+                                   value="{{ $zone->id }}"
+                                   class="sr-only">
+                            <div class="flex items-center justify-between border-2 rounded-2xl px-5 py-4 transition-all duration-200
+                                        {{ (int)$selectedZoneId === $zone->id
+                                            ? 'border-primary-600 bg-primary-50 shadow-sm'
+                                            : 'border-gray-100 bg-white hover:border-primary-200' }}">
+                                <div class="flex items-center gap-3">
+                                    {{-- Custom radio dot --}}
+                                    <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0
+                                                {{ (int)$selectedZoneId === $zone->id ? 'border-primary-600' : 'border-gray-300' }}">
+                                        @if ((int)$selectedZoneId === $zone->id)
+                                            <div class="w-2.5 h-2.5 rounded-full bg-primary-600"></div>
+                                        @endif
+                                    </div>
+                                    <div>
+                                        <p class="text-sm font-bold {{ (int)$selectedZoneId === $zone->id ? 'text-primary-800' : 'text-gray-800' }}">
+                                            {{ $zone->name }}
+                                        </p>
+                                        @if ($zone->per_kg_charge > 0)
+                                            <p class="text-xs text-gray-500 mt-0.5">
+                                                ৳{{ number_format($zone->base_charge, 0) }} base + ৳{{ number_format($zone->per_kg_charge, 0) }}/kg
+                                            </p>
+                                        @else
+                                            <p class="text-xs text-gray-500 mt-0.5">৳{{ number_format($zone->base_charge, 0) }} flat rate</p>
+                                        @endif
+                                    </div>
+                                </div>
+                                <div class="text-right flex-shrink-0 ml-4">
+                                    @if ($zone->free_above)
+                                        <p class="text-[10px] text-green-600 font-bold uppercase tracking-wide">
+                                            Free above ৳{{ number_format($zone->free_above, 0) }}
+                                        </p>
+                                    @endif
+                                </div>
+                            </div>
+                        </label>
+                    @endforeach
+                </div>
+
+                @error('selectedZoneId')
+                    <p class="text-red-500 text-xs mt-1 font-medium">{{ $message }}</p>
+                @enderror
+
+                {{-- Weight input --}}
+                <div class="border-t border-gray-100 pt-5">
+                    <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">
+                        Estimated Package Weight (kg)
+                        <span class="text-gray-400 font-normal normal-case ml-1">— used to calculate delivery charge</span>
+                    </label>
+                    <div class="flex items-center gap-3">
+                        <input type="number"
+                               wire:model.live="weightKg"
+                               min="0" step="0.1"
+                               class="w-36 rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                        <span class="text-sm text-gray-400 font-medium">kg</span>
+                    </div>
+                    @error('weightKg') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
+                </div>
+            </div>
+
+            {{-- Step 4 — Payment --}}
             <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8">
                 <h2 class="text-base font-extrabold text-gray-900 mb-6 flex items-center gap-3">
-                    <span class="w-7 h-7 bg-primary-600 text-white rounded-full flex items-center justify-center text-xs font-bold shadow-sm">3</span>
+                    <span class="w-7 h-7 bg-primary-600 text-white rounded-full flex items-center justify-center text-xs font-bold shadow-sm">4</span>
                     Payment Method
                 </h2>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                     @foreach([
-                        ['cod',    '🚚', 'Cash on Delivery'],
-                        ['bkash',  '📱', 'bKash'],
-                        ['nagad',  '💳', 'Nagad'],
-                        ['card',   '💳', 'Card'],
+                        ['cod',   '🚚', 'Cash on Delivery'],
+                        ['bkash', '📱', 'bKash'],
+                        ['nagad', '💳', 'Nagad'],
+                        ['card',  '💳', 'Card'],
                     ] as [$value, $icon, $label])
                         <label class="cursor-pointer group">
                             <input type="radio" wire:model="payment_method" value="{{ $value }}" class="sr-only">
@@ -100,18 +178,21 @@
             </div>
         </div>
 
-        {{-- Right: Summary --}}
+        {{-- ============================================================
+             Right column: summary
+        ============================================================ --}}
         <div class="space-y-6">
 
             {{-- Coupon --}}
             <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8">
                 <h3 class="text-base font-extrabold text-gray-900 mb-4 flex items-center gap-2">
-                    <svg class="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
+                    <svg class="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/>
+                    </svg>
                     Coupon Code
                 </h3>
                 <div class="flex gap-2">
-                    <input type="text" wire:model="coupon_code"
-                           placeholder="Enter code..."
+                    <input type="text" wire:model="coupon_code" placeholder="Enter code..."
                            class="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 uppercase transition placeholder-gray-400 font-medium">
                     <button wire:click="applyCoupon"
                             class="bg-gray-900 text-white text-sm font-bold px-5 py-2.5 rounded-xl hover:bg-gray-800 transition shadow-sm">
@@ -123,7 +204,9 @@
                 @endif
                 @if ($discount > 0)
                     <div class="flex items-center gap-1.5 mt-3 bg-green-50 text-green-700 px-3 py-2 rounded-lg border border-green-100">
-                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                        </svg>
                         <p class="text-xs font-bold uppercase tracking-wide">Saved ৳{{ number_format($discount, 2) }}</p>
                     </div>
                 @endif
@@ -133,7 +216,7 @@
             <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8">
                 <h3 class="text-base font-extrabold text-gray-900 mb-5">Order Summary</h3>
 
-                {{-- Item List (Scrollable) --}}
+                {{-- Item list --}}
                 <div class="space-y-3 mb-5 max-h-56 overflow-y-auto pr-2 sidebar-scroll">
                     @foreach ($cart as $item)
                         <div class="flex items-center gap-3 bg-gray-50/50 p-2 rounded-xl">
@@ -141,7 +224,9 @@
                                 <img src="{{ $item['image'] }}" class="w-12 h-12 rounded-lg object-cover flex-shrink-0 border border-gray-200/60 bg-white">
                             @else
                                 <div class="w-12 h-12 rounded-lg bg-gray-100 flex-shrink-0 border border-gray-200/60 flex items-center justify-center">
-                                    <svg class="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14"/></svg>
+                                    <svg class="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14"/>
+                                    </svg>
                                 </div>
                             @endif
                             <div class="flex-1 min-w-0">
@@ -161,18 +246,28 @@
                         <span>Subtotal</span>
                         <span class="text-gray-900 font-bold">৳{{ number_format($subtotal, 2) }}</span>
                     </div>
+
                     @if ($discount > 0)
                         <div class="flex justify-between text-green-600 font-medium">
                             <span>Discount</span>
                             <span class="font-bold">−৳{{ number_format($discount, 2) }}</span>
                         </div>
                     @endif
-                    <div class="flex justify-between text-gray-500 font-medium">
-                        <span>Shipping</span>
-                        @if ($shipping == 0)
+
+                    {{-- Shipping line — updates reactively --}}
+                    <div class="flex justify-between text-gray-500 font-medium" wire:key="shipping-line">
+                        <span>
+                            Shipping
+                            @if ($selectedZoneId && $zones->firstWhere('id', $selectedZoneId))
+                                <span class="text-[10px] text-gray-400 font-normal ml-1">
+                                    ({{ $zones->firstWhere('id', $selectedZoneId)?->name }})
+                                </span>
+                            @endif
+                        </span>
+                        @if ($shippingCharge == 0)
                             <span class="text-green-600 font-bold bg-green-50 px-2 py-0.5 rounded">Free</span>
                         @else
-                            <span class="text-gray-900 font-bold">৳{{ number_format($shipping, 2) }}</span>
+                            <span class="text-gray-900 font-bold">৳{{ number_format($shippingCharge, 2) }}</span>
                         @endif
                     </div>
 
@@ -182,25 +277,33 @@
                     </div>
                 </div>
 
-                {{-- Checkout Button --}}
+                {{-- Place order button --}}
                 <button wire:click="placeOrder"
                         wire:loading.attr="disabled"
                         class="mt-8 w-full bg-primary-600 hover:bg-primary-700 disabled:opacity-70 disabled:cursor-not-allowed text-white font-bold py-4 rounded-full transition-all duration-300 shadow-md hover:shadow-lg transform hover:-translate-y-0.5 flex items-center justify-center gap-2 text-base relative overflow-hidden group">
                     <span wire:loading.remove class="flex items-center gap-2">
                         Place Order Securely
-                        <svg class="w-4 h-4 transform group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                        <svg class="w-4 h-4 transform group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
+                        </svg>
                     </span>
                     <span wire:loading class="flex items-center gap-2">
-                        <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                        <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
                         Processing...
                     </span>
                 </button>
 
                 <p class="text-center text-[11px] text-gray-400 mt-4 flex items-center justify-center gap-1">
-                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                    </svg>
                     Your personal data is encrypted and secure.
                 </p>
             </div>
         </div>
+
     </div>
 </div>
