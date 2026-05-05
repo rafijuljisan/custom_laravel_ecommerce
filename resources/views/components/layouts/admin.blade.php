@@ -12,7 +12,61 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
+    {{-- Dynamic Theme Variables --}}
+    @php
+        $theme = \App\Models\Setting::get('store_theme', 'indigo');
+    @endphp
+
     <style>
+        :root {
+            /* Fallback/Default Indigo */
+            --color-primary-50: #EEF2FF;
+            --color-primary-100: #E0E7FF;
+            --color-primary-500: #6366F1;
+            --color-primary-600: #4F46E5;
+            --color-primary-700: #4338CA;
+            --color-primary-800: #3730A3;
+        }
+
+        @if($theme === 'blue')
+            :root {
+                --color-primary-50: #EFF6FF;
+                --color-primary-100: #DBEAFE;
+                --color-primary-500: #3B82F6;
+                --color-primary-600: #2563EB;
+                --color-primary-700: #1D4ED8;
+                --color-primary-800: #1E40AF;
+            }
+        @elseif($theme === 'orange')
+            :root {
+                --color-primary-50: #FFF7ED;
+                --color-primary-100: #FFEDD5;
+                --color-primary-500: #F97316;
+                --color-primary-600: #EA580C;
+                --color-primary-700: #C2410C;
+                --color-primary-800: #9A3412;
+            }
+        @elseif($theme === 'green')
+            :root {
+                --color-primary-50: #ECFDF5;
+                --color-primary-100: #D1FAE5;
+                --color-primary-500: #10B981;
+                --color-primary-600: #059669;
+                --color-primary-700: #047857;
+                --color-primary-800: #065F46;
+            }
+        @elseif($theme === 'red')
+            :root {
+                --color-primary-50: #FFF1F2;
+                --color-primary-100: #FFE4E6;
+                --color-primary-500: #F43F5E;
+                --color-primary-600: #E11D48;
+                --color-primary-700: #BE123C;
+                --color-primary-800: #9F1239;
+            }
+        @endif
+
+        /* Force Inter font everywhere */
         body { font-family: 'Inter', sans-serif; }
     </style>
 </head>
@@ -55,6 +109,7 @@
                         ['route' => 'admin.coupons', 'label' => 'Coupons', 'icon' => 'M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z'],
                         ['route' => 'admin.banners', 'label' => 'Banners', 'icon' => 'M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z'],
                         ['route' => 'admin.roles', 'label' => 'Roles & Permissions', 'icon' => 'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z'],
+                        ['route' => 'admin.reviews', 'label' => 'Product Reviews', 'icon' => 'M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.364 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.175 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.364-1.118L2.98 9.41c-.783-.57-.38-1.81.588-1.81h4.915a1 1 0 00.95-.69l1.519-4.674z']
                     ];
                 @endphp
 

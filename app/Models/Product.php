@@ -4,48 +4,39 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Spatie\MediaLibrary\HasMedia;
-use Spatie\MediaLibrary\InteractsWithMedia;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class Product extends Model implements HasMedia
+class Product extends Model
 {
-    use InteractsWithMedia;
-
-    protected $guarded = [];
-
-    protected $casts = [
-        'is_active'      => 'boolean',
-        'is_featured'    => 'boolean',
-        'base_price'     => 'decimal:2',
-        'discount_price' => 'decimal:2',
+    protected $fillable = [
+        'name',
+        'slug',
+        'category_id',
+        'base_price',
+        'discount_price',
+        'short_description',
+        'description',
+        'is_active',
+        'is_featured',
+        'stock_quantity',
+        'low_stock_threshold',
     ];
 
-    public function registerMediaConversions(?Media $media = null): void
-    {
-        $this->addMediaConversion('thumb')
-            ->width(200)
-            ->height(200)
-            ->sharpen(10);
-    }
+    protected $casts = [
+        'is_active'           => 'boolean',
+        'is_featured'         => 'boolean',
+        'base_price'          => 'float',
+        'discount_price'      => 'float',
+        'stock_quantity'      => 'integer',
+        'low_stock_threshold' => 'integer',
+    ];
 
-    public function registerMediaCollections(): void
-    {
-        $this->addMediaCollection('products')->singleFile();
-    }
-
-    // ── Relationships ──────────────────────────────────────────
+    // ── Relationships ─────────────────────────────────────────────────────────
 
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
-    }
-
-    public function variants(): HasMany
-    {
-        return $this->hasMany(ProductVariant::class);
     }
 
     public function tags(): BelongsToMany
@@ -53,29 +44,83 @@ class Product extends Model implements HasMedia
         return $this->belongsToMany(Tag::class);
     }
 
+    public function variants(): HasMany
+    {
+        return $this->hasMany(ProductVariant::class);
+    }
+
     public function attributes(): HasMany
     {
         return $this->hasMany(ProductAttribute::class)->orderBy('sort_order');
     }
 
-    // ── Accessors ─────────────────────────────────────────────
+    /** Multiple gallery images, ordered by sort_order. */
+    public function images(): HasMany
+    {
+        return $this->hasMany(ProductImage::class)->orderBy('sort_order');
+    }
 
-    /** Returns discount price if set, otherwise base price */
-    public function getEffectivePriceAttribute(): string
+    /** Approved public reviews. */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(ProductReview::class);
+    }
+
+    public function approvedReviews(): HasMany
+    {
+        return $this->hasMany(ProductReview::class)->where('is_approved', true)->latest();
+    }
+
+    // ── Accessors / Computed ──────────────────────────────────────────────────
+
+    /** Selling price: discount if set, otherwise base. */
+    public function getSellingPriceAttribute(): float
     {
         return $this->discount_price ?? $this->base_price;
     }
 
-    /** Returns true if product has a discount */
-    public function getHasDiscountAttribute(): bool
+    /** Discount percentage for badge display. */
+    public function getDiscountPercentAttribute(): int
     {
-        return ! is_null($this->discount_price) && $this->discount_price < $this->base_price;
+        if (!$this->discount_price || $this->base_price == 0) return 0;
+        return (int) round((($this->base_price - $this->discount_price) / $this->base_price) * 100);
     }
 
-    /** Returns discount percentage */
-    public function getDiscountPercentageAttribute(): int
+    /** Primary gallery image URL (falls back to first image). */
+    public function getPrimaryImageUrlAttribute(): ?string
     {
-        if (! $this->has_discount) return 0;
-        return (int) round((($this->base_price - $this->discount_price) / $this->base_price) * 100);
+        $primary = $this->images->firstWhere('is_primary', true) ?? $this->images->first();
+        return $primary?->url;
+    }
+
+    /** Average star rating (approved reviews only). */
+    public function getAverageRatingAttribute(): float
+    {
+        $approved = $this->reviews->where('is_approved', true);
+        if ($approved->isEmpty()) return 0.0;
+        return round($approved->avg('rating'), 1);
+    }
+
+    /** Count of approved reviews. */
+    public function getReviewCountAttribute(): int
+    {
+        return $this->reviews->where('is_approved', true)->count();
+    }
+
+    // ── Stock helpers ─────────────────────────────────────────────────────────
+
+    public function isInStock(): bool
+    {
+        return $this->stock_quantity > 0;
+    }
+
+    public function isLowStock(): bool
+    {
+        return $this->stock_quantity > 0 && $this->stock_quantity <= $this->low_stock_threshold;
+    }
+
+    public function isOutOfStock(): bool
+    {
+        return $this->stock_quantity <= 0;
     }
 }

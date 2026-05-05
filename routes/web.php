@@ -14,6 +14,9 @@ use App\Livewire\Admin\Coupons;
 use App\Livewire\Admin\ProductForm;
 use App\Livewire\Admin\Banners;
 use App\Livewire\Admin\Roles;
+use App\Livewire\Admin\ProductReviews;
+use App\Http\Controllers\InvoiceController;
+use App\Livewire\Shop\OrderTracking;
 
 // Shop & Customer Livewire Components
 use App\Livewire\Shop\Home;
@@ -39,6 +42,7 @@ Route::get('/cart',                CartPage::class)->name('cart');
 Route::get('/checkout',            Checkout::class)->name('checkout');
 Route::get('/order/success/{order}', OrderSuccess::class)->name('order.success');
 
+Route::get('/track-order/{orderNumber?}', OrderTracking::class)->name('orders.track');
 
 /*
 |--------------------------------------------------------------------------
@@ -63,7 +67,8 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
-
+Route::get('/orders/{order}/invoice', [InvoiceController::class, 'download'])
+    ->name('orders.invoice');
 
 /*
 |--------------------------------------------------------------------------
@@ -84,6 +89,7 @@ Route::prefix('admin')
         Route::get('/coupons',                    Coupons::class)->name('admin.coupons');
         Route::get('/banners',                    Banners::class)->name('admin.banners');
         Route::get('/roles', Roles::class)->name('admin.roles');
+        Route::get('/reviews', ProductReviews::class)->name('admin.reviews');
     });
 
 require __DIR__.'/auth.php';

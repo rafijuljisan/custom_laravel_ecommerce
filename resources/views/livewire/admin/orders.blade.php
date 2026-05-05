@@ -51,7 +51,8 @@
                 <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                 </svg>
-                <input type="text" wire:model.live.debounce.300ms="search" placeholder="Search by order #, name or email..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 focus:bg-white transition">
+                <input type="text" wire:model.live.debounce.300ms="search" placeholder="Search by order #, name or email..."
+                    class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 focus:bg-white transition">
             </div>
 
             <select wire:model.live="statusFilter" class="px-4 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 min-w-[160px]">
@@ -65,12 +66,46 @@
         </div>
     </div>
 
+    {{-- Bulk Action Bar (shown when orders are selected) --}}
+    @if (count($selectedOrders) > 0)
+        <div class="bg-primary-50 border border-primary-200 rounded-2xl px-5 py-3 flex flex-col sm:flex-row items-start sm:items-center gap-3" x-data>
+            <span class="text-sm font-bold text-primary-700">{{ count($selectedOrders) }} order(s) selected</span>
+
+            <div class="flex items-center gap-2 flex-1">
+                <select wire:model="bulkStatus"
+                    class="px-4 py-2 rounded-xl border border-primary-200 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white min-w-[160px]">
+                    <option value="">Set status to...</option>
+                    <option value="pending">Pending</option>
+                    <option value="processing">Processing</option>
+                    <option value="shipped">Shipped</option>
+                    <option value="delivered">Delivered</option>
+                    <option value="cancelled">Cancelled</option>
+                </select>
+
+                <button wire:click="applyBulkStatus"
+                    class="px-5 py-2 bg-primary-600 text-white text-sm font-bold rounded-xl hover:bg-primary-700 transition shadow-sm">
+                    Apply
+                </button>
+
+                <button wire:click="$set('selectedOrders', []); $set('selectAll', false)"
+                    class="px-4 py-2 bg-white border border-gray-200 text-gray-600 text-sm font-bold rounded-xl hover:bg-gray-50 transition">
+                    Clear
+                </button>
+            </div>
+        </div>
+    @endif
+
     {{-- Orders Table --}}
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-100">
                 <thead>
                     <tr class="bg-gray-50/50">
+                        {{-- Select All --}}
+                        <th class="px-4 py-4 w-10">
+                            <input type="checkbox" wire:model.live="selectAll"
+                                class="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 cursor-pointer">
+                        </th>
                         <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Order</th>
                         <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Customer</th>
                         <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Total</th>
@@ -82,7 +117,12 @@
                 </thead>
                 <tbody class="divide-y divide-gray-50">
                     @forelse ($orders as $order)
-                        <tr class="hover:bg-gray-50 transition-colors">
+                        <tr class="hover:bg-gray-50 transition-colors {{ in_array($order->id, $selectedOrders) ? 'bg-primary-50/30' : '' }}">
+                            {{-- Row Checkbox --}}
+                            <td class="px-4 py-4">
+                                <input type="checkbox" wire:model.live="selectedOrders" value="{{ $order->id }}"
+                                    class="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 cursor-pointer">
+                            </td>
                             <td class="px-6 py-4">
                                 <span class="text-sm font-black text-gray-900">#{{ $order->order_number ?? str_pad($order->id, 6, '0', STR_PAD_LEFT) }}</span>
                                 <p class="text-xs text-gray-400 font-medium mt-0.5">{{ $order->items->count() }} item(s)</p>
@@ -97,17 +137,17 @@
                             <td class="px-6 py-4">
                                 <select wire:change="updateStatus({{ $order->id }}, $event.target.value)"
                                     class="text-xs font-bold rounded-lg px-2 py-1.5 border-0 focus:ring-2 focus:ring-primary-500 cursor-pointer uppercase tracking-wide
-                                    @if($order->status === 'pending')    bg-amber-100 text-amber-800
+                                    @if($order->status === 'pending')        bg-amber-100 text-amber-800
                                     @elseif($order->status === 'processing') bg-primary-100 text-primary-800
                                     @elseif($order->status === 'shipped')    bg-purple-100 text-purple-800
                                     @elseif($order->status === 'delivered')  bg-green-100 text-green-800
                                     @elseif($order->status === 'cancelled')  bg-red-100 text-red-800
                                     @endif">
-                                    <option value="pending" @selected($order->status === 'pending')>Pending</option>
+                                    <option value="pending"    @selected($order->status === 'pending')>Pending</option>
                                     <option value="processing" @selected($order->status === 'processing')>Processing</option>
-                                    <option value="shipped" @selected($order->status === 'shipped')>Shipped</option>
-                                    <option value="delivered" @selected($order->status === 'delivered')>Delivered</option>
-                                    <option value="cancelled" @selected($order->status === 'cancelled')>Cancelled</option>
+                                    <option value="shipped"    @selected($order->status === 'shipped')>Shipped</option>
+                                    <option value="delivered"  @selected($order->status === 'delivered')>Delivered</option>
+                                    <option value="cancelled"  @selected($order->status === 'cancelled')>Cancelled</option>
                                 </select>
                             </td>
                             <td class="px-6 py-4">
@@ -117,8 +157,8 @@
                                     @elseif($order->payment_status === 'unpaid')   bg-red-100 text-red-800
                                     @elseif($order->payment_status === 'refunded') bg-gray-200 text-gray-800
                                     @endif">
-                                    <option value="unpaid" @selected($order->payment_status === 'unpaid')>Unpaid</option>
-                                    <option value="paid" @selected($order->payment_status === 'paid')>Paid</option>
+                                    <option value="unpaid"   @selected($order->payment_status === 'unpaid')>Unpaid</option>
+                                    <option value="paid"     @selected($order->payment_status === 'paid')>Paid</option>
                                     <option value="refunded" @selected($order->payment_status === 'refunded')>Refunded</option>
                                 </select>
                             </td>
@@ -127,14 +167,19 @@
                                 <span class="text-gray-400">{{ $order->created_at->format('h:i A') }}</span>
                             </td>
                             <td class="px-6 py-4 text-right">
-                                <button wire:click="viewOrder({{ $order->id }})" class="text-primary-600 hover:text-white text-xs font-bold bg-primary-50 hover:bg-primary-600 px-4 py-2 rounded-xl transition shadow-sm">
+                                <button wire:click="viewOrder({{ $order->id }})"
+                                    class="text-primary-600 hover:text-white text-xs font-bold bg-primary-50 hover:bg-primary-600 px-4 py-2 rounded-xl transition shadow-sm">
                                     View / Edit
                                 </button>
+                                <a href="{{ route('orders.invoice', $order->id) }}" target="_blank"
+                                    class="ml-2 text-indigo-600 hover:text-white text-xs font-bold bg-indigo-50 hover:bg-indigo-600 px-4 py-2 rounded-xl transition shadow-sm">
+                                    Invoice
+                                </a>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-6 py-16 text-center text-gray-500 font-medium">No orders match your filters.</td>
+                            <td colspan="8" class="px-6 py-16 text-center text-gray-500 font-medium">No orders match your filters.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -205,6 +250,32 @@
                                 </div>
                                 <button type="submit" class="w-full py-2 bg-gray-900 text-white text-xs font-bold rounded-lg hover:bg-gray-800 transition shadow-sm">Save Details</button>
                             </form>
+
+                            {{-- Status History --}}
+                            @if ($selectedOrder->statusHistory->isNotEmpty())
+                                <div class="mt-6">
+                                    <h3 class="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2">
+                                        <svg class="w-4 h-4 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                        </svg>
+                                        Status History
+                                    </h3>
+                                    <div class="bg-gray-50 rounded-2xl p-4 border border-gray-100 space-y-3">
+                                        @foreach ($selectedOrder->statusHistory->sortByDesc('created_at') as $history)
+                                            <div class="flex items-start gap-3 text-sm">
+                                                <div class="w-2 h-2 rounded-full bg-primary-400 mt-1.5 flex-shrink-0"></div>
+                                                <div>
+                                                    <span class="font-bold text-gray-800 capitalize">{{ $history->status }}</span>
+                                                    @if($history->note)
+                                                        <span class="text-gray-400 text-xs ml-1">– {{ $history->note }}</span>
+                                                    @endif
+                                                    <p class="text-xs text-gray-400">{{ $history->created_at->format('d M Y, h:i A') }}</p>
+                                                </div>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
                         </div>
 
                         {{-- Right: Items & Totals --}}

@@ -1,10 +1,24 @@
-<div class="group bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden flex flex-col h-full relative">
+{{--
+    Partial: livewire/shop/partials/product-card.blade.php
+    Required eager-loads: 'images', 'category'
+    Optional (for ratings):  withAvg('reviews','rating'), withCount('reviews as review_count')
+--}}
+@php
+    $thumb = $product->images->firstWhere('is_primary', true)?->url
+           ?? $product->images->first()?->url
+           ?? null;
+@endphp
 
-    {{-- Image --}}
-    <a href="{{ route('product.detail', $product->slug) }}" class="block relative overflow-hidden aspect-square bg-gray-50/50">
-        @if ($product->getFirstMediaUrl('products', 'thumb'))
-            <img src="{{ $product->getFirstMediaUrl('products', 'thumb') }}"
+<div class="group bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 overflow-hidden flex flex-col h-full relative">
+
+    {{-- ── Image ──────────────────────────────────────────────────────────── --}}
+    <a href="{{ route('product.detail', $product->slug) }}"
+       class="block relative overflow-hidden aspect-square bg-gray-50/50 flex-shrink-0">
+
+        @if ($thumb)
+            <img src="{{ $thumb }}"
                  alt="{{ $product->name }}"
+                 loading="lazy"
                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out">
         @else
             <div class="w-full h-full flex items-center justify-center text-gray-300 bg-gray-100/50">
@@ -15,45 +29,80 @@
             </div>
         @endif
 
-        {{-- Overlay on Hover --}}
+        {{-- Subtle hover overlay --}}
         <div class="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors duration-300"></div>
 
-        {{-- Badges --}}
+        {{-- ── Badges top-left ──────────────────────────────────────────── --}}
         <div class="absolute top-2.5 left-2.5 flex flex-col gap-1.5 z-10">
             @if ($product->is_featured)
-                <span class="bg-yellow-400/90 backdrop-blur-sm text-yellow-900 text-[10px] font-extrabold px-2.5 py-1 rounded-full shadow-sm uppercase tracking-wide">
-                    Featured
+                <span class="bg-yellow-400/95 backdrop-blur-sm text-yellow-900 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm uppercase tracking-wide leading-tight">
+                    ★ Featured
                 </span>
             @endif
-            @if ($product->discount_price)
-                <span class="bg-red-500/90 backdrop-blur-sm text-white text-[10px] font-extrabold px-2.5 py-1 rounded-full shadow-sm">
+            @if ($product->discount_price && ($product->discount_percent ?? 0) > 0)
+                <span class="bg-red-500/95 backdrop-blur-sm text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm leading-tight tracking-wide">
                     -{{ $product->discount_percent }}% OFF
                 </span>
             @endif
+            @if ($product->isOutOfStock())
+                <span class="bg-gray-800/90 backdrop-blur-sm text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm leading-tight tracking-wide">
+                    Sold Out
+                </span>
+            @elseif ($product->isLowStock())
+                <span class="bg-orange-500/95 backdrop-blur-sm text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm leading-tight tracking-wide animate-pulse">
+                    Only {{ $product->stock_quantity }} left
+                </span>
+            @endif
         </div>
+
+        {{-- ── Multi-image count badge top-right ───────────────────────── --}}
+        @if ($product->images->count() > 1)
+            <span class="absolute top-2.5 right-2.5 flex items-center gap-1 bg-black/40 backdrop-blur-sm text-white text-[10px] font-bold px-2 py-0.5 rounded-full z-10">
+                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM14 11a1 1 0 011 1v1h1a1 1 0 110 2h-1v1a1 1 0 11-2 0v-1h-1a1 1 0 110-2h1v-1a1 1 0 011-1z"/>
+                </svg>
+                {{ $product->images->count() }}
+            </span>
+        @endif
     </a>
 
-    {{-- Info --}}
+    {{-- ── Info ────────────────────────────────────────────────────────────── --}}
     <div class="p-4 flex flex-col flex-1">
-        {{-- Category --}}
-        <p class="text-[11px] font-semibold text-primary-600 tracking-wider uppercase mb-1.5 opacity-80">
-            {{ $product->category->name ?? 'General' }}
-        </p>
 
-        {{-- Title --}}
+        {{-- Category --}}
+        @if (!empty($product->category))
+            <p class="text-[11px] font-semibold text-primary-600 tracking-wider uppercase mb-1 opacity-80 truncate">
+                {{ $product->category->name }}
+            </p>
+        @endif
+
+        {{-- Name --}}
         <a href="{{ route('product.detail', $product->slug) }}"
-           class="text-sm sm:text-base font-bold text-gray-800 hover:text-primary-600 transition-colors line-clamp-2 flex-1 leading-snug">
+           class="text-sm sm:text-[15px] font-bold text-gray-800 hover:text-primary-600 transition-colors line-clamp-2 leading-snug">
             {{ $product->name }}
         </a>
 
-        {{-- Price --}}
+        {{-- ── Star rating ─────────────────────────────────────────────── --}}
+        @if (!empty($product->review_count) && $product->review_count > 0)
+            <div class="flex items-center gap-1.5 mt-1.5">
+                <div class="flex items-center gap-0.5">
+                    @for ($s = 1; $s <= 5; $s++)
+                        <svg class="w-3 h-3 {{ $s <= round($product->average_rating ?? 0) ? 'text-amber-400' : 'text-gray-200' }}"
+                             fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+                        </svg>
+                    @endfor
+                </div>
+                <span class="text-[11px] font-bold text-amber-500">{{ number_format($product->average_rating ?? 0, 1) }}</span>
+                <span class="text-[10px] text-gray-400 font-medium">({{ $product->review_count }})</span>
+            </div>
+        @endif
+
+        {{-- ── Price ───────────────────────────────────────────────────── --}}
         <div class="mt-3 flex flex-wrap items-baseline gap-2">
-            {{-- Main Price (Shows Discount if available, otherwise Base) --}}
             <span class="text-lg font-extrabold text-gray-900 tracking-tight">
                 ৳{{ number_format($product->discount_price ?? $product->base_price, 2) }}
             </span>
-
-            {{-- Crossed out Base Price (Only shows if there is a discount) --}}
             @if ($product->discount_price && $product->discount_price < $product->base_price)
                 <span class="text-xs font-medium text-gray-400 line-through decoration-gray-300">
                     ৳{{ number_format($product->base_price, 2) }}
@@ -61,41 +110,62 @@
             @endif
         </div>
 
-        {{-- Buttons --}}
-        <div class="mt-4 flex items-center gap-2.5">
+        {{-- ── Buttons ─────────────────────────────────────────────────── --}}
+        <div class="mt-auto pt-4 flex items-center gap-2.5">
 
-            {{-- Add to Cart (Icon only on mobile, Icon + Text on sm and up) --}}
-            {{-- Add to Cart (Icon only on mobile, Icon + Text on sm and up) --}}
+            {{-- Add to Cart --}}
+            {{-- Mobile: icon-only square | sm+: icon + "Cart" label --}}
             <button wire:click="addToCart({{ $product->id }})"
                     wire:loading.attr="disabled"
                     wire:target="addToCart({{ $product->id }})"
-                    class="relative shrink-0 flex items-center justify-center text-xs font-bold text-primary-700 bg-primary-50 hover:bg-primary-100 disabled:opacity-70 w-10 sm:w-auto sm:px-3 py-2.5 rounded-xl transition duration-300 overflow-hidden">
+                    @if ($product->isOutOfStock()) disabled @endif
+                    class="relative shrink-0 flex items-center justify-center text-xs font-bold
+                           text-primary-700 bg-primary-50 hover:bg-primary-100
+                           disabled:opacity-50 disabled:cursor-not-allowed
+                           w-10 h-10 sm:w-auto sm:h-auto sm:px-3 sm:py-2.5
+                           rounded-xl transition duration-300 overflow-hidden">
 
-                {{-- Default State --}}
-                <span wire:loading.remove wire:target="addToCart({{ $product->id }})" class="flex items-center justify-center gap-1.5">
-                    {{-- Bag Plus Icon --}}
+                {{-- Default --}}
+                <span wire:loading.remove wire:target="addToCart({{ $product->id }})"
+                      class="flex items-center justify-center gap-1.5">
                     <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 12v6m3-3H9" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"
+                              d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"
+                              d="M12 12v6m3-3H9"/>
                     </svg>
                     <span class="hidden sm:inline">Cart</span>
                 </span>
 
-                {{-- Loading State --}}
-                <span wire:loading wire:target="addToCart({{ $product->id }})" class="flex items-center justify-center gap-1.5">
-                    <svg class="animate-spin w-5 h-5 text-primary-600 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                    <span class="hidden sm:inline">Adding...</span>
+                {{-- Loading --}}
+                <span wire:loading wire:target="addToCart({{ $product->id }})"
+                      class="flex items-center justify-center gap-1.5">
+                    <svg class="animate-spin w-5 h-5 text-primary-600 shrink-0" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                    </svg>
+                    <span class="hidden sm:inline">Adding…</span>
                 </span>
             </button>
 
-            {{-- Buy Now (Takes up remaining space) --}}
-            {{-- Buy Now (Solid Style) --}}
+            {{-- Buy Now —— full width remaining space --}}
             <a href="{{ route('product.detail', $product->slug) }}"
-               class="flex-1 flex items-center justify-center gap-1 text-[11px] sm:text-xs font-bold text-white bg-primary-600 hover:bg-primary-700 shadow-sm hover:shadow px-1.5 sm:px-2 py-2.5 rounded-xl transition duration-300 whitespace-nowrap">
+               class="flex-1 flex items-center justify-center gap-1 text-[11px] sm:text-xs font-bold
+                      text-white bg-primary-600 hover:bg-primary-700
+                      shadow-sm hover:shadow px-1.5 sm:px-3 py-2.5 rounded-xl
+                      transition duration-300 whitespace-nowrap">
                 Buy Now
-                {{-- Arrow icon hidden on mobile to save space --}}
-                <svg class="w-3.5 h-3.5 shrink-0 hidden min-[380px]:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                <svg class="w-3.5 h-3.5 shrink-0 hidden min-[380px]:block"
+                     fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
+                </svg>
             </a>
         </div>
     </div>
+
+    {{-- ── Sold-out dim overlay ─────────────────────────────────────────────── --}}
+    @if ($product->isOutOfStock())
+        <div class="absolute inset-0 bg-white/50 rounded-2xl pointer-events-none"></div>
+    @endif
+
 </div>

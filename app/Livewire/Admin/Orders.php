@@ -7,6 +7,10 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\WithPagination;
 use App\Models\Order;
+use App\Models\OrderStatusHistory;
+use App\Notifications\OrderShippedNotification;
+use App\Notifications\OrderDeliveredNotification;
+use Illuminate\Support\Facades\Notification;
 
 #[Layout('components.layouts.admin')]
 #[Title('Manage Orders')]
@@ -19,19 +23,96 @@ class Orders extends Component
     public ?int $viewingOrder = null;
 
     // Edit state fields
-    public $edit_name = '';
-    public $edit_email = '';
-    public $edit_phone = '';
+    public $edit_name    = '';
+    public $edit_email   = '';
+    public $edit_phone   = '';
     public $edit_address = '';
-    public $edit_city = '';
-    public $edit_postal = '';
+    public $edit_city    = '';
+    public $edit_postal  = '';
 
-    public function updatingSearch(): void { $this->resetPage(); }
-    public function updatingStatusFilter(): void { $this->resetPage(); }
+    // Bulk selection
+    public array $selectedOrders = [];
+    public bool  $selectAll      = false;
+    public string $bulkStatus    = '';
+
+    public function updatingSearch(): void        { $this->resetPage(); }
+    public function updatingStatusFilter(): void  { $this->resetPage(); }
+
+    // -------------------------------------------------------------------
+    // Bulk selection
+    // -------------------------------------------------------------------
+
+    public function updatedSelectAll(bool $value): void
+    {
+        $this->selectedOrders = $value ? $this->getCurrentPageOrderIds() : [];
+    }
+
+    private function getCurrentPageOrderIds(): array
+    {
+        return Order::when($this->search, fn($q) =>
+                $q->where('order_number', 'like', "%{$this->search}%")
+                  ->orWhere('customer_name', 'like', "%{$this->search}%")
+                  ->orWhere('customer_email', 'like', "%{$this->search}%")
+            )
+            ->when($this->statusFilter, fn($q) =>
+                $q->where('status', $this->statusFilter)
+            )
+            ->latest()
+            ->paginate(10)
+            ->pluck('id')
+            ->toArray();
+    }
+
+    public function applyBulkStatus(): void
+    {
+        if (!$this->bulkStatus || empty($this->selectedOrders)) {
+            session()->flash('error', 'Select orders and a status first.');
+            return;
+        }
+
+        $orders = Order::whereIn('id', $this->selectedOrders)->get();
+
+        foreach ($orders as $order) {
+            $order->update(['status' => $this->bulkStatus]);
+
+            // Log history
+            OrderStatusHistory::create([
+                'order_id'   => $order->id,
+                'status'     => $this->bulkStatus,
+                'note'       => 'Bulk status update by admin',
+                'created_at' => now(),
+            ]);
+
+            // Send email notification for shipped / delivered
+            $this->sendStatusNotification($order, $this->bulkStatus);
+        }
+
+        $count = count($this->selectedOrders);
+        $this->selectedOrders = [];
+        $this->selectAll      = false;
+        $this->bulkStatus     = '';
+
+        session()->flash('success', "{$count} orders updated to {$this->bulkStatus}.");
+    }
+
+    // -------------------------------------------------------------------
+    // Individual status update
+    // -------------------------------------------------------------------
 
     public function updateStatus(int $orderId, string $status): void
     {
-        Order::findOrFail($orderId)->update(['status' => $status]);
+        $order = Order::findOrFail($orderId);
+        $order->update(['status' => $status]);
+
+        OrderStatusHistory::create([
+            'order_id'   => $orderId,
+            'status'     => $status,
+            'note'       => 'Status updated by admin',
+            'created_at' => now(),
+        ]);
+
+        $this->sendStatusNotification($order, $status);
+
         session()->flash('success', "Order status updated.");
     }
 
@@ -41,18 +122,21 @@ class Orders extends Component
         session()->flash('success', "Payment status updated.");
     }
 
+    // -------------------------------------------------------------------
+    // View / Edit modal
+    // -------------------------------------------------------------------
+
     public function viewOrder(int $id): void
     {
         $order = Order::findOrFail($id);
         $this->viewingOrder = $id;
 
-        // Populate edit fields
-        $this->edit_name = $order->customer_name;
-        $this->edit_email = $order->customer_email;
-        $this->edit_phone = $order->customer_phone;
+        $this->edit_name    = $order->customer_name;
+        $this->edit_email   = $order->customer_email;
+        $this->edit_phone   = $order->customer_phone;
         $this->edit_address = $order->shipping_address;
-        $this->edit_city = $order->city;
-        $this->edit_postal = $order->postal_code;
+        $this->edit_city    = $order->city;
+        $this->edit_postal  = $order->postal_code;
     }
 
     public function updateOrderDetails(): void
@@ -65,9 +149,7 @@ class Orders extends Component
             'edit_city'    => 'required|string|max:100',
         ]);
 
-        $order = Order::findOrFail($this->viewingOrder);
-
-        $order->update([
+        Order::findOrFail($this->viewingOrder)->update([
             'customer_name'    => $this->edit_name,
             'customer_email'   => $this->edit_email,
             'customer_phone'   => $this->edit_phone,
@@ -85,6 +167,30 @@ class Orders extends Component
         $this->reset(['edit_name', 'edit_email', 'edit_phone', 'edit_address', 'edit_city', 'edit_postal']);
     }
 
+    // -------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------
+
+    private function sendStatusNotification(Order $order, string $status): void
+    {
+        if (!$order->customer_email) return;
+
+        $notificationClass = match($status) {
+            'shipped'   => OrderShippedNotification::class,
+            'delivered' => OrderDeliveredNotification::class,
+            default     => null,
+        };
+
+        if ($notificationClass) {
+            Notification::route('mail', $order->customer_email)
+                ->notify(new $notificationClass($order));
+        }
+    }
+
+    // -------------------------------------------------------------------
+    // Render
+    // -------------------------------------------------------------------
+
     public function render()
     {
         $orders = Order::with(['items'])
@@ -100,7 +206,7 @@ class Orders extends Component
             ->paginate(10);
 
         $selectedOrder = $this->viewingOrder
-            ? Order::with('items.product')->find($this->viewingOrder)
+            ? Order::with('items.product', 'statusHistory')->find($this->viewingOrder)
             : null;
 
         return view('livewire.admin.orders', [

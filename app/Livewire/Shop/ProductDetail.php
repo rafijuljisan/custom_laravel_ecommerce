@@ -1,70 +1,149 @@
 <?php
+
 namespace App\Livewire\Shop;
 
 use Livewire\Component;
 use Livewire\Attributes\Layout;
-use Livewire\Attributes\Title;
+use Livewire\Attributes\Rule;
 use App\Models\Product;
+use App\Models\ProductReview;
 use App\Services\CartService;
+use App\Services\RecentlyViewedService;
 
 #[Layout('components.layouts.shop')]
-#[Title('Product')]
 class ProductDetail extends Component
 {
     public Product $product;
     public ?int $selectedVariantId = null;
     public int $quantity = 1;
 
+    // Gallery
+    public int $activeImageIndex = 0;
+
+    // Review form
+    public bool $showReviewForm = false;
+
+    #[Rule('required|string|max:100')]
+    public string $reviewName = '';
+
+    #[Rule('nullable|email|max:150')]
+    public string $reviewEmail = '';
+
+    #[Rule('required|integer|min:1|max:5')]
+    public int $reviewRating = 5;
+
+    #[Rule('nullable|string|max:150')]
+    public string $reviewTitle = '';
+
+    #[Rule('nullable|string|max:2000')]
+    public string $reviewBody = '';
+
+    // ── Mount ─────────────────────────────────────────────────────────────────
+
     public function mount(string $slug): void
     {
         $this->product = Product::where('slug', $slug)
             ->where('is_active', true)
-            ->with(['category', 'variants', 'attributes', 'tags'])
+            ->with(['category', 'variants', 'attributes', 'tags', 'images', 'approvedReviews.user'])
             ->firstOrFail();
 
-        // Auto-select first variant if exists
+        // Auto-select first variant
         $first = $this->product->variants->first();
         if ($first) {
             $this->selectedVariantId = $first->id;
         }
+
+        // Record in recently viewed
+        app(RecentlyViewedService::class)->push($this->product->id);
+
+        // Pre-fill review name if user is logged in
+        if (auth()->check()) {
+            $this->reviewName  = auth()->user()->name;
+            $this->reviewEmail = auth()->user()->email;
+        }
     }
+
+    // ── Gallery ───────────────────────────────────────────────────────────────
+
+    public function setActiveImage(int $index): void
+    {
+        $this->activeImageIndex = $index;
+    }
+
+    // ── Variants ──────────────────────────────────────────────────────────────
 
     public function selectVariant(int $variantId): void
     {
         $this->selectedVariantId = $variantId;
     }
 
-    public function incrementQty(): void
-    {
-        $this->quantity++;
-    }
+    // ── Quantity ──────────────────────────────────────────────────────────────
+
+    public function incrementQty(): void { $this->quantity++; }
 
     public function decrementQty(): void
     {
         if ($this->quantity > 1) $this->quantity--;
     }
 
+    // ── Cart ──────────────────────────────────────────────────────────────────
+
     public function addToCart(): void
     {
-        app(CartService::class)->add(
-            $this->product->id,
-            $this->quantity,
-            $this->selectedVariantId
-        );
+        app(CartService::class)->add($this->product->id, $this->quantity, $this->selectedVariantId);
         $this->dispatch('cart-updated');
         session()->flash('cart_success', 'Added to cart!');
     }
 
     public function buyNow(): void
     {
-        app(CartService::class)->add(
-            $this->product->id,
-            $this->quantity,
-            $this->selectedVariantId
-        );
+        app(CartService::class)->add($this->product->id, $this->quantity, $this->selectedVariantId);
         $this->dispatch('cart-updated');
-        redirect()->route('cart'); // <-- Removed "return"
+        redirect()->route('cart');
     }
+
+    // ── Reviews ───────────────────────────────────────────────────────────────
+
+    public function toggleReviewForm(): void
+    {
+        $this->showReviewForm = !$this->showReviewForm;
+    }
+
+    public function submitReview(): void
+    {
+        $this->validate([
+            'reviewName'   => 'required|string|max:100',
+            'reviewEmail'  => 'nullable|email|max:150',
+            'reviewRating' => 'required|integer|min:1|max:5',
+            'reviewTitle'  => 'nullable|string|max:150',
+            'reviewBody'   => 'nullable|string|max:2000',
+        ]);
+
+        ProductReview::create([
+            'product_id'           => $this->product->id,
+            'user_id'              => auth()->id(),
+            'reviewer_name'        => $this->reviewName,
+            'reviewer_email'       => $this->reviewEmail,
+            'rating'               => $this->reviewRating,
+            'title'                => $this->reviewTitle,
+            'body'                 => $this->reviewBody,
+            'is_approved'          => false,   // admin approves
+            'is_verified_purchase' => $this->checkVerifiedPurchase(),
+        ]);
+
+        $this->reset(['reviewRating', 'reviewTitle', 'reviewBody']);
+        $this->showReviewForm = false;
+        session()->flash('review_submitted', 'Thank you! Your review is pending approval.');
+    }
+
+    private function checkVerifiedPurchase(): bool
+    {
+        if (!auth()->check()) return false;
+        // Extend with your Order model: return Order::where('user_id', auth()->id())->whereHas('items', fn($q) => $q->where('product_id', $this->product->id))->exists();
+        return false;
+    }
+
+    // ── Computed Properties ───────────────────────────────────────────────────
 
     public function getSelectedVariantProperty()
     {
@@ -75,19 +154,34 @@ class ProductDetail extends Component
     public function getEffectivePriceProperty(): float
     {
         if ($this->selectedVariant) {
-            return $this->selectedVariant->effective_price;
+            return $this->selectedVariant->effective_price ?? ($this->product->selling_price + $this->selectedVariant->price_adjustment);
         }
         return $this->product->selling_price;
     }
+
+    public function getRecentlyViewedProperty()
+    {
+        return app(RecentlyViewedService::class)->get(exclude: $this->product->id, limit: 6);
+    }
+
+    // ── Render ────────────────────────────────────────────────────────────────
 
     public function render()
     {
         $related = Product::where('category_id', $this->product->category_id)
             ->where('id', '!=', $this->product->id)
             ->where('is_active', true)
-            ->take(4)
+            ->with('images')
+            ->take(5)
             ->get();
 
-        return view('livewire.shop.product-detail', compact('related'));
+        // Rating breakdown
+        $reviews = $this->product->approvedReviews;
+        $ratingBreakdown = collect(range(5, 1))->mapWithKeys(fn($star) => [
+            $star => $reviews->where('rating', $star)->count(),
+        ]);
+
+        return view('livewire.shop.product-detail', compact('related', 'ratingBreakdown'))
+            ->title($this->product->name);
     }
 }

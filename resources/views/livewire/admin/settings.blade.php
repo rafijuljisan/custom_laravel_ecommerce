@@ -25,6 +25,13 @@
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                     Store Info
                 </button>
+
+                {{-- NEW TAB NAVIGATION --}}
+                <button type="button" @click="activeTab = 'appearance'" :class="activeTab === 'appearance' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="pb-3 border-b-2 font-bold text-sm transition flex items-center gap-2 whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>
+                    Appearance
+                </button>
+
                 <button type="button" @click="activeTab = 'orders'" :class="activeTab === 'orders' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="pb-3 border-b-2 font-bold text-sm transition flex items-center gap-2 whitespace-nowrap">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
                     Orders & Shipping
@@ -66,6 +73,77 @@
                             <textarea wire:model="store_address" rows="3" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition resize-none"></textarea>
                             @error('store_address') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
                         </div>
+                    </div>
+                </div>
+
+                {{-- TAB: Appearance (NEW) --}}
+                <div x-show="activeTab === 'appearance'" x-transition:enter="transition ease-out duration-200 delay-100" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" class="space-y-6" style="display: none;">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-4">Primary Brand Color</label>
+                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-4">
+
+                            {{-- Indigo Theme --}}
+                            <label class="cursor-pointer relative">
+                                <input type="radio" wire:model="store_theme" value="indigo" class="peer sr-only">
+                                <div class="rounded-xl border-2 p-4 text-center transition-all peer-checked:border-indigo-600 peer-checked:bg-indigo-50 border-gray-200 hover:bg-gray-50">
+                                    <div class="w-8 h-8 rounded-full bg-indigo-600 mx-auto mb-2 shadow-sm"></div>
+                                    <span class="text-xs font-bold text-gray-700">Indigo</span>
+                                </div>
+                                <div class="absolute top-2 right-2 text-indigo-600 opacity-0 peer-checked:opacity-100 transition-opacity">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                                </div>
+                            </label>
+
+                            {{-- Blue Theme --}}
+                            <label class="cursor-pointer relative">
+                                <input type="radio" wire:model="store_theme" value="blue" class="peer sr-only">
+                                <div class="rounded-xl border-2 p-4 text-center transition-all peer-checked:border-blue-600 peer-checked:bg-blue-50 border-gray-200 hover:bg-gray-50">
+                                    <div class="w-8 h-8 rounded-full bg-blue-600 mx-auto mb-2 shadow-sm"></div>
+                                    <span class="text-xs font-bold text-gray-700">Blue</span>
+                                </div>
+                                <div class="absolute top-2 right-2 text-blue-600 opacity-0 peer-checked:opacity-100 transition-opacity">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                                </div>
+                            </label>
+
+                            {{-- Orange Theme --}}
+                            <label class="cursor-pointer relative">
+                                <input type="radio" wire:model="store_theme" value="orange" class="peer sr-only">
+                                <div class="rounded-xl border-2 p-4 text-center transition-all peer-checked:border-orange-500 peer-checked:bg-orange-50 border-gray-200 hover:bg-gray-50">
+                                    <div class="w-8 h-8 rounded-full bg-orange-500 mx-auto mb-2 shadow-sm"></div>
+                                    <span class="text-xs font-bold text-gray-700">Orange</span>
+                                </div>
+                                <div class="absolute top-2 right-2 text-orange-500 opacity-0 peer-checked:opacity-100 transition-opacity">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                                </div>
+                            </label>
+
+                            {{-- Green Theme --}}
+                            <label class="cursor-pointer relative">
+                                <input type="radio" wire:model="store_theme" value="green" class="peer sr-only">
+                                <div class="rounded-xl border-2 p-4 text-center transition-all peer-checked:border-emerald-600 peer-checked:bg-emerald-50 border-gray-200 hover:bg-gray-50">
+                                    <div class="w-8 h-8 rounded-full bg-emerald-600 mx-auto mb-2 shadow-sm"></div>
+                                    <span class="text-xs font-bold text-gray-700">Green</span>
+                                </div>
+                                <div class="absolute top-2 right-2 text-emerald-600 opacity-0 peer-checked:opacity-100 transition-opacity">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                                </div>
+                            </label>
+
+                            {{-- Red Theme --}}
+                            <label class="cursor-pointer relative">
+                                <input type="radio" wire:model="store_theme" value="red" class="peer sr-only">
+                                <div class="rounded-xl border-2 p-4 text-center transition-all peer-checked:border-rose-600 peer-checked:bg-rose-50 border-gray-200 hover:bg-gray-50">
+                                    <div class="w-8 h-8 rounded-full bg-rose-600 mx-auto mb-2 shadow-sm"></div>
+                                    <span class="text-xs font-bold text-gray-700">Red</span>
+                                </div>
+                                <div class="absolute top-2 right-2 text-rose-600 opacity-0 peer-checked:opacity-100 transition-opacity">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                                </div>
+                            </label>
+
+                        </div>
+                        @error('store_theme') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
                     </div>
                 </div>
 

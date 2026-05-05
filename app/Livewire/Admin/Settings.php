@@ -18,6 +18,9 @@ class Settings extends Component
     public string $store_address  = '';
     public string $store_currency = '৳';
 
+    // Appearance (NEW)
+    public string $store_theme    = 'indigo'; // Default theme
+
     // Order Settings
     public string $shipping_cost        = '0';
     public string $free_shipping_above  = '0';
@@ -32,7 +35,7 @@ class Settings extends Component
     {
         $keys = [
             'store_name', 'store_email', 'store_phone', 'store_address',
-            'store_currency', 'shipping_cost', 'free_shipping_above',
+            'store_currency', 'store_theme', 'shipping_cost', 'free_shipping_above', // Added store_theme
             'order_prefix', 'facebook', 'instagram', 'whatsapp',
         ];
 
@@ -51,6 +54,9 @@ class Settings extends Component
             'store_address' => 'nullable|string|max:500',
             'store_currency'=> 'required|string|max:5',
 
+            // Appearance Validation (NEW)
+            'store_theme'   => 'required|string|in:indigo,blue,orange,green,red', // Validate against allowed themes
+
             // Order Settings Validation
             'shipping_cost'       => 'required|numeric|min:0',
             'free_shipping_above' => 'required|numeric|min:0',
@@ -64,7 +70,7 @@ class Settings extends Component
 
         $keys = [
             'store_name', 'store_email', 'store_phone', 'store_address',
-            'store_currency', 'shipping_cost', 'free_shipping_above',
+            'store_currency', 'store_theme', 'shipping_cost', 'free_shipping_above', // Added store_theme
             'order_prefix', 'facebook', 'instagram', 'whatsapp',
         ];
 

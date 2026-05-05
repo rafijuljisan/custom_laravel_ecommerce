@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Livewire\Shop;
 
 use Livewire\Component;
@@ -16,15 +17,18 @@ class ProductList extends Component
 {
     use WithPagination;
 
-    #[Url] public string $q          = '';
-    #[Url] public string $category   = '';
-    #[Url] public string $sort       = 'latest';
-    #[Url] public string $min_price  = '';
-    #[Url] public string $max_price  = '';
+    #[Url] public string $q           = '';
+    #[Url] public string $category    = '';
+    #[Url] public string $sort        = 'latest';
+    #[Url] public string $min_price   = '';
+    #[Url] public string $max_price   = '';
+    #[Url] public bool   $inStockOnly = false;
 
-    public function updatingQ(): void        { $this->resetPage(); }
-    public function updatingCategory(): void { $this->resetPage(); }
-    public function updatingSort(): void     { $this->resetPage(); }
+    // Reset page whenever any filter changes
+    public function updatingQ(): void           { $this->resetPage(); }
+    public function updatingCategory(): void    { $this->resetPage(); }
+    public function updatingSort(): void        { $this->resetPage(); }
+    public function updatingInStockOnly(): void { $this->resetPage(); }
 
     public function addToCart(int $productId): void
     {
@@ -35,7 +39,12 @@ class ProductList extends Component
 
     public function render()
     {
-        $query = Product::where('is_active', true)->with('category');
+        $query = Product::where('is_active', true)
+            ->with(['category', 'images'])
+            ->withAvg('reviews as average_rating', 'rating')   // for top_rated sort
+            ->withCount(['reviews as review_count' => fn($q) => $q->where('is_approved', true)]);
+
+        // ── Filters ────────────────────────────────────────────────────────────
 
         if ($this->q) {
             $query->where(fn($q) =>
@@ -53,20 +62,33 @@ class ProductList extends Component
         }
 
         if ($this->min_price !== '') {
-            $query->where('base_price', '>=', $this->min_price);
-        }
-        if ($this->max_price !== '') {
-            $query->where('base_price', '<=', $this->max_price);
+            $query->where('base_price', '>=', (float) $this->min_price);
         }
 
-        $query->when($this->sort === 'latest',       fn($q) => $q->latest())
-              ->when($this->sort === 'price_low',    fn($q) => $q->orderBy('base_price', 'asc'))
-              ->when($this->sort === 'price_high',   fn($q) => $q->orderBy('base_price', 'desc'))
-              ->when($this->sort === 'featured',     fn($q) => $q->where('is_featured', true)->latest());
+        if ($this->max_price !== '') {
+            $query->where('base_price', '<=', (float) $this->max_price);
+        }
+
+        if ($this->inStockOnly) {
+            $query->where('stock_quantity', '>', 0);
+        }
+
+        // ── Sort ───────────────────────────────────────────────────────────────
+
+        match ($this->sort) {
+            'price_low'  => $query->orderBy('base_price', 'asc'),
+            'price_high' => $query->orderBy('base_price', 'desc'),
+            'featured'   => $query->where('is_featured', true)->latest(),
+            'top_rated'  => $query->orderByDesc('average_rating')->orderByDesc('review_count'),
+            default      => $query->latest(),   // 'latest'
+        };
 
         return view('livewire.shop.product-list', [
             'products'   => $query->paginate(12),
-            'categories' => Category::whereNull('parent_id')->where('is_active', true)->withCount('products')->get(),
+            'categories' => Category::whereNull('parent_id')
+                ->where('is_active', true)
+                ->withCount('products')
+                ->get(),
         ]);
     }
 }

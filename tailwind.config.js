@@ -12,17 +12,16 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                // Set Inter as the default sans font everywhere
                 sans: ['Inter', ...defaultTheme.fontFamily.sans],
             },
             colors: {
                 primary: {
-                    50: '#e5f2f1',
-                    100: '#cce5e3',
-                    500: '#239a90',
-                    600: '#1B7B73',  // Root color
-                    700: '#145c56',  // Hover state
-                    800: '#0f4541',
+                    50: 'var(--color-primary-50)',
+                    100: 'var(--color-primary-100)',
+                    500: 'var(--color-primary-500)',
+                    600: 'var(--color-primary-600)',
+                    700: 'var(--color-primary-700)',
+                    800: 'var(--color-primary-800)',
                 }
             },
             maxWidth: {

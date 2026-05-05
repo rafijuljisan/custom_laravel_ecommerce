@@ -1,14 +1,16 @@
 <?php
+
 namespace App\Livewire\Admin;
 
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use App\Models\Product;
+use App\Models\ProductImage;
 use App\Models\Category;
 use App\Models\Tag;
 use Livewire\Attributes\Layout;
-use Livewire\Attributes\Title;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
 
 #[Layout('components.layouts.admin')]
 class ProductForm extends Component
@@ -16,105 +18,256 @@ class ProductForm extends Component
     use WithFileUploads;
 
     public ?Product $product = null;
-    public $isEditMode = false;
+    public bool $isEditMode = false;
 
     // Core
-    public string $name = '';
-    public string $slug = '';
-    public $category_id = '';
-    public $base_price = '';
-    public $discount_price = '';
+    public string $name             = '';
+    public string $slug             = '';
+    public $category_id             = '';
+    public $base_price              = '';
+    public $discount_price          = '';
     public string $short_description = '';
-    public string $description = '';
-    public bool $is_active = true;
-    public bool $is_featured = false;
-    public $image;
+    public string $description      = '';
+    public bool $is_active          = true;
+    public bool $is_featured        = false;
+
+    // ── Stock ──────────────────────────────────────────────────────────────────
+    public int $stock_quantity      = 0;
+    public int $low_stock_threshold = 5;
+
+    // ── Gallery ────────────────────────────────────────────────────────────────
+    /** @var \Livewire\Features\SupportFileUploads\TemporaryUploadedFile[] */
+    public array $new_images = [];          // newly uploaded (not yet persisted)
+    public array $existing_images = [];     // [ ['id'=>…, 'url'=>…, 'alt'=>…, 'is_primary'=>…] ]
+    public ?int $primary_image_id = null;   // id of the existing image marked primary
 
     // Tags & Attributes
-    public string $tag_input = '';
-    public array $selected_tags = [];
-    public string $attr_key = '';
-    public string $attr_value = '';
+    public string $tag_input        = '';
+    public array $selected_tags     = [];
+    public string $attr_key         = '';
+    public string $attr_value       = '';
     public array $pending_attributes = [];
 
     // Variants
-    public string $v_sku = '';
+    public string $v_sku       = '';
     public string $v_attr_name = '';
-    public string $v_attr_value = '';
-    public $v_price_adj = 0;
-    public $v_stock = 0;
-    public array $pending_variants = []; // Holds variants if creating a new product
+    public string $v_attr_value= '';
+    public $v_price_adj        = 0;
+    public $v_stock            = 0;
+    public array $pending_variants = [];
 
-    public function mount(?Product $product = null)
+    // ── Mount ──────────────────────────────────────────────────────────────────
+
+    public function mount(?Product $product = null): void
     {
         if ($product && $product->exists) {
-            $this->product = $product;
-            $this->isEditMode = true;
-            $this->name = $product->name;
-            $this->slug = $product->slug;
-            $this->category_id = $product->category_id;
-            $this->base_price = $product->base_price;
+            $this->product      = $product->load(['tags', 'attributes', 'variants', 'images']);
+            $this->isEditMode   = true;
+            $this->name         = $product->name;
+            $this->slug         = $product->slug;
+            $this->category_id  = $product->category_id;
+            $this->base_price   = $product->base_price;
             $this->discount_price = $product->discount_price;
             $this->short_description = $product->short_description ?? '';
-            $this->description = $product->description ?? '';
-            $this->is_active = $product->is_active;
-            $this->is_featured = $product->is_featured;
+            $this->description  = $product->description ?? '';
+            $this->is_active    = $product->is_active;
+            $this->is_featured  = $product->is_featured;
+            $this->stock_quantity      = $product->stock_quantity;
+            $this->low_stock_threshold = $product->low_stock_threshold;
 
             $this->selected_tags = $product->tags->pluck('name')->toArray();
+
             foreach ($product->attributes as $attr) {
-                $this->pending_attributes[] = ['key' => $attr->attribute_key, 'value' => $attr->attribute_value];
+                $this->pending_attributes[] = [
+                    'key'   => $attr->attribute_key,
+                    'value' => $attr->attribute_value,
+                ];
             }
+
+            // Load existing gallery images
+            $primary = $product->images->firstWhere('is_primary', true);
+            $this->primary_image_id = $primary?->id;
+
+            $this->existing_images = $product->images->map(fn(ProductImage $img) => [
+                'id'         => $img->id,
+                'url'        => $img->url,
+                'alt'        => $img->alt_text ?? '',
+                'is_primary' => $img->is_primary,
+                'sort_order' => $img->sort_order,
+            ])->values()->toArray();
         } else {
             $this->product = new Product();
         }
     }
 
-    public function updatedName($value) { $this->slug = Str::slug($value); }
+    // ── Slug auto-generation ──────────────────────────────────────────────────
 
-    // --- Tag Methods ---
-    public function addTag() {
+    public function updatedName(string $value): void
+    {
+        $this->slug = Str::slug($value);
+    }
+
+    // ── Tag Methods ───────────────────────────────────────────────────────────
+
+    public function addTag(): void
+    {
         $name = trim($this->tag_input);
         if ($name && !in_array($name, $this->selected_tags)) {
             $this->selected_tags[] = $name;
         }
         $this->tag_input = '';
     }
-    public function removeTag($index) { unset($this->selected_tags[$index]); $this->selected_tags = array_values($this->selected_tags); }
-    public function updatedTagInput($value) {
-        if (str_ends_with($value, ',')) { $this->tag_input = rtrim($value, ','); $this->addTag(); }
+
+    public function removeTag(int $index): void
+    {
+        unset($this->selected_tags[$index]);
+        $this->selected_tags = array_values($this->selected_tags);
     }
 
-    // --- Attribute Methods ---
-    public function addAttribute() {
-        $this->validateOnly('attr_key', ['attr_key' => 'required|string']);
+    public function updatedTagInput(string $value): void
+    {
+        if (str_ends_with($value, ',')) {
+            $this->tag_input = rtrim($value, ',');
+            $this->addTag();
+        }
+    }
+
+    // ── Attribute Methods ─────────────────────────────────────────────────────
+
+    public function addAttribute(): void
+    {
+        $this->validateOnly('attr_key',   ['attr_key'   => 'required|string']);
         $this->validateOnly('attr_value', ['attr_value' => 'required|string']);
-        $this->pending_attributes[] = ['key' => trim($this->attr_key), 'value' => trim($this->attr_value)];
+        $this->pending_attributes[] = [
+            'key'   => trim($this->attr_key),
+            'value' => trim($this->attr_value),
+        ];
         $this->reset(['attr_key', 'attr_value']);
     }
-    public function removeAttribute($index) { unset($this->pending_attributes[$index]); $this->pending_attributes = array_values($this->pending_attributes); }
 
-    // --- Variant Methods ---
-    public function addVariant() {
+    public function removeAttribute(int $index): void
+    {
+        unset($this->pending_attributes[$index]);
+        $this->pending_attributes = array_values($this->pending_attributes);
+    }
+
+    // ── Gallery Methods ───────────────────────────────────────────────────────
+
+    /**
+     * Called after $new_images is updated by Livewire file upload.
+     * We immediately persist if in edit mode, otherwise keep in $new_images.
+     */
+    public function updatedNewImages(): void
+    {
+        if ($this->isEditMode) {
+            $this->persistNewImages();
+            $this->new_images = [];
+            $this->refreshExistingImages();
+        }
+    }
+
+    /** Store uploaded files to disk and create ProductImage records. */
+    private function persistNewImages(): void
+    {
+        $maxOrder = collect($this->existing_images)->max('sort_order') ?? -1;
+        $isFirst  = empty($this->existing_images);
+
+        foreach ($this->new_images as $i => $file) {
+            $path = $file->store('products', 'public');
+            $isPrimary = $isFirst && $i === 0;
+
+            $img = $this->product->images()->create([
+                'path'       => $path,
+                'disk'       => 'public',
+                'alt_text'   => $this->product->name,
+                'sort_order' => ++$maxOrder,
+                'is_primary' => $isPrimary,
+            ]);
+
+            if ($isPrimary) {
+                $this->primary_image_id = $img->id;
+            }
+        }
+    }
+
+    /** Reload existing_images array from DB. */
+    private function refreshExistingImages(): void
+    {
+        $this->existing_images = $this->product->fresh()->images->map(fn(ProductImage $img) => [
+            'id'         => $img->id,
+            'url'        => $img->url,
+            'alt'        => $img->alt_text ?? '',
+            'is_primary' => $img->is_primary,
+            'sort_order' => $img->sort_order,
+        ])->values()->toArray();
+    }
+
+    /** Mark a saved image as primary. */
+    public function setPrimaryImage(int $imageId): void
+    {
+        if (!$this->isEditMode) return;
+
+        $this->product->images()->update(['is_primary' => false]);
+        $this->product->images()->where('id', $imageId)->update(['is_primary' => true]);
+        $this->primary_image_id = $imageId;
+        $this->refreshExistingImages();
+    }
+
+    /** Delete a saved image. */
+    public function deleteImage(int $imageId): void
+    {
+        if (!$this->isEditMode) return;
+
+        $img = $this->product->images()->findOrFail($imageId);
+        Storage::disk($img->disk)->delete($img->path);
+        $img->delete();
+
+        // If we deleted the primary, reassign to first remaining
+        if ($this->primary_image_id === $imageId) {
+            $first = $this->product->fresh()->images()->first();
+            if ($first) {
+                $first->update(['is_primary' => true]);
+                $this->primary_image_id = $first->id;
+            } else {
+                $this->primary_image_id = null;
+            }
+        }
+
+        $this->refreshExistingImages();
+    }
+
+    /** Update alt text for an existing image inline. */
+    public function updateImageAlt(int $imageId, string $alt): void
+    {
+        if (!$this->isEditMode) return;
+        $this->product->images()->where('id', $imageId)->update(['alt_text' => $alt]);
+        $this->refreshExistingImages();
+    }
+
+    // ── Variant Methods ───────────────────────────────────────────────────────
+
+    public function addVariant(): void
+    {
         $this->validate([
-            'v_sku' => 'required|string',
-            'v_attr_name' => 'required|string',
+            'v_sku'        => 'required|string',
+            'v_attr_name'  => 'required|string',
             'v_attr_value' => 'required|string',
-            'v_price_adj' => 'required|numeric',
-            'v_stock' => 'required|integer|min:0',
+            'v_price_adj'  => 'required|numeric',
+            'v_stock'      => 'required|integer|min:0',
         ]);
 
         $variantData = [
-            'sku' => strtoupper($this->v_sku),
-            'attribute_name' => $this->v_attr_name,
+            'sku'             => strtoupper($this->v_sku),
+            'attribute_name'  => $this->v_attr_name,
             'attribute_value' => $this->v_attr_value,
-            'price_adjustment' => $this->v_price_adj,
-            'stock_quantity' => $this->v_stock,
+            'price_adjustment'=> $this->v_price_adj,
+            'stock_quantity'  => $this->v_stock,
         ];
 
         if ($this->isEditMode) {
             $this->product->variants()->create($variantData);
-            $this->product->refresh(); // Refresh to pull new variants from DB
-            session()->flash('variant_success', 'Variant saved instantly.');
+            $this->product->refresh();
+            session()->flash('variant_success', 'Variant saved.');
         } else {
             $this->pending_variants[] = $variantData;
         }
@@ -122,7 +275,8 @@ class ProductForm extends Component
         $this->reset(['v_sku', 'v_attr_name', 'v_attr_value', 'v_price_adj', 'v_stock']);
     }
 
-    public function removeVariant($indexOrId) {
+    public function removeVariant(int $indexOrId): void
+    {
         if ($this->isEditMode) {
             $this->product->variants()->findOrFail($indexOrId)->delete();
             $this->product->refresh();
@@ -132,47 +286,60 @@ class ProductForm extends Component
         }
     }
 
-    // --- Core Save ---
-    public function save()
+    // ── Save ──────────────────────────────────────────────────────────────────
+
+    public function save(): void
     {
         $this->validate([
-            'name' => 'required|string|max:255',
-            'slug' => 'required|string|max:255|unique:products,slug,' . ($this->product->id ?? 'NULL'),
+            'name'        => 'required|string|max:255',
+            'slug'        => 'required|string|max:255|unique:products,slug,' . ($this->product->id ?? 'NULL'),
             'category_id' => 'required|exists:categories,id',
-            'base_price' => 'required|numeric|min:0',
-            'image' => 'nullable|image|max:2048',
+            'base_price'  => 'required|numeric|min:0',
+            'stock_quantity'      => 'required|integer|min:0',
+            'low_stock_threshold' => 'required|integer|min:0',
         ]);
 
         $this->product->fill([
-            'name' => $this->name,
-            'slug' => $this->slug,
-            'category_id' => $this->category_id,
-            'base_price' => $this->base_price,
-            'discount_price' => $this->discount_price ?: null,
-            'short_description' => $this->short_description,
-            'description' => $this->description,
-            'is_active' => $this->is_active,
-            'is_featured' => $this->is_featured,
+            'name'                => $this->name,
+            'slug'                => $this->slug,
+            'category_id'         => $this->category_id,
+            'base_price'          => $this->base_price,
+            'discount_price'      => $this->discount_price ?: null,
+            'short_description'   => $this->short_description,
+            'description'         => $this->description,
+            'is_active'           => $this->is_active,
+            'is_featured'         => $this->is_featured,
+            'stock_quantity'      => $this->stock_quantity,
+            'low_stock_threshold' => $this->low_stock_threshold,
         ]);
         $this->product->save();
 
-        if ($this->image) {
-            $this->product->addMedia($this->image->getRealPath())
-                          ->usingName($this->image->getClientOriginalName())
-                          ->toMediaCollection('products', 'public');
-        }
-
+        // Tags
         if (!empty($this->selected_tags)) {
-            $tagIds = collect($this->selected_tags)->map(fn($t) => Tag::firstOrCreate(['name' => $t], ['slug' => Str::slug($t)])->id);
+            $tagIds = collect($this->selected_tags)->map(
+                fn($t) => Tag::firstOrCreate(['name' => $t], ['slug' => Str::slug($t)])->id
+            );
             $this->product->tags()->sync($tagIds);
+        } else {
+            $this->product->tags()->detach();
         }
 
-        $this->product->attributes()->delete(); // Reset existing
+        // Attributes
+        $this->product->attributes()->delete();
         foreach ($this->pending_attributes as $i => $attr) {
-            $this->product->attributes()->create(['attribute_key' => $attr['key'], 'attribute_value' => $attr['value'], 'sort_order' => $i]);
+            $this->product->attributes()->create([
+                'attribute_key'   => $attr['key'],
+                'attribute_value' => $attr['value'],
+                'sort_order'      => $i,
+            ]);
         }
 
-        // Only process pending variants if we just created the product
+        // Gallery: persist any queued new images on create
+        if (!$this->isEditMode && !empty($this->new_images)) {
+            $this->persistNewImages();
+        }
+
+        // Variants (create mode only)
         if (!$this->isEditMode && count($this->pending_variants) > 0) {
             foreach ($this->pending_variants as $v) {
                 $this->product->variants()->create($v);
@@ -180,14 +347,16 @@ class ProductForm extends Component
         }
 
         session()->flash('success', $this->isEditMode ? 'Product updated!' : 'Product created successfully!');
-        return redirect()->route('admin.products');
+        redirect()->route('admin.products');
     }
+
+    // ── Render ────────────────────────────────────────────────────────────────
 
     public function render()
     {
         return view('livewire.admin.product-form', [
             'categories' => Category::where('is_active', true)->get(),
-            'allTags' => Tag::orderBy('name')->pluck('name'),
+            'allTags'    => Tag::orderBy('name')->pluck('name'),
         ])->title($this->isEditMode ? 'Edit Product' : 'Add New Product');
     }
 }

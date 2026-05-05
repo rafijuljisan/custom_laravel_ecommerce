@@ -8,6 +8,8 @@ use App\Services\CartService;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Coupon;
+use App\Notifications\OrderPlacedNotification;
+use Illuminate\Support\Facades\Notification;
 
 #[Layout('components.layouts.shop')]
 #[Title('Checkout')]
@@ -97,6 +99,17 @@ class Checkout extends Component
                 'subtotal'     => $item['price'] * $item['quantity'],
             ]);
         }
+        // ✅ ADD 1 — Email the customer
+        Notification::route('mail', $order->customer_email)
+            ->notify(new OrderPlacedNotification($order));
+
+        // ✅ ADD 2 — Log status history
+        \App\Models\OrderStatusHistory::create([
+            'order_id'   => $order->id,
+            'status'     => 'pending',
+            'note'       => 'Order placed by customer',
+            'created_at' => now(),
+        ]);
 
         // Notify all admins
         $admins = \App\Models\User::where('is_admin', true)->get();
