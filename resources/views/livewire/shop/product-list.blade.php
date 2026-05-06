@@ -77,7 +77,7 @@
                                     <span class="truncate pr-2">{{ $cat->name }}</span>
                                     <span class="text-[10px] font-bold px-2 py-0.5 rounded-md transition-colors flex-shrink-0
                                                  {{ $category === $cat->slug ? 'bg-primary-100 text-primary-700' : 'bg-gray-100 text-gray-500 group-hover:bg-gray-200' }}">
-                                        {{ $cat->products_count }}
+                                        {{ $cat->products_count + $cat->children->sum('products_count') }}
                                     </span>
                                 </button>
                             </li>

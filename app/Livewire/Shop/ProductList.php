@@ -88,6 +88,7 @@ class ProductList extends Component
             'categories' => Category::whereNull('parent_id')
                 ->where('is_active', true)
                 ->withCount('products')
+                ->with(['children' => fn($q) => $q->withCount('products')])
                 ->get(),
         ]);
     }

@@ -124,8 +124,20 @@
                                     class="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 cursor-pointer">
                             </td>
                             <td class="px-6 py-4">
-                                <span class="text-sm font-black text-gray-900">#{{ $order->order_number ?? str_pad($order->id, 6, '0', STR_PAD_LEFT) }}</span>
-                                <p class="text-xs text-gray-400 font-medium mt-0.5">{{ $order->items->count() }} item(s)</p>
+                                <div class="flex flex-col items-start gap-1">
+                                    <span class="text-sm font-black text-gray-900">#{{ $order->order_number ?? str_pad($order->id, 6, '0', STR_PAD_LEFT) }}</span>
+
+                                    {{-- SNIPPET B: Tracking Badge Integration --}}
+                                    @if ($order->tracking_number)
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-100 rounded-md uppercase tracking-wide">
+                                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8"/>
+                                            </svg>
+                                            {{ $order->tracking_number }}
+                                        </span>
+                                    @endif
+                                </div>
+                                <p class="text-xs text-gray-400 font-medium mt-1">{{ $order->items->count() }} item(s)</p>
                             </td>
                             <td class="px-6 py-4">
                                 <p class="text-sm font-bold text-gray-800">{{ $order->customer_name }}</p>
@@ -250,6 +262,109 @@
                                 </div>
                                 <button type="submit" class="w-full py-2 bg-gray-900 text-white text-xs font-bold rounded-lg hover:bg-gray-800 transition shadow-sm">Save Details</button>
                             </form>
+
+                            {{-- SNIPPET A: Tracking Information Integration --}}
+                            <div class="border-t border-gray-100 pt-6 mt-6">
+
+                                <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                              d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+                                    </svg>
+                                    Shipment Tracking
+                                </h4>
+
+                                {{-- Current tracking badge (read-only display) --}}
+                                @if ($selectedOrder->tracking_number)
+                                    <div class="mb-4 flex items-center gap-3 bg-blue-50 border border-blue-100 rounded-xl px-4 py-3">
+                                        <svg class="w-5 h-5 text-blue-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                  d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
+                                        </svg>
+                                        <div class="flex-1 min-w-0">
+                                            <p class="text-xs font-bold text-blue-800 uppercase tracking-wide">Active Tracking</p>
+                                            <p class="text-sm font-mono font-bold text-blue-900 mt-0.5 truncate">{{ $selectedOrder->tracking_number }}</p>
+                                        </div>
+                                        @if ($selectedOrder->tracking_url)
+                                            <a href="{{ $selectedOrder->tracking_url }}"
+                                               target="_blank"
+                                               class="flex-shrink-0 text-xs font-bold text-blue-600 hover:text-blue-800 underline transition">
+                                                Track →
+                                            </a>
+                                        @endif
+                                    </div>
+                                @endif
+
+                                <div class="space-y-4">
+
+                                    {{-- Tracking number input --}}
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1.5">
+                                            Tracking Number
+                                        </label>
+                                        <input type="text"
+                                               wire:model="edit_tracking_number"
+                                               placeholder="e.g. SA123456789BD"
+                                               class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm font-mono
+                                                      focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                        @error('edit_tracking_number')
+                                            <p class="text-red-500 text-xs mt-1 font-medium">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+
+                                    {{-- Courier tracking URL input --}}
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1.5">
+                                            Courier Tracking URL
+                                            <span class="text-gray-400 font-normal normal-case ml-1">(optional — shown as a clickable link to customer)</span>
+                                        </label>
+                                        <input type="url"
+                                               wire:model="edit_tracking_url"
+                                               placeholder="https://courier.com/track/SA123456789BD"
+                                               class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm
+                                                      focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                        @error('edit_tracking_url')
+                                            <p class="text-red-500 text-xs mt-1 font-medium">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+
+                                    {{-- Save tracking button --}}
+                                    <div class="flex items-center justify-between pt-1">
+                                        <p class="text-xs text-gray-400 font-medium">
+                                            💡 Saving a tracking number will automatically mark this order as <strong>Shipped</strong>
+                                            (if not already shipped/delivered).
+                                        </p>
+                                        <button wire:click="updateTracking"
+                                                class="ml-4 flex-shrink-0 inline-flex items-center gap-2 px-5 py-2.5
+                                                       bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold
+                                                       rounded-xl transition shadow-sm">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                                            </svg>
+                                            Save Tracking
+                                        </button>
+                                    </div>
+
+                                </div>
+                            </div>
+
+                            {{-- ── Shipping Zone (read-only info) ──────────────────────────── --}}
+                            @if ($selectedOrder->shippingZone)
+                                <div class="border-t border-gray-100 pt-5 mt-5">
+                                    <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Shipping Zone</h4>
+                                    <div class="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3 border border-gray-100">
+                                        <div>
+                                            <p class="text-sm font-bold text-gray-900">{{ $selectedOrder->shippingZone->name }}</p>
+                                            <p class="text-xs text-gray-500 mt-0.5">
+                                                Weight: {{ number_format($selectedOrder->weight_kg, 2) }} kg
+                                            </p>
+                                        </div>
+                                        <span class="text-sm font-extrabold text-gray-900">
+                                            ৳{{ number_format($selectedOrder->shipping_cost, 2) }}
+                                        </span>
+                                    </div>
+                                </div>
+                            @endif
 
                             {{-- Status History --}}
                             @if ($selectedOrder->statusHistory->isNotEmpty())

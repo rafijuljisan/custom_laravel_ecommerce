@@ -2,7 +2,7 @@
 
     {{-- Page Header --}}
     <div>
-        <h1 class="text-2xl font-bold text-gray-900">Customers</h1>
+        <h1 class="text-2xl font-bold text-gray-900">Users</h1>
         <p class="text-sm text-gray-500 mt-0.5">View and manage all registered users</p>
     </div>
 

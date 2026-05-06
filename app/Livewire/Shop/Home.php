@@ -24,7 +24,11 @@ class Home extends Component
     {
         return view('livewire.shop.home', [
             'banners'    => Banner::where('is_active', true)->orderBy('sort_order')->get(),
-            'categories' => Category::whereNull('parent_id')->where('is_active', true)->withCount('products')->get(),
+            'categories' => Category::whereNull('parent_id')
+                ->where('is_active', true)
+                ->withCount('products')
+                ->with(['children' => fn($q) => $q->withCount('products')])
+                ->get(),
             'featured'   => Product::where('is_active', true)->where('is_featured', true)->with('category')->latest()->take(8)->get(),
             'newest'     => Product::where('is_active', true)->with('category')->latest()->take(8)->get(),
         ]);

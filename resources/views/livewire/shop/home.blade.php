@@ -10,11 +10,10 @@
     <section class="w-full bg-white py-3">
         <div class="max-w-[1440px] mx-auto px-3">
 
-            {{-- Mobile: flex-col | Desktop: 4-col grid --}}
             <div class="flex flex-col lg:grid lg:grid-cols-4 lg:h-[460px] gap-3">
 
-                {{-- ===== SLIDER: full width mobile, 3 cols desktop ===== --}}
-                <div class="lg:col-span-3 relative rounded-2xl overflow-hidden bg-gray-800 group h-[260px] sm:h-[340px] lg:h-full"
+                {{-- ===== SLIDER ===== --}}
+                <div class="lg:col-span-3 relative rounded-2xl overflow-hidden bg-gray-800 group lg:h-full"
                     x-data="{
                         current: 0,
                         total: {{ max($sliderBanners->count(), 1) }},
@@ -26,6 +25,11 @@
                     x-init="start()"
                     @mouseenter="pause()"
                     @mouseleave="start()">
+
+                    {{-- Aspect ratio box: mobile = 16:7, desktop handled by grid height --}}
+                    <div class="relative w-full lg:hidden" style="padding-bottom: 43.75%;">
+                        {{-- mobile spacer only --}}
+                    </div>
 
                     @forelse ($sliderBanners as $i => $banner)
                         <div x-show="current === {{ $i }}"
@@ -39,7 +43,7 @@
 
                             @if($banner->getFirstMediaUrl('banners'))
                                 <img src="{{ $banner->getFirstMediaUrl('banners') }}"
-                                    class="w-full h-full object-cover"
+                                    class="absolute inset-0 w-full h-full object-cover object-center"
                                     alt="{{ $banner->title }}">
                             @endif
 
@@ -47,13 +51,13 @@
                                 <div class="absolute inset-0 bg-gradient-to-r from-black/50 via-black/10 to-transparent flex items-center px-6 sm:px-10">
                                     <div class="text-white">
                                         @if($banner->title)
-                                            <h2 class="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-extrabold leading-tight drop-shadow-lg max-w-md">
+                                            <h2 class="text-xl sm:text-3xl lg:text-4xl xl:text-5xl font-extrabold leading-tight drop-shadow-lg max-w-md">
                                                 {{ $banner->title }}
                                             </h2>
                                         @endif
                                         @if($banner->link_url)
                                             <a href="{{ $banner->link_url }}"
-                                            class="mt-4 inline-flex items-center gap-2 bg-white text-gray-900 font-bold px-5 py-2 sm:px-6 sm:py-2.5 rounded-full text-sm hover:bg-primary-500 hover:text-white transition shadow-lg">
+                                            class="mt-3 sm:mt-4 inline-flex items-center gap-2 bg-white text-gray-900 font-bold px-4 py-2 sm:px-6 sm:py-2.5 rounded-full text-xs sm:text-sm hover:bg-primary-500 hover:text-white transition shadow-lg">
                                                 Shop Now →
                                             </a>
                                         @endif
@@ -65,7 +69,7 @@
                     @empty
                         <div class="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary-800 to-gray-900">
                             <div class="text-center text-white px-6">
-                                <h2 class="text-3xl sm:text-4xl font-extrabold mb-3">Welcome to Our Store</h2>
+                                <h2 class="text-2xl sm:text-4xl font-extrabold mb-3">Welcome to Our Store</h2>
                                 <p class="text-primary-200 mb-6">Discover amazing products at great prices.</p>
                                 <a href="{{ route('shop') }}"
                                 class="inline-block bg-white text-primary-700 font-bold px-7 py-3 rounded-full text-sm hover:bg-gray-100 transition shadow-lg">
@@ -77,7 +81,7 @@
 
                     {{-- Dots --}}
                     @if($sliderBanners->count() > 1)
-                        <div class="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 z-20">
+                        <div class="absolute bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 flex gap-2 z-20">
                             @foreach($sliderBanners as $i => $b)
                                 <button @click="go({{ $i }})"
                                         class="rounded-full transition-all duration-300 focus:outline-none"
@@ -103,15 +107,19 @@
 
                 </div>
 
-                {{-- ===== SIDE BANNERS: 2-col grid on mobile, stacked on desktop ===== --}}
+                {{-- ===== SIDE BANNERS: 2-col on mobile, stacked on desktop ===== --}}
                 <div class="lg:col-span-1 grid grid-cols-2 lg:grid-cols-1 gap-3 lg:h-full">
 
                     @foreach([$side1, $side2] as $sideBanner)
-                        <div class="relative rounded-2xl overflow-hidden bg-gray-100 group h-[140px] sm:h-[160px] lg:h-full lg:flex-1">
+                        <div class="relative rounded-2xl overflow-hidden bg-gray-100 group lg:h-full">
+
+                            {{-- Aspect ratio spacer for mobile only --}}
+                            <div class="lg:hidden w-full" style="padding-bottom: 75%;"></div>
+
                             @if($sideBanner)
                                 @if($sideBanner->getFirstMediaUrl('banners'))
                                     <img src="{{ $sideBanner->getFirstMediaUrl('banners') }}"
-                                        class="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                        class="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
                                         alt="{{ $sideBanner->title }}">
                                 @endif
 
@@ -190,7 +198,7 @@
                             <span class="text-3xl">🏷️</span>
                         </div>
                         <p class="text-base font-bold text-gray-800 group-hover:text-primary-600 transition truncate">{{ $cat->name }}</p>
-                        <p class="text-sm text-gray-400 mt-1">{{ $cat->products_count }} items</p>
+                        <p class="text-sm text-gray-400 mt-1">{{ $cat->products_count + $cat->children->sum('products_count') }} items</p>
                     </a>
                 @endforeach
             </div>

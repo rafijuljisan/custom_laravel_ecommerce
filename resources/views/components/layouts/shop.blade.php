@@ -175,7 +175,11 @@
                     {{-- Auth Links (Desktop) --}}
                     <div class="hidden lg:flex items-center gap-1.5 text-sm text-gray-600">
                         @auth
-                            <a href="{{ route('admin.dashboard') }}" class="hover:text-primary-600 font-medium transition">Dashboard</a>
+                            @if (auth()->user()->is_admin)
+                                <a href="{{ route('admin.dashboard') }}" class="hover:text-primary-600 font-medium transition">Dashboard</a>
+                            @else
+                                <a href="{{ route('customer.dashboard') }}" class="hover:text-primary-600 font-medium transition">Dashboard</a>
+                            @endif
                         @else
                             <a href="{{ route('login') }}" class="hover:text-primary-600 font-medium transition">Login</a>
                             <span class="text-gray-300">|</span>

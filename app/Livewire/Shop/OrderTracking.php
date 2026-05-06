@@ -11,9 +11,9 @@ use App\Models\Order;
 #[Title('Track Your Order')]
 class OrderTracking extends Component
 {
-    public string $orderNumber   = '';
-    public ?Order $order         = null;
-    public ?string $errorMessage = null;
+    public string  $orderNumber   = '';
+    public ?Order  $order         = null;
+    public ?string $errorMessage  = null;
 
     public function mount(?string $orderNumber = null): void
     {
@@ -29,13 +29,13 @@ class OrderTracking extends Component
             'orderNumber' => 'required|string',
         ]);
 
-        $order = Order::with(['items', 'statusHistory'])
+        $order = Order::with(['items', 'statusHistory', 'shippingZone'])
             ->where('order_number', $this->orderNumber)
             ->first();
 
-        if (!$order) {
+        if (! $order) {
             $this->errorMessage = 'No order found with that order number.';
-            $this->order = null;
+            $this->order        = null;
             return;
         }
 

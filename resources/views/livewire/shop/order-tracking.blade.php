@@ -13,7 +13,7 @@
                 <div>
                     <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Order Number</label>
                     <input type="text" wire:model="orderNumber" placeholder="e.g. ORD-ABC123"
-                        class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition font-medium">
+                           class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition font-medium">
                     @error('orderNumber') <p class="text-xs text-red-500 mt-1.5 font-bold">{{ $message }}</p> @enderror
                 </div>
 
@@ -27,7 +27,7 @@
                 @endif
 
                 <button type="submit"
-                    class="w-full py-3.5 bg-primary-600 text-white text-sm font-bold rounded-xl hover:bg-primary-700 transition shadow-sm flex items-center justify-center gap-2">
+                        class="w-full py-3.5 bg-primary-600 text-white text-sm font-bold rounded-xl hover:bg-primary-700 transition shadow-sm flex items-center justify-center gap-2">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                     </svg>
@@ -60,7 +60,9 @@
                         <p class="text-xs text-gray-500 mt-1 font-medium">Placed on {{ $order->created_at->format('d M Y, h:i A') }}</p>
                     </div>
                     @if ($isCancelled)
-                        <span class="px-3 py-1.5 text-[10px] font-bold bg-red-50 border border-red-100 text-red-700 rounded-lg uppercase tracking-wider w-fit">Cancelled</span>
+                        <span class="px-3 py-1.5 text-[10px] font-bold bg-red-50 border border-red-100 text-red-700 rounded-lg uppercase tracking-wider w-fit">
+                            Cancelled
+                        </span>
                     @endif
                 </div>
 
@@ -70,14 +72,14 @@
                         <div class="absolute top-5 left-0 right-0 h-0.5 bg-gray-100 z-0"></div>
                         @if ($currentIndex > 0)
                             <div class="absolute top-5 left-0 h-0.5 bg-primary-500 z-0 transition-all duration-500"
-                                style="width: {{ ($currentIndex / (count($steps) - 1)) * 100 }}%"></div>
+                                 style="width: {{ ($currentIndex / (count($steps) - 1)) * 100 }}%"></div>
                         @endif
 
                         @foreach ($steps as $i => $step)
                             @php $done = $i <= $currentIndex; @endphp
                             <div class="relative z-10 flex flex-col items-center gap-3 flex-1">
                                 <div class="w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all duration-300
-                                    {{ $done ? 'bg-primary-600 border-primary-600 shadow-lg shadow-primary-100' : 'bg-white border-gray-200' }}">
+                                            {{ $done ? 'bg-primary-600 border-primary-600 shadow-lg shadow-primary-100' : 'bg-white border-gray-200' }}">
                                     <svg class="w-5 h-5 {{ $done ? 'text-white' : 'text-gray-300' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $stepIcons[$i] }}"/>
                                     </svg>
@@ -90,21 +92,90 @@
                     </div>
                 @endif
 
+                {{-- ── NEW: Shipment Tracking Card ──────────────────── --}}
+                @if ($order->tracking_number)
+                    <div class="bg-blue-50 border border-blue-100 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-start gap-4">
+                            <div class="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center flex-shrink-0">
+                                <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                          d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <p class="text-[10px] font-bold text-blue-500 uppercase tracking-wider">Tracking Number</p>
+                                <p class="text-base font-mono font-extrabold text-blue-900 mt-0.5 tracking-wider">
+                                    {{ $order->tracking_number }}
+                                </p>
+                                @if ($order->shippingZone)
+                                    <p class="text-xs text-blue-600 font-medium mt-0.5">
+                                        Zone: {{ $order->shippingZone->name }}
+                                    </p>
+                                @endif
+                            </div>
+                        </div>
+
+                        @if ($order->tracking_url)
+                            <a href="{{ $order->tracking_url }}"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               class="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700
+                                      text-white text-sm font-bold rounded-xl transition shadow-sm flex-shrink-0">
+                                Track Parcel
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                          d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                                </svg>
+                            </a>
+                        @endif
+                    </div>
+                @endif
+
                 {{-- Info Grid --}}
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                     <div class="bg-gray-50 rounded-xl p-5 border border-gray-100">
                         <p class="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-2">Shipping To</p>
                         <p class="font-bold text-gray-900">{{ $order->customer_name }}</p>
-                        <p class="text-gray-500 text-xs mt-1 font-medium leading-relaxed">{{ $order->shipping_address }}, {{ $order->city }}</p>
+                        <p class="text-gray-500 text-xs mt-1 font-medium leading-relaxed">
+                            {{ $order->shipping_address }}, {{ $order->city }}
+                        </p>
                     </div>
                     <div class="bg-gray-50 rounded-xl p-5 border border-gray-100">
                         <p class="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-2">Payment</p>
                         <p class="font-bold text-gray-900 capitalize">{{ $order->payment_method ?? 'N/A' }}</p>
                         <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md mt-2 inline-block
-                            {{ $order->payment_status === 'paid' ? 'bg-primary-50 text-primary-700 border border-primary-100' : 'bg-red-50 text-red-700 border border-red-100' }}">
+                            {{ $order->payment_status === 'paid'
+                                ? 'bg-primary-50 text-primary-700 border border-primary-100'
+                                : 'bg-red-50 text-red-700 border border-red-100' }}">
                             {{ ucfirst($order->payment_status) }}
                         </span>
                     </div>
+
+                    {{-- Shipping zone + charge --}}
+                    @if ($order->shippingZone)
+                        <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 sm:col-span-2">
+                            <p class="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-2">Delivery</p>
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="font-bold text-gray-900">{{ $order->shippingZone->name }}</p>
+                                    @if ($order->weight_kg)
+                                        <p class="text-xs text-gray-500 mt-0.5">
+                                            Weight: {{ number_format($order->weight_kg, 2) }} kg
+                                        </p>
+                                    @endif
+                                </div>
+                                @if ($order->shipping_cost == 0)
+                                    <span class="text-xs font-bold text-green-600 bg-green-50 px-3 py-1 rounded-lg border border-green-100">
+                                        Free Shipping
+                                    </span>
+                                @else
+                                    <span class="text-sm font-extrabold text-gray-900">
+                                        ৳{{ number_format($order->shipping_cost, 2) }}
+                                    </span>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
                 </div>
 
                 {{-- Items --}}
@@ -116,9 +187,13 @@
                                 <div>
                                     <p class="text-sm font-bold text-gray-900">{{ $item->product_name }}</p>
                                     @if ($item->variant_name)
-                                        <p class="text-[10px] text-primary-600 font-bold uppercase tracking-wider mt-0.5">{{ $item->variant_name }}</p>
+                                        <p class="text-[10px] text-primary-600 font-bold uppercase tracking-wider mt-0.5">
+                                            {{ $item->variant_name }}
+                                        </p>
                                     @endif
-                                    <p class="text-xs text-gray-500 font-medium mt-1">Qty: {{ $item->quantity }} × ৳{{ number_format($item->unit_price, 2) }}</p>
+                                    <p class="text-xs text-gray-500 font-medium mt-1">
+                                        Qty: {{ $item->quantity }} × ৳{{ number_format($item->unit_price, 2) }}
+                                    </p>
                                 </div>
                                 <span class="font-black text-sm text-gray-900">৳{{ number_format($item->subtotal, 2) }}</span>
                             </div>
@@ -144,7 +219,9 @@
                                         @if ($history->note)
                                             <span class="text-gray-500 text-xs font-medium ml-1">– {{ $history->note }}</span>
                                         @endif
-                                        <p class="text-xs text-gray-400 font-medium mt-0.5">{{ $history->created_at->format('d M Y, h:i A') }}</p>
+                                        <p class="text-xs text-gray-400 font-medium mt-0.5">
+                                            {{ $history->created_at->format('d M Y, h:i A') }}
+                                        </p>
                                     </div>
                                 </div>
                             @endforeach

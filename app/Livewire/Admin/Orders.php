@@ -18,11 +18,11 @@ class Orders extends Component
 {
     use WithPagination;
 
-    public string $search = '';
-    public string $statusFilter = '';
-    public ?int $viewingOrder = null;
+    public string $search        = '';
+    public string $statusFilter  = '';
+    public ?int   $viewingOrder  = null;
 
-    // Edit state fields
+    // Customer / address edit fields
     public $edit_name    = '';
     public $edit_email   = '';
     public $edit_phone   = '';
@@ -30,17 +30,25 @@ class Orders extends Component
     public $edit_city    = '';
     public $edit_postal  = '';
 
-    // Bulk selection
-    public array $selectedOrders = [];
-    public bool  $selectAll      = false;
-    public string $bulkStatus    = '';
+    // Tracking fields
+    public string $edit_tracking_number = '';
+    public string $edit_tracking_url    = '';
 
-    public function updatingSearch(): void        { $this->resetPage(); }
-    public function updatingStatusFilter(): void  { $this->resetPage(); }
-
-    // -------------------------------------------------------------------
     // Bulk selection
-    // -------------------------------------------------------------------
+    public array  $selectedOrders = [];
+    public bool   $selectAll      = false;
+    public string $bulkStatus     = '';
+
+    // ---------------------------------------------------------------
+    // Pagination reset
+    // ---------------------------------------------------------------
+
+    public function updatingSearch(): void       { $this->resetPage(); }
+    public function updatingStatusFilter(): void { $this->resetPage(); }
+
+    // ---------------------------------------------------------------
+    // Bulk selection
+    // ---------------------------------------------------------------
 
     public function updatedSelectAll(bool $value): void
     {
@@ -65,7 +73,7 @@ class Orders extends Component
 
     public function applyBulkStatus(): void
     {
-        if (!$this->bulkStatus || empty($this->selectedOrders)) {
+        if (! $this->bulkStatus || empty($this->selectedOrders)) {
             session()->flash('error', 'Select orders and a status first.');
             return;
         }
@@ -75,7 +83,6 @@ class Orders extends Component
         foreach ($orders as $order) {
             $order->update(['status' => $this->bulkStatus]);
 
-            // Log history
             OrderStatusHistory::create([
                 'order_id'   => $order->id,
                 'status'     => $this->bulkStatus,
@@ -83,7 +90,6 @@ class Orders extends Component
                 'created_at' => now(),
             ]);
 
-            // Send email notification for shipped / delivered
             $this->sendStatusNotification($order, $this->bulkStatus);
         }
 
@@ -95,9 +101,9 @@ class Orders extends Component
         session()->flash('success', "{$count} orders updated to {$this->bulkStatus}.");
     }
 
-    // -------------------------------------------------------------------
+    // ---------------------------------------------------------------
     // Individual status update
-    // -------------------------------------------------------------------
+    // ---------------------------------------------------------------
 
     public function updateStatus(int $orderId, string $status): void
     {
@@ -113,18 +119,25 @@ class Orders extends Component
 
         $this->sendStatusNotification($order, $status);
 
-        session()->flash('success', "Order status updated.");
+        // If admin marks order as shipped and a tracking number exists,
+        // refresh the modal fields so the view is up to date.
+        if ($this->viewingOrder === $orderId) {
+            $this->edit_tracking_number = $order->tracking_number ?? '';
+            $this->edit_tracking_url    = $order->tracking_url    ?? '';
+        }
+
+        session()->flash('success', 'Order status updated.');
     }
 
     public function updatePaymentStatus(int $orderId, string $status): void
     {
         Order::findOrFail($orderId)->update(['payment_status' => $status]);
-        session()->flash('success', "Payment status updated.");
+        session()->flash('success', 'Payment status updated.');
     }
 
-    // -------------------------------------------------------------------
+    // ---------------------------------------------------------------
     // View / Edit modal
-    // -------------------------------------------------------------------
+    // ---------------------------------------------------------------
 
     public function viewOrder(int $id): void
     {
@@ -137,6 +150,10 @@ class Orders extends Component
         $this->edit_address = $order->shipping_address;
         $this->edit_city    = $order->city;
         $this->edit_postal  = $order->postal_code;
+
+        // Tracking
+        $this->edit_tracking_number = $order->tracking_number ?? '';
+        $this->edit_tracking_url    = $order->tracking_url    ?? '';
     }
 
     public function updateOrderDetails(): void
@@ -158,22 +175,65 @@ class Orders extends Component
             'postal_code'      => $this->edit_postal,
         ]);
 
-        session()->flash('success', "Order details updated successfully.");
+        session()->flash('success', 'Order details updated successfully.');
+    }
+
+    // ---------------------------------------------------------------
+    // Tracking number update (dedicated save button in modal)
+    // ---------------------------------------------------------------
+
+    public function updateTracking(): void
+    {
+        $this->validate([
+            'edit_tracking_number' => 'nullable|string|max:100',
+            'edit_tracking_url'    => 'nullable|url|max:500',
+        ]);
+
+        $order = Order::findOrFail($this->viewingOrder);
+
+        $order->update([
+            'tracking_number' => $this->edit_tracking_number ?: null,
+            'tracking_url'    => $this->edit_tracking_url    ?: null,
+        ]);
+
+        // Auto-advance status to 'shipped' if not already shipped/delivered/cancelled
+        // and a tracking number was just added.
+        if (
+            $this->edit_tracking_number &&
+            ! in_array($order->status, ['shipped', 'delivered', 'cancelled'])
+        ) {
+            $order->update(['status' => 'shipped']);
+
+            OrderStatusHistory::create([
+                'order_id'   => $order->id,
+                'status'     => 'shipped',
+                'note'       => 'Marked as shipped after tracking number added by admin',
+                'created_at' => now(),
+            ]);
+
+            $this->sendStatusNotification($order->fresh(), 'shipped');
+        }
+
+        session()->flash('success', 'Tracking information saved.');
     }
 
     public function closeOrder(): void
     {
         $this->viewingOrder = null;
-        $this->reset(['edit_name', 'edit_email', 'edit_phone', 'edit_address', 'edit_city', 'edit_postal']);
+        $this->reset([
+            'edit_name', 'edit_email', 'edit_phone',
+            'edit_address', 'edit_city', 'edit_postal',
+            'edit_tracking_number', 'edit_tracking_url',
+        ]);
     }
 
-    // -------------------------------------------------------------------
+    // ---------------------------------------------------------------
     // Helpers
-    // -------------------------------------------------------------------
+    // ---------------------------------------------------------------
 
     private function sendStatusNotification(Order $order, string $status): void
     {
-        if (!$order->customer_email) return;
+        if (! $order->customer_email) return;
 
         $notificationClass = match($status) {
             'shipped'   => OrderShippedNotification::class,
@@ -187,13 +247,13 @@ class Orders extends Component
         }
     }
 
-    // -------------------------------------------------------------------
+    // ---------------------------------------------------------------
     // Render
-    // -------------------------------------------------------------------
+    // ---------------------------------------------------------------
 
     public function render()
     {
-        $orders = Order::with(['items'])
+        $orders = Order::with(['items', 'shippingZone'])
             ->when($this->search, fn($q) =>
                 $q->where('order_number', 'like', "%{$this->search}%")
                   ->orWhere('customer_name', 'like', "%{$this->search}%")
@@ -206,7 +266,7 @@ class Orders extends Component
             ->paginate(10);
 
         $selectedOrder = $this->viewingOrder
-            ? Order::with('items.product', 'statusHistory')->find($this->viewingOrder)
+            ? Order::with('items.product', 'statusHistory', 'shippingZone')->find($this->viewingOrder)
             : null;
 
         return view('livewire.admin.orders', [

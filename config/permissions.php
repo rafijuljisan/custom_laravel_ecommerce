@@ -11,6 +11,8 @@ return [
     'banners'    => ['view', 'create', 'edit', 'delete'],
     'settings'   => ['view', 'edit'],
     'roles'      => ['view', 'create', 'edit', 'delete'],
+    'product-reviews' => ['view', 'edit', 'delete'],
+    'shipping-zone'   => ['view', 'create', 'edit', 'delete'],
 
     // Add new modules here and run: sail artisan permissions:sync
     // 'reports' => ['view', 'export'],

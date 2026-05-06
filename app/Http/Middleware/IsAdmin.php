@@ -10,8 +10,13 @@ class IsAdmin
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! auth()->check() || ! auth()->user()->is_admin) {
-            abort(403, 'Access denied.');
+        if (! auth()->check()) {
+            return redirect()->route('login');
+        }
+
+        if (! auth()->user()->is_admin) {
+            return redirect()->route('customer.dashboard')
+                ->with('error', 'You do not have admin access.');
         }
 
         return $next($request);
