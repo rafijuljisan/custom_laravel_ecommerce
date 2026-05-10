@@ -40,6 +40,14 @@
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
                     Social Links
                 </button>
+                <button type="button" @click="activeTab = 'checkout'"
+                    :class="activeTab === 'checkout' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                    class="pb-3 border-b-2 font-bold text-sm transition flex items-center gap-2 whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-4H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+                    </svg>
+                    Checkout Fields
+                </button>
             </div>
 
             {{-- Tab Contents --}}
@@ -187,6 +195,70 @@
                             <input type="text" wire:model="whatsapp" placeholder="+880..." class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition">
                             @error('whatsapp') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
                         </div>
+                    </div>
+                </div>
+                {{-- TAB: Checkout Fields --}}
+                <div x-show="activeTab === 'checkout'"
+                    x-transition:enter="transition ease-out duration-200 delay-100"
+                    x-transition:enter-start="opacity-0"
+                    x-transition:enter-end="opacity-100"
+                    class="space-y-4" style="display: none;">
+
+                    <p class="text-xs text-gray-500">Control which fields appear on the customer checkout page and whether they are required.</p>
+
+                    {{-- Helper blade: one row per field --}}
+                    @php
+                        $checkoutFields = [
+                            ['key' => 'checkout_email',   'label' => 'Email Address'],
+                            ['key' => 'checkout_phone',   'label' => 'Phone Number'],
+                            ['key' => 'checkout_address', 'label' => 'Shipping Address'],
+                            ['key' => 'checkout_city',    'label' => 'City'],
+                            ['key' => 'checkout_postal',  'label' => 'Postal Code'],
+                            ['key' => 'checkout_notes',   'label' => 'Order Notes',   'no_required' => true],
+                            ['key' => 'checkout_weight',  'label' => 'Package Weight'],
+                            ['key' => 'checkout_zone',    'label' => 'Delivery Zone'],
+                        ];
+                    @endphp
+
+                    <div class="divide-y divide-gray-100 border border-gray-100 rounded-2xl overflow-hidden">
+                        {{-- Header row --}}
+                        <div class="grid grid-cols-12 gap-4 px-5 py-3 bg-gray-50 text-xs font-bold text-gray-500 uppercase tracking-wide">
+                            <div class="col-span-6">Field</div>
+                            <div class="col-span-3 text-center">Visible</div>
+                            <div class="col-span-3 text-center">Required</div>
+                        </div>
+
+                        @foreach ($checkoutFields as $field)
+                            <div class="grid grid-cols-12 gap-4 px-5 py-4 items-center bg-white hover:bg-gray-50/50 transition">
+                                <div class="col-span-6">
+                                    <p class="text-sm font-semibold text-gray-800">{{ $field['label'] }}</p>
+                                </div>
+                                {{-- Visible toggle --}}
+                                <div class="col-span-3 flex justify-center">
+                                    <label class="relative inline-flex items-center cursor-pointer">
+                                        <input type="checkbox"
+                                            wire:model="{{ $field['key'] }}_visible"
+                                            value="1"
+                                            class="sr-only peer">
+                                        <div class="w-10 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+                                    </label>
+                                </div>
+                                {{-- Required toggle --}}
+                                <div class="col-span-3 flex justify-center">
+                                    @if(empty($field['no_required']))
+                                        <label class="relative inline-flex items-center cursor-pointer">
+                                            <input type="checkbox"
+                                                wire:model="{{ $field['key'] }}_required"
+                                                value="1"
+                                                class="sr-only peer">
+                                            <div class="w-10 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+                                        </label>
+                                    @else
+                                        <span class="text-xs text-gray-400 italic">N/A</span>
+                                    @endif
+                                </div>
+                            </div>
+                        @endforeach
                     </div>
                 </div>
 

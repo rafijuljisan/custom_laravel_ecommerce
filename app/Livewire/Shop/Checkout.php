@@ -35,15 +35,56 @@ class Checkout extends Component
     public ?int  $selectedZoneId   = null;
     public float $weightKg         = 1.0;
     public float $shippingCharge   = 0;
+    // Field visibility/required from admin settings
+    public bool $fieldEmailVisible    = true;
+    public bool $fieldEmailRequired   = true;
+    public bool $fieldPhoneVisible    = true;
+    public bool $fieldPhoneRequired   = true;
+    public bool $fieldAddressVisible  = true;
+    public bool $fieldAddressRequired = true;
+    public bool $fieldCityVisible     = true;
+    public bool $fieldCityRequired    = true;
+    public bool $fieldPostalVisible   = true;
+    public bool $fieldPostalRequired  = false;
+    public bool $fieldNotesVisible    = true;
+    public bool $fieldWeightVisible   = true;
+    public bool $fieldWeightRequired  = false;
+    public bool $fieldZoneVisible     = true;
+    public bool $fieldZoneRequired    = true;
 
     // ---------------------------------------------------------------
 
+    private function loadFieldSettings(): void
+    {
+        $map = [
+            'fieldEmailVisible'    => 'checkout_email_visible',
+            'fieldEmailRequired'   => 'checkout_email_required',
+            'fieldPhoneVisible'    => 'checkout_phone_visible',
+            'fieldPhoneRequired'   => 'checkout_phone_required',
+            'fieldAddressVisible'  => 'checkout_address_visible',
+            'fieldAddressRequired' => 'checkout_address_required',
+            'fieldCityVisible'     => 'checkout_city_visible',
+            'fieldCityRequired'    => 'checkout_city_required',
+            'fieldPostalVisible'   => 'checkout_postal_visible',
+            'fieldPostalRequired'  => 'checkout_postal_required',
+            'fieldNotesVisible'    => 'checkout_notes_visible',
+            'fieldWeightVisible'   => 'checkout_weight_visible',
+            'fieldWeightRequired'  => 'checkout_weight_required',
+            'fieldZoneVisible'     => 'checkout_zone_visible',
+            'fieldZoneRequired'    => 'checkout_zone_required',
+        ];
+        foreach ($map as $prop => $key) {
+            $this->$prop = (bool)(int) \App\Models\Setting::get($key, $this->$prop ? '1' : '0');
+        }
+    }
     public function mount(): void
     {
         if (auth()->check()) {
             $this->customer_name  = auth()->user()->name;
             $this->customer_email = auth()->user()->email;
         }
+        // Load checkout field settings once
+        $this->loadFieldSettings();
 
         if (app(CartService::class)->count() === 0) {
             redirect()->route('cart');
@@ -116,16 +157,42 @@ class Checkout extends Component
 
     public function placeOrder(): void
     {
-        $this->validate([
-            'customer_name'    => 'required|string|max:255',
-            'customer_email'   => 'required|email',
-            'customer_phone'   => 'required|string|max:20',
-            'shipping_address' => 'required|string|max:500',
-            'city'             => 'required|string|max:100',
-            'payment_method'   => 'required|in:cod,bkash,nagad,card',
-            'selectedZoneId'   => 'required|exists:shipping_zones,id',
-            'weightKg'         => 'required|numeric|min:0',
-        ]);
+        $rules = [
+        'customer_name' => 'required|string|max:255',
+        'payment_method' => 'required|in:cod,bkash,nagad,card',
+    ];
+
+    if ($this->fieldEmailVisible && $this->fieldEmailRequired)
+        $rules['customer_email'] = 'required|email';
+    elseif ($this->fieldEmailVisible)
+        $rules['customer_email'] = 'nullable|email';
+
+    if ($this->fieldPhoneVisible && $this->fieldPhoneRequired)
+        $rules['customer_phone'] = 'required|string|max:20';
+    elseif ($this->fieldPhoneVisible)
+        $rules['customer_phone'] = 'nullable|string|max:20';
+
+    if ($this->fieldAddressVisible && $this->fieldAddressRequired)
+        $rules['shipping_address'] = 'required|string|max:500';
+    elseif ($this->fieldAddressVisible)
+        $rules['shipping_address'] = 'nullable|string|max:500';
+
+    if ($this->fieldCityVisible && $this->fieldCityRequired)
+        $rules['city'] = 'required|string|max:100';
+    elseif ($this->fieldCityVisible)
+        $rules['city'] = 'nullable|string|max:100';
+
+    if ($this->fieldZoneVisible && $this->fieldZoneRequired)
+        $rules['selectedZoneId'] = 'required|exists:shipping_zones,id';
+    elseif ($this->fieldZoneVisible)
+        $rules['selectedZoneId'] = 'nullable|exists:shipping_zones,id';
+
+    if ($this->fieldWeightVisible && $this->fieldWeightRequired)
+        $rules['weightKg'] = 'required|numeric|min:0';
+    elseif ($this->fieldWeightVisible)
+        $rules['weightKg'] = 'nullable|numeric|min:0';
+
+    $this->validate($rules);
 
         $cart     = app(CartService::class)->all();
         $subtotal = app(CartService::class)->subtotal();

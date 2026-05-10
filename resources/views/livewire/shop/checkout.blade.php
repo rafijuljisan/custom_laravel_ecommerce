@@ -25,18 +25,22 @@
                                class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-shadow bg-gray-50/50 hover:bg-white focus:bg-white">
                         @error('customer_name') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
                     </div>
+                    @if($fieldEmailVisible)
                     <div>
-                        <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">Email Address <span class="text-red-500">*</span></label>
+                        <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">Email Address @if($fieldEmailRequired)<span class="text-red-500">*</span>@endif</label>
                         <input type="email" wire:model="customer_email"
                                class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-shadow bg-gray-50/50 hover:bg-white focus:bg-white">
                         @error('customer_email') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
                     </div>
+                    @endif
+                    @if($fieldPhoneVisible)
                     <div class="sm:col-span-2">
-                        <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">Phone Number <span class="text-red-500">*</span></label>
+                        <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">Phone Number @if($fieldPhoneRequired)<span class="text-red-500">*</span>@endif</label>
                         <input type="text" wire:model="customer_phone" placeholder="+880..."
                                class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-shadow bg-gray-50/50 hover:bg-white focus:bg-white">
                         @error('customer_phone') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
                     </div>
+                    @endif
                 </div>
             </div>
 
@@ -47,25 +51,32 @@
                     Shipping Address
                 </h2>
                 <div class="space-y-5">
+                    @if($fieldAddressVisible)
                     <div>
-                        <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">Full Address <span class="text-red-500">*</span></label>
+                        <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">Full Address @if($fieldAddressRequired)<span class="text-red-500">*</span>@endif</label>
                         <textarea wire:model="shipping_address" rows="3" placeholder="House, Road, Area..."
                                   class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-shadow bg-gray-50/50 hover:bg-white focus:bg-white resize-none"></textarea>
                         @error('shipping_address') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
                     </div>
+                    @endif
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        @if($fieldCityVisible)
                         <div>
-                            <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">City <span class="text-red-500">*</span></label>
+                            <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">City @if($fieldCityRequired)<span class="text-red-500">*</span>@endif</label>
                             <input type="text" wire:model="city"
                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-shadow bg-gray-50/50 hover:bg-white focus:bg-white">
                             @error('city') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
                         </div>
+                        @endif
+                        @if($fieldPostalVisible)
                         <div>
-                            <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">Postal Code</label>
+                            <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">Postal Code @if($fieldPostalRequired)<span class="text-red-500">*</span>@endif</label>
                             <input type="text" wire:model="postal_code"
                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-shadow bg-gray-50/50 hover:bg-white focus:bg-white">
                         </div>
+                        @endif
                     </div>
+                    @if($fieldNotesVisible)
                     <div>
                         <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">
                             Order Notes <span class="text-gray-400 font-normal lowercase">(optional)</span>
@@ -73,10 +84,12 @@
                         <textarea wire:model="notes" rows="2" placeholder="Any special instructions for delivery..."
                                   class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-shadow bg-gray-50/50 hover:bg-white focus:bg-white resize-none"></textarea>
                     </div>
+                    @endif
                 </div>
             </div>
 
             {{-- Step 3 — Shipping Zone --}}
+            @if($fieldZoneVisible || $fieldWeightVisible)
             <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8">
                 <h2 class="text-base font-extrabold text-gray-900 mb-2 flex items-center gap-3">
                     <span class="w-7 h-7 bg-primary-600 text-white rounded-full flex items-center justify-center text-xs font-bold shadow-sm">3</span>
@@ -85,6 +98,7 @@
                 <p class="text-xs text-gray-500 mb-6 ml-10">Select your delivery area. Charge is calculated by zone + package weight.</p>
 
                 {{-- Zone radio cards --}}
+                @if($fieldZoneVisible)
                 <div class="space-y-3 mb-6">
                     @foreach ($zones as $zone)
                         <label class="cursor-pointer block">
@@ -128,12 +142,14 @@
                         </label>
                     @endforeach
                 </div>
+                @endif
 
                 @error('selectedZoneId')
                     <p class="text-red-500 text-xs mt-1 font-medium">{{ $message }}</p>
                 @enderror
 
                 {{-- Weight input --}}
+                @if($fieldWeightVisible)
                 <div class="border-t border-gray-100 pt-5">
                     <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-2">
                         Estimated Package Weight (kg)
@@ -148,7 +164,9 @@
                     </div>
                     @error('weightKg') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
                 </div>
+                @endif
             </div>
+            @endif
 
             {{-- Step 4 — Payment --}}
             <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8">
