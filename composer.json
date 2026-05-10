@@ -10,13 +10,17 @@
     "license": "MIT",
     "require": {
         "php": "^8.2",
+        "codeboxr/redx-courier": "^1.0",
+        "devrkb21/czbd-courier": "^1.0",
+        "enan/pathao-courier": "^1.0",
         "laravel/framework": "^11.0",
         "laravel/tinker": "^2.9",
         "livewire/livewire": "^4.3",
         "mpdf/mpdf": "^8.3",
         "spatie/laravel-medialibrary": "^11.22",
         "spatie/laravel-permission": "^6.25",
-        "spatie/laravel-sluggable": "^3.8"
+        "spatie/laravel-sluggable": "^3.8",
+        "steadfast-courier/steadfast-courier-laravel-package": "^1.1"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",

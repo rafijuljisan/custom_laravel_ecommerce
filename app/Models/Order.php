@@ -14,12 +14,16 @@ class Order extends Model
         'subtotal', 'shipping_cost', 'total', 'status',
         'payment_status', 'payment_method', 'notes',
         'shipping_zone_id', 'weight_kg', 'tracking_number', 'tracking_url',
+        'fraud_status', 'fraud_score', 'fraud_data', 'fraud_checked_at',
+        'courier', 'consignment_id', 'courier_status',
     ];
 
     protected $casts = [
         'subtotal'      => 'decimal:2',
         'shipping_cost' => 'decimal:2',
         'total'         => 'decimal:2',
+        'fraud_data'       => 'array',
+        'fraud_checked_at' => 'datetime',
     ];
 
     // Auto-generate order number

@@ -11,6 +11,8 @@ use App\Models\OrderStatusHistory;
 use App\Notifications\OrderShippedNotification;
 use App\Notifications\OrderDeliveredNotification;
 use Illuminate\Support\Facades\Notification;
+use App\Services\FraudCheckService;
+use App\Services\CourierService;
 
 #[Layout('components.layouts.admin')]
 #[Title('Manage Orders')]
@@ -38,6 +40,7 @@ class Orders extends Component
     public array  $selectedOrders = [];
     public bool   $selectAll      = false;
     public string $bulkStatus     = '';
+    public string $selectedCourier = 'steadfast';
 
     // ---------------------------------------------------------------
     // Pagination reset
@@ -225,6 +228,76 @@ class Orders extends Component
             'edit_address', 'edit_city', 'edit_postal',
             'edit_tracking_number', 'edit_tracking_url',
         ]);
+    }
+    // ---------------------------------------------------------------
+    // Fraud Check (on-demand from admin panel)
+    // ---------------------------------------------------------------
+
+    public function runFraudCheck(int $orderId): void
+    {
+        $order  = Order::findOrFail($orderId);
+        $result = app(FraudCheckService::class)->check($order->customer_phone);
+
+        $order->update([
+            'fraud_status'     => $result['status'],
+            'fraud_score'      => $result['score'],
+            'fraud_data'       => $result['raw'],
+            'fraud_checked_at' => now(),
+        ]);
+
+        session()->flash('success', 'Fraud check completed: ' . ucfirst($result['status'] ?? 'unknown'));
+    }
+    // ---------------------------------------------------------------
+    // Courier booking
+    // ---------------------------------------------------------------
+
+    public function bookShipment(int $orderId): void
+    {
+        $order = Order::with('items')->findOrFail($orderId);
+
+        try {
+            $result = app(CourierService::class)->book($order, $this->selectedCourier);
+
+            $order->update([
+                'courier'         => $result['courier'],
+                'consignment_id'  => $result['consignment_id'],
+                'tracking_number' => $result['tracking_number'],
+                'tracking_url'    => $result['tracking_url'] ?? null,
+                'courier_status'  => $result['courier_status'] ?? null,
+                'status'          => 'processing',
+            ]);
+
+            OrderStatusHistory::create([
+                'order_id'   => $order->id,
+                'status'     => 'processing',
+                'note'       => ucfirst($result['courier']) . ' shipment booked. Consignment: ' . $result['consignment_id'],
+                'created_at' => now(),
+            ]);
+
+            if ($this->viewingOrder === $orderId) {
+                $this->edit_tracking_number = $result['tracking_number'];
+                $this->edit_tracking_url    = $result['tracking_url'] ?? '';
+            }
+
+            session()->flash('success', ucfirst($result['courier']) . ' booked ✓ Tracking: ' . $result['tracking_number']);
+
+        } catch (\Throwable $e) {
+            Log::error('Courier booking failed', ['order' => $orderId, 'error' => $e->getMessage()]);
+            session()->flash('error', 'Booking failed: ' . $e->getMessage());
+        }
+    }
+
+    public function syncCourierStatus(int $orderId): void
+    {
+        $order  = Order::findOrFail($orderId);
+        $status = app(CourierService::class)->syncStatus($order);
+
+        if ($status) {
+            $order->update(['courier_status' => $status]);
+            session()->flash('success', 'Courier status synced: ' . $status);
+        } else {
+            session()->flash('error', 'Could not fetch courier status.');
+        }
     }
 
     // ---------------------------------------------------------------

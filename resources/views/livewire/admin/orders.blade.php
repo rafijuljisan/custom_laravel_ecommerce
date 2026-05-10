@@ -112,6 +112,9 @@
                         <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Status</th>
                         <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Payment</th>
                         <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Date</th>
+                        {{-- ADD after the Date <th> --}}
+                        <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Fraud</th>
+                        <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Courier</th>
                         <th class="px-6 py-4 text-right text-xs font-bold text-gray-400 uppercase tracking-wider">Actions</th>
                     </tr>
                 </thead>
@@ -177,6 +180,40 @@
                             <td class="px-6 py-4 text-xs font-medium text-gray-500">
                                 {{ $order->created_at->format('d M Y') }}<br>
                                 <span class="text-gray-400">{{ $order->created_at->format('h:i A') }}</span>
+                            </td>
+                            <td class="px-6 py-4">
+                                @if ($order->fraud_status === 'fraud')
+                                    <span class="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-bold bg-red-100 text-red-700 rounded-lg uppercase">
+                                        🚨 Fraud
+                                    </span>
+                                @elseif ($order->fraud_status === 'suspicious')
+                                    <span class="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-bold bg-amber-100 text-amber-700 rounded-lg uppercase">
+                                        ⚠️ Suspect
+                                    </span>
+                                @elseif ($order->fraud_status === 'safe')
+                                    <span class="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-bold bg-green-100 text-green-700 rounded-lg uppercase">
+                                        ✅ Safe
+                                    </span>
+                                @else
+                                    <button wire:click="runFraudCheck({{ $order->id }})"
+                                        class="text-[10px] font-bold text-gray-500 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition">
+                                        Check
+                                    </button>
+                                @endif
+                            </td>
+                            <td class="px-6 py-4">
+                                @if ($order->courier)
+                                    <div class="flex flex-col gap-1">
+                                        <span class="inline-flex items-center px-2 py-1 text-[10px] font-bold bg-indigo-100 text-indigo-700 rounded-lg uppercase">
+                                            {{ $order->courier }}
+                                        </span>
+                                        @if ($order->courier_status)
+                                            <span class="text-[10px] text-gray-400 font-medium">{{ $order->courier_status }}</span>
+                                        @endif
+                                    </div>
+                                @else
+                                    <span class="text-[10px] text-gray-300">—</span>
+                                @endif
                             </td>
                             <td class="px-6 py-4 text-right">
                                 <button wire:click="viewOrder({{ $order->id }})"
@@ -438,6 +475,157 @@
                                     <span class="font-bold block mb-1">Customer Note:</span> {{ $selectedOrder->notes }}
                                 </div>
                             @endif
+                            {{-- Fraud Check Panel --}}
+                            <div class="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
+                                <div class="flex items-center justify-between mb-3">
+                                    <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                                        🔍 Courier Fraud Check
+                                    </h4>
+                                    <button wire:click="runFraudCheck({{ $selectedOrder->id }})"
+                                        wire:loading.attr="disabled"
+                                        class="text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition disabled:opacity-50">
+                                        <span wire:loading.remove wire:target="runFraudCheck({{ $selectedOrder->id }})">Re-check</span>
+                                        <span wire:loading wire:target="runFraudCheck({{ $selectedOrder->id }})">Checking...</span>
+                                    </button>
+                                </div>
+
+                                @if ($selectedOrder->fraud_status)
+
+                                    {{-- Status Badge --}}
+                                    @php
+                                        $fs = $selectedOrder->fraud_status;
+                                        $badgeClass = match($fs) {
+                                            'fraud'       => 'bg-red-100 text-red-700 border-red-200',
+                                            'suspicious'  => 'bg-amber-100 text-amber-700 border-amber-200',
+                                            'safe'        => 'bg-green-100 text-green-700 border-green-200',
+                                            default       => 'bg-gray-100 text-gray-500 border-gray-200',
+                                        };
+                                        $icon = match($fs) {
+                                            'fraud'      => '🚨',
+                                            'suspicious' => '⚠️',
+                                            'safe'       => '✅',
+                                            default      => '❓',
+                                        };
+                                    @endphp
+
+                                    <div class="flex items-center justify-between rounded-xl px-4 py-3 border {{ $badgeClass }} mb-4">
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-xl">{{ $icon }}</span>
+                                            <div>
+                                                <p class="text-sm font-black capitalize">{{ ucfirst($fs) }}</p>
+                                                @if ($selectedOrder->fraud_checked_at)
+                                                    <p class="text-[11px] opacity-70">{{ $selectedOrder->fraud_checked_at->diffForHumans() }}</p>
+                                                @endif
+                                            </div>
+                                        </div>
+                                        @if ($selectedOrder->fraud_score !== null)
+                                            <div class="text-right">
+                                                <p class="text-xs font-bold opacity-60 uppercase">Cancel Rate</p>
+                                                <p class="text-lg font-black">{{ number_format($selectedOrder->fraud_score, 1) }}%</p>
+                                            </div>
+                                        @endif
+                                    </div>
+
+                                    {{-- Per-Courier Breakdown --}}
+                                    @php
+                                        $rawData   = $selectedOrder->fraud_data ?? [];
+                                        $couriers  = ['steadfast','pathao','redx','paperfly','carrybee'];
+                                    @endphp
+
+                                    <div class="space-y-2">
+                                        @foreach ($couriers as $courier)
+                                            @if (isset($rawData[$courier]) && !isset($rawData[$courier]['error']))
+                                                @php $cd = $rawData[$courier]; @endphp
+                                                <div class="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2 border border-gray-100">
+                                                    <span class="text-xs font-bold text-gray-600 capitalize">{{ $courier }}</span>
+                                                    <div class="flex items-center gap-3 text-xs font-medium">
+                                                        <span class="text-green-600">✓ {{ $cd['success'] ?? 0 }}</span>
+                                                        <span class="text-red-500">✗ {{ $cd['cancel'] ?? 0 }}</span>
+                                                        <span class="text-gray-400">/ {{ $cd['total'] ?? 0 }}</span>
+                                                        <span class="font-bold text-gray-700 w-12 text-right">
+                                                            {{ number_format($cd['success_ratio'] ?? 0, 0) }}%
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            @endif
+                                        @endforeach
+                                    </div>
+
+                                @else
+                                    <div class="text-center py-4">
+                                        <p class="text-xs text-gray-400 mb-3">Not checked yet</p>
+                                        <button wire:click="runFraudCheck({{ $selectedOrder->id }})"
+                                            wire:loading.attr="disabled"
+                                            class="text-xs font-bold bg-gray-900 text-white px-4 py-2 rounded-lg hover:bg-gray-800 transition">
+                                            Run Fraud Check
+                                        </button>
+                                    </div>
+                                @endif
+                            </div>
+                            {{-- Courier Booking Panel --}}
+                            <div class="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
+                                <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+                                    🚚 Book Shipment
+                                </h4>
+
+                                @if ($selectedOrder->courier)
+                                    {{-- Already booked --}}
+                                    <div class="bg-indigo-50 border border-indigo-100 rounded-xl px-4 py-3 mb-4">
+                                        <p class="text-xs font-bold text-indigo-500 uppercase mb-1">Booked via {{ ucfirst($selectedOrder->courier) }}</p>
+                                        <p class="text-sm font-mono font-bold text-indigo-900">{{ $selectedOrder->consignment_id }}</p>
+                                        @if ($selectedOrder->courier_status)
+                                            <p class="text-xs text-gray-500 mt-1">Status: <span class="font-bold">{{ $selectedOrder->courier_status }}</span></p>
+                                        @endif
+                                    </div>
+
+                                    <button wire:click="syncCourierStatus({{ $selectedOrder->id }})"
+                                        wire:loading.attr="disabled"
+                                        class="w-full py-2 text-xs font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition">
+                                        <span wire:loading.remove wire:target="syncCourierStatus({{ $selectedOrder->id }})">↻ Sync Status from Courier</span>
+                                        <span wire:loading wire:target="syncCourierStatus({{ $selectedOrder->id }})">Syncing...</span>
+                                    </button>
+                                @else
+                                    {{-- Courier selector --}}
+                                    <div class="grid grid-cols-3 gap-2 mb-4">
+                                        @foreach ([
+                                            ['steadfast', '⚡', 'Steadfast'],
+                                            ['redx',      '📦', 'RedX'],
+                                            ['pathao',    '🛵', 'Pathao'],
+                                        ] as [$val, $icon, $label])
+                                            <label class="cursor-pointer">
+                                                <input type="radio" wire:model="selectedCourier" value="{{ $val }}" class="sr-only">
+                                                <div class="text-center border-2 rounded-xl py-3 px-2 transition
+                                                    {{ $selectedCourier === $val
+                                                        ? 'border-indigo-500 bg-indigo-50'
+                                                        : 'border-gray-100 hover:border-indigo-200' }}">
+                                                    <span class="text-xl block">{{ $icon }}</span>
+                                                    <span class="text-[11px] font-bold {{ $selectedCourier === $val ? 'text-indigo-700' : 'text-gray-500' }}">
+                                                        {{ $label }}
+                                                    </span>
+                                                </div>
+                                            </label>
+                                        @endforeach
+                                    </div>
+
+                                    @if ($selectedCourier === 'pathao')
+                                        <p class="text-[11px] text-amber-600 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-3">
+                                            ⚠️ Pathao requires pre-configured store/city/zone IDs in <code>.env</code>
+                                            and one-time <code>php artisan set:pathao-courier</code> setup.
+                                        </p>
+                                    @endif
+
+                                    <button wire:click="bookShipment({{ $selectedOrder->id }})"
+                                        wire:loading.attr="disabled"
+                                        class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl transition shadow-sm disabled:opacity-50">
+                                        <span wire:loading.remove wire:target="bookShipment({{ $selectedOrder->id }})">
+                                            Book with {{ ucfirst($selectedCourier) }}
+                                        </span>
+                                        <span wire:loading wire:target="bookShipment({{ $selectedOrder->id }})">
+                                            Booking...
+                                        </span>
+                                    </button>
+                                @endif
+                            </div>
                         </div>
                     </div>
                 </div>

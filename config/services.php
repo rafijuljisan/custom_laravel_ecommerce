@@ -27,6 +27,21 @@ return [
         'secret' => env('AWS_SECRET_ACCESS_KEY'),
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
+    'fraud_check' => [
+        'key' => env('FRAUD_CHECK_API_KEY'),
+    ],
+    'redx' => [
+        'store_id'        => env('REDX_DEFAULT_STORE_ID'),
+        'default_area_id' => env('REDX_DEFAULT_AREA_ID', 1),
+    ],
+
+    'pathao' => [
+        'store_id'        => env('PATHAO_DEFAULT_STORE_ID'),
+        'sender_phone'    => env('PATHAO_SENDER_PHONE'),
+        'default_city_id' => env('PATHAO_DEFAULT_CITY_ID', 1),
+        'default_zone_id' => env('PATHAO_DEFAULT_ZONE_ID', 1),
+        'default_area_id' => env('PATHAO_DEFAULT_AREA_ID', 1),
+    ],
 
     'slack' => [
         'notifications' => [

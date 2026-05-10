@@ -12,6 +12,7 @@ use App\Models\Coupon;
 use App\Models\ShippingZone;
 use App\Notifications\OrderPlacedNotification;
 use Illuminate\Support\Facades\Notification;
+use App\Services\FraudCheckService;
 
 #[Layout('components.layouts.shop')]
 #[Title('Checkout')]
@@ -148,6 +149,20 @@ class Checkout extends Component
             'status'           => 'pending',
             'payment_status'   => $this->payment_method === 'cod' ? 'unpaid' : 'paid',
         ]);
+        // ── Fraud check (non-blocking) ──────────────────────────────────────
+        try {
+            $fraud = app(FraudCheckService::class)->check($this->customer_phone);
+            $order->update([
+                'fraud_status'     => $fraud['status'],
+                'fraud_score'      => $fraud['score'],
+                'fraud_data'       => $fraud['raw'],
+                'fraud_checked_at' => now(),
+            ]);
+        } catch (\Throwable $e) {
+            // Fraud check failure must never block order placement
+            \Illuminate\Support\Facades\Log::warning('Fraud check skipped: ' . $e->getMessage());
+        }
+        // ────────────────────────────────────────────────────────────────────
 
         foreach ($cart as $item) {
             OrderItem::create([
