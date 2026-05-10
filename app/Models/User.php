@@ -18,6 +18,7 @@ class User extends Authenticatable
         'email',
         'password',
         'is_admin',
+        'phone', 'deletion_requested_at',
     ];
 
     protected $hidden = [
@@ -31,6 +32,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password'          => 'hashed',
             'is_admin'          => 'boolean',
+            'deletion_requested_at' => 'datetime',
         ];
     }
 
@@ -39,6 +41,15 @@ class User extends Authenticatable
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
+    }
+    public function addresses(): HasMany
+    {
+        return $this->hasMany(Address::class);
+    }
+
+    public function wishlists(): HasMany
+    {
+        return $this->hasMany(Wishlist::class);
     }
 
     // ── Permission Helpers ────────────────────────────────────

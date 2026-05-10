@@ -214,9 +214,9 @@
                     <button wire:click="addToCart"
                             wire:loading.attr="disabled" wire:target="addToCart"
                             @if($product->isOutOfStock()) disabled @endif
-                            class="relative flex-1 flex items-center justify-center gap-2 bg-primary-50 hover:bg-primary-100 disabled:opacity-60 disabled:cursor-not-allowed text-primary-700 font-extrabold px-6 py-4 rounded-xl transition duration-300 text-base overflow-hidden">
+                            class="relative flex-1 flex items-center justify-center gap-2 bg-primary-50 hover:bg-primary-100 disabled:opacity-60 disabled:cursor-not-allowed text-primary-700 font-extrabold px-3 py-3 sm:px-6 sm:py-4 rounded-xl transition duration-300 text-sm sm:text-base overflow-hidden">
                         <span wire:loading.remove wire:target="addToCart" class="flex items-center gap-2">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
+                            <svg class="w-5 h-5 hidden sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
                             Add to Cart
                         </span>
                         <span wire:loading wire:target="addToCart" class="flex items-center gap-2">
@@ -229,11 +229,44 @@
                     </button>
                     <button wire:click="buyNow"
                             @if($product->isOutOfStock()) disabled @endif
-                            class="flex-1 flex items-center justify-center gap-2 bg-primary-600 hover:bg-primary-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-extrabold px-6 py-4 rounded-xl shadow-md hover:shadow-lg transition duration-300 transform hover:-translate-y-0.5 text-base">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                            class="flex-1 flex items-center justify-center gap-2 bg-primary-600 hover:bg-primary-700 disabled:opacity-60 disabled:cursor-not-allowed text-white font-extrabold px-3 py-3 sm:px-6 sm:py-4 rounded-xl shadow-md hover:shadow-lg transition duration-300 transform hover:-translate-y-0.5 text-sm sm:text-base">
+                        <svg class="w-5 h-5 hidden sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                         Buy Now
                     </button>
+                    {{-- Wishlist --}}
+                    <button wire:click="toggleWishlist"
+                        title="{{ $this->isWishlisted ? 'Remove from wishlist' : 'Add to wishlist' }}"
+                        class="w-14 flex-shrink-0 hidden sm:flex items-center justify-center rounded-xl border-2 transition
+                            {{ $this->isWishlisted
+                                ? 'border-red-400 bg-red-50 text-red-500'
+                                : 'border-gray-200 bg-white text-gray-400 hover:border-red-300 hover:text-red-400' }}">
+                        <svg class="w-6 h-6"
+                            fill="{{ $this->isWishlisted ? 'currentColor' : 'none' }}"
+                            stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682
+                                    a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318
+                                    a4.5 4.5 0 00-6.364 0z"/>
+                        </svg>
+                    </button>
                 </div>
+                {{-- Wishlist — mobile only, OUTSIDE the flex row --}}
+                <button wire:click="toggleWishlist"
+                    class="sm:hidden w-full flex items-center justify-center gap-2 mb-6
+                           py-3 rounded-xl border-2 font-bold text-sm transition
+                           {{ $this->isWishlisted
+                               ? 'border-red-400 bg-red-50 text-red-500'
+                               : 'border-gray-200 text-gray-500 hover:border-red-300 hover:text-red-400' }}">
+                    <svg class="w-5 h-5"
+                         fill="{{ $this->isWishlisted ? 'currentColor' : 'none' }}"
+                         stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682
+                                 a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318
+                                 a4.5 4.5 0 00-6.364 0z"/>
+                    </svg>
+                    {{ $this->isWishlisted ? 'Remove from Wishlist' : 'Add to Wishlist' }}
+                </button>
 
                 {{-- ── Share Buttons ─────────────────────────────────── --}}
                 @php $shareUrl = urlencode(request()->fullUrl()); $shareTitle = urlencode($product->name); @endphp

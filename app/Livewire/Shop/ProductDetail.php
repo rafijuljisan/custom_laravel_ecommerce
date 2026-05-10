@@ -9,6 +9,8 @@ use App\Models\Product;
 use App\Models\ProductReview;
 use App\Services\CartService;
 use App\Services\RecentlyViewedService;
+use App\Models\Wishlist;
+use App\Models\User;
 
 #[Layout('components.layouts.shop')]
 class ProductDetail extends Component
@@ -159,6 +161,34 @@ class ProductDetail extends Component
         return $this->product->selling_price;
     }
 
+    public function toggleWishlist(): void
+    {
+        if (! auth()->check()) {
+            redirect()->route('login');
+            return;
+        }
+
+        $exists = \App\Models\Wishlist::where('user_id', auth()->id())
+            ->where('product_id', $this->product->id)->exists();
+
+        if ($exists) {
+            \App\Models\Wishlist::where('user_id', auth()->id())
+                ->where('product_id', $this->product->id)->delete();
+        } else {
+            \App\Models\Wishlist::create([
+                'user_id'    => auth()->id(),
+                'product_id' => $this->product->id,
+            ]);
+        }
+    }
+    public function getIsWishlistedProperty(): bool
+    {
+        if (! auth()->check()) return false;
+
+        return \App\Models\Wishlist::where('user_id', auth()->id())
+            ->where('product_id', $this->product->id)
+            ->exists();
+    }
     public function getRecentlyViewedProperty()
     {
         return app(RecentlyViewedService::class)->get(exclude: $this->product->id, limit: 6);
