@@ -95,7 +95,8 @@
         .sidebar-scroll::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 4px; }
     </style>
 </head>
-<body class="bg-gray-50 text-gray-800 antialiased" x-data="{ sidebarOpen: false, mobileSearchOpen: false, scrolled: false }" @scroll.window="scrolled = (window.pageYOffset > 150)">
+<body class="bg-gray-50 text-gray-800 antialiased" x-data="{ sidebarOpen: false, mobileSearchOpen: false, scrolled: false }"
+      @scroll.window="scrolled = (window.pageYOffset > 150) ? true : (window.pageYOffset < 50 ? false : scrolled)">
 
     {{-- Top Bar Utility --}}
     <div class="bg-gray-100 text-gray-600 text-[11px] font-medium py-1.5 border-b border-gray-200 hidden sm:block">
@@ -109,9 +110,9 @@
     </div>
 
     {{-- Main Header --}}
-    <header class="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm transition-all duration-300">
+    <header class="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm">
         <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between gap-4 lg:gap-8 transition-all duration-300" :class="scrolled ? 'h-16' : 'h-20'">
+            <div class="flex items-center justify-between gap-4 lg:gap-8" :class="scrolled ? 'h-16' : 'h-20'">
 
                 {{-- Mobile Hamburger --}}
                 <button @click="sidebarOpen = true" class="lg:hidden p-2 -ml-2 text-gray-600 hover:text-primary-600">
@@ -120,22 +121,16 @@
 
                 {{-- Logo Placeholder --}}
                 <a href="{{ route('home') }}" class="flex-shrink-0 flex items-center gap-2">
-                    <span class="text-3xl font-bold text-primary-600 italic tracking-tight transition-all" :class="scrolled ? 'text-2xl' : 'text-3xl'">ShopBD</span>
+                    <span class="font-bold text-primary-600 italic tracking-tight" :class="scrolled ? 'text-2xl' : 'text-3xl'">ShopBD</span>
                 </a>
 
                 {{-- Desktop Search Bar (Hidden on scroll) --}}
                 {{-- Desktop Search Bar (Hidden on scroll) --}}
                 <div class="hidden lg:flex flex-1 max-w-3xl"
-                     x-show="!scrolled"
-                     x-transition:enter="transition ease-out duration-300"
-                     x-transition:enter-start="opacity-0"
-                     x-transition:enter-end="opacity-100"
-                     x-transition:leave="transition ease-in duration-200"
-                     x-transition:leave-start="opacity-100"
-                     x-transition:leave-end="opacity-0"
-                     style="display: none;">
+                    x-show="!scrolled"
+                    style="display: none;">
 
-                    <div class="flex w-full rounded-md border border-gray-300 overflow-hidden focus-within:ring-1 focus-within:ring-primary-600 focus-within:border-primary-600 transition-all">
+                    <div class="flex w-full rounded-md border border-gray-300 overflow-hidden focus-within:ring-1 focus-within:ring-primary-600 focus-within:border-primary-600">
                         <input type="text" placeholder="I am shopping for..."
                                class="w-full px-4 py-2.5 text-sm outline-none text-gray-700 placeholder-gray-400"
                                @keydown.enter="window.location.href = '/shop?q=' + $event.target.value">
@@ -147,14 +142,8 @@
 
                 {{-- Navigation Links (Shown in top bar ONLY on scroll) --}}
                 <nav class="hidden lg:flex items-center gap-6"
-                     x-show="scrolled"
-                     x-transition:enter="transition ease-out duration-300 delay-100"
-                     x-transition:enter-start="opacity-0 transform translate-x-4"
-                     x-transition:enter-end="opacity-100 transform translate-x-0"
-                     x-transition:leave="transition ease-in duration-200"
-                     x-transition:leave-start="opacity-100 transform translate-x-0"
-                     x-transition:leave-end="opacity-0 transform translate-x-4"
-                     style="display: none;">
+                    x-show="scrolled"
+                    style="display: none;">
 
                     <a href="{{ route('home') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('home') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Home</a>
                     <a href="#" class="text-[14px] font-bold text-orange-500 hover:opacity-80 transition">Flash Sale</a>
@@ -168,7 +157,7 @@
                 <div class="flex items-center gap-3 lg:gap-5 shrink-0 ml-auto">
 
                     {{-- Search Icon (Shown on mobile OR on desktop when scrolled) --}}
-                    <button @click="mobileSearchOpen = !mobileSearchOpen" class="p-2 text-gray-600 hover:text-primary-600" :class="{ 'lg:hidden': !scrolled, 'block': scrolled }">
+                    <button @click="mobileSearchOpen = !mobileSearchOpen" class="p-2 text-gray-600 hover:text-primary-600" :class="{ 'lg:hidden': !scrolled }">
                         <svg class="w-5 h-5 lg:w-6 lg:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                     </button>
 
@@ -194,14 +183,14 @@
                             <span class="font-medium text-sm hidden sm:block">Cart</span>
 
                             {{-- Count shown as text ONLY on desktop when scrolled --}}
-                            <span class="font-medium text-sm hidden sm:block" x-show="scrolled" style="display: none;">
+                            <span class="font-medium text-sm hidden sm:block" x-show="scrolled" x-cloak style="display: none;">
                                 (@livewire('shop.cart-count'))
                             </span>
                         </a>
 
                         {{-- Red Notification Badge --}}
                         {{-- Shows everywhere initially. On scroll, it gets 'sm:hidden' (hides on desktop, stays on mobile) --}}
-                        <div :class="{ 'sm:hidden': scrolled }" class="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center border border-white px-1 shadow-sm transition-opacity duration-300">
+                        <div :class="{ 'sm:hidden': scrolled }" class="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center border border-white px-1 shadow-sm">
                             @livewire('shop.cart-count')
                         </div>
                     </div>
@@ -209,7 +198,7 @@
             </div>
 
             {{-- Mobile Search Dropdown (Also used for desktop when scrolled) --}}
-            <div x-show="mobileSearchOpen" x-transition x-collapse class="pb-4">
+            <div x-show="mobileSearchOpen" class="pb-4">
                 <div class="flex w-full rounded-md border border-gray-300 overflow-hidden focus-within:ring-1 focus-within:ring-primary-600 focus-within:border-primary-600">
                     <input type="text" placeholder="I am shopping for..."
                            class="w-full px-4 py-2 text-sm outline-none"
@@ -222,7 +211,7 @@
         </div>
 
         {{-- Desktop Secondary Menu Bar (Hidden on scroll) --}}
-        <div class="hidden lg:block border-t border-gray-100 bg-white origin-top transition-all duration-300" x-show="!scrolled" x-collapse>
+        <div class="hidden lg:block border-t border-gray-100 bg-white" x-show="!scrolled">
             <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
                 <nav class="flex items-center gap-8 h-[46px]">
                     <button @click="sidebarOpen = true" class="flex items-center gap-2 text-[14px] font-bold text-gray-800 hover:text-primary-600 transition">
