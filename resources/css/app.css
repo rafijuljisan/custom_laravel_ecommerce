@@ -1,3 +1,19 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ── Product card skeleton shimmer ── */
+@keyframes skShimmer {
+    0%   { transform: translateX(-100%) translateY(-100%); }
+    100% { transform: translateX(100%) translateY(100%); }
+}
+
+.sk-shimmer {
+    background: linear-gradient(
+        135deg,
+        transparent 25%,
+        rgba(255, 255, 255, 0.75) 50%,
+        transparent 75%
+    );
+    animation: skShimmer 1.6s ease-in-out infinite;
+}

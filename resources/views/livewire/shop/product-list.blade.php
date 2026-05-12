@@ -191,9 +191,19 @@
 
             {{-- ── Product Grid ─────────────────────────────────────────────── --}}
             @if ($products->isNotEmpty())
-                <div wire:loading.class="opacity-50 pointer-events-none"
-                     wire:target="q, category, sort, min_price, max_price, inStockOnly"
-                     class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 transition-opacity duration-150">
+                {{-- SKELETONS: visible while loading --}}
+                <div wire:loading
+                    wire:target="q, category, sort, min_price, max_price, inStockOnly"
+                    class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+                    @for ($i = 0; $i < 8; $i++)
+                        @include('livewire.shop.partials.product-card-skeleton')
+                    @endfor
+                </div>
+
+                {{-- REAL CARDS: hidden while loading --}}
+                <div wire:loading.remove
+                    wire:target="q, category, sort, min_price, max_price, inStockOnly"
+                    class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
                     @foreach ($products as $product)
                         @include('livewire.shop.partials.product-card', ['product' => $product])
                     @endforeach
