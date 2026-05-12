@@ -71,14 +71,14 @@
 
         {{-- Category --}}
         @if (!empty($product->category))
-            <p class="text-[11px] font-semibold text-primary-600 tracking-wider uppercase mb-1 opacity-80 truncate">
+            <p class="text-[10px] font-medium text-primary-600 tracking-wider uppercase mb-1 opacity-70 truncate">
                 {{ $product->category->name }}
             </p>
         @endif
 
         {{-- Name --}}
         <a href="{{ route('product.detail', $product->slug) }}"
-           class="text-sm sm:text-[15px] font-bold text-gray-800 hover:text-primary-600 transition-colors line-clamp-2 leading-snug">
+           class="text-[13px] sm:text-sm font-medium text-gray-800 hover:text-primary-600 transition-colors line-clamp-2 leading-snug">
             {{ $product->name }}
         </a>
 
@@ -99,15 +99,20 @@
         @endif
 
         {{-- ── Price ───────────────────────────────────────────────────── --}}
-        <div class="mt-3 flex flex-wrap items-baseline gap-2">
-            <span class="text-lg font-extrabold text-gray-900 tracking-tight">
-                ৳{{ number_format($product->discount_price ?? $product->base_price, 2) }}
+        <div class="mt-3 flex flex-wrap items-baseline gap-1.5 sm:gap-2 overflow-hidden">
+
+            {{-- Final/Discounted Price: Decreased size and weight --}}
+            <span class="text-sm sm:text-base font-bold text-primary-600 tracking-tight">
+                ৳{{ str_replace('.00', '', number_format($product->discount_price ?? $product->base_price, 2)) }}
             </span>
+
+            {{-- Original Base Price: Made slightly smaller --}}
             @if ($product->discount_price && $product->discount_price < $product->base_price)
-                <span class="text-xs font-medium text-gray-400 line-through decoration-gray-300">
-                    ৳{{ number_format($product->base_price, 2) }}
+                <span class="text-[11px] sm:text-xs font-normal text-gray-400 line-through decoration-gray-300 truncate">
+                    ৳{{ str_replace('.00', '', number_format($product->base_price, 2)) }}
                 </span>
             @endif
+
         </div>
 
         {{-- ── Buttons ─────────────────────────────────────────────────── --}}
@@ -150,14 +155,14 @@
 
             {{-- Buy Now —— full width remaining space --}}
             <a href="{{ route('product.detail', $product->slug) }}"
-               class="flex-1 flex items-center justify-center gap-1 text-[11px] sm:text-xs font-bold
+               class="flex-1 flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-medium
                       text-white bg-primary-600 hover:bg-primary-700
-                      shadow-sm hover:shadow px-1.5 sm:px-3 py-2.5 rounded-xl
+                      shadow-sm hover:shadow px-2 sm:px-3 py-2 rounded-xl
                       transition duration-300 whitespace-nowrap">
                 Buy Now
                 <svg class="w-3.5 h-3.5 shrink-0 hidden min-[380px]:block"
                      fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
                 </svg>
             </a>
         </div>

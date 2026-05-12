@@ -62,6 +62,11 @@
                             @error('store_name') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
                         </div>
                         <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Store Slogan / Tagline</label>
+                            <input type="text" wire:model="store_slogan" placeholder="e.g. Your Trusted Medical Store" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition">
+                            @error('store_slogan') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                        </div>
+                        <div>
                             <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Store Email</label>
                             <input type="email" wire:model="store_email" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition">
                             @error('store_email') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
@@ -85,7 +90,68 @@
                 </div>
 
                 {{-- TAB: Appearance (NEW) --}}
-                <div x-show="activeTab === 'appearance'" x-transition:enter="transition ease-out duration-200 delay-100" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" class="space-y-6" style="display: none;">
+{{-- TAB: Appearance --}}
+                <div x-show="activeTab === 'appearance'"
+                     x-transition:enter="transition ease-out duration-200 delay-100"
+                     x-transition:enter-start="opacity-0"
+                     x-transition:enter-end="opacity-100"
+                     class="space-y-8"
+                     style="display: none;">
+
+                    {{-- File Uploads for Logo and Favicon --}}
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pb-6 border-b border-gray-100">
+
+                        {{-- Store Logo --}}
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Store Logo</label>
+                            <div class="flex items-start gap-4">
+                                <div class="w-20 h-20 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden shrink-0">
+                                    @if ($new_logo)
+                                        <img src="{{ $new_logo->temporaryUrl() }}" class="w-full h-full object-contain">
+                                    @elseif ($current_logo)
+                                        <img src="{{ Storage::url($current_logo) }}" class="w-full h-full object-contain">
+                                    @else
+                                        <svg class="w-8 h-8 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                    @endif
+                                </div>
+                                <div class="flex-1">
+                                    <input type="file" wire:model="new_logo" id="logo_upload" class="hidden" accept="image/*">
+                                    <label for="logo_upload" class="inline-block px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer shadow-sm transition">
+                                        Choose New Image
+                                    </label>
+                                    <p class="text-xs text-gray-400 mt-2">Recommended: 400x100px PNG or JPG.</p>
+                                    @error('new_logo') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Favicon --}}
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Browser Favicon</label>
+                            <div class="flex items-start gap-4">
+                                <div class="w-12 h-12 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden shrink-0">
+                                    @if ($new_favicon)
+                                        <img src="{{ $new_favicon->temporaryUrl() }}" class="w-full h-full object-contain">
+                                    @elseif ($current_favicon)
+                                        <img src="{{ Storage::url($current_favicon) }}" class="w-full h-full object-contain">
+                                    @else
+                                        <svg class="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/></svg>
+                                    @endif
+                                </div>
+                                <div class="flex-1">
+                                    <input type="file" wire:model="new_favicon" id="favicon_upload" class="hidden" accept=".png,.ico,.jpg">
+                                    <label for="favicon_upload" class="inline-block px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer shadow-sm transition">
+                                        Choose Icon
+                                    </label>
+                                    <p class="text-xs text-gray-400 mt-2">Recommended: 32x32px ICO or PNG.</p>
+                                    @error('new_favicon') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                </div>
+                            </div>
+                        </div>
+
+                    </div> {{-- <-- THIS WAS THE MISSING CLOSING DIV FOR THE GRID --}}
+
+                    {{-- Primary Brand Color --}}
                     <div>
                         <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-4">Primary Brand Color</label>
                         <div class="grid grid-cols-2 sm:grid-cols-5 gap-4">
@@ -194,6 +260,21 @@
                             <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">WhatsApp Number</label>
                             <input type="text" wire:model="whatsapp" placeholder="+880..." class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition">
                             @error('whatsapp') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Twitter / X Profile</label>
+                            <input type="url" wire:model="twitter" placeholder="https://x.com/..." class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition">
+                            @error('twitter') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">YouTube Channel</label>
+                            <input type="url" wire:model="youtube" placeholder="https://youtube.com/..." class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition">
+                            @error('youtube') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">TikTok Profile</label>
+                            <input type="url" wire:model="tiktok" placeholder="https://tiktok.com/@..." class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition">
+                            @error('tiktok') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
                         </div>
                     </div>
                 </div>
