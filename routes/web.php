@@ -27,6 +27,7 @@ use App\Livewire\Shop\CartPage;
 use App\Livewire\Shop\Checkout;
 use App\Livewire\Shop\OrderSuccess;
 use App\Livewire\Customer\Dashboard as CustomerDashboard;
+use App\Livewire\Shop\PolicyPage;
 
 /*
 |--------------------------------------------------------------------------
@@ -44,6 +45,7 @@ Route::get('/checkout',            Checkout::class)->name('checkout');
 Route::get('/order/success/{order}', OrderSuccess::class)->name('order.success');
 Route::get('/flash-sale', \App\Livewire\Shop\FlashSale::class)->name('flash-sale');
 Route::get('/track-order/{orderNumber?}', OrderTracking::class)->name('orders.track');
+Route::get('/policies/{slug}', PolicyPage::class)->name('policy.show');
 
 /*
 |--------------------------------------------------------------------------

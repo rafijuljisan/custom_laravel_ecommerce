@@ -278,15 +278,62 @@
                 <div class="py-5">
                     <p class="px-5 text-[11px] font-bold text-gray-400 mb-3 uppercase tracking-widest">Categories</p>
                     <ul class="space-y-0.5">
-                        @foreach(\App\Models\Category::whereNull('parent_id')->where('is_active', true)->get() as $cat)
-                        <li>
-                            <a href="{{ route('category', $cat->slug) }}" class="flex items-center justify-between px-5 py-2.5 text-gray-600 hover:bg-gray-50 hover:text-primary-600 transition text-[14px] font-medium group">
-                                <div class="flex items-center gap-3">
-                                    <span class="text-gray-400 group-hover:text-primary-600 w-5 flex justify-center transition">💊</span>
-                                    {{ $cat->name }}
-                                </div>
-                                <svg class="w-4 h-4 text-gray-300 group-hover:text-primary-600 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                            </a>
+                        {{-- 1. Use your scopes and eager load 'children' to prevent N+1 performance issues --}}
+                        @php
+                            $categories = \App\Models\Category::parents()
+                                            ->active()
+                                            ->with(['children' => function($query) {
+                                                $query->active();
+                                            }])
+                                            ->get();
+                        @endphp
+
+                        @foreach($categories as $cat)
+                        {{-- 2. Use Alpine.js (x-data) to handle the dropdown state --}}
+                        <li x-data="{ expanded: false }">
+                            <div class="flex items-center justify-between px-5 py-2.5 text-gray-600 hover:bg-gray-50 hover:text-primary-600 transition text-[14px] font-medium group">
+
+                                {{-- Category Link & Image --}}
+                                <a href="{{ route('category', $cat->slug) }}" class="flex items-center gap-3 flex-1">
+                                    {{-- 3. Dynamic Image --}}
+                                    @if($cat->image)
+                                        {{-- Assuming images are stored in public/storage --}}
+                                        <img src="{{ asset('storage/' . $cat->image) }}" alt="{{ $cat->name }}" class="w-5 h-5 object-contain rounded">
+                                    @else
+                                        {{-- Fallback icon if no image exists --}}
+                                        <span class="text-gray-400 group-hover:text-primary-600 w-5 flex justify-center transition">📁</span>
+                                    @endif
+
+                                    <span>{{ $cat->name }}</span>
+                                </a>
+
+                                {{-- 4. Dropdown Toggle Button (Only show if children exist) --}}
+                                @if($cat->children->isNotEmpty())
+                                    <button @click.prevent="expanded = !expanded" class="p-1 ml-2 text-gray-300 hover:text-primary-600 transition focus:outline-none">
+                                        <svg :class="{'rotate-90': expanded}" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                                        </svg>
+                                    </button>
+                                @endif
+                            </div>
+
+                            {{-- 5. Subcategories Dropdown --}}
+                            @if($cat->children->isNotEmpty())
+                                <ul x-show="expanded"
+                                    x-collapse
+                                    x-cloak
+                                    style="display: none;"
+                                    class="bg-gray-50/50 py-1 border-l-2 border-gray-100 ml-7 space-y-0.5">
+
+                                    @foreach($cat->children as $subcat)
+                                    <li>
+                                        <a href="{{ route('category', $subcat->slug) }}" class="flex items-center pl-6 pr-5 py-2 text-gray-500 hover:text-primary-600 hover:bg-gray-100 transition text-[13px]">
+                                            {{ $subcat->name }}
+                                        </a>
+                                    </li>
+                                    @endforeach
+                                </ul>
+                            @endif
                         </li>
                         @endforeach
                     </ul>
@@ -378,8 +425,8 @@
                         <li><a href="#" class="hover:text-primary-600 transition-colors">Blog</a></li>
                         <li><a href="#" class="hover:text-primary-600 transition-colors">Gallery</a></li>
                         <li><a href="{{ route('orders.track') }}" class="hover:text-primary-600 transition-colors">Track Order</a></li>
-                        <li><a href="#" class="hover:text-primary-600 transition-colors">About Us</a></li>
-                        <li><a href="#" class="hover:text-primary-600 transition-colors">Contact Us</a></li>
+                        <li><a href="{{ route('policy.show', 'about-us') }}">About Us</a></li>
+                        <li><a href="{{ route('policy.show', 'contact-us') }}">Contact Us</a></li>
                     </ul>
                 </div>
 
@@ -401,10 +448,10 @@
                 <div>
                     <h4 class="text-primary-900 font-extrabold mb-5 text-sm tracking-wider uppercase">Policies</h4>
                     <ul class="space-y-3 text-sm font-medium">
-                        <li><a href="#" class="hover:text-primary-600 transition-colors">Privacy Policy</a></li>
-                        <li><a href="#" class="hover:text-primary-600 transition-colors">Return & Refund Policy</a></li>
-                        <li><a href="#" class="hover:text-primary-600 transition-colors">Shipping Policy</a></li>
-                        <li><a href="#" class="hover:text-primary-600 transition-colors">Terms & Conditions</a></li>
+                        <li><a href="{{ route('policy.show', 'privacy-policy') }}" class="hover:text-primary-600 transition-colors">Privacy Policy</a></li>
+                        <li><a href="{{ route('policy.show', 'return-policy') }}" class="hover:text-primary-600 transition-colors">Return & Refund Policy</a></li>
+                        <li><a href="{{ route('policy.show', 'shipping-policy') }}" class="hover:text-primary-600 transition-colors">Shipping Policy</a></li>
+                        <li><a href="{{ route('policy.show', 'terms-conditions') }}" class="hover:text-primary-600 transition-colors">Terms & Conditions</a></li>
                     </ul>
                 </div>
 
