@@ -48,6 +48,11 @@ class ProductForm extends Component
     public string $attr_value       = '';
     public array $pending_attributes = [];
 
+    // ── Flash Sale Fields ───────────────────────────────────────────────────────
+    public bool   $is_flash_sale   = false;
+    public $flash_price            = '';
+    public $flash_starts_at        = '';
+    public $flash_ends_at          = '';
     // Variants
     public string $v_sku       = '';
     public string $v_attr_name = '';
@@ -72,6 +77,10 @@ class ProductForm extends Component
             $this->description  = $product->description ?? '';
             $this->is_active    = $product->is_active;
             $this->is_featured  = $product->is_featured;
+            $this->is_flash_sale   = $product->is_flash_sale;
+            $this->flash_price     = $product->flash_price;
+            $this->flash_starts_at = $product->flash_starts_at?->format('Y-m-d\TH:i');
+            $this->flash_ends_at   = $product->flash_ends_at?->format('Y-m-d\TH:i');
             $this->stock_quantity      = $product->stock_quantity;
             $this->low_stock_threshold = $product->low_stock_threshold;
 
@@ -295,6 +304,9 @@ class ProductForm extends Component
             'slug'        => 'required|string|max:255|unique:products,slug,' . ($this->product->id ?? 'NULL'),
             'category_id' => 'required|exists:categories,id',
             'base_price'  => 'required|numeric|min:0',
+            'flash_price'     => 'nullable|numeric|min:0|lt:base_price',
+            'flash_starts_at' => 'nullable|date',
+            'flash_ends_at'   => 'nullable|date|after:flash_starts_at',
             'stock_quantity'      => 'required|integer|min:0',
             'low_stock_threshold' => 'required|integer|min:0',
         ]);
@@ -309,6 +321,10 @@ class ProductForm extends Component
             'description'         => $this->description,
             'is_active'           => $this->is_active,
             'is_featured'         => $this->is_featured,
+            'is_flash_sale'   => $this->is_flash_sale,
+            'flash_price'     => $this->is_flash_sale ? $this->flash_price : null,
+            'flash_starts_at' => $this->is_flash_sale ? $this->flash_starts_at : null,
+            'flash_ends_at'   => $this->is_flash_sale ? $this->flash_ends_at : null,
             'stock_quantity'      => $this->stock_quantity,
             'low_stock_threshold' => $this->low_stock_threshold,
         ]);

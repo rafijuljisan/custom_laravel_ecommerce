@@ -327,6 +327,37 @@
             </div>
         </section>
     @endif
+    {{-- Flash Sale Section --}}
+    @php $flashProducts = \App\Models\Product::with(['images','category'])->activeFlashSale()->where('is_active', true)->take(10)->get(); @endphp
+    @if ($flashProducts->isNotEmpty())
+    <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="flex items-center justify-between mb-4">
+            <div>
+                <h2 class="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
+                    ⚡ Flash Sale
+                    <span class="flex items-center gap-1 text-[10px] font-bold text-red-600 bg-red-50
+                                border border-red-200 px-2 py-0.5 rounded-full">
+                        <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping"></span> Live
+                    </span>
+                </h2>
+                <div class="w-8 h-0.5 bg-red-500 rounded-full mt-1"></div>
+            </div>
+            <a href="{{ route('flash-sale') }}"
+            class="text-[11px] font-bold text-red-500 hover:text-red-700 uppercase tracking-widest
+                    transition-colors flex items-center gap-1">
+                See All
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/>
+                </svg>
+            </a>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
+            @foreach ($flashProducts as $product)
+                @include('livewire.shop.partials.product-card', ['product' => $product])
+            @endforeach
+        </div>
+    </section>
+    @endif
 
     {{-- Promotional CTA Banner --}}
     <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">

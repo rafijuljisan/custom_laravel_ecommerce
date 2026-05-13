@@ -42,7 +42,7 @@ Route::get('/cart',                CartPage::class)->name('cart');
 // REMOVED: ->middleware('auth') so guests can access these!
 Route::get('/checkout',            Checkout::class)->name('checkout');
 Route::get('/order/success/{order}', OrderSuccess::class)->name('order.success');
-
+Route::get('/flash-sale', \App\Livewire\Shop\FlashSale::class)->name('flash-sale');
 Route::get('/track-order/{orderNumber?}', OrderTracking::class)->name('orders.track');
 
 /*

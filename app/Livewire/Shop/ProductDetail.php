@@ -155,10 +155,26 @@ class ProductDetail extends Component
 
     public function getEffectivePriceProperty(): float
     {
-        if ($this->selectedVariant) {
-            return $this->selectedVariant->effective_price ?? ($this->product->selling_price + $this->selectedVariant->price_adjustment);
+        // 1. Flash sale wins above everything
+        if ($this->product->isActiveFlashSale() && $this->product->flash_price) {
+            return (float) $this->product->flash_price;
         }
-        return $this->product->selling_price;
+
+        // 2. Variant selected
+        if ($this->selectedVariantId) {
+            $variant = $this->product->variants->firstWhere('id', $this->selectedVariantId);
+            if ($variant) {
+                return (float) ($this->product->base_price + $variant->price_adjustment);
+            }
+        }
+
+        // 3. Regular discount
+        if ($this->product->discount_price) {
+            return (float) $this->product->discount_price;
+        }
+
+        // 4. Base price fallback
+        return (float) $this->product->base_price;
     }
 
     public function toggleWishlist(): void
@@ -211,7 +227,10 @@ class ProductDetail extends Component
             $star => $reviews->where('rating', $star)->count(),
         ]);
 
-        return view('livewire.shop.product-detail', compact('related', 'ratingBreakdown'))
-            ->title($this->product->name);
+        return view('livewire.shop.product-detail', [
+            ...compact('related', 'ratingBreakdown'),
+            'whatsappNumber' => \App\Models\Setting::get('whatsapp', ''),
+            'storePhone'     => \App\Models\Setting::get('store_phone', ''),
+        ])->title($this->product->name);
     }
 }

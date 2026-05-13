@@ -23,12 +23,26 @@ class ProductList extends Component
     #[Url] public string $min_price   = '';
     #[Url] public string $max_price   = '';
     #[Url] public bool   $inStockOnly = false;
+    #[Url] public string $minRating = '';
+    #[Url] public int $perPage = 12;
+    #[Url] public bool $featuredOnly = false;
+    #[Url] public bool $flashOnly = false;
+    #[Url] public array $selectedTags = [];
+    #[Url] public bool $onSaleOnly = false;
 
     // Reset page whenever any filter changes
+
     public function updatingQ(): void           { $this->resetPage(); }
     public function updatingCategory(): void    { $this->resetPage(); }
     public function updatingSort(): void        { $this->resetPage(); }
     public function updatingInStockOnly(): void { $this->resetPage(); }
+    public function updatingPerPage(): void     { $this->resetPage(); }
+    public function updatingMinRating(): void { $this->resetPage(); }
+    public function updatingFeaturedOnly(): void { $this->resetPage(); }
+    public function updatingFlashOnly(): void { $this->resetPage(); }
+    public function updatingSelectedTags(): void { $this->resetPage(); }
+    public function updatingOnSaleOnly(): void { $this->resetPage(); }
+
 
     public function addToCart(int $productId): void
     {
@@ -36,6 +50,13 @@ class ProductList extends Component
         $this->dispatch('cart-updated');
         session()->flash('cart_success', 'Added to cart!');
     }
+    public function toggleTag(string $tag): void
+{
+    in_array($tag, $this->selectedTags)
+        ? $this->selectedTags = array_values(array_diff($this->selectedTags, [$tag]))
+        : $this->selectedTags[] = $tag;
+    $this->resetPage();
+}
 
     public function render()
     {
@@ -72,6 +93,24 @@ class ProductList extends Component
         if ($this->inStockOnly) {
             $query->where('stock_quantity', '>', 0);
         }
+        if ($this->minRating !== '') {
+            $query->having('average_rating', '>=', (float) $this->minRating);
+        }
+        if ($this->featuredOnly) {
+            $query->where('is_featured', true);
+        }
+        if ($this->flashOnly) {
+            $query->activeFlashSale(); // uses your existing scope
+        }
+        if (!empty($this->selectedTags)) {
+            $query->whereHas('tags', fn($q) =>
+                $q->whereIn('name', $this->selectedTags)
+            );
+        }
+        if ($this->onSaleOnly) {
+            $query->whereNotNull('discount_price')
+                ->whereColumn('discount_price', '<', 'base_price');
+        }
 
         // ── Sort ───────────────────────────────────────────────────────────────
 
@@ -84,12 +123,13 @@ class ProductList extends Component
         };
 
         return view('livewire.shop.product-list', [
-            'products'   => $query->paginate(12),
+            'products'   => $query->paginate($this->perPage),
             'categories' => Category::whereNull('parent_id')
                 ->where('is_active', true)
                 ->withCount('products')
                 ->with(['children' => fn($q) => $q->withCount('products')])
                 ->get(),
+            'allTags'    => \App\Models\Tag::orderBy('name')->get(),
         ]);
     }
 }

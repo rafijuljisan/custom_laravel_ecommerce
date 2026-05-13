@@ -21,6 +21,10 @@ class Product extends Model
         'is_featured',
         'stock_quantity',
         'low_stock_threshold',
+        'flash_price',
+        'flash_starts_at',
+        'flash_ends_at',
+        'is_flash_sale',
     ];
 
     protected $casts = [
@@ -30,6 +34,10 @@ class Product extends Model
         'discount_price'      => 'float',
         'stock_quantity'      => 'integer',
         'low_stock_threshold' => 'integer',
+        'flash_price' => 'float',
+        'flash_starts_at'     => 'datetime',
+        'flash_ends_at'       => 'datetime',
+        'is_flash_sale'       => 'boolean',
     ];
 
     // ── Relationships ─────────────────────────────────────────────────────────
@@ -54,6 +62,26 @@ class Product extends Model
         return $this->hasMany(ProductAttribute::class)->orderBy('sort_order');
     }
 
+    public function scopeActiveFlashSale($query)
+    {
+        return $query->where('is_flash_sale', true)
+                    ->where('flash_starts_at', '<=', now())
+                    ->where('flash_ends_at', '>=', now());
+    }
+
+    public function isActiveFlashSale(): bool
+    {
+        return $this->is_flash_sale
+            && $this->flash_starts_at?->isPast()
+            && $this->flash_ends_at?->isFuture();
+    }
+    public function getEffectivePriceAttribute(): float
+    {
+        if ($this->isActiveFlashSale() && $this->flash_price) {
+            return $this->flash_price;
+        }
+        return $this->discount_price ?? $this->base_price;
+    }
     /** Multiple gallery images, ordered by sort_order. */
     public function images(): HasMany
     {

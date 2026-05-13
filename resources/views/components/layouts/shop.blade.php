@@ -155,7 +155,7 @@
                 {{-- Navigation Links (Shown in top bar ONLY on scroll) --}}
                 <nav class="hidden lg:flex items-center gap-6" x-show="scrolled" style="display: none;">
                     <a href="{{ route('home') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('home') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Home</a>
-                    <a href="#" class="text-[14px] font-bold text-orange-500 hover:opacity-80 transition">Flash Sale</a>
+                    <a href="{{ route('flash-sale') }}" class="text-[14px] font-bold text-orange-500 hover:opacity-80 transition">Flash Sale</a>
                     <a href="{{ route('shop') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('shop') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Shop</a>
                     <button @click="sidebarOpen = true" class="text-[14px] font-semibold text-gray-600 hover:text-primary-600 transition flex items-center gap-1">
                         All Categories <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
@@ -219,10 +219,9 @@
                     </button>
                     <div class="h-4 w-px bg-gray-300"></div>
                     <a href="{{ route('home') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('home') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Home</a>
-                    <a href="#" class="text-[14px] font-bold text-orange-500 hover:opacity-80 transition">Flash Sale</a>
+                    <a href="{{ route('flash-sale') }}" class="text-[14px] font-bold text-orange-500 hover:opacity-80 transition">Flash Sale</a>
                     <a href="{{ route('shop') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('shop') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">All Categories</a>
                     <a href="#" class="text-[14px] font-semibold text-gray-600 hover:text-primary-600 transition">Services</a>
-                    <a href="#" class="text-[14px] font-semibold text-gray-600 hover:text-primary-600 transition">Upload Prescription</a>
                     <a href="{{ route('orders.track') }}" class="text-[14px] font-semibold text-gray-600 hover:text-primary-600 transition">Track Order</a>
                     <a href="#" class="text-[14px] font-semibold text-gray-600 hover:text-primary-600 transition">Blog</a>
                 </nav>
@@ -271,9 +270,8 @@
                 {{-- Quick Links --}}
                 <ul class="py-2 border-b border-gray-100">
                     <li><a href="{{ route('home') }}" class="flex items-center gap-3 px-5 py-3 text-gray-600 hover:bg-gray-50 transition text-sm font-medium"><span class="text-gray-400 w-5 flex justify-center">🏠</span> Home</a></li>
-                    <li><a href="#" class="flex items-center gap-3 px-5 py-3 text-orange-500 hover:bg-orange-50 transition text-sm font-bold"><span class="w-5 flex justify-center">⚡</span> Flash Sale</a></li>
+                    <li><a href="{{ route('flash-sale') }}" class="flex items-center gap-3 px-5 py-3 text-orange-500 hover:bg-orange-50 transition text-sm font-bold"><span class="w-5 flex justify-center">⚡</span> Flash Sale</a></li>
                     <li><a href="#" class="flex items-center gap-3 px-5 py-3 text-gray-600 hover:bg-gray-50 transition text-sm font-medium"><span class="text-gray-400 w-5 flex justify-center">🔬</span> Services</a></li>
-                    <li><a href="#" class="flex items-center gap-3 px-5 py-3 text-gray-600 hover:bg-gray-50 transition text-sm font-medium"><span class="text-gray-400 w-5 flex justify-center">☁️</span> Upload Prescription</a></li>
                 </ul>
 
                 {{-- Categories --}}

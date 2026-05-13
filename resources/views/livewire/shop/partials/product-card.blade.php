@@ -7,6 +7,10 @@
     $thumb = $product->images->firstWhere('is_primary', true)?->url
            ?? $product->images->first()?->url
            ?? null;
+
+    $flashPct = ($product->isActiveFlashSale() && $product->base_price > 0)
+        ? (int) round((($product->base_price - $product->flash_price) / $product->base_price) * 100)
+        : 0;
 @endphp
 
 <div class="group bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 overflow-hidden flex flex-col h-full relative">
@@ -33,48 +37,73 @@
         <div class="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors duration-300"></div>
 
         {{-- ── Badges top-left ──────────────────────────────────────────── --}}
-        <div class="absolute top-2.5 left-2.5 flex flex-col gap-1.5 z-10">
-            @if ($product->is_featured)
-                <span class="bg-yellow-400/95 backdrop-blur-sm text-yellow-900 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm uppercase tracking-wide leading-tight">
+        {{-- ── Badges: TOP-LEFT — max 1 badge, priority order ─────────────── --}}
+        <div class="absolute top-2.5 left-2.5 z-10">
+            @if ($product->isActiveFlashSale())
+                <span class="inline-flex items-center gap-1 bg-red-500 text-white
+                            text-[10px] font-bold px-2 py-0.5 rounded-full
+                            shadow-md tracking-wide">
+                    ⚡ {{ $flashPct }}% OFF
+                </span>
+            @elseif ($product->discount_price && ($product->discount_percent ?? 0) > 0)
+                <span class="inline-flex items-center bg-red-500 text-white
+                            text-[10px] font-bold px-2 py-0.5 rounded-full
+                            shadow-md tracking-wide">
+                    −{{ $product->discount_percent }}%
+                </span>
+            @elseif ($product->is_featured)
+                <span class="inline-flex items-center gap-1 bg-amber-400 text-amber-900
+                            text-[10px] font-bold px-2 py-0.5 rounded-full
+                            shadow-md tracking-wide uppercase">
                     ★ Featured
-                </span>
-            @endif
-            @if ($product->discount_price && ($product->discount_percent ?? 0) > 0)
-                <span class="bg-red-500/95 backdrop-blur-sm text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm leading-tight tracking-wide">
-                    -{{ $product->discount_percent }}% OFF
-                </span>
-            @endif
-            @if ($product->isOutOfStock())
-                <span class="bg-gray-800/90 backdrop-blur-sm text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm leading-tight tracking-wide">
-                    Sold Out
-                </span>
-            @elseif ($product->isLowStock())
-                <span class="bg-orange-500/95 backdrop-blur-sm text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm leading-tight tracking-wide animate-pulse">
-                    Only {{ $product->stock_quantity }} left
                 </span>
             @endif
         </div>
 
-        {{-- ── Multi-image count badge top-right ───────────────────────── --}}
+        {{-- ── Image count — TOP-RIGHT ─────────────────────────────────────── --}}
         @if ($product->images->count() > 1)
-            <span class="absolute top-2.5 right-2.5 flex items-center gap-1 bg-black/40 backdrop-blur-sm text-white text-[10px] font-bold px-2 py-0.5 rounded-full z-10">
-                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+            <span class="absolute top-2.5 right-2.5 flex items-center gap-1
+                        bg-black/35 backdrop-blur-sm text-white
+                        text-[10px] font-bold px-1.5 py-0.5 rounded-full z-10">
+                <svg class="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 20 20">
                     <path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM14 11a1 1 0 011 1v1h1a1 1 0 110 2h-1v1a1 1 0 11-2 0v-1h-1a1 1 0 110-2h1v-1a1 1 0 011-1z"/>
                 </svg>
                 {{ $product->images->count() }}
             </span>
+        @endif
+
+        {{-- ── Stock status — BOTTOM STRIP (only when needed) ─────────────── --}}
+        @if ($product->isOutOfStock())
+            <div class="absolute bottom-0 inset-x-0 z-10
+                        bg-gray-900/75 backdrop-blur-sm
+                        text-white text-[10px] font-bold
+                        text-center py-1 tracking-widest uppercase">
+                Sold Out
+            </div>
+        @elseif ($product->isLowStock())
+            <div class="absolute bottom-0 inset-x-0 z-10
+                        bg-orange-500/85 backdrop-blur-sm
+                        text-white text-[10px] font-bold
+                        text-center py-1 tracking-wide uppercase">
+                ● Only {{ $product->stock_quantity }} left
+            </div>
         @endif
     </a>
 
     {{-- ── Info ────────────────────────────────────────────────────────────── --}}
     <div class="p-4 flex flex-col flex-1">
 
-        {{-- Category --}}
-        @if (!empty($product->category))
-            <p class="text-[10px] font-medium text-primary-600 tracking-wider uppercase mb-1 opacity-70 truncate">
-                {{ $product->category->name }}
-            </p>
-        @endif
+        {{-- Category + Featured in one line --}}
+        <div class="flex items-center justify-between mb-1">
+            @if (!empty($product->category))
+                <p class="text-[10px] font-medium text-primary-600 tracking-wider uppercase opacity-70 truncate">
+                    {{ $product->category->name }}
+                </p>
+            @endif
+            @if ($product->is_featured && ($product->isActiveFlashSale() || ($product->discount_price && ($product->discount_percent ?? 0) > 0)))
+                <span class="text-[9px] font-bold text-amber-500 uppercase tracking-wider shrink-0">★ Featured</span>
+            @endif
+        </div>
 
         {{-- Name --}}
         <a href="{{ route('product.detail', $product->slug) }}"
@@ -98,17 +127,25 @@
             </div>
         @endif
 
-        {{-- ── Price ───────────────────────────────────────────────────── --}}
+        {{-- ── Price ─────────────────────────────────────────────────────── --}}
         <div class="mt-3 flex flex-wrap items-baseline gap-1.5 sm:gap-2 overflow-hidden">
 
-            {{-- Final/Discounted Price: Decreased size and weight --}}
-            <span class="text-sm sm:text-base font-bold text-primary-600 tracking-tight">
-                ৳{{ str_replace('.00', '', number_format($product->discount_price ?? $product->base_price, 2)) }}
+            {{-- Effective price (flash → discount → base) --}}
+            <span class="text-sm sm:text-base font-bold tracking-tight
+                        {{ $product->isActiveFlashSale() ? 'text-red-600' : 'text-primary-600' }}">
+                ৳{{ str_replace('.00', '', number_format($product->effective_price, 2)) }}
             </span>
 
-            {{-- Original Base Price: Made slightly smaller --}}
-            @if ($product->discount_price && $product->discount_price < $product->base_price)
-                <span class="text-[11px] sm:text-xs font-normal text-gray-400 line-through decoration-gray-300 truncate">
+            {{-- Strikethrough base price --}}
+            @if ($product->isActiveFlashSale())
+                <span class="text-[11px] sm:text-xs font-normal text-gray-400 line-through decoration-gray-300">
+                    ৳{{ str_replace('.00', '', number_format($product->base_price, 2)) }}
+                </span>
+                <span class="text-[10px] font-bold text-red-600 bg-red-50 border border-red-100 px-1.5 py-0.5 rounded-md">
+                    ⚡ -{{ $flashPct }}%
+                </span>
+            @elseif ($product->discount_price && $product->discount_price < $product->base_price)
+                <span class="text-[11px] sm:text-xs font-normal text-gray-400 line-through decoration-gray-300">
                     ৳{{ str_replace('.00', '', number_format($product->base_price, 2)) }}
                 </span>
             @endif

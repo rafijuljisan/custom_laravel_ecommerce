@@ -29,8 +29,8 @@ class Home extends Component
                 ->withCount('products')
                 ->with(['children' => fn($q) => $q->withCount('products')])
                 ->get(),
-            'featured'   => Product::where('is_active', true)->where('is_featured', true)->with('category')->latest()->take(8)->get(),
-            'newest'     => Product::where('is_active', true)->with('category')->latest()->take(8)->get(),
+            'featured'   => Product::where('is_active', true)->where('is_featured', true)->with('category')->latest()->take(10)->get(),
+            'newest'     => Product::where('is_active', true)->with('category')->latest()->take(10)->get(),
         ]);
     }
 }

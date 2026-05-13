@@ -35,32 +35,60 @@
         <div class="xl:col-span-2 space-y-6">
 
             {{-- Basic Information --}}
+            {{-- Basic Information --}}
             <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
                 <h2 class="text-base font-bold text-gray-900 mb-5">Basic Information</h2>
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">Product Name</label>
                         <input type="text" wire:model.live="name"
-                               class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition">
+                            class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition">
                         @error('name') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">Slug URL</label>
                         <input type="text" wire:model="slug"
-                               class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 text-gray-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition">
+                            class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 text-gray-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition">
                         @error('slug') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">Short Description</label>
                             <textarea wire:model="short_description" rows="3"
-                                      class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition resize-none"></textarea>
+                                    class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition resize-none"></textarea>
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">Full Description</label>
                             <textarea wire:model="description" rows="3"
-                                      class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition resize-none"></textarea>
+                                    class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition resize-none"></textarea>
                         </div>
+                    </div>
+                </div>
+            </div>
+            {{-- Pricing --}}
+            <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+                <h2 class="text-base font-bold text-gray-900 mb-4">Pricing</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">Base Price (৳)</label>
+                        <input type="number" step="0.01" wire:model="base_price"
+                            class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition">
+                        @error('base_price') <p class="text-red-500 text-xs mt-1 font-medium">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">Discount Price (৳)</label>
+                        <input type="number" step="0.01" wire:model="discount_price"
+                            class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">
+                            Flash Sale Price (৳)
+                            <span class="ml-1 normal-case font-normal text-gray-400">optional</span>
+                        </label>
+                        <input type="number" step="0.01" wire:model="flash_price"
+                            class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition"
+                            placeholder="Only used during flash sale">
+                        @error('flash_price') <p class="text-red-500 text-xs mt-1 font-medium">{{ $message }}</p> @enderror
                     </div>
                 </div>
             </div>
@@ -330,6 +358,88 @@
                     </div>
                 </div>
             </div>
+            {{-- Flash Sale --}}
+            <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="text-base font-bold text-gray-900">Flash Sale</h2>
+                        <p class="text-xs text-gray-400 mt-0.5">Set a timed discount window</p>
+                    </div>
+                    <button type="button" wire:click="$toggle('is_flash_sale')"
+                            class="relative inline-flex h-5 w-9 rounded-full border-2 border-transparent transition-colors
+                                {{ $is_flash_sale ? 'bg-red-500' : 'bg-gray-300' }}">
+                        <span class="inline-block h-4 w-4 transform rounded-full bg-white transition
+                                    {{ $is_flash_sale ? 'translate-x-4' : 'translate-x-0' }}"></span>
+                    </button>
+                </div>
+
+                @if ($is_flash_sale)
+                    <div class="space-y-3 pt-1" x-data>
+
+                        {{-- Active status indicator --}}
+                        @if ($flash_starts_at && $flash_ends_at)
+                            @php
+                                $now = now();
+                                $start = \Carbon\Carbon::parse($flash_starts_at);
+                                $end   = \Carbon\Carbon::parse($flash_ends_at);
+                                $isLive = $now->between($start, $end);
+                                $isScheduled = $now->lt($start);
+                                $isExpired = $now->gt($end);
+                            @endphp
+                            <div class="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold
+                                        {{ $isLive ? 'bg-green-50 text-green-700 border border-green-200' : '' }}
+                                        {{ $isScheduled ? 'bg-blue-50 text-blue-700 border border-blue-200' : '' }}
+                                        {{ $isExpired ? 'bg-red-50 text-red-600 border border-red-200' : '' }}">
+                                <span class="w-1.5 h-1.5 rounded-full
+                                            {{ $isLive ? 'bg-green-500 animate-pulse' : '' }}
+                                            {{ $isScheduled ? 'bg-blue-400' : '' }}
+                                            {{ $isExpired ? 'bg-red-400' : '' }}"></span>
+                                {{ $isLive ? 'Live now' : ($isScheduled ? 'Scheduled' : 'Expired') }}
+                            </div>
+                        @endif
+
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                                Starts At
+                            </label>
+                            <input type="datetime-local" wire:model="flash_starts_at"
+                                class="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl bg-gray-50
+                                        focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-400 transition">
+                            @error('flash_starts_at') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                                Ends At
+                            </label>
+                            <input type="datetime-local" wire:model="flash_ends_at"
+                                class="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl bg-gray-50
+                                        focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-400 transition">
+                            @error('flash_ends_at') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                        </div>
+
+                        {{-- Price summary --}}
+                        @if ($flash_price && $base_price)
+                            @php
+                                $saving = $base_price - $flash_price;
+                                $pct = $base_price > 0 ? round(($saving / $base_price) * 100) : 0;
+                            @endphp
+                            <div class="bg-red-50 border border-red-100 rounded-xl px-4 py-3 flex items-center justify-between">
+                                <div>
+                                    <p class="text-[10px] font-bold text-red-400 uppercase tracking-wider">Flash Price</p>
+                                    <p class="text-lg font-bold text-red-600">৳{{ number_format($flash_price, 2) }}</p>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-[10px] font-bold text-red-400 uppercase tracking-wider">You Save</p>
+                                    <p class="text-sm font-bold text-red-600">{{ $pct }}% · ৳{{ number_format($saving, 2) }}</p>
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+                @else
+                    <p class="text-xs text-gray-400 font-medium">Toggle on to schedule a flash sale for this product.</p>
+                @endif
+            </div>
 
             {{-- ── Stock Management ─────────────────────────────────────── --}}
             <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
@@ -387,11 +497,24 @@
                         <span class="inline-block h-4 w-4 transform rounded-full bg-white transition {{ $is_active ? 'translate-x-4' : 'translate-x-0' }}"></span>
                     </button>
                 </div>
+
+                {{-- ✅ ADD THIS --}}
                 <div class="flex items-center justify-between">
                     <span class="text-sm font-bold text-gray-700">Featured</span>
                     <button type="button" wire:click="$toggle('is_featured')"
                             class="relative inline-flex h-5 w-9 rounded-full border-2 border-transparent transition-colors {{ $is_featured ? 'bg-amber-500' : 'bg-gray-300' }}">
                         <span class="inline-block h-4 w-4 transform rounded-full bg-white transition {{ $is_featured ? 'translate-x-4' : 'translate-x-0' }}"></span>
+                    </button>
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <div>
+                        <span class="text-sm font-bold text-gray-700">Flash Sale</span>
+                        <p class="text-[11px] text-gray-400">Show in flash sale section</p>
+                    </div>
+                    <button type="button" wire:click="$toggle('is_flash_sale')"
+                            class="relative inline-flex h-5 w-9 rounded-full border-2 border-transparent transition-colors {{ $is_flash_sale ? 'bg-red-500' : 'bg-gray-300' }}">
+                        <span class="inline-block h-4 w-4 transform rounded-full bg-white transition {{ $is_flash_sale ? 'translate-x-4' : 'translate-x-0' }}"></span>
                     </button>
                 </div>
             </div>
