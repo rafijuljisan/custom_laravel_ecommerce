@@ -1,4 +1,15 @@
 <div>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+    <style>
+        .scrollbar-none::-webkit-scrollbar { display: none; }
+        .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
+
+        @keyframes bounce-x {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(4px); }
+        }
+        .animate-bounce-x { animation: bounce-x 1.2s ease-in-out infinite; }
+    </style>
     {{-- Hero Banner Slider --}}
     @php
         $activeBanners = $banners->where('is_active', true)->sortBy('sort_order')->values();
@@ -7,13 +18,13 @@
         $side2 = $activeBanners->where('banner_type', 'side')->values()->get(1);
     @endphp
 
-    <section class="w-full bg-white py-3">
-        <div class="max-w-[1440px] mx-auto px-3">
+    <section class="w-full bg-white py-2">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
 
             <div class="flex flex-col lg:grid lg:grid-cols-4 lg:h-[460px] gap-3">
 
                 {{-- ===== SLIDER ===== --}}
-                <div class="lg:col-span-3 relative rounded-2xl overflow-hidden bg-gray-800 group lg:h-full"
+                <div class="lg:col-span-3 col-span-4 relative rounded-2xl overflow-hidden bg-gray-800 group lg:h-full"
                     x-data="{
                         current: 0,
                         total: {{ max($sliderBanners->count(), 1) }},
@@ -108,8 +119,7 @@
                 </div>
 
                 {{-- ===== SIDE BANNERS: 2-col on mobile, stacked on desktop ===== --}}
-                <div class="lg:col-span-1 grid grid-cols-2 lg:grid-cols-1 gap-3 lg:h-full">
-
+                <div class="lg:col-span-1 hidden lg:grid grid-cols-2 lg:grid-cols-1 gap-3 lg:h-full">
                     @foreach([$side1, $side2] as $sideBanner)
                         <div class="relative rounded-2xl overflow-hidden bg-gray-100 group lg:h-full">
 
@@ -156,21 +166,31 @@
     </section>
 
     {{-- Trust Badges / Features --}}
-    <section class="bg-white border-b border-gray-100">
-        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-6 text-center divide-x-0 lg:divide-x divide-gray-100">
+    <section class="bg-white border-y border-gray-100">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-2 lg:grid-cols-4">
                 @foreach ([
-                    ['icon' => '🚚', 'title' => 'Free Delivery', 'sub' => 'On orders over ৳999'],
-                    ['icon' => '🔄', 'title' => 'Easy Returns',  'sub' => '7-day return policy'],
-                    ['icon' => '🔒', 'title' => 'Secure Payment','sub' => '100% safe checkout'],
-                    ['icon' => '💬', 'title' => '24/7 Support',  'sub' => 'Always here to help'],
-                ] as $badge)
-                    <div class="flex flex-col items-center gap-2 px-4">
-                        <div class="w-12 h-12 bg-primary-50 rounded-full flex items-center justify-center mb-1">
-                            <span class="text-2xl">{{ $badge['icon'] }}</span>
+                    ['icon' => 'ti-truck-delivery', 'title' => 'Free Delivery',    'sub' => 'On orders over ৳999',   'color' => 'text-blue-600',   'bg' => 'bg-blue-50'],
+                    ['icon' => 'ti-refresh',         'title' => 'Easy Returns',     'sub' => '7-day return policy',   'color' => 'text-violet-600', 'bg' => 'bg-violet-50'],
+                    ['icon' => 'ti-shield-check',    'title' => 'Secure Payment',   'sub' => '100% safe checkout',    'color' => 'text-green-600',  'bg' => 'bg-green-50'],
+                    ['icon' => 'ti-headset',         'title' => '24/7 Support',     'sub' => 'Always here to help',   'color' => 'text-amber-600',  'bg' => 'bg-amber-50'],
+                ] as $i => $badge)
+                    <div class="group flex items-center gap-3.5 px-5 py-6
+                                {{ $i !== 3 ? 'border-r border-gray-100' : '' }}
+                                {{ $i >= 2 ? 'border-t border-gray-100 lg:border-t-0' : '' }}
+                                hover:bg-gray-50/60 transition-colors duration-200">
+
+                        {{-- Icon --}}
+                        <div class="w-10 h-10 {{ $badge['bg'] }} rounded-xl flex items-center justify-center
+                                    flex-shrink-0 group-hover:scale-105 transition-transform duration-200">
+                            <i class="ti {{ $badge['icon'] }} {{ $badge['color'] }} text-xl"></i>
                         </div>
-                        <p class="text-base font-bold text-gray-900">{{ $badge['title'] }}</p>
-                        <p class="text-sm text-gray-500">{{ $badge['sub'] }}</p>
+
+                        {{-- Text --}}
+                        <div class="min-w-0">
+                            <p class="text-sm font-semibold text-gray-800 leading-tight truncate">{{ $badge['title'] }}</p>
+                            <p class="text-[11px] text-gray-400 font-medium mt-0.5 truncate">{{ $badge['sub'] }}</p>
+                        </div>
                     </div>
                 @endforeach
             </div>
@@ -179,43 +199,123 @@
 
     {{-- Categories Section --}}
     @if ($categories->isNotEmpty())
-        <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-16">
-            <div class="flex items-end justify-between mb-8">
-                <div>
-                    <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">Shop by Category</h2>
-                    <p class="text-sm sm:text-base text-gray-500 mt-2">Find exactly what you need quickly</p>
-                </div>
-                <a href="{{ route('shop') }}" class="text-sm font-semibold text-primary-600 hover:text-primary-800 transition flex items-center gap-1">
-                    View all <span aria-hidden="true">&rarr;</span>
-                </a>
-            </div>
+    <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-5">
-                @foreach ($categories as $cat)
+        {{-- Header --}}
+        {{-- Section Title Pattern --}}
+        <div class="flex items-center justify-between mb-5">
+            <div>
+                <h2 class="text-base sm:text-lg font-bold text-gray-900">Shop by Category</h2>
+                <div class="w-8 h-0.5 bg-primary-500 rounded-full mt-1"></div>
+            </div>
+            <a href="{{ route('shop') }}"
+            class="text-[11px] font-bold text-gray-400 hover:text-primary-600
+                    uppercase tracking-widest transition-colors flex items-center gap-1">
+                See All
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/>
+                </svg>
+            </a>
+        </div>
+
+        {{-- Strip with arrows --}}
+        <div class="relative"
+            x-data="{ el: null }"
+            x-init="el = $el.querySelector('.cat-scroll')">
+
+            {{-- Left arrow --}}
+            <button @click="el.scrollBy({ left: -240, behavior: 'smooth' })"
+                    class="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-3 z-10
+                        w-8 h-8 rounded-full bg-white border border-gray-200 shadow-md
+                        flex items-center justify-center text-gray-500
+                        hover:text-primary-600 hover:border-primary-300 hover:shadow-lg
+                        transition-all duration-200">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/>
+                </svg>
+            </button>
+
+            {{-- Scrollable strip --}}
+            <div class="cat-scroll flex gap-2.5 overflow-x-auto scrollbar-none snap-x snap-mandatory
+                        -mx-4 px-4 sm:mx-0 sm:px-0 pb-1">
+                @foreach ($categories->whereNull('parent_id') as $cat)
+                    @php
+                        $img   = $cat->image ? Storage::url($cat->image) : null;
+                        $count = ($cat->products_count ?? 0) + $cat->children->sum('products_count');
+                    @endphp
                     <a href="{{ route('category', $cat->slug) }}"
-                       class="group bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md p-6 text-center hover:border-primary-200 transition-all duration-300">
-                        <div class="w-16 h-16 bg-primary-50 group-hover:bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-4 transition duration-300">
-                            <span class="text-3xl">🏷️</span>
+                    class="group flex-shrink-0 snap-start flex flex-col items-center gap-2
+                            w-[88px] sm:w-[100px]
+                            bg-white border border-gray-100 rounded-2xl
+                            px-2 py-3
+                            hover:border-primary-200 hover:shadow-[0_4px_16px_rgba(0,0,0,0.07)]
+                            transition-all duration-300">
+
+                        {{-- Image --}}
+                        <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden flex-shrink-0
+                                    bg-gray-50 ring-2 ring-transparent
+                                    group-hover:ring-primary-200 transition-all duration-300">
+                            @if ($img)
+                                <img src="{{ $img }}" alt="{{ $cat->name }}"
+                                    class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500">
+                            @else
+                                <div class="w-full h-full bg-primary-50 flex items-center justify-center">
+                                    <svg class="w-6 h-6 text-primary-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                                            d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+                                    </svg>
+                                </div>
+                            @endif
                         </div>
-                        <p class="text-base font-bold text-gray-800 group-hover:text-primary-600 transition truncate">{{ $cat->name }}</p>
-                        <p class="text-sm text-gray-400 mt-1">{{ $cat->products_count + $cat->children->sum('products_count') }} items</p>
+
+                        {{-- Name --}}
+                        <div class="text-center w-full">
+                            <p class="text-[11px] sm:text-xs font-semibold text-gray-700
+                                    group-hover:text-primary-600 transition-colors
+                                    leading-tight line-clamp-2">
+                                {{ $cat->name }}
+                            </p>
+                            @if ($count > 0)
+                                <p class="text-[10px] text-gray-400 mt-0.5">{{ $count }}</p>
+                            @endif
+                        </div>
                     </a>
                 @endforeach
             </div>
-        </section>
+
+            {{-- Right arrow --}}
+            <button @click="el.scrollBy({ left: 240, behavior: 'smooth' })"
+                    class="absolute right-0 top-1/2 -translate-y-1/2 translate-x-3 z-10
+                        w-8 h-8 rounded-full bg-white border border-gray-200 shadow-md
+                        flex items-center justify-center text-gray-500
+                        hover:text-primary-600 hover:border-primary-300 hover:shadow-lg
+                        transition-all duration-200">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/>
+                </svg>
+            </button>
+        </div>
+
+    </section>
     @endif
 
     {{-- Featured Products --}}
     @if ($featured->isNotEmpty())
-        <section class="bg-gray-50 py-16 border-t border-gray-200/60">
+        <section class="bg-gray-50 py-6 border-t border-gray-200/60">
             <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-                <div class="flex items-end justify-between mb-8">
+                {{-- Section Title Pattern --}}
+                <div class="flex items-center justify-between mb-5">
                     <div>
-                        <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">Featured Products</h2>
-                        <p class="text-sm sm:text-base text-gray-500 mt-2">Hand-picked premium selections just for you</p>
+                        <h2 class="text-base sm:text-lg font-bold text-gray-900">Featured Products</h2>
+                        <div class="w-8 h-0.5 bg-primary-500 rounded-full mt-1"></div>
                     </div>
-                    <a href="{{ route('shop') }}" class="text-sm font-semibold text-primary-600 hover:text-primary-800 transition flex items-center gap-1">
-                        See all <span aria-hidden="true">&rarr;</span>
+                    <a href="{{ route('shop') }}"
+                    class="text-[11px] font-bold text-gray-400 hover:text-primary-600
+                            uppercase tracking-widest transition-colors flex items-center gap-1">
+                        See All
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/>
+                        </svg>
                     </a>
                 </div>
 
@@ -229,21 +329,26 @@
     @endif
 
     {{-- Promotional CTA Banner --}}
-    <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div class="relative overflow-hidden bg-gradient-to-r from-primary-800 to-primary-600 rounded-3xl p-8 sm:p-12 lg:p-16 flex flex-col md:flex-row items-center justify-between gap-8 shadow-xl">
+    <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="relative overflow-hidden bg-gradient-to-r from-primary-800 to-primary-600 rounded-2xl p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-8 shadow-xl">
             {{-- Decorative Background Elements --}}
             <div class="absolute top-0 right-0 -mt-16 -mr-16 w-64 h-64 bg-white opacity-5 rounded-full blur-3xl pointer-events-none"></div>
             <div class="absolute bottom-0 left-0 -mb-16 -ml-16 w-48 h-48 bg-black opacity-10 rounded-full blur-2xl pointer-events-none"></div>
 
             <div class="text-white text-center md:text-left relative z-10 max-w-2xl">
-                <span class="inline-block px-3 py-1 bg-white/20 rounded-full text-xs font-bold tracking-wider uppercase mb-4 text-primary-50 backdrop-blur-sm">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-white/15 rounded-full
+                            text-[10px] font-bold tracking-widest uppercase mb-4 text-white border border-white/20">
+                    <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
                     Limited Time Offer
                 </span>
-                <h3 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold mb-4 tracking-tight leading-tight">
-                    Get 20% off your first medical supply order
+                <h3 class="text-2xl sm:text-3xl lg:text-4xl font-bold mb-3 tracking-tight leading-tight">
+                    Get 20% off your first order
                 </h3>
-                <p class="text-primary-100 text-base sm:text-lg mb-0 font-medium">
-                    Use code <span class="font-bold text-white bg-white/20 px-2.5 py-1 rounded-lg mx-1 shadow-sm border border-white/30">WELCOME20</span> at checkout to claim your discount.
+                <p class="text-primary-100 text-sm mb-0 font-normal">
+                    Use code
+                    <span class="font-bold text-white bg-white/20 px-2.5 py-1 rounded-lg mx-1
+                                border border-white/25 text-xs tracking-widest">WELCOME20</span>
+                    at checkout
                 </p>
             </div>
 
@@ -255,14 +360,20 @@
     </section>
 
     {{-- New Arrivals --}}
-    <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pb-20">
-        <div class="flex items-end justify-between mb-8">
+    <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {{-- Section Title Pattern --}}
+        <div class="flex items-center justify-between mb-5">
             <div>
-                <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">New Arrivals</h2>
-                <p class="text-sm sm:text-base text-gray-500 mt-2">The latest additions to our store</p>
+                <h2 class="text-base sm:text-lg font-bold text-gray-900">New Arrivals</h2>
+                <div class="w-8 h-0.5 bg-primary-500 rounded-full mt-1"></div>
             </div>
-            <a href="{{ route('shop') }}" class="text-sm font-semibold text-primary-600 hover:text-primary-800 transition flex items-center gap-1">
-                See all <span aria-hidden="true">&rarr;</span>
+            <a href="{{ route('shop') }}"
+            class="text-[11px] font-bold text-gray-400 hover:text-primary-600
+                    uppercase tracking-widest transition-colors flex items-center gap-1">
+                See All
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/>
+                </svg>
             </a>
         </div>
 

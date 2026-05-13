@@ -132,7 +132,7 @@
                 </button>
 
                 {{-- Dynamic Logo --}}
-                <a href="{{ route('home') }}" class="flex-shrink-0 flex items-center gap-2">
+                <a href="{{ route('home') }}" class="flex-shrink-0 flex items-center gap-2 mx-auto lg:mx-0">
                     @if($storeLogo)
                         <img src="{{ Storage::url($storeLogo) }}" alt="{{ $storeName }}" class="object-contain transition-all duration-300" :class="scrolled ? 'h-8' : 'h-10'">
                     @else
@@ -165,7 +165,7 @@
                 {{-- Right Actions --}}
                 <div class="flex items-center gap-3 lg:gap-5 shrink-0 ml-auto">
                     {{-- Search Icon (Shown on mobile OR on desktop when scrolled) --}}
-                    <button @click="mobileSearchOpen = !mobileSearchOpen" class="p-2 text-gray-600 hover:text-primary-600" :class="{ 'lg:hidden': !scrolled }">
+                    <button @click="mobileSearchOpen = !mobileSearchOpen" class="hidden p-2 text-gray-600 hover:text-primary-600">
                         <svg class="w-5 h-5 lg:w-6 lg:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                     </button>
 
@@ -197,7 +197,7 @@
             </div>
 
             {{-- Mobile Search Dropdown --}}
-            <div x-show="mobileSearchOpen" class="pb-4">
+            <div x-show="mobileSearchOpen" class="pb-4 lg:hidden">
                 <div class="flex w-full rounded-md border border-gray-300 overflow-hidden focus-within:ring-1 focus-within:ring-primary-600 focus-within:border-primary-600">
                     <input type="text" placeholder="I am shopping for..."
                            class="w-full px-4 py-2 text-sm outline-none"
