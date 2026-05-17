@@ -61,6 +61,16 @@ class Settings extends Component
     public bool $checkout_zone_visible     = true;
     public bool $checkout_zone_required    = true;
 
+    // ── SEO & Analytics ────────────────────────────────────────────────────────
+    public string $ga4_measurement_id          = '';
+    public string $ga4_enabled                 = '1';
+    public string $facebook_pixel_id           = '';
+    public string $facebook_pixel_enabled      = '1';
+    public string $facebook_conversions_api_token = '';
+    public string $seo_default_description     = '';
+    public string $seo_home_description        = '';
+    public string $seo_default_og_image        = '';
+
     // ── Helpers ────────────────────────────────────────────────────────────────
 
     private function stringKeys(): array
@@ -70,6 +80,9 @@ class Settings extends Component
             'store_currency', 'store_theme','google_map_embed',
             'shipping_cost', 'free_shipping_above', 'order_prefix',
             'facebook', 'instagram', 'whatsapp', 'twitter', 'youtube', 'tiktok',
+            'ga4_measurement_id', 'ga4_enabled', 'facebook_pixel_id',
+            'facebook_pixel_enabled', 'facebook_conversions_api_token',
+            'seo_default_description', 'seo_home_description', 'seo_default_og_image',
         ];
     }
 
@@ -138,6 +151,15 @@ class Settings extends Component
             'twitter'   => 'nullable|url|max:255',
             'youtube'   => 'nullable|url|max:255',
             'tiktok'    => 'nullable|url|max:255',
+
+            'ga4_measurement_id'             => 'nullable|string|max:50',
+            'ga4_enabled'                    => 'nullable|string',
+            'facebook_pixel_id'              => 'nullable|string|max:50',
+            'facebook_pixel_enabled'         => 'nullable|string',
+            'facebook_conversions_api_token' => 'nullable|string|max:500',
+            'seo_default_description'        => 'nullable|string|max:300',
+            'seo_home_description'           => 'nullable|string|max:300',
+            'seo_default_og_image'           => 'nullable|url|max:500',
 
             // Booleans excluded for brevity (handled by default boolean casting in save)
         ]);

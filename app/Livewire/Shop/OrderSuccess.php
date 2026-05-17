@@ -28,6 +28,7 @@ class OrderSuccess extends Component
         }
 
         $this->order = $order->load('items');
+        \App\Services\AnalyticsService::trackPurchase($this->order);
     }
 
     public function render()

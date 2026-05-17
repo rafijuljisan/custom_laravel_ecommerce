@@ -13,6 +13,7 @@
         "codeboxr/redx-courier": "^1.0",
         "devrkb21/czbd-courier": "^1.0",
         "enan/pathao-courier": "^1.0",
+        "intervention/image": "^3.11",
         "laravel/framework": "^11.0",
         "laravel/tinker": "^2.9",
         "livewire/livewire": "^4.3",

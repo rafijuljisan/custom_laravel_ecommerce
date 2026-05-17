@@ -5,12 +5,10 @@ namespace App\Livewire\Admin;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use App\Models\Product;
-use App\Models\ProductImage;
 use App\Models\Category;
 use App\Models\Tag;
 use Livewire\Attributes\Layout;
 use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Storage;
 
 #[Layout('components.layouts.admin')]
 class ProductForm extends Component
@@ -67,7 +65,7 @@ class ProductForm extends Component
     public function mount(?Product $product = null): void
     {
         if ($product && $product->exists) {
-            $this->product      = $product->load(['tags', 'attributes', 'variants', 'images']);
+            $this->product = $product->load(['tags', 'attributes', 'variants']);
             $this->isEditMode   = true;
             $this->name         = $product->name;
             $this->slug         = $product->slug;
@@ -96,16 +94,18 @@ class ProductForm extends Component
             }
 
             // Load existing gallery images
-            $primary = $product->images->firstWhere('is_primary', true);
-            $this->primary_image_id = $primary?->id;
-
-            $this->existing_images = $product->images->map(fn(ProductImage $img) => [
-                'id'         => $img->id,
-                'url'        => $img->url,
-                'alt'        => $img->alt_text ?? '',
-                'is_primary' => $img->is_primary,
-                'sort_order' => $img->sort_order,
+            $this->existing_images = $product->getMedia('images')->map(fn($media) => [
+                'id'         => $media->id,
+                'url'        => $media->getUrl(),
+                'webp'       => $media->getUrl('webp'),
+                'thumb'      => $media->getUrl('thumb'),
+                'alt'        => $media->name,
+                'is_primary' => $media->getCustomProperty('is_primary', false),
+                'sort_order' => $media->order_column,
             ])->values()->toArray();
+
+            $primary = collect($this->existing_images)->firstWhere('is_primary', true);
+            $this->primary_image_id = $primary['id'] ?? null;
         } else {
             $this->product = new Product();
         }
@@ -164,10 +164,6 @@ class ProductForm extends Component
 
     // ── Gallery Methods ───────────────────────────────────────────────────────
 
-    /**
-     * Called after $new_images is updated by Livewire file upload.
-     * We immediately persist if in edit mode, otherwise keep in $new_images.
-     */
     public function updatedNewImages(): void
     {
         if ($this->isEditMode) {
@@ -177,81 +173,88 @@ class ProductForm extends Component
         }
     }
 
-    /** Store uploaded files to disk and create ProductImage records. */
     private function persistNewImages(): void
     {
-        $maxOrder = collect($this->existing_images)->max('sort_order') ?? -1;
-        $isFirst  = empty($this->existing_images);
+        $isFirst = $this->product->getMedia('images')->isEmpty();
 
         foreach ($this->new_images as $i => $file) {
-            $path = $file->store('products', 'public');
-            $isPrimary = $isFirst && $i === 0;
+            $media = $this->product
+                ->addMedia($file->getRealPath())
+                ->usingName($this->product->name)
+                ->usingFileName(Str::uuid() . '.' . $file->getClientOriginalExtension())
+                ->toMediaCollection('images');
 
-            $img = $this->product->images()->create([
-                'path'       => $path,
-                'disk'       => 'public',
-                'alt_text'   => $this->product->name,
-                'sort_order' => ++$maxOrder,
-                'is_primary' => $isPrimary,
-            ]);
-
-            if ($isPrimary) {
-                $this->primary_image_id = $img->id;
+            // Mark first image as primary using custom property
+            if ($isFirst && $i === 0) {
+                $media->setCustomProperty('is_primary', true)->save();
+                $this->primary_image_id = $media->id;
             }
         }
     }
 
-    /** Reload existing_images array from DB. */
     private function refreshExistingImages(): void
     {
-        $this->existing_images = $this->product->fresh()->images->map(fn(ProductImage $img) => [
-            'id'         => $img->id,
-            'url'        => $img->url,
-            'alt'        => $img->alt_text ?? '',
-            'is_primary' => $img->is_primary,
-            'sort_order' => $img->sort_order,
+        $this->existing_images = $this->product->getMedia('images')->map(fn($media) => [
+            'id'         => $media->id,
+            'url'        => $media->getUrl(),
+            'webp'       => $media->getUrl('webp'),
+            'thumb'      => $media->getUrl('thumb'),
+            'alt'        => $media->name,
+            'is_primary' => $media->getCustomProperty('is_primary', false),
+            'sort_order' => $media->order_column,
         ])->values()->toArray();
     }
 
-    /** Mark a saved image as primary. */
     public function setPrimaryImage(int $imageId): void
     {
         if (!$this->isEditMode) return;
 
-        $this->product->images()->update(['is_primary' => false]);
-        $this->product->images()->where('id', $imageId)->update(['is_primary' => true]);
-        $this->primary_image_id = $imageId;
+        // Clear all primary flags
+        foreach ($this->product->getMedia('images') as $media) {
+            $media->setCustomProperty('is_primary', false)->save();
+        }
+
+        // Set new primary
+        $media = $this->product->getMedia('images')->firstWhere('id', $imageId);
+        if ($media) {
+            $media->setCustomProperty('is_primary', true)->save();
+            $this->primary_image_id = $imageId;
+        }
+
         $this->refreshExistingImages();
     }
 
-    /** Delete a saved image. */
     public function deleteImage(int $imageId): void
     {
         if (!$this->isEditMode) return;
 
-        $img = $this->product->images()->findOrFail($imageId);
-        Storage::disk($img->disk)->delete($img->path);
-        $img->delete();
+        $media = $this->product->getMedia('images')->firstWhere('id', $imageId);
+        if ($media) {
+            $wasPrimary = $media->getCustomProperty('is_primary', false);
+            $media->delete();
 
-        // If we deleted the primary, reassign to first remaining
-        if ($this->primary_image_id === $imageId) {
-            $first = $this->product->fresh()->images()->first();
-            if ($first) {
-                $first->update(['is_primary' => true]);
-                $this->primary_image_id = $first->id;
-            } else {
-                $this->primary_image_id = null;
+            if ($wasPrimary) {
+                $first = $this->product->fresh()->getMedia('images')->first();
+                if ($first) {
+                    $first->setCustomProperty('is_primary', true)->save();
+                    $this->primary_image_id = $first->id;
+                } else {
+                    $this->primary_image_id = null;
+                }
             }
         }
 
         $this->refreshExistingImages();
     }
 
-    /** Update alt text for an existing image inline. */
     public function updateImageAlt(int $imageId, string $alt): void
     {
         if (!$this->isEditMode) return;
-        $this->product->images()->where('id', $imageId)->update(['alt_text' => $alt]);
+        $media = $this->product->getMedia('images')->firstWhere('id', $imageId);
+        if ($media) {
+            $media->name = $alt;
+            $media->save();
+        }
         $this->refreshExistingImages();
     }
 

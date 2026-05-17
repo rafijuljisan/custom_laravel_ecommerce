@@ -12,7 +12,6 @@ use App\Services\RecentlyViewedService;
 use App\Models\Wishlist;
 use App\Models\User;
 
-#[Layout('components.layouts.shop')]
 class ProductDetail extends Component
 {
     public Product $product;
@@ -57,6 +56,7 @@ class ProductDetail extends Component
 
         // Record in recently viewed
         app(RecentlyViewedService::class)->push($this->product->id);
+        \App\Services\AnalyticsService::trackViewContent($this->product);
 
         // Pre-fill review name if user is logged in
         if (auth()->check()) {
@@ -227,10 +227,20 @@ class ProductDetail extends Component
             $star => $reviews->where('rating', $star)->count(),
         ]);
 
+        $seo = \App\Services\SeoService::forProduct($this->product);
+        $seo['schemas'] = [
+            \App\Services\SeoService::schemaProduct($this->product),
+            \App\Services\SeoService::schemaBreadcrumb(array_filter([
+                ['name' => 'Home', 'url' => route('home')],
+                $this->product->category ? ['name' => $this->product->category->name, 'url' => route('category', $this->product->category->slug)] : null,
+                ['name' => $this->product->name, 'url' => route('product.detail', $this->product->slug)],
+            ])),
+        ];
+
         return view('livewire.shop.product-detail', [
             ...compact('related', 'ratingBreakdown'),
             'whatsappNumber' => \App\Models\Setting::get('whatsapp', ''),
             'storePhone'     => \App\Models\Setting::get('store_phone', ''),
-        ])->title($this->product->name);
+        ])->layout('components.layouts.shop', ['seo' => $seo]);
     }
 }

@@ -4,9 +4,21 @@
     Optional (for ratings):  withAvg('reviews','rating'), withCount('reviews as review_count')
 --}}
 @php
-    $thumb = $product->images->firstWhere('is_primary', true)?->url
-           ?? $product->images->first()?->url
-           ?? null;
+    // Try Spatie Media Library first (has WebP conversions)
+    $mediaImages = $product->getMedia('images');
+    if ($mediaImages->isNotEmpty()) {
+        $primaryMedia = $mediaImages->first(fn($m) => $m->getCustomProperty('is_primary', false))
+                        ?? $mediaImages->first();
+        $thumb     = $primaryMedia->getUrl('thumb');
+        $thumbWebp = $primaryMedia->getUrl('webp');
+        $imageCount = $mediaImages->count();
+    } else {
+        // Fallback to old ProductImage table
+        $primaryImg = $product->images->firstWhere('is_primary', true) ?? $product->images->first();
+        $thumb      = $primaryImg?->url;
+        $thumbWebp  = null;
+        $imageCount = $product->images->count();
+    }
 
     $flashPct = ($product->isActiveFlashSale() && $product->base_price > 0)
         ? (int) round((($product->base_price - $product->flash_price) / $product->base_price) * 100)
@@ -20,10 +32,16 @@
        class="block relative overflow-hidden aspect-square bg-gray-50/50 flex-shrink-0">
 
         @if ($thumb)
-            <img src="{{ $thumb }}"
-                 alt="{{ $product->name }}"
-                 loading="lazy"
-                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out">
+            <picture>
+                @if($thumbWebp ?? null)
+                    <source type="image/webp" srcset="{{ $thumbWebp }}">
+                @endif
+                <img src="{{ $thumb }}"
+                    alt="{{ $product->name }}"
+                    loading="lazy"
+                    decoding="async"
+                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out">
+            </picture>
         @else
             <div class="w-full h-full flex items-center justify-center text-gray-300 bg-gray-100/50">
                 <svg class="w-12 h-12 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -61,7 +79,7 @@
         </div>
 
         {{-- ── Image count — TOP-RIGHT ─────────────────────────────────────── --}}
-        @if ($product->images->count() > 1)
+        @if ($imageCount > 1)
             <span class="absolute top-2.5 right-2.5 flex items-center gap-1
                         bg-black/35 backdrop-blur-sm text-white
                         text-[10px] font-bold px-1.5 py-0.5 rounded-full z-10">

@@ -129,4 +129,23 @@
             </a>
         </div>
     </div>
+    @push('scripts')
+    <script>
+        // GA4 Purchase
+        window.trackEvent('purchase', {
+            transaction_id: '{{ $order->order_number }}',
+            value: {{ $order->total }},
+            currency:       'BDT',
+        });
+
+        // Facebook Pixel Purchase
+        if (typeof fbq !== 'undefined') {
+            fbq('track', 'Purchase', {
+                value: {{ $order->total }},
+                currency: 'BDT',
+                order_id: '{{ $order->order_number }}',
+            });
+        }
+    </script>
+    @endpush
 </div>

@@ -60,6 +60,10 @@ class PolicyPage extends Component
     public function render()
     {
         return view('livewire.shop.policies.' . $this->slug)
-            ->title($this->title);
+            ->layout('components.layouts.shop', [
+                'seo' => \App\Services\SeoService::forPage(
+                    title: $this->title,
+                ),
+            ]);
     }
 }

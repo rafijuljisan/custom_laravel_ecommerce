@@ -60,6 +60,8 @@ class ProductList extends Component
 
     public function render()
     {
+        $cat = null; // declare before filters so it's available for SEO below
+
         $query = Product::where('is_active', true)
             ->with(['category', 'images'])
             ->withAvg('reviews as average_rating', 'rating')   // for top_rated sort
@@ -122,14 +124,26 @@ class ProductList extends Component
             default      => $query->latest(),   // 'latest'
         };
 
+        $seo = $cat
+            ? \App\Services\SeoService::forCategory($cat)
+            : \App\Services\SeoService::forPage(title: 'All Products');
+
+        $seo['schemas'] = [
+            \App\Services\SeoService::schemaBreadcrumb(
+                $cat ? [
+                    ['name' => 'Home',        'url' => route('home')],
+                    ['name' => $cat->name,    'url' => route('category', $cat->slug)],
+                ] : [
+                    ['name' => 'Home',        'url' => route('home')],
+                    ['name' => 'All Products','url' => route('shop')],
+                ]
+            ),
+        ];
+
         return view('livewire.shop.product-list', [
             'products'   => $query->paginate($this->perPage),
-            'categories' => Category::whereNull('parent_id')
-                ->where('is_active', true)
-                ->withCount('products')
-                ->with(['children' => fn($q) => $q->withCount('products')])
-                ->get(),
+            'categories' => Category::whereNull('parent_id')->where('is_active', true)->withCount('products')->with(['children' => fn($q) => $q->withCount('products')])->get(),
             'allTags'    => \App\Models\Tag::orderBy('name')->get(),
-        ]);
+        ])->layout('components.layouts.shop', ['seo' => $seo]);
     }
 }

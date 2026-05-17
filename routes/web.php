@@ -61,6 +61,20 @@ Route::get('/sitemap.xml', function () {
         'Content-Type' => 'application/xml',
     ]);
 });
+Route::get('/robots.txt', function () {
+    $content = "User-agent: *\n";
+    $content .= "Allow: /\n";
+    $content .= "Disallow: /admin\n";
+    $content .= "Disallow: /checkout\n";
+    $content .= "Disallow: /cart\n";
+    $content .= "Disallow: /order-success\n";
+    $content .= "Disallow: /order-tracking\n";
+    $content .= "Disallow: /profile\n";
+    $content .= "\n";
+    $content .= "Sitemap: " . url('/sitemap.xml') . "\n";
+
+    return response($content, 200)->header('Content-Type', 'text/plain');
+});
 /*
 |--------------------------------------------------------------------------
 | Authenticated Routes (Customers & Admins)

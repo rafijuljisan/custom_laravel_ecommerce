@@ -6,43 +6,34 @@
 
     {{-- Fetch Dynamic Global Settings --}}
     @php
-        $theme = \App\Models\Setting::get('store_theme', 'indigo');
-        $storeName = \App\Models\Setting::get('store_name', 'ShopBD');
-        $storeSlogan = \App\Models\Setting::get('store_slogan', 'Your Trusted Online Medical Store');
-        $storePhone = \App\Models\Setting::get('store_phone', '01795228222');
-        $storeEmail = \App\Models\Setting::get('store_email', 'support@shopbd.com');
+        $theme        = \App\Models\Setting::get('store_theme', 'indigo');
+        $storeName    = \App\Models\Setting::get('store_name', 'ShopBD');
+        $storeSlogan  = \App\Models\Setting::get('store_slogan', 'Your Trusted Online Medical Store');
+        $storePhone   = \App\Models\Setting::get('store_phone', '01795228222');
+        $storeEmail   = \App\Models\Setting::get('store_email', 'support@shopbd.com');
         $storeAddress = \App\Models\Setting::get('store_address', '123 E-commerce Avenue, Commercial Area, Dhaka 1212, Bangladesh');
-        $storeLogo = \App\Models\Setting::get('store_logo');
+        $storeLogo    = \App\Models\Setting::get('store_logo');
         $storeFavicon = \App\Models\Setting::get('store_favicon');
+
+        // SEO — pages pass $seo array, fallback to store defaults
+        $seoTitle       = $seo['title']       ?? ($title ?? $storeName . ' - ' . $storeSlogan);
+        $seoDescription = $seo['description'] ?? ($description ?? $storeName . ' is ' . strtolower($storeSlogan));
+        $seoOgImage     = $seo['og_image']    ?? ($storeLogo ? Storage::url($storeLogo) : null);
+        $seoOgType      = $seo['og_type']     ?? 'website';
+        $seoCanonical   = $seo['og_url']      ?? url()->current();
     @endphp
 
-    {{-- SEO & Title --}}
-    <title>{{ $title ?? $storeName . ' - ' . $storeSlogan }}</title>
-    <meta name="description" content="{{ $description ?? $storeName . ' is ' . strtolower($storeSlogan) }}">
-    <meta name="keywords" content="pharmacy, medical equipment, daily care, online store bangladesh, healthcare, medicine">
-    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
-    <link rel="canonical" href="{{ url()->current() }}" />
+    <x-seo
+        :title="$seo['title']       ?? config('app.name')"
+        :description="$seo['description'] ?? ''"
+        :og_image="$seo['og_image']    ?? ''"
+        :og_type="$seo['og_type']     ?? 'website'"
+        :og_url="$seo['og_url']      ?? request()->url()"
+        :site_name="$seo['site_name']   ?? config('app.name')"
+        :schemas="$seo['schemas']     ?? []"
+    />
 
-    {{-- Favicon --}}
-    @if($storeFavicon)
-        <link rel="icon" href="{{ Storage::url($storeFavicon) }}">
-    @endif
-
-    {{-- Open Graph / Facebook --}}
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="{{ url()->current() }}">
-    <meta property="og:title" content="{{ $title ?? $storeName . ' - ' . $storeSlogan }}">
-    <meta property="og:description" content="{{ $description ?? $storeName . ' is ' . strtolower($storeSlogan) }}">
-    @if($storeLogo)
-        <meta property="og:image" content="{{ Storage::url($storeLogo) }}">
-    @endif
-
-    {{-- Twitter --}}
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:url" content="{{ url()->current() }}">
-    <meta name="twitter:title" content="{{ $title ?? $storeName . ' - ' . $storeSlogan }}">
-    <meta name="twitter:description" content="{{ $description ?? $storeName . ' is ' . strtolower($storeSlogan) }}">
-
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lazysizes/5.3.2/lazysizes.min.js" async></script>
     {{-- Inter Font --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -106,6 +97,7 @@
         .sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
         .sidebar-scroll::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 4px; }
     </style>
+    <x-analytics />
 </head>
 <body class="bg-gray-50 text-gray-800 antialiased pb-16 lg:pb-0" x-data="{ sidebarOpen: false, mobileSearchOpen: false, scrolled: false }"
       @scroll.window="scrolled = (window.pageYOffset > 150) ? true : (window.pageYOffset < 50 ? false : scrolled)">
@@ -549,5 +541,6 @@
     </nav>
 
     @livewireScripts
+    @stack('scripts')  {{-- ← add this --}}
 </body>
 </html>

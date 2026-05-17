@@ -48,6 +48,14 @@
                     </svg>
                     Checkout Fields
                 </button>
+                <button type="button" @click="activeTab = 'seo'"
+                    :class="activeTab === 'seo' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                    class="pb-3 border-b-2 font-bold text-sm transition flex items-center gap-2 whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    SEO & Analytics
+                </button>
             </div>
 
             {{-- Tab Contents --}}
@@ -96,7 +104,6 @@
                 </div>
 
                 {{-- TAB: Appearance (NEW) --}}
-{{-- TAB: Appearance --}}
                 <div x-show="activeTab === 'appearance'"
                      x-transition:enter="transition ease-out duration-200 delay-100"
                      x-transition:enter-start="opacity-0"
@@ -347,6 +354,90 @@
                             </div>
                         @endforeach
                     </div>
+                </div>
+                {{-- TAB: SEO & Analytics --}}
+                <div x-show="activeTab === 'seo'"
+                    x-transition:enter="transition ease-out duration-200 delay-100"
+                    x-transition:enter-start="opacity-0"
+                    x-transition:enter-end="opacity-100"
+                    class="space-y-8" style="display: none;">
+
+                    {{-- SEO Defaults --}}
+                    <div>
+                        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">SEO Defaults</h3>
+                        <div class="grid grid-cols-1 gap-6">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Default Meta Description</label>
+                                <textarea wire:model="seo_default_description" rows="2"
+                                    placeholder="Used on pages without a specific description..."
+                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition resize-none"></textarea>
+                                <p class="text-xs text-gray-400 mt-1">Recommended: 150–160 characters.</p>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Home Page Meta Description</label>
+                                <textarea wire:model="seo_home_description" rows="2"
+                                    placeholder="Description shown in Google for your homepage..."
+                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition resize-none"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Default OG Image URL</label>
+                                <input type="url" wire:model="seo_default_og_image"
+                                    placeholder="https://yourdomain.com/images/og-default.jpg"
+                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                <p class="text-xs text-gray-400 mt-1">Used when sharing pages on Facebook/WhatsApp. Recommended: 1200×630px.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Google Analytics 4 --}}
+                    <div class="border-t border-gray-100 pt-6">
+                        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Google Analytics 4</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Measurement ID</label>
+                                <input type="text" wire:model="ga4_measurement_id" placeholder="G-XXXXXXXXXX"
+                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                <p class="text-xs text-gray-400 mt-1">Found in GA4 → Admin → Data Streams.</p>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Enable GA4</label>
+                                <label class="relative inline-flex items-center cursor-pointer mt-1">
+                                    <input type="checkbox" wire:model="ga4_enabled" value="1" class="sr-only peer">
+                                    <div class="w-10 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+                                    <span class="ml-3 text-sm font-medium text-gray-700">Active</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Facebook Pixel --}}
+                    <div class="border-t border-gray-100 pt-6">
+                        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Facebook Pixel & Conversions API</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Pixel ID</label>
+                                <input type="text" wire:model="facebook_pixel_id" placeholder="XXXXXXXXXXXXXXXXX"
+                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                <p class="text-xs text-gray-400 mt-1">Found in Meta Events Manager.</p>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Enable Pixel</label>
+                                <label class="relative inline-flex items-center cursor-pointer mt-1">
+                                    <input type="checkbox" wire:model="facebook_pixel_enabled" value="1" class="sr-only peer">
+                                    <div class="w-10 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+                                    <span class="ml-3 text-sm font-medium text-gray-700">Active</span>
+                                </label>
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Conversions API Token</label>
+                                <input type="text" wire:model="facebook_conversions_api_token"
+                                    placeholder="Server-side access token..."
+                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                <p class="text-xs text-gray-400 mt-1">Found in Meta Events Manager → Settings → Conversions API → Generate Access Token.</p>
+                            </div>
+                        </div>
+                    </div>
+
                 </div>
 
             </div>

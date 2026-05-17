@@ -12,7 +12,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Category extends Model
 {
-    protected $fillable = ['name', 'slug', 'image', 'is_active', 'parent_id'];
+    protected $fillable = ['name', 'slug', 'image', 'is_active', 'parent_id',    'meta_title',
+    'meta_description',
+    'og_image',];
 
     protected $casts = [
         'is_active' => 'boolean',

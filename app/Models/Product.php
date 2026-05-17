@@ -6,9 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
-class Product extends Model
+class Product extends Model implements HasMedia
 {
+    use InteractsWithMedia;
     protected $fillable = [
         'name',
         'slug',
@@ -26,6 +30,9 @@ class Product extends Model
         'flash_ends_at',
         'is_flash_sale',
         'status',
+        'meta_title',
+        'meta_description',
+        'og_image',
     ];
 
     protected $casts = [
@@ -122,8 +129,17 @@ class Product extends Model
     /** Primary gallery image URL (falls back to first image). */
     public function getPrimaryImageUrlAttribute(): ?string
     {
-        $primary = $this->images->firstWhere('is_primary', true) ?? $this->images->first();
-        return $primary?->url;
+        // Try Spatie media first
+        $media = $this->getMedia('images');
+        if ($media->isNotEmpty()) {
+            $primary = $media->first(fn($m) => $m->getCustomProperty('is_primary', false))
+                    ?? $media->first();
+            return $primary?->getUrl('thumb') ?? $primary?->getUrl();
+        }
+
+        // Fallback to old ProductImage table
+        $img = $this->images->firstWhere('is_primary', true) ?? $this->images->first();
+        return $img?->url;
     }
 
     /** Average star rating (approved reviews only). */
@@ -155,5 +171,26 @@ class Product extends Model
     public function isOutOfStock(): bool
     {
         return $this->stock_quantity <= 0;
+    }
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        $this->addMediaConversion('webp')
+            ->format('webp')
+            ->quality(85)
+            ->nonQueued();
+
+        $this->addMediaConversion('thumb')
+            ->format('webp')
+            ->width(400)
+            ->height(400)
+            ->quality(80)
+            ->nonQueued();
+
+        $this->addMediaConversion('card')
+            ->format('webp')
+            ->width(800)
+            ->height(800)
+            ->quality(82)
+            ->nonQueued();
     }
 }

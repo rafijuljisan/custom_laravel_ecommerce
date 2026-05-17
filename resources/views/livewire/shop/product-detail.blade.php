@@ -101,12 +101,14 @@
                             @foreach ($images as $i => $img)
                                 {{-- absolute inset-0 makes image fill the full container box --}}
                                 <img src="{{ $img->url }}"
-                                     alt="{{ $img->alt_text ?? $product->name }}"
-                                     x-show="active === {{ $i }}"
-                                     x-transition:enter="transition-opacity duration-200"
-                                     x-transition:enter-start="opacity-0"
-                                     x-transition:enter-end="opacity-100"
-                                     class="absolute inset-0 w-full h-full object-cover select-none">
+                                    alt="{{ $img->alt_text ?? $product->name }}"
+                                    x-show="active === {{ $i }}"
+                                    x-transition:enter="transition-opacity duration-200"
+                                    x-transition:enter-start="opacity-0"
+                                    x-transition:enter-end="opacity-100"
+                                    loading="{{ $i === 0 ? 'eager' : 'lazy' }}"
+                                    decoding="async"
+                                    class="absolute inset-0 w-full h-full object-cover select-none">
                             @endforeach
                         @else
                             <div class="absolute inset-0 flex items-center justify-center">
@@ -468,12 +470,14 @@
                             h-[55vh] sm:h-[70vh] max-h-[85vh]">
                     @foreach ($images as $i => $img)
                         <img src="{{ $img->url }}"
-                             alt="{{ $img->alt_text ?? $product->name }}"
-                             x-show="active === {{ $i }}"
-                             x-transition:enter="transition-opacity duration-200"
-                             x-transition:enter-start="opacity-0"
-                             x-transition:enter-end="opacity-100"
-                             class="absolute inset-0 w-full h-full object-contain p-6 select-none">
+                            alt="{{ $img->alt_text ?? $product->name }}"
+                            x-show="active === {{ $i }}"
+                            x-transition:enter="transition-opacity duration-200"
+                            x-transition:enter-start="opacity-0"
+                            x-transition:enter-end="opacity-100"
+                            loading="{{ $i === 0 ? 'eager' : 'lazy' }}"
+                            decoding="async"
+                            class="absolute inset-0 w-full h-full object-cover select-none">
                     @endforeach
 
                     @if ($images->count() > 1)

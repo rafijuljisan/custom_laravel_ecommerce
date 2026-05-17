@@ -69,6 +69,7 @@ class CartService
         }
 
         session([self::KEY => $cart]);
+        \App\Services\AnalyticsService::trackAddToCart($product, $quantity);
     }
 
     public function update(string $key, int $quantity): void
