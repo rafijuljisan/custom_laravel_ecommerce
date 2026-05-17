@@ -25,6 +25,7 @@ class Product extends Model
         'flash_starts_at',
         'flash_ends_at',
         'is_flash_sale',
+        'status',
     ];
 
     protected $casts = [
@@ -38,6 +39,7 @@ class Product extends Model
         'flash_starts_at'     => 'datetime',
         'flash_ends_at'       => 'datetime',
         'is_flash_sale'       => 'boolean',
+        'status'              => 'string',
     ];
 
     // ── Relationships ─────────────────────────────────────────────────────────
@@ -62,6 +64,9 @@ class Product extends Model
         return $this->hasMany(ProductAttribute::class)->orderBy('sort_order');
     }
 
+    public function scopeDraft($query)   { return $query->where('status', 'draft'); }
+    public function scopePublished($query) { return $query->where('status', 'published'); }
+    public function scopeArchived($query)  { return $query->where('status', 'archived'); }
     public function scopeActiveFlashSale($query)
     {
         return $query->where('is_flash_sale', true)

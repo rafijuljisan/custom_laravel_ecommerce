@@ -28,6 +28,8 @@ use App\Livewire\Shop\Checkout;
 use App\Livewire\Shop\OrderSuccess;
 use App\Livewire\Customer\Dashboard as CustomerDashboard;
 use App\Livewire\Shop\PolicyPage;
+use Illuminate\Support\Facades\Response;
+use Illuminate\Support\Facades\Artisan;
 
 /*
 |--------------------------------------------------------------------------
@@ -47,6 +49,18 @@ Route::get('/flash-sale', \App\Livewire\Shop\FlashSale::class)->name('flash-sale
 Route::get('/track-order/{orderNumber?}', OrderTracking::class)->name('orders.track');
 Route::get('/policies/{slug}', PolicyPage::class)->name('policy.show');
 
+
+Route::get('/sitemap.xml', function () {
+    $path = public_path('sitemap.xml');
+
+    if (!file_exists($path)) {
+        Artisan::call('sitemap:generate');
+    }
+
+    return Response::make(file_get_contents($path), 200, [
+        'Content-Type' => 'application/xml',
+    ]);
+});
 /*
 |--------------------------------------------------------------------------
 | Authenticated Routes (Customers & Admins)
@@ -87,6 +101,8 @@ Route::prefix('admin')
         Route::get('/products/create',            ProductForm::class)->name('admin.products.create');
         Route::get('/products/{product}/edit',    ProductForm::class)->name('admin.products.edit');
         Route::get('/orders',                     Orders::class)->name('admin.orders');
+        Route::get('/orders/{order}',             Orders::class)->name('admin.orders.show');
+        Route::get('/customers/{user}',           Customers::class)->name('admin.customers.show');
         Route::get('/customers',                  Customers::class)->name('admin.customers');
         Route::get('/settings',                   Settings::class)->name('admin.settings');
         Route::get('/coupons',                    Coupons::class)->name('admin.coupons');

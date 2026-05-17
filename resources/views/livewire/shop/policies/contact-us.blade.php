@@ -127,4 +127,17 @@
         </div>
 
     </div>
+    @if($google_map_embed)
+    <div class="mt-16 lg:mt-24">
+        <h2 class="text-2xl font-bold text-gray-900 mb-8 text-center">Find Us Here</h2>
+        <div class="w-full h-[400px] rounded-3xl overflow-hidden shadow-lg border border-gray-100 bg-gray-50 relative group">
+
+            {{-- We render the raw iframe HTML here --}}
+            <div class="w-full h-full [&>iframe]:w-full [&>iframe]:h-full [&>iframe]:border-0 grayscale group-hover:grayscale-0 transition-all duration-700">
+                {!! $google_map_embed !!}
+            </div>
+
+        </div>
+    </div>
+    @endif
 </div>

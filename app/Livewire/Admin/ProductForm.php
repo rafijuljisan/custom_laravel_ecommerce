@@ -29,6 +29,7 @@ class ProductForm extends Component
     public string $short_description = '';
     public string $description      = '';
     public bool $is_active          = true;
+    public string $status            = '';
     public bool $is_featured        = false;
 
     // ── Stock ──────────────────────────────────────────────────────────────────
@@ -72,6 +73,7 @@ class ProductForm extends Component
             $this->slug         = $product->slug;
             $this->category_id  = $product->category_id;
             $this->base_price   = $product->base_price;
+            $this->status       = $product->status;
             $this->discount_price = $product->discount_price;
             $this->short_description = $product->short_description ?? '';
             $this->description  = $product->description ?? '';

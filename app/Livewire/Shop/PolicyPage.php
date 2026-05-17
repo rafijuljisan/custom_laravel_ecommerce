@@ -18,6 +18,7 @@ class PolicyPage extends Component
     public string $store_email;
     public string $store_phone;
     public string $store_address;
+    public string $google_map_embed;
 
     // Social Links
     public string $facebook;
@@ -50,7 +51,7 @@ class PolicyPage extends Component
         $this->store_email   = Setting::get('store_email', 'support@example.com');
         $this->store_phone   = Setting::get('store_phone', '');
         $this->store_address = Setting::get('store_address', '');
-
+        $this->google_map_embed = Setting::get('google_map_embed', '');
         $this->facebook      = Setting::get('facebook', '');
         $this->whatsapp      = Setting::get('whatsapp', '');
         $this->instagram     = Setting::get('instagram', '');

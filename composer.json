@@ -19,6 +19,7 @@
         "mpdf/mpdf": "^8.3",
         "spatie/laravel-medialibrary": "^11.22",
         "spatie/laravel-permission": "^6.25",
+        "spatie/laravel-sitemap": "^8.0",
         "spatie/laravel-sluggable": "^3.8",
         "steadfast-courier/steadfast-courier-laravel-package": "^1.1"
     },

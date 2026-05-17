@@ -328,9 +328,12 @@ class Orders extends Component
     {
         $orders = Order::with(['items', 'shippingZone'])
             ->when($this->search, fn($q) =>
-                $q->where('order_number', 'like', "%{$this->search}%")
-                  ->orWhere('customer_name', 'like', "%{$this->search}%")
-                  ->orWhere('customer_email', 'like', "%{$this->search}%")
+                $q->where(fn($q2) =>                            // ← wrap in group
+                    $q2->where('order_number',    'like', "%{$this->search}%")
+                    ->orWhere('customer_name', 'like', "%{$this->search}%")
+                    ->orWhere('customer_email','like', "%{$this->search}%")
+                    ->orWhere('customer_phone','like', "%{$this->search}%")
+                )
             )
             ->when($this->statusFilter, fn($q) =>
                 $q->where('status', $this->statusFilter)

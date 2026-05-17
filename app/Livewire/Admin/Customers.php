@@ -14,6 +14,9 @@ use App\Models\Order;
 class Customers extends Component
 {
     use WithPagination;
+    protected $queryString = [
+        'search' => ['except' => ''],
+    ];
 
     public string $search = '';
     public ?int $viewingUser = null;

@@ -21,6 +21,7 @@ class Settings extends Component
     public string $store_email    = '';
     public string $store_phone    = '';
     public string $store_address  = '';
+    public string $google_map_embed = '';
     public string $store_currency = '৳';
 
     // ── Appearance ─────────────────────────────────────────────────────────────
@@ -66,7 +67,7 @@ class Settings extends Component
     {
         return [
             'store_name', 'store_slogan', 'store_email', 'store_phone', 'store_address',
-            'store_currency', 'store_theme',
+            'store_currency', 'store_theme','google_map_embed',
             'shipping_cost', 'free_shipping_above', 'order_prefix',
             'facebook', 'instagram', 'whatsapp', 'twitter', 'youtube', 'tiktok',
         ];
@@ -117,6 +118,7 @@ class Settings extends Component
             'store_email'    => 'required|email',
             'store_phone'    => 'nullable|string|max:20',
             'store_address'  => 'nullable|string|max:500',
+            'google_map_embed' => 'nullable|string',
             'store_currency' => 'required|string|max:5',
 
             // Appearance

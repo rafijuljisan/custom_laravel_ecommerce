@@ -86,6 +86,12 @@
                             <textarea wire:model="store_address" rows="3" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition resize-none"></textarea>
                             @error('store_address') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
                         </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Google Map Embed Code (iFrame)</label>
+                            <textarea wire:model="google_map_embed" rows="3" placeholder='<iframe src="https://www.google.com/maps/embed?..." width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy"></iframe>' class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition resize-none"></textarea>
+                            <p class="text-xs text-gray-400 mt-2 font-medium">To get this code: Go to Google Maps > Search your business > Click "Share" > "Embed a map" > Click "Copy HTML".</p>
+                            @error('google_map_embed') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                        </div>
                     </div>
                 </div>
 

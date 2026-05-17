@@ -12,52 +12,166 @@
             Add Product
         </a>
     </div>
-
-    {{-- ── Stock Alert Banners ───────────────────────────────────────────────── --}}
-    @if ($outOfStockCount > 0)
-        <div class="mb-4 flex items-center gap-3 px-4 py-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm font-medium shadow-sm">
-            <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
-            </svg>
-            <span><strong>{{ $outOfStockCount }} product(s) are out of stock.</strong>
-                <button wire:click="$set('stockFilter', 'out')" class="underline ml-1 hover:text-red-900">View them →</button>
-            </span>
-        </div>
+    @if (!empty($selectedIds))
+    <div class="mb-4 flex items-center gap-3 px-4 py-2.5 bg-primary-50 border border-primary-200 rounded-xl">
+        <span class="text-sm font-bold text-primary-700">{{ count($selectedIds) }} selected</span>
+        <select wire:model="bulkAction"
+                class="text-sm border border-primary-200 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-primary-500">
+            <option value="">Choose action…</option>
+            <option value="activate">Activate</option>
+            <option value="deactivate">Deactivate</option>
+            <option value="draft">Mark as draft</option>
+            <option value="feature">Mark featured</option>
+            <option value="unfeature">Unmark featured</option>
+            <option value="delete">Delete</option>
+        </select>
+        <button wire:click="applyBulkAction"
+                wire:confirm="{{ $bulkAction === 'delete' ? 'Permanently delete selected products?' : false }}"
+                class="px-3 py-1.5 bg-primary-600 text-white text-sm font-bold rounded-lg hover:bg-primary-700 transition">
+            Apply
+        </button>
+        <button wire:click="$set('selectedIds', [])" class="ml-auto text-xs text-primary-500 hover:underline">
+            Clear
+        </button>
+    </div>
     @endif
 
-    @if ($lowStockCount > 0)
-        <div class="mb-4 flex items-center gap-3 px-4 py-3 bg-amber-50 border border-amber-200 text-amber-700 rounded-xl text-sm font-medium shadow-sm">
-            <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
-            </svg>
-            <span><strong>{{ $lowStockCount }} product(s) are running low on stock.</strong>
-                <button wire:click="$set('stockFilter', 'low')" class="underline ml-1 hover:text-amber-900">View them →</button>
-            </span>
-        </div>
-    @endif
+    {{-- ── Toolbar (single row) ──────────────────────────────────────────────── --}}
+    <div class="flex flex-wrap items-center gap-2 mb-5">
 
-    {{-- Flash --}}
-    @if (session()->has('success'))
-        <div class="mb-5 flex items-center gap-3 px-4 py-3 bg-green-50 border border-green-200 text-green-700 rounded-xl text-sm font-medium shadow-sm"
-             x-data x-init="setTimeout(() => $el.remove(), 4000)">
-            <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+        {{-- Search --}}
+        <div class="relative flex-1 min-w-48">
+            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none"
+                fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0"/>
             </svg>
-            {{ session('success') }}
+            <input wire:model.live.debounce.300ms="search"
+                type="text"
+                placeholder="Search products…"
+                class="w-full pl-8 pr-8 py-2 text-sm border border-gray-200 rounded-lg
+                        focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white">
+            @if ($search)
+                <button wire:click="$set('search', '')"
+                        class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-300 hover:text-gray-500">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            @endif
         </div>
-    @endif
 
-    {{-- ── Stock Filter Tabs ─────────────────────────────────────────────────── --}}
-    <div class="flex items-center gap-2 mb-4">
-        @foreach (['all' => 'All Products', 'low' => '⚠ Low Stock', 'out' => '✕ Out of Stock'] as $val => $label)
-            <button wire:click="$set('stockFilter', '{{ $val }}')"
-                    class="px-4 py-2 text-xs font-bold rounded-xl border transition
-                           {{ $stockFilter === $val
-                               ? 'bg-gray-900 text-white border-gray-900'
-                               : 'bg-white text-gray-600 border-gray-200 hover:border-gray-400' }}">
-                {{ $label }}
+        {{-- Divider --}}
+        <div class="h-6 w-px bg-gray-200 hidden sm:block"></div>
+
+        {{-- Category --}}
+        <select wire:model.live="categoryFilter"
+                class="text-xs border border-gray-200 rounded-lg px-2.5 py-2 bg-white
+                    focus:ring-2 focus:ring-primary-500 focus:outline-none text-gray-600">
+            <option value="">All categories</option>
+            @foreach ($categories as $cat)
+                <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+            @endforeach
+        </select>
+
+        {{-- Status --}}
+        <select wire:model.live="statusFilter"
+                class="text-xs border border-gray-200 rounded-lg px-2.5 py-2 bg-white
+                    focus:ring-2 focus:ring-primary-500 focus:outline-none text-gray-600">
+            <option value="all">All statuses</option>
+            <option value="published">Published</option>
+            <option value="draft">Draft</option>
+            <option value="archived">Archived</option>
+        </select>
+
+        {{-- Stock --}}
+        <select wire:model.live="stockFilter"
+                class="text-xs border border-gray-200 rounded-lg px-2.5 py-2 bg-white
+                    focus:ring-2 focus:ring-primary-500 focus:outline-none text-gray-600">
+            <option value="all">All stock</option>
+            <option value="low">⚠ Low stock</option>
+            <option value="out">✕ Out of stock</option>
+        </select>
+
+        {{-- Featured --}}
+        <select wire:model.live="featuredFilter"
+                class="text-xs border border-gray-200 rounded-lg px-2.5 py-2 bg-white
+                    focus:ring-2 focus:ring-primary-500 focus:outline-none text-gray-600">
+            <option value="">Featured: any</option>
+            <option value="1">Featured only</option>
+            <option value="0">Not featured</option>
+        </select>
+
+        {{-- Flash sale toggle --}}
+        <label class="flex items-center gap-1.5 text-xs text-gray-500 cursor-pointer
+                    border border-gray-200 rounded-lg px-2.5 py-2 bg-white
+                    hover:border-gray-300 transition select-none
+                    {{ $flashSaleFilter ? 'border-orange-300 bg-orange-50 text-orange-600' : '' }}">
+            <input type="checkbox" wire:model.live="flashSaleFilter" value="1" class="hidden">
+            <svg class="w-3 h-3 {{ $flashSaleFilter ? 'text-orange-500' : 'text-gray-300' }}"
+                fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z"/>
+            </svg>
+            Flash sale
+        </label>
+
+        {{-- Divider --}}
+        <div class="h-6 w-px bg-gray-200 hidden sm:block"></div>
+
+        {{-- Sort --}}
+        <select wire:model.live="sortBy"
+                class="text-xs border border-gray-200 rounded-lg px-2.5 py-2 bg-white
+                    focus:ring-2 focus:ring-primary-500 focus:outline-none text-gray-600">
+            <option value="latest">Newest</option>
+            <option value="oldest">Oldest</option>
+            <option value="name_asc">Name A–Z</option>
+            <option value="price_asc">Price ↑</option>
+            <option value="price_desc">Price ↓</option>
+            <option value="stock_asc">Stock ↑</option>
+        </select>
+
+        {{-- Active filter badge + clear --}}
+        @php
+            $activeFilters = collect([$search, $categoryFilter, $featuredFilter, $flashSaleFilter])
+                ->filter()->count()
+                + ($statusFilter !== 'all' ? 1 : 0)
+                + ($stockFilter  !== 'all' ? 1 : 0)
+                + ($sortBy       !== 'latest' ? 1 : 0);
+        @endphp
+        @if ($activeFilters > 0)
+            <button wire:click="resetFilters"
+                    class="flex items-center gap-1 text-xs font-bold px-2.5 py-2
+                        rounded-lg border border-red-200 bg-red-50 text-red-500
+                        hover:bg-red-100 transition">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+                {{ $activeFilters }} filter{{ $activeFilters > 1 ? 's' : '' }}
             </button>
-        @endforeach
+        @endif
+
+        {{-- Stock alert badges (compact, right-aligned) --}}
+        <div class="ml-auto flex items-center gap-1.5">
+            @if ($outOfStockCount > 0)
+                <button wire:click="$set('stockFilter', 'out')"
+                        class="flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5
+                            rounded-lg bg-red-50 border border-red-200 text-red-600
+                            hover:bg-red-100 transition">
+                    <span class="w-1.5 h-1.5 rounded-full bg-red-500 inline-block"></span>
+                    {{ $outOfStockCount }} out of stock
+                </button>
+            @endif
+            @if ($lowStockCount > 0)
+                <button wire:click="$set('stockFilter', 'low')"
+                        class="flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5
+                            rounded-lg bg-amber-50 border border-amber-200 text-amber-600
+                            hover:bg-amber-100 transition">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse inline-block"></span>
+                    {{ $lowStockCount }} low stock
+                </button>
+            @endif
+        </div>
+
     </div>
 
     {{-- ── Products Table ────────────────────────────────────────────────────── --}}
@@ -66,6 +180,10 @@
             <table class="min-w-full">
                 <thead>
                     <tr class="bg-gray-50/50 border-b border-gray-100">
+                        <th class="px-6 py-4 w-10">
+                            <input type="checkbox" wire:model.live="selectAll"
+                                class="rounded border-gray-300 text-primary-600 focus:ring-primary-500">
+                        </th>
                         <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Product</th>
                         <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Category</th>
                         <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Price</th>
@@ -78,6 +196,10 @@
                     @forelse ($products as $product)
                         <tr class="hover:bg-gray-50 transition-colors">
 
+                            <td class="px-6 py-4">
+                                <input type="checkbox" wire:model.live="selectedIds" value="{{ $product->id }}"
+                                    class="rounded border-gray-300 text-primary-600 focus:ring-primary-500">
+                            </td>
                             {{-- Product --}}
                             <td class="px-6 py-4">
                                 <div class="flex items-center gap-3">
@@ -155,6 +277,10 @@
                                 <button wire:click="delete({{ $product->id }})"
                                         wire:confirm="Delete this product entirely?"
                                         class="text-sm font-bold text-red-500 hover:text-red-700 transition">Delete</button>
+                                <button wire:click="duplicate({{ $product->id }})"
+                                        class="text-sm font-bold text-gray-400 hover:text-indigo-600 transition">
+                                    Duplicate
+                                </button>
                             </td>
                         </tr>
                     @empty

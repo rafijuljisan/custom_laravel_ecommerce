@@ -4,6 +4,9 @@ namespace App\Providers;
 
 use App\Services\CartService;
 use Illuminate\Support\ServiceProvider;
+use App\Models\Product;
+use App\Models\Category;
+use App\Observers\SitemapObserver;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -16,5 +19,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // Auto-sync removed — run manually when adding new permissions:
         // sail artisan permissions:sync
+
+            Product::observe(SitemapObserver::class);
+            Category::observe(SitemapObserver::class);
     }
 }
