@@ -59,9 +59,9 @@ class CartService
                 'variant'    => $variant
                                     ? "{$variant->attribute_name}: {$variant->attribute_value}"
                                     : null,
-                'price'      => $variant
-                                    ? $variant->effective_price
-                                    : $product->selling_price,
+                'price'      => ($product->isActiveFlashSale() && $product->flash_price)
+                                ? $product->flash_price
+                                : ($variant ? $variant->effective_price : $product->selling_price),
                 'image'      => $imageUrl,
                 'slug'       => $product->slug,
                 'quantity'   => $quantity,
@@ -69,7 +69,9 @@ class CartService
         }
 
         session([self::KEY => $cart]);
-        \App\Services\AnalyticsService::trackAddToCart($product, $quantity);
+        if (isset($product)) {
+            \App\Services\AnalyticsService::trackAddToCart($product, $quantity);
+        }
     }
 
     public function update(string $key, int $quantity): void

@@ -11,27 +11,21 @@
 --}}
 
 @php
-    $images = $product->images;
+    $mediaImages = $product->getMedia('images');
+    $images = $mediaImages->isNotEmpty()
+        ? $mediaImages->map(fn($m) => (object)[
+            'url'      => $m->getUrl(),
+            'alt_text' => $m->name ?? $product->name,
+          ])->values()
+        : $product->images->map(fn($img) => (object)[
+            'url'      => $img->url,
+            'alt_text' => $img->alt_text ?? $product->name,
+          ])->values();
+
     $flashPct = ($product->isActiveFlashSale() && $product->base_price > 0)
         ? (int) round((($product->base_price - $product->flash_price) / $product->base_price) * 100)
         : 0;
 @endphp
-<style>
-    @keyframes shimmer-slide {
-        0%   { transform: translateX(-100%) skewX(-20deg); }
-        100% { transform: translateX(250%) skewX(-20deg); }
-    }
-    @keyframes bolt-flicker {
-        0%, 90%, 100% { opacity: 1;    transform: scale(1); }
-        95%            { opacity: 0.6; transform: scale(0.92) translateY(-1px); }
-    }
-    .buy-now-shimmer {
-        animation: shimmer-slide 2.2s ease-in-out infinite;
-    }
-    .buy-now-bolt {
-        animation: bolt-flicker 2.2s ease-in-out infinite;
-    }
-</style>
 
 {{-- ══════════════════════════════════════════════════════════════════
      ONE x-data wrapper that owns BOTH the card AND the modal
@@ -43,6 +37,22 @@
          modalOpen: false,
          get count() { return {{ $images->count() }}; }
      }">
+     <style>
+        @keyframes shimmer-slide {
+            0%   { transform: translateX(-100%) skewX(-20deg); }
+            100% { transform: translateX(250%) skewX(-20deg); }
+        }
+        @keyframes bolt-flicker {
+            0%, 90%, 100% { opacity: 1;    transform: scale(1); }
+            95%            { opacity: 0.6; transform: scale(0.92) translateY(-1px); }
+        }
+        .buy-now-shimmer {
+            animation: shimmer-slide 2.2s ease-in-out infinite;
+        }
+        .buy-now-bolt {
+            animation: bolt-flicker 2.2s ease-in-out infinite;
+        }
+    </style>
 
     {{-- ── Breadcrumb ─────────────────────────────────────────────── --}}
     <nav class="flex items-center gap-1.5 text-xs text-gray-400 mb-5 font-medium overflow-x-auto whitespace-nowrap pb-1">
@@ -65,7 +75,7 @@
 
             {{-- ══ IMAGE COLUMN ══════════════════════════════════════ --}}
             {{-- On desktop this column is md:w-[46%] and stretches to full card height --}}
-            <div class="md:w-[46%] shrink-0 md:border-r border-gray-100 flex flex-col">
+            <div class="md:w-[46%] shrink-0 md:border-r border-gray-100 flex flex-col" wire:ignore>
 
                 {{-- Inner flex: [thumb strip] + [main image] side-by-side --}}
                 <div class="flex flex-1">
@@ -78,12 +88,12 @@
                                     border-r border-gray-100 bg-gray-50/40
                                     scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent">
                             @foreach ($images as $i => $img)
-                                <button @click="active = {{ $i }}"
+                                <button wire:key="thumb-modal-{{ $i }}" @click="active = {{ $i }}"
                                         class="w-full aspect-square rounded-lg overflow-hidden border-2 flex-shrink-0 transition-all duration-200"
                                         :class="active === {{ $i }}
                                             ? 'border-primary-500 shadow-sm ring-1 ring-primary-200'
                                             : 'border-gray-200 hover:border-gray-400'">
-                                    <img src="{{ $img->url }}"
+                                    <img wire:key="modal-image-{{ $i }}" src="{{ $img->url }}"
                                          alt="{{ $img->alt_text ?? '' }}"
                                          class="w-full h-full object-cover">
                                 </button>
@@ -100,7 +110,7 @@
                         @if ($images->isNotEmpty())
                             @foreach ($images as $i => $img)
                                 {{-- absolute inset-0 makes image fill the full container box --}}
-                                <img src="{{ $img->url }}"
+                                <img wire:key="main-image-{{ $i }}" src="{{ $img->url }}"
                                     alt="{{ $img->alt_text ?? $product->name }}"
                                     x-show="active === {{ $i }}"
                                     x-transition:enter="transition-opacity duration-200"
@@ -128,7 +138,13 @@
                                     Featured
                                 </span>
                             @endif
-                            @if ($product->discount_price)
+                            @if ($product->isActiveFlashSale() && $product->base_price > 0)
+                                <span class="inline-flex items-center bg-gradient-to-br from-rose-500 to-red-600
+                                            text-white text-[11px] font-bold px-2.5 py-1 rounded-md
+                                            shadow-[0_2px_8px_rgba(239,68,68,0.4)] tracking-wide">
+                                    −{{ $flashPct }}%
+                                </span>
+                            @elseif ($product->discount_price && !$product->isActiveFlashSale())
                                 <span class="inline-flex items-center bg-gradient-to-br from-rose-500 to-red-600
                                             text-white text-[11px] font-bold px-2.5 py-1 rounded-md
                                             shadow-[0_2px_8px_rgba(239,68,68,0.4)] tracking-wide">
@@ -184,7 +200,7 @@
             </div>
 
             {{-- ══ PRODUCT INFO COLUMN ═══════════════════════════════ --}}
-            <div class="flex-1 p-4 sm:p-5 lg:p-6 flex flex-col gap-2.5 border-t md:border-t-0 border-gray-100">
+            <div class="flex-1 p-4 sm:p-5 lg:p-6 flex flex-col gap-2.5 border-t md:border-t-0 border-gray-100" @click.stop>
 
                 {{-- Category pill --}}
                 @if ($product->category)
@@ -226,7 +242,7 @@
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-xl sm:text-2xl font-bold tracking-tight
                                 {{ $product->isActiveFlashSale() ? 'text-red-600' : 'text-primary-600' }}">
-                        ৳{{ number_format($this->effectivePrice, 2) }}
+                        ৳{{ number_format($effectivePrice, 2) }}
                     </span>
 
                     @if ($product->isActiveFlashSale())
@@ -376,13 +392,13 @@
                         <button wire:click="toggleWishlist"
                                 class="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border-2
                                        font-semibold text-sm transition-all
-                                       {{ $this->isWishlisted
-                                           ? 'border-red-300 bg-red-50 text-red-500'
-                                           : 'border-gray-200 text-gray-500 hover:border-red-200 hover:text-red-400' }}">
-                            <svg class="w-4 h-4" fill="{{ $this->isWishlisted ? 'currentColor' : 'none' }}" stroke="currentColor" viewBox="0 0 24 24">
+                                       {{ $isWishlisted
+                                            ? 'border-red-300 bg-red-50 text-red-500'
+                                            : 'border-gray-200 text-gray-500 hover:border-red-200 hover:text-red-400' }}">
+                            <svg class="w-4 h-4" fill="{{ $isWishlisted ? 'currentColor' : 'none' }}" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
                             </svg>
-                            <span class="sm:hidden text-xs">{{ $this->isWishlisted ? 'Saved' : 'Wishlist' }}</span>
+                            <span class="sm:hidden text-xs">{{ $isWishlisted ? 'Saved' : 'Wishlist' }}</span>
                         </button>
 
                         {{-- Divider --}}
@@ -441,7 +457,7 @@
          are shared. This is the key fix.
     ══════════════════════════════════════════════════════════════════ --}}
     @if ($images->isNotEmpty())
-        <div x-show="modalOpen"
+        <div wire:ignore x-show="modalOpen"
              x-transition:enter="transition duration-200"
              x-transition:enter-start="opacity-0"
              x-transition:enter-end="opacity-100"
@@ -498,7 +514,7 @@
                 @if ($images->count() > 1)
                     <div class="flex justify-center gap-2 mt-4 overflow-x-auto pb-1">
                         @foreach ($images as $i => $img)
-                            <button @click="active = {{ $i }}"
+                            <button wire:key="thumb-modal-{{ $i }}" @click="active = {{ $i }}"
                                     class="w-14 h-14 rounded-xl overflow-hidden border-2 flex-shrink-0 transition-all"
                                     :class="active === {{ $i }}
                                         ? 'border-primary-400 shadow-md'
@@ -651,7 +667,7 @@
                                     @mouseleave="hover = 0"
                                     wire:click="$set('reviewRating', {{ $s }})"
                                     class="text-3xl transition-transform hover:scale-110 focus:outline-none leading-none"
-                                    :class="(hover || {{ $this->reviewRating }}) >= {{ $s }} ? 'text-amber-400' : 'text-gray-200'">★</button>
+                                    :class="(hover || {{ $reviewRating }}) >= {{ $s }} ? 'text-amber-400' : 'text-gray-200'">★</button>
                         @endfor
                         @php $labels = [1=>'Poor',2=>'Fair',3=>'Good',4=>'Very Good',5=>'Excellent']; @endphp
                         <span class="ml-2 text-xs font-semibold text-gray-500 self-center">{{ $labels[$reviewRating] ?? '' }}</span>
@@ -761,14 +777,14 @@
     {{-- ══════════════════════════════════════════════════════════════
          RECENTLY VIEWED
     ══════════════════════════════════════════════════════════════════ --}}
-    @if ($this->recentlyViewed->isNotEmpty())
+    @if ($recentlyViewed->isNotEmpty())
         <div class="mt-12">
             <div class="mb-5">
                 <h2 class="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">Recently Viewed</h2>
                 <p class="text-xs text-gray-400 mt-1">Pick up where you left off</p>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
-                @foreach ($this->recentlyViewed as $viewed)
+                @foreach ($recentlyViewed as $viewed)
                     <a href="{{ route('product.detail', $viewed->slug) }}"
                        class="group bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md
                               hover:border-primary-100 transition-all duration-300 overflow-hidden flex flex-col">

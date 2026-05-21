@@ -97,11 +97,11 @@ class ProductDetail extends Component
         session()->flash('cart_success', 'Added to cart!');
     }
 
-    public function buyNow(): void
+    public function buyNow()
     {
         app(CartService::class)->add($this->product->id, $this->quantity, $this->selectedVariantId);
         $this->dispatch('cart-updated');
-        redirect()->route('cart');
+        return redirect()->route('cart');
     }
 
     // ── Reviews ───────────────────────────────────────────────────────────────
@@ -164,7 +164,8 @@ class ProductDetail extends Component
         if ($this->selectedVariantId) {
             $variant = $this->product->variants->firstWhere('id', $this->selectedVariantId);
             if ($variant) {
-                return (float) ($this->product->base_price + $variant->price_adjustment);
+                $base = $this->product->discount_price ?: $this->product->base_price;
+                return (float) ($base + $variant->price_adjustment);
             }
         }
 
@@ -237,10 +238,14 @@ class ProductDetail extends Component
             ])),
         ];
 
-        return view('livewire.shop.product-detail', [
+       return view('livewire.shop.product-detail', [
             ...compact('related', 'ratingBreakdown'),
             'whatsappNumber' => \App\Models\Setting::get('whatsapp', ''),
             'storePhone'     => \App\Models\Setting::get('store_phone', ''),
+            'effectivePrice' => $this->effectivePrice,
+            'isWishlisted'   => $this->isWishlisted,
+            'reviewRating'   => $this->reviewRating,
+            'recentlyViewed' => $this->recentlyViewed,
         ])->layout('components.layouts.shop', ['seo' => $seo]);
     }
 }
