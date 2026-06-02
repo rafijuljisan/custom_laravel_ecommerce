@@ -116,15 +116,16 @@
     {{-- Main Header --}}
     <header class="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm">
         <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between gap-4 lg:gap-8" :class="scrolled ? 'h-16' : 'h-20'">
+            {{-- ADD 'relative' class to this wrapper --}}
+            <div class="flex items-center justify-between gap-4 lg:gap-8 relative" :class="scrolled ? 'h-16' : 'h-20'">
 
                 {{-- Mobile Hamburger --}}
                 <button @click="sidebarOpen = true" class="lg:hidden p-2 -ml-2 text-gray-600 hover:text-primary-600">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
                 </button>
 
-                {{-- Dynamic Logo --}}
-                <a href="{{ route('home') }}" class="flex-shrink-0 flex items-center gap-2 mx-auto lg:mx-0">
+                {{-- Dynamic Logo: Replaced mx-auto with absolute centering classes --}}
+                <a href="{{ route('home') }}" class="flex-shrink-0 flex items-center gap-2 absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0">
                     @if($storeLogo)
                         <img src="{{ Storage::url($storeLogo) }}" alt="{{ $storeName }}" class="object-contain transition-all duration-300" :class="scrolled ? 'h-8' : 'h-10'">
                     @else
@@ -133,15 +134,8 @@
                 </a>
 
                 {{-- Desktop Search Bar (Hidden on scroll) --}}
-                <div class="hidden lg:flex flex-1 max-w-3xl" x-show="!scrolled" style="display: none;">
-                    <div class="flex w-full rounded-md border border-gray-300 overflow-hidden focus-within:ring-1 focus-within:ring-primary-600 focus-within:border-primary-600">
-                        <input type="text" placeholder="I am shopping for..."
-                               class="w-full px-4 py-2.5 text-sm outline-none text-gray-700 placeholder-gray-400"
-                               @keydown.enter="window.location.href = '/shop?q=' + $event.target.value">
-                        <button class="bg-primary-600 text-white px-6 py-2.5 hover:bg-primary-700 transition">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                        </button>
-                    </div>
+                <div class="hidden lg:flex flex-1 max-w-3xl" x-show="!scrolled" style="display: none;" wire:ignore>
+                    @livewire('shop.global-search')
                 </div>
 
                 {{-- Navigation Links (Shown in top bar ONLY on scroll) --}}
@@ -189,15 +183,8 @@
             </div>
 
             {{-- Mobile Search Dropdown --}}
-            <div x-show="mobileSearchOpen" class="pb-4 lg:hidden">
-                <div class="flex w-full rounded-md border border-gray-300 overflow-hidden focus-within:ring-1 focus-within:ring-primary-600 focus-within:border-primary-600">
-                    <input type="text" placeholder="I am shopping for..."
-                           class="w-full px-4 py-2 text-sm outline-none"
-                           @keydown.enter="window.location.href = '/shop?q=' + $event.target.value">
-                    <button class="bg-primary-600 text-white px-5 py-2 hover:bg-primary-700 transition">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                    </button>
-                </div>
+            <div x-show="mobileSearchOpen" class="pb-4 lg:hidden" x-cloak wire:ignore>
+                @livewire('shop.global-search', ['key' => 'mobile-search'])
             </div>
         </div>
 

@@ -11,9 +11,11 @@ use App\Services\CartService;
 use App\Services\RecentlyViewedService;
 use App\Models\Wishlist;
 use App\Models\User;
+use Livewire\WithFileUploads;
 
 class ProductDetail extends Component
 {
+    use WithFileUploads;
     public Product $product;
     public ?int $selectedVariantId = null;
     public int $quantity = 1;
@@ -23,6 +25,9 @@ class ProductDetail extends Component
 
     // Review form
     public bool $showReviewForm = false;
+
+    #[Rule(['reviewImages' => 'max:5', 'reviewImages.*' => 'image|max:5120'])]
+    public $reviewImages = [];
 
     #[Rule('required|string|max:100')]
     public string $reviewName = '';
@@ -121,7 +126,8 @@ class ProductDetail extends Component
             'reviewBody'   => 'nullable|string|max:2000',
         ]);
 
-        ProductReview::create([
+        // <-- Capture the created review in a variable $review -->
+        $review = ProductReview::create([
             'product_id'           => $this->product->id,
             'user_id'              => auth()->id(),
             'reviewer_name'        => $this->reviewName,
@@ -129,11 +135,21 @@ class ProductDetail extends Component
             'rating'               => $this->reviewRating,
             'title'                => $this->reviewTitle,
             'body'                 => $this->reviewBody,
-            'is_approved'          => false,   // admin approves
+            'is_approved'          => false,
             'is_verified_purchase' => $this->checkVerifiedPurchase(),
         ]);
 
-        $this->reset(['reviewRating', 'reviewTitle', 'reviewBody']);
+        // <-- ADD THIS BLOCK to process gallery images -->
+        if (!empty($this->reviewImages)) {
+            foreach ($this->reviewImages as $image) {
+                $review->addMedia($image->getRealPath())
+                       ->usingName($image->getClientOriginalName())
+                       ->toMediaCollection('review_gallery');
+            }
+        }
+
+        // <-- ADD 'reviewImages' to the reset array -->
+        $this->reset(['reviewRating', 'reviewTitle', 'reviewBody', 'reviewImages']);
         $this->showReviewForm = false;
         session()->flash('review_submitted', 'Thank you! Your review is pending approval.');
     }

@@ -5,13 +5,18 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Builder;
+use Spatie\MediaLibrary\HasMedia; // <-- ADD THIS
+use Spatie\MediaLibrary\InteractsWithMedia; // <-- ADD THIS
 
-class ProductReview extends Model
+class ProductReview extends Model implements HasMedia // <-- ADD implements HasMedia
 {
+    use InteractsWithMedia; // <-- ADD THIS
+
     protected $fillable = [
         'product_id',
         'user_id',
         'reviewer_name',
+        'avatar', // <-- ADD THIS
         'reviewer_email',
         'rating',
         'title',
