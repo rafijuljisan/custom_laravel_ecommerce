@@ -30,6 +30,13 @@ class ProductList extends Component
     #[Url] public array $selectedTags = [];
     #[Url] public bool $onSaleOnly = false;
 
+    public function mount($slug = null): void
+    {
+        if ($slug) {
+            $this->category = $slug;
+        }
+    }
+
     // Reset page whenever any filter changes
 
     public function updatingQ(): void           { $this->resetPage(); }
