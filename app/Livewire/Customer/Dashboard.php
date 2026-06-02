@@ -9,11 +9,13 @@ use App\Models\Address;
 use App\Models\Wishlist;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
+use Livewire\WithFileUploads;
 
 #[Layout('components.layouts.shop')]
 #[Title('My Dashboard')]
 class Dashboard extends Component
 {
+    use WithFileUploads;
     public string $activeTab = 'orders';
 
     // ── Orders ────────────────────────────────────────────────────
@@ -23,6 +25,7 @@ class Dashboard extends Component
     public string $profile_name  = '';
     public string $profile_email = '';
     public string $profile_phone = '';
+    public $new_avatar;
 
     // ── Password ──────────────────────────────────────────────────
     public string $current_password            = '';
@@ -71,13 +74,30 @@ class Dashboard extends Component
             'profile_name'  => 'required|string|max:255',
             'profile_email' => 'required|email|max:255|unique:users,email,' . $user->id,
             'profile_phone' => 'nullable|string|max:20',
+            'new_avatar'    => 'nullable|image|max:2048', // Validate the image (max 2MB)
         ]);
 
-        $user->update([
+        $updateData = [
             'name'  => $this->profile_name,
             'email' => $this->profile_email,
             'phone' => $this->profile_phone ?: null,
-        ]);
+        ];
+
+        // Handle the avatar upload
+        if ($this->new_avatar) {
+            // Optional: Delete the old avatar from storage to save space
+            if ($user->avatar) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($user->avatar);
+            }
+
+            // Store the new image in the 'avatars' directory on the 'public' disk
+            $updateData['avatar'] = $this->new_avatar->store('avatars', 'public');
+        }
+
+        $user->update($updateData);
+
+        // Clear the file input so the temporary preview goes away
+        $this->reset('new_avatar');
 
         session()->flash('profile_success', 'Profile updated successfully.');
     }

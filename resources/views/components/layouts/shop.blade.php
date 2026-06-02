@@ -96,6 +96,14 @@
         .sidebar-scroll::-webkit-scrollbar { width: 4px; }
         .sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
         .sidebar-scroll::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 4px; }
+        /* Hide scrollbar for mobile tabs */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;  /* IE and Edge */
+            scrollbar-width: none;  /* Firefox */
+        }
     </style>
     <x-analytics />
 </head>
@@ -134,7 +142,7 @@
                 </a>
 
                 {{-- Desktop Search Bar (Hidden on scroll) --}}
-                <div class="hidden lg:flex flex-1 max-w-3xl" x-show="!scrolled" style="display: none;" wire:ignore>
+                <div class="hidden lg:flex flex-1 justify-center items-center px-4 lg:px-8" x-show="!scrolled" style="display: none;" wire:ignore>
                     @livewire('shop.global-search')
                 </div>
 
@@ -464,22 +472,71 @@
             <div class="border-t border-primary-200/50 pt-8 pb-4">
                 @php
                     $paymentMethods = [
-                        ['name' => 'bKash', 'image' => 'https://scripts.pay.bka.sh/logo/bkash_logo.svg'],
-                        ['name' => 'Nagad', 'image' => 'https://download.logo.wine/logo/nagad/nagad-logo.png'],
-                        ['name' => 'Rocket', 'image' => 'https://seeklogo.com/images/D/dutch-bangla-rocket-logo-B4D104E752-seeklogo.com.png'],
-                        ['name' => 'Upay', 'image' => 'https://seeklogo.com/images/U/upay-logo-1C380BEF6E-seeklogo.com.png'],
-                        ['name' => 'VISA', 'image' => 'https://upload.wikimedia.org/wikipedia/commons/5/5e/Visa_Inc._logo.svg'],
-                        ['name' => 'MasterCard', 'image' => 'https://upload.wikimedia.org/wikipedia/commons/2/2a/Mastercard-logo.svg'],
+                        [
+                            'name' => 'bKash',
+                            'image' => 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTANnfskizPpsud3n9FmkrBBIwxKxZdNqoSPA&s'
+                        ],
+                        [
+                            'name' => 'Nagad',
+                            'image' => 'https://download.logo.wine/logo/Nagad/Nagad-Logo.wine.png'
+                        ],
+                        [
+                            'name' => 'Rocket',
+                            'image' => 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/45/Rocket_mobile_banking_logo.svg/330px-Rocket_mobile_banking_logo.svg.png'
+                        ],
+                        [
+                            'name' => 'Upay',
+                            'image' => 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Upay_logo.svg/500px-Upay_logo.svg.png'
+                        ],
+                        [
+                            'name' => 'Visa',
+                            'image' => 'https://download.logo.wine/logo/Visa_Inc./Visa_Inc.-Logo.wine.png'
+                        ],
+                        [
+                            'name' => 'Mastercard',
+                            'image' => 'https://upload.wikimedia.org/wikipedia/commons/2/2a/Mastercard-logo.svg'
+                        ],
+                        [
+                            'name' => 'SSLCommerz',
+                            'image' => 'https://sslcommerz.com/wp-content/uploads/2021/11/logo.png'
+                        ],
+                        [
+                            'name' => 'Cellfin',
+                            'image' => 'https://i0.wp.com/www.bankingnewsbd.com/wp-content/uploads/2023/10/Islami-Bank-CellFin.jpg?fit=600%2C351&ssl=1'
+                        ],
                     ];
                 @endphp
+
                 <div class="flex flex-wrap justify-center items-center gap-3">
                     @foreach($paymentMethods as $payment)
-                        <div class="bg-white px-3 py-2 rounded-lg flex items-center justify-center border border-primary-100 min-w-[60px] h-10 hover:border-primary-300 shadow-sm transition-colors">
-                            <img src="{{ $payment['image'] }}" alt="{{ $payment['name'] }} Logo" class="h-full w-auto object-contain max-h-6 grayscale hover:grayscale-0 transition-all duration-300" onerror="this.outerHTML='<span class=\'text-gray-800 text-[10px] font-bold\'>{{ $payment['name'] }}</span>'">
+                        <div class="
+                            bg-white
+                            px-4
+                            py-2
+                            rounded-xl
+                            flex
+                            items-center
+                            justify-center
+                            border
+                            border-primary-100
+                            min-w-[85px]
+                            h-14
+                            hover:border-primary-300
+                            hover:shadow-md
+                            transition-all duration-300
+                        ">
+                            <img
+                                src="{{ $payment['image'] }}"
+                                alt="{{ $payment['name'] }} Logo"
+                                class="h-full w-auto object-contain max-h-8 hover:scale-105 transition-transform duration-300"
+                            >
                         </div>
                     @endforeach
                 </div>
-                <p class="text-center text-xs text-primary-800 mt-4 uppercase tracking-widest font-bold">100% Secure Checkout</p>
+
+                <p class="text-center text-xs text-primary-800 mt-5 uppercase tracking-[0.25em] font-bold">
+                    100% Secure Checkout
+                </p>
             </div>
 
             {{-- Bottom Copyright Row --}}
