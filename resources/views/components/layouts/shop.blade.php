@@ -39,6 +39,14 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
+    {{-- Favicon --}}
+    @php $favicon = \App\Models\Setting::get('store_favicon'); @endphp
+    @if($favicon)
+        <link rel="icon" type="image/png" href="{{ Storage::url($favicon) }}">
+        <link rel="shortcut icon" href="{{ Storage::url($favicon) }}">
+    @else
+        <link rel="icon" href="/favicon.ico">
+    @endif
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 
@@ -507,24 +515,9 @@
                     ];
                 @endphp
 
-                <div class="flex flex-wrap justify-center items-center gap-3">
-                    @foreach($paymentMethods as $payment)
-                        <div class="
-                            bg-white
-                            px-4
-                            py-2
-                            rounded-xl
-                            flex
-                            items-center
-                            justify-center
-                            border
-                            border-primary-100
-                            min-w-[85px]
-                            h-14
-                            hover:border-primary-300
-                            hover:shadow-md
-                            transition-all duration-300
-                        ">
+                <div class="flex flex-wrap justify-center items-center gap-1.5 sm:gap-3">
+    @foreach($paymentMethods as $payment)
+        <div class="bg-white px-2 py-1.5 sm:px-3 sm:py-2 rounded-lg flex items-center justify-center border border-primary-100 min-w-[48px] sm:min-w-[60px] h-8 sm:h-10 hover:border-primary-300 shadow-sm transition-colors">
                             <img
                                 src="{{ $payment['image'] }}"
                                 alt="{{ $payment['name'] }} Logo"
