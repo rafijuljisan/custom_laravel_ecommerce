@@ -7,15 +7,41 @@
             <p class="text-gray-500 mt-2 text-sm font-medium">Enter your order number to see the latest status.</p>
         </div>
 
-        {{-- Search Form --}}
+       {{-- Search Form --}}
         <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 sm:p-8">
+
+            {{-- Tabs --}}
+            <div class="flex gap-2 mb-6 bg-gray-100 p-1 rounded-xl">
+                <button type="button"
+                        wire:click="$set('searchType', 'order_number')"
+                        class="flex-1 py-2.5 text-xs font-bold rounded-lg transition uppercase tracking-wider
+                            {{ $searchType === 'order_number' ? 'bg-white text-primary-700 shadow-sm' : 'text-gray-500' }}">
+                    Order Number
+                </button>
+                <button type="button"
+                        wire:click="$set('searchType', 'phone')"
+                        class="flex-1 py-2.5 text-xs font-bold rounded-lg transition uppercase tracking-wider
+                            {{ $searchType === 'phone' ? 'bg-white text-primary-700 shadow-sm' : 'text-gray-500' }}">
+                    Phone Number
+                </button>
+            </div>
+
             <form wire:submit="track" class="space-y-5">
-                <div>
-                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Order Number</label>
-                    <input type="text" wire:model="orderNumber" placeholder="e.g. ORD-ABC123"
-                           class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition font-medium">
-                    @error('orderNumber') <p class="text-xs text-red-500 mt-1.5 font-bold">{{ $message }}</p> @enderror
-                </div>
+                @if ($searchType === 'order_number')
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Order Number</label>
+                        <input type="text" wire:model="orderNumber" placeholder="e.g. ORD-ABC123"
+                            class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition font-medium">
+                        @error('orderNumber') <p class="text-xs text-red-500 mt-1.5 font-bold">{{ $message }}</p> @enderror
+                    </div>
+                @else
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Phone Number</label>
+                        <input type="tel" wire:model="phone" placeholder="e.g. 01712345678"
+                            class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition font-medium">
+                        @error('phone') <p class="text-xs text-red-500 mt-1.5 font-bold">{{ $message }}</p> @enderror
+                    </div>
+                @endif
 
                 @if ($errorMessage)
                     <div class="flex items-center gap-3 px-4 py-3 bg-red-50 border border-red-100 text-red-700 rounded-xl text-sm shadow-sm">
@@ -35,6 +61,65 @@
                 </button>
             </form>
         </div>
+
+        {{-- Multiple orders found (phone search) --}}
+        @if ($orders)
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 sm:p-8">
+                <h3 class="text-sm font-bold text-gray-900 mb-4">{{ $orders->count() }} orders found for this number</h3>
+                <div class="space-y-3">
+                    @foreach ($orders as $o)
+                        @php
+                            $firstItem   = $o->items->first();
+                            $extraCount  = $o->items->count() - 1;
+                            $thumbUrl    = $firstItem?->product?->primary_image_url;
+
+                            $statusStyles = [
+                                'pending'    => 'bg-amber-50 text-amber-700 border-amber-100',
+                                'processing' => 'bg-blue-50 text-blue-700 border-blue-100',
+                                'shipped'    => 'bg-indigo-50 text-indigo-700 border-indigo-100',
+                                'delivered'  => 'bg-green-50 text-green-700 border-green-100',
+                                'cancelled'  => 'bg-red-50 text-red-700 border-red-100',
+                            ];
+                            $statusClass = $statusStyles[$o->status] ?? 'bg-gray-50 text-gray-600 border-gray-100';
+                        @endphp
+                        <button type="button" wire:click="selectOrder({{ $o->id }})"
+                                class="w-full flex items-center gap-4 bg-gray-50 hover:bg-gray-100 border border-gray-100 rounded-xl px-4 py-4 text-left transition">
+
+                            {{-- Thumbnail --}}
+                            <div class="w-14 h-14 rounded-lg bg-white border border-gray-200 flex-shrink-0 overflow-hidden flex items-center justify-center">
+                                @if ($thumbUrl)
+                                    <img src="{{ $thumbUrl }}" alt="{{ $firstItem->product_name }}" class="w-full h-full object-cover">
+                                @else
+                                    <svg class="w-6 h-6 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14M4 6h16M4 6a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2M4 6l4-4h8l4 4"/>
+                                    </svg>
+                                @endif
+                            </div>
+
+                            {{-- Product + order meta --}}
+                            <div class="flex-1 min-w-0">
+                                <p class="text-sm font-bold text-gray-900 truncate">
+                                    {{ $firstItem?->product_name ?? 'Order' }}
+                                    @if ($extraCount > 0)
+                                        <span class="text-gray-400 font-medium">+{{ $extraCount }} more</span>
+                                    @endif
+                                </p>
+                                <p class="text-xs text-primary-600 font-bold mt-0.5">#{{ $o->order_number }}</p>
+                                <p class="text-xs text-gray-400 font-medium mt-0.5">{{ $o->created_at->format('d M Y, h:i A') }}</p>
+                            </div>
+
+                            {{-- Price + status --}}
+                            <div class="flex flex-col items-end gap-1.5 flex-shrink-0">
+                                <span class="text-sm font-black text-gray-900">৳{{ number_format($o->total, 2) }}</span>
+                                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md border {{ $statusClass }}">
+                                    {{ ucfirst($o->status) }}
+                                </span>
+                            </div>
+                        </button>
+                    @endforeach
+                </div>
+            </div>
+        @endif
 
         {{-- Order Result --}}
         @if ($order)

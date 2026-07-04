@@ -29,6 +29,7 @@ class ProductForm extends Component
     public bool $is_active          = true;
     public string $status            = '';
     public bool $is_featured        = false;
+    public bool $has_landing_page = false;
 
     // ── Stock ──────────────────────────────────────────────────────────────────
     public int $stock_quantity      = 0;
@@ -77,6 +78,7 @@ class ProductForm extends Component
             $this->description  = $product->description ?? '';
             $this->is_active    = $product->is_active;
             $this->is_featured  = $product->is_featured;
+            $this->has_landing_page = $product->has_landing_page;
             $this->is_flash_sale   = $product->is_flash_sale;
             $this->flash_price     = $product->flash_price;
             $this->flash_starts_at = $product->flash_starts_at?->format('Y-m-d\TH:i');
@@ -326,6 +328,7 @@ class ProductForm extends Component
             'description'         => $this->description,
             'is_active'           => $this->is_active,
             'is_featured'         => $this->is_featured,
+            'has_landing_page'    => $this->has_landing_page, 
             'is_flash_sale'   => $this->is_flash_sale,
             'flash_price'     => $this->is_flash_sale ? $this->flash_price : null,
             'flash_starts_at' => $this->is_flash_sale ? $this->flash_starts_at : null,

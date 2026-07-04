@@ -47,6 +47,20 @@ class GenerateSitemap extends Command
             );
         });
 
+        // ── ADD THIS BLOCK ────────────────────────────────────────────────
+        // Landing pages (/lp/{slug})
+        Product::where('is_active', true)
+            ->where('has_landing_page', true)
+            ->each(function (Product $product) use ($sitemap) {
+                $sitemap->add(
+                    Url::create("/lp/{$product->slug}")
+                        ->setPriority(0.7)
+                        ->setChangeFrequency('weekly')
+                        ->setLastModificationDate($product->updated_at)
+                );
+            });
+        // ─────────────────────────────────────────────────────────────────
+
         $sitemap->writeToFile(public_path('sitemap.xml'));
 
         $this->info('Sitemap generated successfully at public/sitemap.xml');

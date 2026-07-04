@@ -23,6 +23,7 @@ class Product extends Model implements HasMedia
         'description',
         'is_active',
         'is_featured',
+        'has_landing_page',
         'stock_quantity',
         'low_stock_threshold',
         'flash_price',
@@ -38,6 +39,7 @@ class Product extends Model implements HasMedia
     protected $casts = [
         'is_active'           => 'boolean',
         'is_featured'         => 'boolean',
+        'has_landing_page' => 'boolean',
         'base_price'          => 'float',
         'discount_price'      => 'float',
         'stock_quantity'      => 'integer',
@@ -171,6 +173,12 @@ class Product extends Model implements HasMedia
     public function isOutOfStock(): bool
     {
         return $this->stock_quantity <= 0;
+    }
+    protected static function booted()
+    {
+        static::saved(function ($product) {
+            \Illuminate\Support\Facades\Cache::forget("landing_page:{$product->slug}");
+        });
     }
     public function registerMediaConversions(?Media $media = null): void
     {

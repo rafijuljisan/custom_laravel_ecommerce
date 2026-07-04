@@ -512,6 +512,13 @@
                         <span class="inline-block h-4 w-4 transform rounded-full bg-white transition {{ $is_featured ? 'translate-x-4' : 'translate-x-0' }}"></span>
                     </button>
                 </div>
+                <div class="flex items-center gap-3">
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" wire:model="has_landing_page" class="sr-only peer">
+                        <div class="w-10 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+                    </label>
+                    <span class="text-sm font-semibold text-gray-700">Enable Landing Page (/lp/{{ $product->slug ?? 'slug' }})</span>
+                </div>
 
                 <div class="flex items-center justify-between">
                     <div>
@@ -527,4 +534,40 @@
 
         </div>
     </div>
+    {{-- ── Sticky Bottom Save Bar ─────────────────────────────────────────── --}}
+    <div class="fixed bottom-0 left-0 right-0 lg:left-64 z-30 bg-white border-t border-gray-200 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
+        <div class="max-w-full px-6 py-3.5 flex items-center justify-between gap-4">
+            <div class="hidden sm:flex items-center gap-2 text-xs text-gray-400 font-medium">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                Changes are saved only when you click Save.
+            </div>
+
+            <div class="flex items-center gap-3 ml-auto">
+                <a href="{{ route('admin.products') }}"
+                   class="px-5 py-2.5 text-sm font-bold text-gray-500 hover:text-gray-700 transition">
+                    Cancel
+                </a>
+                <button wire:click="save"
+                        wire:loading.attr="disabled"
+                        wire:target="save"
+                        class="px-8 py-2.5 bg-primary-600 hover:bg-primary-700 disabled:opacity-60 text-white text-sm font-bold rounded-xl transition shadow-sm flex items-center gap-2">
+                    <span wire:loading.remove wire:target="save">
+                        {{ $isEditMode ? 'Save Changes' : 'Publish Product' }}
+                    </span>
+                    <span wire:loading wire:target="save" class="flex items-center gap-2">
+                        <svg class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                        </svg>
+                        Saving…
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {{-- Spacer so the sticky bar doesn't overlap the last card --}}
+    <div class="h-20"></div>
 </div>

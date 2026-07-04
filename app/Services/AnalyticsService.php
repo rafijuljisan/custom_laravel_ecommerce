@@ -11,6 +11,11 @@ class AnalyticsService
      */
     public static function trackPurchase(\App\Models\Order $order): void
     {
+        if (empty($order->fb_event_id)) {
+            $order->fb_event_id = (string) Str::uuid();
+            $order->save();
+        }
+
         FacebookConversionService::send(
             'Purchase',
             $order->fb_event_id,

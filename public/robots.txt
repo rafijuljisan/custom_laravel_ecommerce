@@ -4,6 +4,7 @@ Disallow: /checkout
 Disallow: /order/*
 Disallow: /admin
 Disallow: /customer/dashboard
+Allow: /lp
 Allow: /
 
 Sitemap: https://yourdomain.com/sitemap.xml

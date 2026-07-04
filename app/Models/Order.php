@@ -15,7 +15,7 @@ class Order extends Model
         'payment_status', 'payment_method', 'notes',
         'shipping_zone_id', 'weight_kg', 'tracking_number', 'tracking_url',
         'fraud_status', 'fraud_score', 'fraud_data', 'fraud_checked_at',
-        'courier', 'consignment_id', 'courier_status',
+        'courier', 'consignment_id', 'courier_status', 'fb_event_id',
     ];
 
     protected $casts = [

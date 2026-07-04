@@ -33,6 +33,16 @@ use App\Livewire\Shop\PolicyPage;
 use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\Artisan;
 
+
+// Landing Page Routes
+
+use App\Http\Controllers\LandingController;
+
+Route::prefix('lp')->name('lp.')->group(function () {
+    Route::get('/{slug}', [LandingController::class, 'show'])->name('show');
+    Route::post('/{slug}/order', [LandingController::class, 'placeOrder'])->name('order');
+    Route::get('/{slug}/thank-you/{order}', [LandingController::class, 'thankYou'])->name('thanks');
+});
 /*
 |--------------------------------------------------------------------------
 | Public Routes (No login required)
