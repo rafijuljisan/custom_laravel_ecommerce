@@ -200,6 +200,7 @@ class Checkout extends Component
 
         $order = Order::create([
             'user_id'          => auth()->id(),
+            'fb_event_id'      => (string) Str::uuid(),
             'customer_name'    => $this->customer_name,
             'customer_email'   => $this->customer_email,
             'customer_phone'   => $this->customer_phone,

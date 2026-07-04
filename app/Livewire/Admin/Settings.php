@@ -70,6 +70,7 @@ class Settings extends Component
     public string $seo_default_description     = '';
     public string $seo_home_description        = '';
     public string $seo_default_og_image        = '';
+    public string $cf_worker_url = '';
 
     // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -83,6 +84,7 @@ class Settings extends Component
             'ga4_measurement_id', 'ga4_enabled', 'facebook_pixel_id',
             'facebook_pixel_enabled', 'facebook_conversions_api_token',
             'seo_default_description', 'seo_home_description', 'seo_default_og_image',
+            'cf_worker_url',
         ];
     }
 
@@ -160,7 +162,7 @@ class Settings extends Component
             'seo_default_description'        => 'nullable|string|max:300',
             'seo_home_description'           => 'nullable|string|max:300',
             'seo_default_og_image'           => 'nullable|url|max:500',
-
+            'cf_worker_url'                  => 'nullable|url|max:500',
             // Booleans excluded for brevity (handled by default boolean casting in save)
         ]);
 

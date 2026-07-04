@@ -348,7 +348,20 @@
             show: {{ session()->has('cart_success') ? 'true' : 'false' }},
             message: '{{ session('cart_success') ?? 'Item added to your cart!' }}'
          }"
-         @cart-updated.window="show = true; message = 'Item added to your cart!'; setTimeout(() => show = false, 3000)"
+        @cart-updated.window="
+            show = true;
+            message = 'Item added to your cart!';
+            setTimeout(() => show = false, 3000);
+            if (window.trackEvent && $event.detail.price) {
+                window.trackEvent('add_to_cart', {
+                    content_ids: [$event.detail.productId],
+                    content_name: $event.detail.name,
+                    content_type: 'product',
+                    value: $event.detail.price * $event.detail.quantity,
+                    currency: $event.detail.currency
+                });
+            }
+        "
          x-init="if(show) setTimeout(() => show = false, 3000)"
          x-show="show"
          x-transition:enter="transition ease-out duration-300 transform"

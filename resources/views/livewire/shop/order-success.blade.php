@@ -131,21 +131,14 @@
     </div>
     @push('scripts')
     <script>
-        // GA4 Purchase
         window.trackEvent('purchase', {
             transaction_id: '{{ $order->order_number }}',
             value: {{ $order->total }},
-            currency:       'BDT',
-        });
-
-        // Facebook Pixel Purchase
-        if (typeof fbq !== 'undefined') {
-            fbq('track', 'Purchase', {
-                value: {{ $order->total }},
-                currency: 'BDT',
-                order_id: '{{ $order->order_number }}',
-            });
-        }
+            currency: 'BDT',
+            content_ids: {!! json_encode($order->items->pluck('product_id')) !!},
+            content_type: 'product',
+            num_items: {{ $order->items->sum('quantity') }}
+        }, '{{ $order->fb_event_id }}');   {{-- ← pass the SAME id used server-side --}}
     </script>
     @endpush
 </div>

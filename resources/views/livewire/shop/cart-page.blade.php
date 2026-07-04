@@ -1,5 +1,21 @@
 <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
 
+    {{-- top of file, after opening div --}}
+    @if(!$cart->isEmpty())
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        if (window.trackEvent) {
+            window.trackEvent('view_cart', {
+                currency: 'BDT',
+                value: {{ $total }},
+                items: {!! json_encode(collect($cart)->map(fn($i) => ['id' => $i['id'] ?? null, 'name' => $i['name'], 'price' => $i['price'], 'quantity' => $i['quantity']])->values()) !!}
+            });
+        }
+    });
+    </script>
+    @endif
+
+    {{-- Page Header --}}
     <div class="flex items-end justify-between mb-8">
         <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">Shopping Cart</h1>
         @if (!$cart->isEmpty())
@@ -194,8 +210,9 @@
                     </div>
 
                     <a href="{{ route('checkout') }}"
-                       class="mt-6 w-full flex items-center justify-center gap-2 bg-primary-600 hover:bg-primary-700 text-white font-bold py-4 rounded-full transition-all duration-300 shadow-md hover:shadow-lg transform hover:-translate-y-0.5 text-base">
-                        Proceed to Checkout
+                        onclick="if(window.trackEvent){ window.trackEvent('begin_checkout', { value: {{ $total }}, currency: 'BDT', num_items: {{ count($cart) }} }); }"
+                        class="mt-6 w-full flex items-center justify-center gap-2 bg-primary-600 hover:bg-primary-700 text-white font-bold py-4 rounded-full transition-all duration-300 shadow-md hover:shadow-lg transform hover:-translate-y-0.5 text-base">
+                            Proceed to Checkout
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/>
                         </svg>

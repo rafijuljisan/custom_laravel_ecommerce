@@ -897,5 +897,19 @@
             </div>
         </div>
     @endif
+    <script>
+    function fireViewContent() {
+        if (window.trackEvent) {
+            window.trackEvent('view_item', {
+                content_ids: ['{{ $product->id }}'],
+                content_type: 'product',
+                value: {{ $effectivePrice }},
+                currency: 'BDT'
+            });
+        }
+    }
+    document.addEventListener('DOMContentLoaded', fireViewContent);
+    document.addEventListener('livewire:navigated', fireViewContent);
+    </script>
 
 </div>{{-- /x-data wrapper --}}

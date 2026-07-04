@@ -1,60 +1,259 @@
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+# Custom Laravel E-commerce (ShopBD)
 
-## About Laravel
+A Laravel + Livewire e-commerce platform with dynamic store settings, flash sales, coupons, shipping zones, product reviews, and full **browser + server-side Facebook Pixel / Conversions API tracking** (via a Cloudflare Worker) alongside Google Analytics 4.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Table of Contents
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Environment Setup](#environment-setup)
+- [Running the App](#running-the-app)
+- [Facebook Pixel + Conversions API (Server-Side Tracking)](#facebook-pixel--conversions-api-server-side-tracking)
+  - [How it works](#how-it-works)
+  - [Step 1 — Get your Facebook Pixel ID & CAPI Token](#step-1--get-your-facebook-pixel-id--capi-token)
+  - [Step 2 — Deploy the Cloudflare Worker](#step-2--deploy-the-cloudflare-worker)
+  - [Step 3 — Configure the store admin settings](#step-3--configure-the-store-admin-settings)
+  - [Step 4 — Test it](#step-4--test-it)
+  - [Events fired](#events-fired)
+- [Google Analytics 4](#google-analytics-4)
+- [License](#license)
 
-## Learning Laravel
+---
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Requirements
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- PHP 8.2+
+- Composer
+- Node.js 18+ & NPM
+- MySQL / MariaDB
+- A [Cloudflare account](https://dash.cloudflare.com/sign-up) (free tier is enough) for server-side Facebook tracking
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+---
 
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Installation
 
 ```bash
-composer require laravel/boost --dev
+git clone <your-repo-url> lara_ecommerce
+cd lara_ecommerce
 
-php artisan boost:install
+composer install
+npm install
+
+cp .env.example .env
+php artisan key:generate
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+## Environment Setup
 
-## Contributing
+Edit `.env` with your database credentials:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=lara_ecommerce
+DB_USERNAME=root
+DB_PASSWORD=
+```
 
-## Code of Conduct
+Then run migrations and seed (if seeders exist):
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+php artisan migrate
+php artisan storage:link
+```
 
-## Security Vulnerabilities
+## Running the App
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+php artisan serve
+npm run dev
+```
+
+Visit `http://localhost:8000`. Admin panel lives under `/admin` (login with an account flagged `is_admin`).
+
+---
+
+## Facebook Pixel + Conversions API (Server-Side Tracking)
+
+This project tracks e-commerce events **twice** — once from the browser (Facebook Pixel `fbq()`), and once from the server (Facebook Conversions API) — using the **same `event_id`** so Meta deduplicates them into a single, more reliable event. This protects your ad data from ad-blockers, iOS tracking restrictions, and lost browser events, while still keeping click-attribution data (`fbc`/`fbp` cookies) that only the browser can capture.
+
+### How it works
+
+```
+Browser (fbq/Pixel) ──────────────┐
+                                    ├──> same event_id ──> Meta dedupes ──> Events Manager
+Laravel → Cloudflare Worker ───────┘
+```
+
+- **Laravel never talks to Facebook's API directly.** It sends event data to your Cloudflare Worker.
+- **The Worker holds the real Facebook access token as a secret** — it never touches your database, your `.env`, or your admin panel. This keeps the token safe even if your Laravel app is ever compromised.
+- **The `Purchase` event is the most important one** — it's generated with a `fb_event_id` UUID on the `orders` table at checkout time, then fired from both `order-success.blade.php` (browser) and `AnalyticsService::trackPurchase()` (server) using that same ID.
+
+### Step 1 — Get your Facebook Pixel ID & CAPI Token
+
+1. Go to [Meta Events Manager](https://business.facebook.com/events_manager2).
+2. Select (or create) your Pixel — copy the **Pixel ID**.
+3. Go to **Settings → Conversions API → Generate Access Token** — copy this token. You'll need it in Step 2 (never paste this into the Laravel admin panel — it goes into the Worker only).
+
+### Step 2 — Deploy the Cloudflare Worker
+
+1. Install Wrangler (Cloudflare's CLI), if you don't have it:
+
+   ```bash
+   npm install -g wrangler
+   wrangler login
+   ```
+
+2. Create a new folder for the worker (outside your Laravel project) and add this file:
+
+   **`worker.js`**
+   ```js
+   export default {
+     async fetch(request, env) {
+       // CORS headers so your storefront domain can call this Worker
+       const cors = {
+         'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',
+         'Access-Control-Allow-Methods': 'POST, OPTIONS',
+         'Access-Control-Allow-Headers': 'Content-Type',
+       };
+
+       if (request.method === 'OPTIONS') {
+         return new Response(null, { headers: cors });
+       }
+
+       if (request.method !== 'POST') {
+         return new Response('Method not allowed', { status: 405, headers: cors });
+       }
+
+       try {
+         const body = await request.json();
+         // Expected body shape (sent by FacebookConversionService::send() in Laravel):
+         // {
+         //   pixel_id, event_name, event_id, event_time,
+         //   event_source_url, user_data, custom_data
+         // }
+
+         const payload = {
+           data: [
+             {
+               event_name: body.event_name,
+               event_time: body.event_time || Math.floor(Date.now() / 1000),
+               event_id: body.event_id,
+               event_source_url: body.event_source_url,
+               action_source: 'website',
+               user_data: body.user_data,
+               custom_data: body.custom_data || {},
+             },
+           ],
+         };
+
+         // Optional: attach a test event code while testing in Events Manager
+         if (env.TEST_EVENT_CODE) {
+           payload.test_event_code = env.TEST_EVENT_CODE;
+         }
+
+         const fbRes = await fetch(
+           `https://graph.facebook.com/v20.0/${body.pixel_id}/events?access_token=${env.FB_CAPI_TOKEN}`,
+           {
+             method: 'POST',
+             headers: { 'Content-Type': 'application/json' },
+             body: JSON.stringify(payload),
+           }
+         );
+
+         const fbData = await fbRes.json();
+
+         return new Response(JSON.stringify(fbData), {
+           status: fbRes.status,
+           headers: { ...cors, 'Content-Type': 'application/json' },
+         });
+       } catch (err) {
+         return new Response(JSON.stringify({ error: err.message }), {
+           status: 500,
+           headers: { ...cors, 'Content-Type': 'application/json' },
+         });
+       }
+     },
+   };
+   ```
+
+3. Create a `wrangler.toml` next to it:
+
+   ```toml
+   name = "fb-capi-worker"
+   main = "worker.js"
+   compatibility_date = "2024-01-01"
+   ```
+
+4. Set your secrets (these are encrypted by Cloudflare and never appear in your code or dashboard again after creation):
+
+   ```bash
+   wrangler secret put FB_CAPI_TOKEN
+   # paste the Conversions API token from Step 1 when prompted
+
+   wrangler secret put ALLOWED_ORIGIN
+   # e.g. https://yourdomain.com  (restricts which sites can call this Worker)
+
+   wrangler secret put TEST_EVENT_CODE
+   # optional — only needed while testing in Meta's "Test Events" tab
+   ```
+
+5. Deploy:
+
+   ```bash
+   wrangler deploy
+   ```
+
+   You'll get a URL like:
+   ```
+   https://fb-capi-worker.<your-subdomain>.workers.dev
+   ```
+
+   This is the URL you'll paste into the Laravel admin panel next.
+
+### Step 3 — Configure the store admin settings
+
+1. Log into `/admin` → **Settings** → **SEO & Analytics** tab.
+2. Under **Facebook Pixel & Conversions API**:
+   - **Pixel ID** — paste your Pixel ID from Step 1.
+   - **Enable Pixel** — toggle on.
+   - **Cloudflare Worker URL** — paste the `*.workers.dev` URL from Step 2.
+3. Click **Save All Settings**.
+
+> **Note:** The real Facebook access token is never entered here — it lives only in the Cloudflare Worker's secrets (Step 2.4). This keeps it safe even if your server is compromised.
+
+### Step 4 — Test it
+
+1. In [Meta Events Manager](https://business.facebook.com/events_manager2), open your Pixel → **Test Events** tab.
+2. If you set `TEST_EVENT_CODE` as a Worker secret, events will show up here immediately when triggered.
+3. Browse a product page (`ViewContent`), add to cart (`AddToCart`), go to checkout (`InitiateCheckout`), and place a test order (`Purchase`).
+4. Confirm in Events Manager that each event shows **"Browser" and "Server" both firing**, and that they're marked as **deduplicated** (this confirms the shared `event_id` is working correctly).
+
+### Events fired
+
+| Event | Trigger | Browser (Pixel) | Server (CAPI via Worker) | Shared event_id? |
+|---|---|:---:|:---:|:---:|
+| `PageView` | every page load | ✅ | — | no |
+| `ViewContent` | product page visited | ✅ | ✅ | no (low priority) |
+| `AddToCart` | item added to cart / Buy Now | ✅ | ✅ | no (low priority) |
+| `InitiateCheckout` | "Proceed to Checkout" clicked | ✅ | — | no |
+| `Purchase` | order placed successfully | ✅ | ✅ | **yes — required** |
+
+`Purchase` is the only event where an exact match is required (it drives your ROAS reporting), which is why it's the only one built with a persisted `fb_event_id` stored on the `orders` table.
+
+---
+
+## Google Analytics 4
+
+Set your GA4 Measurement ID and enable it from the same **SEO & Analytics** tab in admin settings. No Worker is needed for GA4 — it runs entirely client-side via `gtag.js`.
+
+---
 
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
-# custom_laravel_ecommerce
-# custom_laravel_ecommerce

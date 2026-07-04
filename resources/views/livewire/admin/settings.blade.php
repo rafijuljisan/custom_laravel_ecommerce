@@ -435,6 +435,18 @@
                                     class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
                                 <p class="text-xs text-gray-400 mt-1">Found in Meta Events Manager → Settings → Conversions API → Generate Access Token.</p>
                             </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Cloudflare Worker URL (Server-Side Tracking)</label>
+                                <input type="url" wire:model="cf_worker_url"
+                                    placeholder="https://fb-capi.yourname.workers.dev"
+                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                <p class="text-xs text-gray-400 mt-1">
+                                    Laravel sends Purchase events here instead of directly to Facebook, keeping your API token off the server.
+                                    <a href="#" class="text-primary-600 underline">Deploy guide</a>.
+                                </p>
+                                @error('cf_worker_url') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                            </div>
+
                         </div>
                     </div>
 

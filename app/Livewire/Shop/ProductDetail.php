@@ -98,14 +98,30 @@ class ProductDetail extends Component
     public function addToCart(): void
     {
         app(CartService::class)->add($this->product->id, $this->quantity, $this->selectedVariantId);
-        $this->dispatch('cart-updated');
+
+        $this->dispatch('cart-updated',
+            productId: $this->product->id,
+            name: $this->product->name,
+            price: $this->effectivePrice,
+            quantity: $this->quantity,
+            currency: 'BDT'
+        );
+
         session()->flash('cart_success', 'Added to cart!');
     }
 
     public function buyNow()
     {
         app(CartService::class)->add($this->product->id, $this->quantity, $this->selectedVariantId);
-        $this->dispatch('cart-updated');
+
+        $this->dispatch('cart-updated',
+            productId: $this->product->id,
+            name: $this->product->name,
+            price: $this->effectivePrice,
+            quantity: $this->quantity,
+            currency: 'BDT'
+        );
+
         return redirect()->route('cart');
     }
 

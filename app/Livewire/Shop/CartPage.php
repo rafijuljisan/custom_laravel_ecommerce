@@ -20,13 +20,14 @@ class CartPage extends Component
     public function updateQty(string $key, int $qty): void
     {
         app(CartService::class)->update($key, $qty);
-        $this->dispatch('cart-updated');
+        $this->dispatch('cart-updated', productId: $key, action: 'update');
     }
 
     public function remove(string $key): void
     {
+        $item = app(CartService::class)->all()[$key] ?? null;
         app(CartService::class)->remove($key);
-        $this->dispatch('cart-updated');
+        $this->dispatch('cart-updated', productId: $key, action: 'remove');
     }
 
     public function applyCoupon(): void

@@ -7,7 +7,6 @@
 
 {{-- ─── Google Analytics 4 ──────────────────────────────────────────────── --}}
 @if($ga4Enabled && $ga4Id)
-<!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id={{ $ga4Id }}"></script>
 <script>
     window.dataLayer = window.dataLayer || [];
@@ -17,19 +16,11 @@
         page_path: window.location.pathname,
         send_page_view: true,
     });
-
-    // Helper: track events easily from Blade/JS
-    window.trackEvent = function(eventName, params) {
-        if (typeof gtag !== 'undefined') {
-            gtag('event', eventName, params || {});
-        }
-    };
 </script>
 @endif
 
 {{-- ─── Facebook Pixel ───────────────────────────────────────────────────── --}}
 @if($pixelEnabled && $pixelId)
-<!-- Facebook Pixel Code -->
 <script>
     !function(f,b,e,v,n,t,s)
     {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
@@ -48,3 +39,42 @@
          src="https://www.facebook.com/tr?id={{ $pixelId }}&ev=PageView&noscript=1"/>
 </noscript>
 @endif
+
+{{-- ─── fbclid → _fbc cookie capture (needed for CAPI match quality) ─────── --}}
+<script>
+(function() {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const fbclid = params.get('fbclid');
+        if (fbclid && !document.cookie.includes('_fbc=')) {
+            const fbc = `fb.1.${Date.now()}.${fbclid}`;
+            document.cookie = `_fbc=${fbc}; path=/; max-age=7776000; SameSite=Lax`;
+        }
+    } catch (e) {}
+})();
+</script>
+
+{{-- ─── Unified tracking helper: fires GA4 + Pixel with shared event_id ──── --}}
+<script>
+window.trackEvent = function(eventName, params = {}, eventId = null) {
+    eventId = eventId || (self.crypto?.randomUUID ? crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).slice(2)));
+
+    if (typeof gtag !== 'undefined') {
+        gtag('event', eventName, params);
+    }
+
+    if (typeof fbq !== 'undefined') {
+        // Map GA4-style event names to Pixel standard events where they differ
+        const fbEventMap = {
+            'view_item': 'ViewContent',
+            'add_to_cart': 'AddToCart',
+            'begin_checkout': 'InitiateCheckout',
+            'purchase': 'Purchase',
+        };
+        const fbEventName = fbEventMap[eventName] || eventName;
+        fbq('track', fbEventName, params, { eventID: eventId });
+    }
+
+    return eventId; // caller reuses this for the server-side CAPI call
+};
+</script>
