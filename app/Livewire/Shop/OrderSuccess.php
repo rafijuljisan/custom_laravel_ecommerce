@@ -2,11 +2,9 @@
 namespace App\Livewire\Shop;
 
 use Livewire\Component;
-use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use App\Models\Order;
 
-#[Layout('components.layouts.shop')]
 #[Title('Order Confirmed')]
 class OrderSuccess extends Component
 {
@@ -33,6 +31,12 @@ class OrderSuccess extends Component
 
     public function render()
     {
-        return view('livewire.shop.order-success');
+        $seo = \App\Services\SeoService::forPage(
+            title: 'Order Confirmation',
+            noindex: true
+        );
+
+        return view('livewire.shop.order-success')
+            ->layout('components.layouts.shop', ['seo' => $seo]);
     }
 }

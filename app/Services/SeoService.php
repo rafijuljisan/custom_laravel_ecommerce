@@ -13,8 +13,9 @@ class SeoService
         string $ogImage = null,
         string $ogType = 'website',
         string $url = null,
+        bool $noindex = false,
     ): array {
-        $siteName    = Setting::get('store_name', config('app.name')); // ← was 'site_name'
+        $siteName    = Setting::get('store_name', config('app.name'));
         $defaultDesc = Setting::get('seo_default_description', '');
         $defaultImg  = Setting::get('seo_default_og_image', asset('images/og-default.jpg'));
 
@@ -23,8 +24,12 @@ class SeoService
             'description' => $description ?: $defaultDesc,
             'og_image'    => $ogImage ?: $defaultImg,
             'og_type'     => $ogType,
-            'og_url'      => $url ?: request()->url(),
+            // Explicitly strip query strings (sort/page/filters) so paginated and
+            // filtered views of the same listing always canonicalize to the clean URL.
+            // Do NOT change this to fullUrl() — that would reintroduce duplicate content.
+            'og_url'      => $url ?: url()->current(),
             'site_name'   => $siteName,
+            'noindex'     => $noindex,
         ];
     }
 

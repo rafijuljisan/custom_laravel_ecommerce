@@ -53,17 +53,27 @@ class ProductList extends Component
 
     public function addToCart(int $productId): void
     {
+        $product = Product::findOrFail($productId);
+
         app(CartService::class)->add($productId, 1);
-        $this->dispatch('cart-updated');
+
+        $this->dispatch('cart-updated',
+            productId: $product->id,
+            name: $product->name,
+            price: $product->effective_price,
+            quantity: 1,
+            currency: 'BDT'
+        );
+
         session()->flash('cart_success', 'Added to cart!');
     }
     public function toggleTag(string $tag): void
-{
-    in_array($tag, $this->selectedTags)
-        ? $this->selectedTags = array_values(array_diff($this->selectedTags, [$tag]))
-        : $this->selectedTags[] = $tag;
-    $this->resetPage();
-}
+    {
+        in_array($tag, $this->selectedTags)
+            ? $this->selectedTags = array_values(array_diff($this->selectedTags, [$tag]))
+            : $this->selectedTags[] = $tag;
+        $this->resetPage();
+    }
 
     public function render()
     {
@@ -132,9 +142,14 @@ class ProductList extends Component
         };
 
         $seo = $cat
-            ? \App\Services\SeoService::forCategory($cat)
-            : \App\Services\SeoService::forPage(title: 'All Products');
+        ? \App\Services\SeoService::forCategory($cat)
+        : \App\Services\SeoService::forPage(title: 'All Products');
 
+        // Pages beyond 1 shouldn't compete with the canonical page-1 URL
+        if ($this->getPage() > 1) {
+            $seo['noindex'] = true;
+        }
+        
         $seo['schemas'] = [
             \App\Services\SeoService::schemaBreadcrumb(
                 $cat ? [

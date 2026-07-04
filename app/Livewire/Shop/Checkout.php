@@ -3,7 +3,6 @@
 namespace App\Livewire\Shop;
 
 use Livewire\Component;
-use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use App\Services\CartService;
 use App\Models\Order;
@@ -14,7 +13,6 @@ use App\Notifications\OrderPlacedNotification;
 use Illuminate\Support\Facades\Notification;
 use App\Services\FraudCheckService;
 
-#[Layout('components.layouts.shop')]
 #[Title('Checkout')]
 class Checkout extends Component
 {
@@ -281,6 +279,12 @@ class Checkout extends Component
         $total    = max(0, $subtotal - $this->discount + $this->shippingCharge);
         $zones    = ShippingZone::active()->get();
 
-        return view('livewire.shop.checkout', compact('cart', 'subtotal', 'total', 'zones'));
+        $seo = \App\Services\SeoService::forPage(
+            title: 'Checkout',
+            noindex: true
+        );
+
+        return view('livewire.shop.checkout', compact('cart', 'subtotal', 'total', 'zones'))
+            ->layout('components.layouts.shop', ['seo' => $seo]);
     }
 }

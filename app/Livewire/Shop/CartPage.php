@@ -2,12 +2,10 @@
 namespace App\Livewire\Shop;
 
 use Livewire\Component;
-use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use App\Services\CartService;
 use App\Models\Coupon;
 
-#[Layout('components.layouts.shop')]
 #[Title('Your Cart')]
 class CartPage extends Component
 {
@@ -69,6 +67,12 @@ class CartPage extends Component
         $shipping = $subtotal > 999 ? 0 : 60;
         $total    = max(0, $subtotal - $this->discount + $shipping);
 
-        return view('livewire.shop.cart-page', compact('cart', 'subtotal', 'shipping', 'total'));
+        $seo = \App\Services\SeoService::forPage(
+            title: 'Your Shopping Cart',
+            noindex: true
+        );
+
+        return view('livewire.shop.cart-page', compact('cart', 'subtotal', 'shipping', 'total'))
+            ->layout('components.layouts.shop', ['seo' => $seo]);
     }
 }

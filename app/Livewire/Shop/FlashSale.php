@@ -4,10 +4,8 @@ namespace App\Livewire\Shop;
 
 use Livewire\Component;
 use App\Models\Product;
-use Livewire\Attributes\Layout;
 use Livewire\WithPagination;
 
-#[Layout('components.layouts.shop')]
 class FlashSale extends Component
 {
     use WithPagination;
@@ -27,9 +25,20 @@ class FlashSale extends Component
             default       => $query->latest(),
         };
 
+        $seo = \App\Services\SeoService::forPage(
+            title: 'Flash Sale — Limited Time Offers',
+            description: 'Grab huge discounts before time runs out. Shop our flash sale deals now.'
+        );
+        $seo['schemas'] = [
+            \App\Services\SeoService::schemaBreadcrumb([
+                ['name' => 'Home', 'url' => route('home')],
+                ['name' => 'Flash Sale', 'url' => route('flash-sale')],
+            ]),
+        ];
+
         return view('livewire.shop.flash-sale', [
-            'products'   => $query->paginate(20),
-            'endsAt'     => Product::activeFlashSale()->min('flash_ends_at'),
-        ]);
+            'products' => $query->paginate(20),
+            'endsAt'   => Product::activeFlashSale()->min('flash_ends_at'),
+        ])->layout('components.layouts.shop', ['seo' => $seo]);
     }
 }

@@ -5,11 +5,17 @@
     'og_type'     => 'website',
     'og_url'      => '',
     'site_name'   => config('app.name'),
-    'schemas'     => [],   // ← new
+    'schemas'     => [],
+    'noindex'     => false,
 ])
 
 {{-- Primary --}}
 <title>{{ $title }}</title>
+@if($noindex)
+    <meta name="robots" content="noindex, nofollow">
+@else
+    <meta name="robots" content="index, follow">
+@endif
 <meta name="description" content="{{ $description }}">
 <link rel="canonical" href="{{ $og_url }}">
 
