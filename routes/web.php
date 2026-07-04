@@ -114,6 +114,8 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/profile/two-factor-authentication/confirm', [\App\Http\Controllers\TwoFactorAuthenticationController::class, 'confirm'])->name('two-factor.confirm');
     Route::delete('/profile/two-factor-authentication', [\App\Http\Controllers\TwoFactorAuthenticationController::class, 'disable'])->name('two-factor.disable');
     Route::get('/profile/two-factor-recovery-codes', [\App\Http\Controllers\TwoFactorAuthenticationController::class, 'recoveryCodes'])->name('two-factor.recovery-codes');
+    Route::post('/profile/set-password', [\App\Http\Controllers\Auth\PasswordController::class, 'store'])->name('password.set');
+
     Route::get('/orders/{order}/invoice', [InvoiceController::class, 'download'])
         ->name('orders.invoice');
 });

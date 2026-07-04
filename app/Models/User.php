@@ -25,6 +25,8 @@ class User extends Authenticatable
         'two_factor_confirmed_at',
         'failed_login_attempts',
         'locked_until',
+        'provider',
+        'provider_id',
     ];
 
     protected $hidden = [
@@ -98,6 +100,18 @@ class User extends Authenticatable
             'failed_login_attempts' => 0,
             'locked_until' => null,
         ]);
+    }
+
+    // ── Social Login Helpers ──────────────────────────────────────
+
+    public function hasUsablePassword(): bool
+    {
+        return ! is_null($this->password);
+    }
+
+    public function isSocialAccount(): bool
+    {
+        return ! is_null($this->provider);
     }
 
     // ── Permission Helpers ────────────────────────────────────

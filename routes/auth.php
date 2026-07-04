@@ -42,6 +42,13 @@ Route::middleware('guest')->group(function () {
     Route::post('two-factor-challenge', [\App\Http\Controllers\Auth\TwoFactorChallengeController::class, 'store'])
        ->middleware('throttle:5,1')
        ->name('two-factor.challenge.store');
+    Route::get('auth/{provider}/redirect', [\App\Http\Controllers\Auth\SocialAuthController::class, 'redirect'])
+        ->where('provider', 'google|facebook')
+        ->name('social.redirect');
+
+    Route::get('auth/{provider}/callback', [\App\Http\Controllers\Auth\SocialAuthController::class, 'callback'])
+        ->where('provider', 'google|facebook')
+        ->name('social.callback');
 });
 
 Route::middleware('auth')->group(function () {
