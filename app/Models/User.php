@@ -20,11 +20,18 @@ class User extends Authenticatable
         'is_admin',
         'phone', 'deletion_requested_at',
         'avatar',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
+        'two_factor_confirmed_at',
+        'failed_login_attempts',
+        'locked_until',
     ];
 
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
     ];
 
     protected function casts(): array
@@ -34,6 +41,10 @@ class User extends Authenticatable
             'password'          => 'hashed',
             'is_admin'          => 'boolean',
             'deletion_requested_at' => 'datetime',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
+            'locked_until' => 'datetime',
         ];
     }
 
@@ -51,6 +62,42 @@ class User extends Authenticatable
     public function wishlists(): HasMany
     {
         return $this->hasMany(Wishlist::class);
+    }
+
+    public function loginAttempts(): HasMany
+    {
+        return $this->hasMany(LoginAttempt::class);
+    }
+
+    // ── Two-Factor Authentication Helpers ───────────────────────
+
+    public function hasEnabledTwoFactorAuthentication(): bool
+    {
+        return ! is_null($this->two_factor_secret) && ! is_null($this->two_factor_confirmed_at);
+    }
+
+    // ── Account Lockout Helpers ──────────────────────────────────
+
+    public function isLocked(): bool
+    {
+        return $this->locked_until && $this->locked_until->isFuture();
+    }
+
+    public function registerFailedLogin(): void
+    {
+        $this->increment('failed_login_attempts');
+
+        if ($this->failed_login_attempts >= 5) {
+            $this->update(['locked_until' => now()->addMinutes(15)]);
+        }
+    }
+
+    public function resetFailedLogins(): void
+    {
+        $this->update([
+            'failed_login_attempts' => 0,
+            'locked_until' => null,
+        ]);
     }
 
     // ── Permission Helpers ────────────────────────────────────

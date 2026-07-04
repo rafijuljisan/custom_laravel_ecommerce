@@ -7,10 +7,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Builder;
 use Spatie\MediaLibrary\HasMedia; // <-- ADD THIS
 use Spatie\MediaLibrary\InteractsWithMedia; // <-- ADD THIS
+use Spatie\Activitylog\Traits\LogsActivity;
+use Spatie\Activitylog\LogOptions;
 
 class ProductReview extends Model implements HasMedia // <-- ADD implements HasMedia
 {
-    use InteractsWithMedia; // <-- ADD THIS
+    use InteractsWithMedia, LogsActivity; // <-- ADD THIS
 
     protected $fillable = [
         'product_id',
@@ -55,5 +57,14 @@ class ProductReview extends Model implements HasMedia // <-- ADD implements HasM
     public function starLabel(): string
     {
         return str_repeat('★', $this->rating) . str_repeat('☆', 5 - $this->rating);
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly(['rating', 'is_approved', 'is_verified_purchase'])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs()
+            ->useLogName('review');
     }
 }

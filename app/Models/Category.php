@@ -9,9 +9,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Spatie\Activitylog\Traits\LogsActivity;
+use Spatie\Activitylog\LogOptions;
 
 class Category extends Model
 {
+    use LogsActivity;
+
     protected $fillable = ['name', 'slug', 'image', 'is_active', 'parent_id',    'meta_title',
     'meta_description',
     'og_image',];
@@ -19,6 +23,15 @@ class Category extends Model
     protected $casts = [
         'is_active' => 'boolean',
     ];
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly(['name', 'slug', 'is_active', 'parent_id'])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs()
+            ->useLogName('category');
+    }
 
     // ── Relationships ──────────────────────────────────────────
 

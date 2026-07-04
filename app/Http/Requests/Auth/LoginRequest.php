@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\LoginAttempt;
+use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -42,8 +44,25 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
+        $user = User::where('email', $this->input('email'))->first();
+
+        if ($user && $user->isLocked()) {
+            $this->logAttempt($user, 'locked', 'account_locked');
+
+            throw ValidationException::withMessages([
+                'email' => 'This account is locked due to too many failed login attempts. Try again in '
+                    . now()->diffInMinutes($user->locked_until) . ' minute(s).',
+            ]);
+        }
+
         if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
+
+            if ($user) {
+                $user->registerFailedLogin();
+            }
+
+            $this->logAttempt($user, 'failed', 'invalid_credentials');
 
             throw ValidationException::withMessages([
                 'email' => trans('auth.failed'),
@@ -51,6 +70,26 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+
+        $authenticatedUser = Auth::user();
+        $authenticatedUser->resetFailedLogins();
+
+        $this->logAttempt($authenticatedUser, 'success', null);
+    }
+
+    /**
+     * Record a login attempt for monitoring purposes.
+     */
+    protected function logAttempt(?User $user, string $status, ?string $reason): void
+    {
+        LoginAttempt::create([
+            'user_id' => $user?->id,
+            'email' => $this->input('email'),
+            'ip_address' => $this->ip(),
+            'user_agent' => $this->userAgent(),
+            'status' => $status,
+            'reason' => $reason,
+        ]);
     }
 
     /**

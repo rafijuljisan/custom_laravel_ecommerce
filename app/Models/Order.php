@@ -5,9 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\Activitylog\Traits\LogsActivity;
+use Spatie\Activitylog\LogOptions;
 
 class Order extends Model
 {
+    use LogsActivity;
+
     protected $fillable = [
         'user_id', 'order_number', 'customer_name', 'customer_email',
         'customer_phone', 'shipping_address', 'city', 'postal_code',
@@ -34,6 +38,14 @@ class Order extends Model
         });
     }
 
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly(['status', 'payment_status', 'total', 'tracking_number', 'courier', 'courier_status', 'fraud_status'])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs()
+            ->useLogName('order');
+    }
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

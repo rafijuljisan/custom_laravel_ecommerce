@@ -4,9 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\Activitylog\Traits\LogsActivity;
+use Spatie\Activitylog\LogOptions;
 
 class ShippingZone extends Model
 {
+    use LogsActivity;
+
     protected $fillable = [
         'name',
         'slug',
@@ -58,4 +62,14 @@ class ShippingZone extends Model
     {
         return $query->where('is_active', true)->orderBy('sort_order');
     }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly(['name', 'base_charge', 'per_kg_charge', 'free_above', 'is_active'])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs()
+            ->useLogName('shipping_zone');
+    }
 }
+

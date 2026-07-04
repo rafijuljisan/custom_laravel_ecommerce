@@ -109,6 +109,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    // Two-Factor Authentication (Profile)
+    Route::post('/profile/two-factor-authentication', [\App\Http\Controllers\TwoFactorAuthenticationController::class, 'enable'])->name('two-factor.enable');
+    Route::post('/profile/two-factor-authentication/confirm', [\App\Http\Controllers\TwoFactorAuthenticationController::class, 'confirm'])->name('two-factor.confirm');
+    Route::delete('/profile/two-factor-authentication', [\App\Http\Controllers\TwoFactorAuthenticationController::class, 'disable'])->name('two-factor.disable');
+    Route::get('/profile/two-factor-recovery-codes', [\App\Http\Controllers\TwoFactorAuthenticationController::class, 'recoveryCodes'])->name('two-factor.recovery-codes');
     Route::get('/orders/{order}/invoice', [InvoiceController::class, 'download'])
         ->name('orders.invoice');
 });
@@ -138,6 +143,8 @@ Route::prefix('admin')
         Route::get('/shipping-zones', ShippingZones::class)->name('admin.shipping-zones');
         Route::get('/analytics', Analytics::class)->name('admin.analytics');
         Route::get('/analytics/pdf', [AnalyticsReportController::class, 'pdf'])->name('admin.analytics.pdf');
+        Route::get('/activity-log', \App\Livewire\Admin\ActivityLog::class)->name('admin.activity-log');
+        Route::get('/login-attempts', \App\Livewire\Admin\LoginAttempts::class)->name('admin.login-attempts');
     });
 
 require __DIR__.'/auth.php';

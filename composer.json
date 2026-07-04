@@ -10,6 +10,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.2",
+        "bacon/bacon-qr-code": "^3.1",
         "codeboxr/redx-courier": "^1.0",
         "devrkb21/czbd-courier": "^1.0",
         "enan/pathao-courier": "^1.0",
@@ -18,6 +19,8 @@
         "laravel/tinker": "^2.9",
         "livewire/livewire": "^4.3",
         "mpdf/mpdf": "^8.3",
+        "pragmarx/google2fa-laravel": "^3.0",
+        "spatie/laravel-activitylog": "^4.12",
         "spatie/laravel-medialibrary": "^11.22",
         "spatie/laravel-permission": "^6.25",
         "spatie/laravel-sitemap": "^8.0",
