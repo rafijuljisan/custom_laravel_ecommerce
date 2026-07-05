@@ -115,8 +115,10 @@
     </style>
     <x-analytics />
 </head>
-<body class="bg-gray-50 text-gray-800 antialiased pb-16 lg:pb-0" x-data="{ sidebarOpen: false, mobileSearchOpen: false, scrolled: false }"
-      @scroll.window="scrolled = (window.pageYOffset > 150) ? true : (window.pageYOffset < 50 ? false : scrolled)">
+<body class="bg-white text-gray-800 antialiased pb-16 lg:pb-0" x-data="{ sidebarOpen: false, mobileSearchOpen: false, scrolled: false, quickCheckoutOpen: false }"
+      @scroll.window="scrolled = (window.pageYOffset > 150) ? true : (window.pageYOffset < 50 ? false : scrolled)"
+      @buy-now-clicked.window="quickCheckoutOpen = true"
+      @quick-order-placed.window="quickCheckoutOpen = false">
 
     {{-- Top Bar Utility --}}
     <div class="bg-gray-100 text-gray-600 text-[11px] font-medium py-1.5 border-b border-gray-200 hidden sm:block">
@@ -340,6 +342,35 @@
                 <p class="text-sm font-medium text-gray-700 mb-1">Phone: <span class="font-normal text-gray-600">{{ $storePhone }}</span></p>
                 <p class="text-sm font-medium text-gray-700">Email: <span class="font-normal text-gray-600">{{ $storeEmail }}</span></p>
             </div>
+        </div>
+    </div>
+
+    {{-- Floating Quick Checkout Button (always visible, all pages, reactive) --}}
+    @livewire('shop.quick-checkout-button')
+
+    {{-- Quick Checkout Sidebar --}}
+    <div x-show="quickCheckoutOpen" style="display: none;">
+        {{-- Backdrop --}}
+        <div x-show="quickCheckoutOpen"
+             x-transition:enter="transition-opacity ease-linear duration-300"
+             x-transition:enter-start="opacity-0"
+             x-transition:enter-end="opacity-100"
+             x-transition:leave="transition-opacity ease-linear duration-300"
+             x-transition:leave-start="opacity-100"
+             x-transition:leave-end="opacity-0"
+             class="fixed inset-0 bg-black/50 z-[60] backdrop-blur-sm"
+             @click="quickCheckoutOpen = false"></div>
+
+        {{-- Sidebar Panel --}}
+        <div x-show="quickCheckoutOpen"
+             x-transition:enter="transition ease-in-out duration-300 transform"
+             x-transition:enter-start="translate-x-full"
+             x-transition:enter-end="translate-x-0"
+             x-transition:leave="transition ease-in-out duration-300 transform"
+             x-transition:leave-start="translate-x-0"
+             x-transition:leave-end="translate-x-full"
+             class="fixed inset-y-0 right-0 w-full sm:w-[400px] bg-white z-[60] flex flex-col shadow-2xl">
+            @livewire('shop.quick-checkout')
         </div>
     </div>
 

@@ -2,17 +2,17 @@
 namespace App\Livewire\Shop;
 
 use Livewire\Component;
-use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use App\Models\Banner;
 use App\Models\Category;
 use App\Models\Product;
 use App\Services\CartService;
+use App\Livewire\Concerns\HasCartActions;
 
-#[Layout('components.layouts.shop')]
 #[Title('Home')]
 class Home extends Component
 {
+    use HasCartActions;
     public function addToCart(int $productId): void
     {
         app(CartService::class)->add($productId, 1);

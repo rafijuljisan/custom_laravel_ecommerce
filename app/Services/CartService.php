@@ -38,18 +38,22 @@ class CartService
 
         if (isset($cart[$key])) {
             $cart[$key]['quantity'] += $quantity;
+
+            // Self-heal: if this item was added before image resolution
+            // was fixed (or the product had no image at the time), retry
+            // resolving it now instead of leaving it permanently null.
+            if (empty($cart[$key]['image'])) {
+                $product = Product::with('images')->find($productId);
+                if ($product) {
+                    $cart[$key]['image'] = $this->resolveProductImageUrl($product);
+                }
+            }
         } else {
             // Eager-load images so we can resolve the primary thumbnail
             $product = Product::with('images')->find($productId);
             $variant = $variantId ? ProductVariant::find($variantId) : null;
 
-            // ── Image URL ────────────────────────────────────────────────────
-            // Replaced $product->getFirstMediaUrl('products', 'thumb')
-            // with the new product_images relationship.
-            $primaryImage = $product->images->firstWhere('is_primary', true)
-                         ?? $product->images->first();
-            $imageUrl = $primaryImage?->url ?? null;
-            // ────────────────────────────────────────────────────────────────
+            $imageUrl = $this->resolveProductImageUrl($product);
 
             $cart[$key] = [
                 'key'        => $key,
@@ -72,6 +76,34 @@ class CartService
         if (isset($product)) {
             \App\Services\AnalyticsService::trackAddToCart($product, $quantity);
         }
+    }
+
+    /**
+     * Resolve a product's primary thumbnail URL.
+     *
+     * Tries Spatie Media Library first (current image source, has
+     * WebP/thumb conversions — same resolution order as the product-card
+     * partial), then falls back to the legacy ProductImage relation
+     * for backward compatibility with older records.
+     */
+    private function resolveProductImageUrl(?Product $product): ?string
+    {
+        if (! $product) {
+            return null;
+        }
+
+        $mediaImages = $product->getMedia('images');
+
+        if ($mediaImages->isNotEmpty()) {
+            $primaryMedia = $mediaImages->first(fn($m) => $m->getCustomProperty('is_primary', false))
+                            ?? $mediaImages->first();
+            return $primaryMedia->getUrl('thumb');
+        }
+
+        $primaryImage = $product->images->firstWhere('is_primary', true)
+                     ?? $product->images->first();
+
+        return $primaryImage?->url ?? null;
     }
 
     public function update(string $key, int $quantity): void

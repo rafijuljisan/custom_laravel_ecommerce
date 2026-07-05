@@ -208,18 +208,35 @@
                 </span>
             </button>
 
-            {{-- Buy Now —— full width remaining space --}}
-            <a href="{{ route('product.detail', $product->slug) }}"
-               class="flex-1 flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-medium
-                      text-white bg-primary-600 hover:bg-primary-700
-                      shadow-sm hover:shadow px-2 sm:px-3 py-2 rounded-xl
-                      transition duration-300 whitespace-nowrap">
-                Buy Now
-                <svg class="w-3.5 h-3.5 shrink-0 hidden min-[380px]:block"
-                     fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
-                </svg>
-            </a>
+            {{-- Buy Now —— adds to cart + opens Quick Checkout sidebar --}}
+            <button wire:click="buyNow({{ $product->id }})"
+                    wire:loading.attr="disabled"
+                    wire:target="buyNow({{ $product->id }})"
+                    @if ($product->isOutOfStock()) disabled @endif
+                    class="flex-1 flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-medium
+                           text-white bg-primary-600 hover:bg-primary-700
+                           disabled:opacity-50 disabled:cursor-not-allowed
+                           shadow-sm hover:shadow px-2 sm:px-3 py-2 rounded-xl
+                           transition duration-300 whitespace-nowrap">
+
+                <span wire:loading.remove wire:target="buyNow({{ $product->id }})"
+                      class="flex items-center justify-center gap-1.5">
+                    Buy Now
+                    <svg class="w-3.5 h-3.5 shrink-0 hidden min-[380px]:block"
+                         fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
+                    </svg>
+                </span>
+
+                <span wire:loading wire:target="buyNow({{ $product->id }})"
+                      class="flex items-center justify-center gap-1.5">
+                    <svg class="animate-spin w-3.5 h-3.5 text-white shrink-0" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                    </svg>
+                    <span class="hidden sm:inline">Adding…</span>
+                </span>
+            </button>
         </div>
     </div>
 

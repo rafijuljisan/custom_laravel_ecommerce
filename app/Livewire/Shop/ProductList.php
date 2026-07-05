@@ -3,19 +3,19 @@
 namespace App\Livewire\Shop;
 
 use Livewire\Component;
-use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\WithPagination;
 use App\Models\Product;
 use App\Models\Category;
 use App\Services\CartService;
+use App\Livewire\Concerns\HasCartActions;
 
-#[Layout('components.layouts.shop')]
 #[Title('Shop')]
 class ProductList extends Component
 {
     use WithPagination;
+    use HasCartActions;
 
     #[Url] public string $q           = '';
     #[Url] public string $category    = '';
@@ -51,22 +51,7 @@ class ProductList extends Component
     public function updatingOnSaleOnly(): void { $this->resetPage(); }
 
 
-    public function addToCart(int $productId): void
-    {
-        $product = Product::findOrFail($productId);
-
-        app(CartService::class)->add($productId, 1);
-
-        $this->dispatch('cart-updated',
-            productId: $product->id,
-            name: $product->name,
-            price: $product->effective_price,
-            quantity: 1,
-            currency: 'BDT'
-        );
-
-        session()->flash('cart_success', 'Added to cart!');
-    }
+    // addToCart() and buyNow() now provided by HasCartActions trait
     public function toggleTag(string $tag): void
     {
         in_array($tag, $this->selectedTags)
@@ -149,7 +134,7 @@ class ProductList extends Component
         if ($this->getPage() > 1) {
             $seo['noindex'] = true;
         }
-        
+
         $seo['schemas'] = [
             \App\Services\SeoService::schemaBreadcrumb(
                 $cat ? [

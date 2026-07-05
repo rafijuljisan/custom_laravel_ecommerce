@@ -25,8 +25,10 @@
         'red'    => ['50'=>'#FFF1F2','100'=>'#FFE4E6','500'=>'#F43F5E','600'=>'#E11D48','700'=>'#BE123C','800'=>'#9F1239'],
     ];
     $c = $themeMap[$theme] ?? $themeMap['indigo'];
-    $storeName  = \App\Models\Setting::get('store_name', 'ShopBD');
-    $whatsapp   = \App\Models\Setting::get('whatsapp');
+    $storeName    = \App\Models\Setting::get('store_name', 'ShopBD');
+    $storeLogoPath = \App\Models\Setting::get('store_logo');
+    $storeLogo    = $storeLogoPath ? \Illuminate\Support\Facades\Storage::disk('public')->url($storeLogoPath) : null;
+    $whatsapp     = \App\Models\Setting::get('whatsapp');
     $whatsappDigits = $whatsapp ? preg_replace('/[^0-9]/', '', $whatsapp) : null;
     $original   = $product->compare_at_price ?? null;
     // Optional review media — wire these to real product relations/fields when ready
@@ -49,7 +51,7 @@
 * { box-sizing: border-box; }
 body {
   font-family: 'Hind Siliguri', system-ui, -apple-system, sans-serif;
-  margin: 0; background: #f8f9fc; color: #1f2937; -webkit-font-smoothing: antialiased;
+  margin: 0; background: #ffffff; color: #1f2937; -webkit-font-smoothing: antialiased;
 }
 a { text-decoration: none; }
 img { max-width: 100%; }
@@ -69,6 +71,8 @@ img { max-width: 100%; }
 }
 .miniheader .inner { max-width: 1100px; margin: 0 auto; width: 100%; display: flex; align-items: center; justify-content: space-between; }
 .miniheader .brand { font-weight: 800; font-style: italic; color: var(--p-700); font-size: 1.15rem; }
+.miniheader .brand-logo { display: flex; align-items: center; gap: .5rem; }
+.miniheader .brand-logo img { height: 32px; width: auto; max-width: 140px; object-fit: contain; display: block; }
 .miniheader .whatsapp-btn {
   display: flex; align-items: center; gap: .45rem; font-size: .85rem; font-weight: 700;
   color: #fff; background: #25D366; padding: .5rem .9rem; border-radius: 999px;
@@ -145,6 +149,11 @@ button[type=submit] {
 button[type=submit]:disabled { opacity: .6; }
 .cod-note { text-align: center; font-size: .8rem; color: #6b7280; margin-top: -.2rem; }
 .error { color: #dc2626; font-size: .85rem; margin-top: -.4rem; }
+.phone-note {
+  font-size: .8rem; color: #B45309; font-weight: 700; margin-top: -.4rem;
+  display: flex; align-items: flex-start; gap: .35rem; line-height: 1.5;
+}
+.phone-note.center { justify-content: center; text-align: center; }or { color: #dc2626; font-size: .85rem; margin-top: -.4rem; }
 
 /* Trust / reviews */
 .section-block { background: #fff; padding: 1.75rem 1.25rem; border-top: 8px solid #f8f9fc; }
@@ -236,7 +245,13 @@ body { padding-bottom: 78px; }
 
 <div class="miniheader">
   <div class="inner">
-    <span class="brand">{{ $storeName }}</span>
+    @if($storeLogo)
+      <span class="brand-logo">
+        <img src="{{ $storeLogo }}" alt="{{ $storeName }}">
+      </span>
+    @else
+      <span class="brand">{{ $storeName }}</span>
+    @endif
     @if($whatsappDigits)
     <a href="https://wa.me/{{ $whatsappDigits }}" target="_blank" rel="noopener" class="whatsapp-btn">
       <svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 00-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347M12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448c6.554 0 11.89-5.335 11.893-11.893A11.821 11.821 0 0012.05 0z"/></svg>
@@ -369,6 +384,7 @@ body { padding-bottom: 78px; }
           <div>
             <label class="field-label">মোবাইল নম্বর *</label>
             <input type="tel" name="phone" placeholder="01XXXXXXXXX" required pattern="[0-9+ ]{10,15}">
+            <p class="phone-note">📞 আপনার অর্ডার নিশ্চিত করতে আমরা কল করব। সঠিক নম্বর দিন।</p>
           </div>
           <div>
             <label class="field-label">সম্পূর্ণ ঠিকানা *</label>
@@ -390,6 +406,7 @@ body { padding-bottom: 78px; }
           </div>
 
           <p class="error" id="errorMsg" style="display:none"></p>
+          <p class="phone-note center">📞 আপনার অর্ডার নিশ্চিত করতে আমরা কল করব। সঠিক নম্বর দিন।</p>
           <button type="submit" id="submitBtn">অর্ডার কনফার্ম করুন</button>
           <p class="cod-note">✅ কোনো অগ্রিম পেমেন্ট নয় — পণ্য হাতে পেয়ে টাকা দিন</p>
         </form>

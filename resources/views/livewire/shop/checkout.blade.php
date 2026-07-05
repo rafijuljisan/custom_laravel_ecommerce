@@ -39,6 +39,12 @@
                         <input type="text" wire:model="customer_phone" placeholder="+880..."
                                class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-shadow bg-gray-50/50 hover:bg-white focus:bg-white">
                         @error('customer_phone') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
+                        <p class="text-xs text-amber-600 font-semibold mt-2 flex items-start gap-1.5">
+                            <svg class="w-4 h-4 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636l-1.414 1.414A9 9 0 105.636 18.364m12.728 0L18.364 5.636M5.636 5.636L18.364 18.364"/>
+                            </svg>
+                            আপনার অর্ডার নিশ্চিত করতে আমরা কল করব। সঠিক নম্বর দিন।
+                        </p>
                     </div>
                     @endif
                 </div>
@@ -295,6 +301,9 @@
                     </div>
                 </div>
 
+                <p class="text-center text-sm text-amber-600 font-semibold mb-3">
+                    📞 আপনার অর্ডার নিশ্চিত করতে আমরা কল করব। সঠিক নম্বর দিন।
+                </p>
                 {{-- Place order button --}}
                 <button wire:click="placeOrder"
                         wire:loading.attr="disabled"
