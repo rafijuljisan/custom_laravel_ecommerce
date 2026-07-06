@@ -217,7 +217,7 @@
                     <div class="h-4 w-px bg-gray-300"></div>
                     <a href="{{ route('home') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('home') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Home</a>
                     <a href="{{ route('flash-sale') }}" class="text-[14px] font-bold text-orange-500 hover:opacity-80 transition">Flash Sale</a>
-                    <a href="{{ route('shop') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('shop') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">All Categories</a>
+                    <a href="{{ route('shop') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('shop') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Shop</a>
                     <a href="#" class="text-[14px] font-semibold text-gray-600 hover:text-primary-600 transition">Services</a>
                     <a href="{{ route('orders.track') }}" class="text-[14px] font-semibold text-gray-600 hover:text-primary-600 transition">Track Order</a>
                     <a href="#" class="text-[14px] font-semibold text-gray-600 hover:text-primary-600 transition">Blog</a>

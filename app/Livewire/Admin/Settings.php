@@ -8,6 +8,8 @@ use Livewire\Attributes\Title;
 use Livewire\WithFileUploads;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Log;
 
 #[Layout('components.layouts.admin')]
 #[Title('Settings')]
@@ -196,6 +198,23 @@ class Settings extends Component
         }
 
         session()->flash('success', 'All settings saved successfully!');
+    }
+
+    // ── Cache Management ────────────────────────────────────────────────────
+
+    public function clearCache(): void
+    {
+        try {
+            Artisan::call('cache:clear');
+            Artisan::call('config:clear');
+            Artisan::call('view:clear');
+            Artisan::call('route:clear');
+
+            session()->flash('success', 'Application cache cleared successfully!');
+        } catch (\Throwable $e) {
+            Log::error('Cache clear failed: ' . $e->getMessage());
+            session()->flash('error', 'Failed to clear cache. Please check the logs.');
+        }
     }
 
     public function render()
