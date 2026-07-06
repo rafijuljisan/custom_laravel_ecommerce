@@ -22,6 +22,7 @@ class Orders extends Component
 
     public string $search        = '';
     public string $statusFilter  = '';
+    public bool   $flaggedOnly   = false;
     public ?int   $viewingOrder  = null;
 
     // Customer / address edit fields
@@ -48,7 +49,17 @@ class Orders extends Component
 
     public function updatingSearch(): void       { $this->resetPage(); }
     public function updatingStatusFilter(): void { $this->resetPage(); }
+    public function updatingFlaggedOnly(): void  { $this->resetPage(); }
 
+    public function unflagOrder(int $orderId): void
+    {
+        Order::findOrFail($orderId)->update([
+            'is_flagged'   => false,
+            'flag_reasons' => null,
+        ]);
+
+        session()->flash('success', 'Order cleared from flagged review.');
+    }
     // ---------------------------------------------------------------
     // Bulk selection
     // ---------------------------------------------------------------
@@ -247,6 +258,66 @@ class Orders extends Component
 
         session()->flash('success', 'Fraud check completed: ' . ucfirst($result['status'] ?? 'unknown'));
     }
+
+    /**
+     * One-click manual fraud marking by admin.
+     * Optionally blacklists the customer's phone number so future
+     * orders from the same number are auto-flagged (Layer 10).
+     */
+    public function markAsFraud(int $orderId, bool $blacklistPhone = true): void
+    {
+        $order = Order::findOrFail($orderId);
+
+        $order->update([
+            'fraud_status'     => 'fraud',
+            'fraud_checked_at' => now(),
+            'is_flagged'       => true,
+            'flag_reasons'     => array_values(array_unique(array_merge(
+                $order->flag_reasons ?? [],
+                ['Manually marked as fraud by admin.']
+            ))),
+        ]);
+
+        if ($blacklistPhone && $order->customer_phone) {
+            \App\Models\FraudList::updateOrCreate(
+                ['type' => 'phone', 'value' => $this->normalizePhone($order->customer_phone)],
+                [
+                    'list_type'  => 'blacklist',
+                    'reason'     => 'Auto-added: marked as fraud on order #' . ($order->order_number ?? $order->id),
+                    'created_by' => auth()->id(),
+                ]
+            );
+        }
+
+        session()->flash('success', 'Order marked as fraud' . ($blacklistPhone ? ' and phone number blacklisted.' : '.'));
+    }
+
+    public function markAsSafe(int $orderId): void
+    {
+        $order = Order::findOrFail($orderId);
+
+        $order->update([
+            'fraud_status'     => 'safe',
+            'fraud_checked_at' => now(),
+        ]);
+
+        session()->flash('success', 'Order marked as safe.');
+    }
+
+    private function normalizePhone(string $phone): string
+    {
+        $phone = preg_replace('/[\s\-\(\)]/', '', $phone);
+
+        if (str_starts_with($phone, '+880')) {
+            $phone = '0' . substr($phone, 4);
+        }
+
+        if (str_starts_with($phone, '880') && strlen($phone) === 13) {
+            $phone = '0' . substr($phone, 3);
+        }
+
+        return $phone;
+    }
     // ---------------------------------------------------------------
     // Courier booking
     // ---------------------------------------------------------------
@@ -338,6 +409,9 @@ class Orders extends Component
             ->when($this->statusFilter, fn($q) =>
                 $q->where('status', $this->statusFilter)
             )
+            ->when($this->flaggedOnly, fn($q) =>
+                $q->where('is_flagged', true)
+            )
             ->latest()
             ->paginate(10);
 
@@ -353,6 +427,7 @@ class Orders extends Component
                 'pending'    => Order::where('status', 'pending')->count(),
                 'processing' => Order::where('status', 'processing')->count(),
                 'delivered'  => Order::where('status', 'delivered')->count(),
+                'flagged'    => Order::where('is_flagged', true)->count(),
             ],
         ]);
     }

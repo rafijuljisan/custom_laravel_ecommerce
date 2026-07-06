@@ -1,5 +1,11 @@
 <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
 
+    {{-- Layer 6: Honeypot — invisible to real users, bots often auto-fill it --}}
+    <div style="position:absolute; left:-9999px; top:-9999px;" aria-hidden="true">
+        <label for="hp_website">Website</label>
+        <input type="text" id="hp_website" wire:model="hp_website" tabindex="-1" autocomplete="off">
+    </div>
+
     <div class="mb-8">
         <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">Checkout</h1>
         <p class="text-sm text-gray-500 mt-2">Please complete your details below to finalize your order.</p>

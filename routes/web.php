@@ -147,6 +147,7 @@ Route::prefix('admin')
         Route::get('/analytics/pdf', [AnalyticsReportController::class, 'pdf'])->name('admin.analytics.pdf');
         Route::get('/activity-log', \App\Livewire\Admin\ActivityLog::class)->name('admin.activity-log');
         Route::get('/login-attempts', \App\Livewire\Admin\LoginAttempts::class)->name('admin.login-attempts');
+        Route::get('/fraud-lists', \App\Livewire\Admin\FraudLists::class)->name('admin.fraud-lists');
     });
 
 require __DIR__.'/auth.php';

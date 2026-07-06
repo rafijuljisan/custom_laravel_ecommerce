@@ -94,6 +94,12 @@
 
             {{-- Quick order form --}}
             <form wire:submit.prevent="placeQuickOrder" class="space-y-4">
+                {{-- Layer 6: Honeypot — invisible to real users, bots often auto-fill it --}}
+                <div style="position:absolute; left:-9999px; top:-9999px;" aria-hidden="true">
+                    <label for="hp_website_quick">Website</label>
+                    <input type="text" id="hp_website_quick" wire:model="hp_website" tabindex="-1" autocomplete="off">
+                </div>
+                
                 <div>
                     <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-1.5">Full Name *</label>
                     <input type="text" wire:model="customer_name"

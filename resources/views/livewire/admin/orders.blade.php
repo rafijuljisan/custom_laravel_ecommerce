@@ -19,18 +19,68 @@
     @endif
 
     {{-- Stats Cards --}}
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
         @php
             $statCards = [
-                ['label' => 'Total Orders',  'value' => $stats['total'],      'color' => 'bg-gray-800',     'icon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2'],
-                ['label' => 'Pending',       'value' => $stats['pending'],    'color' => 'bg-amber-500',    'icon' => 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'],
-                ['label' => 'Processing',    'value' => $stats['processing'], 'color' => 'bg-primary-500',  'icon' => 'M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15'],
-                ['label' => 'Delivered',     'value' => $stats['delivered'],  'color' => 'bg-green-500',    'icon' => 'M5 13l4 4L19 7'],
+                [
+                    'label'  => 'Total Orders',
+                    'value'  => $stats['total'],
+                    'color'  => 'bg-gray-800',
+                    'icon'   => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2',
+                    'active' => $statusFilter === '' && ! $flaggedOnly,
+                    'ring'   => 'ring-gray-200',
+                    'border' => 'hover:border-gray-300',
+                    'click'  => "\$set('statusFilter', ''); \$set('flaggedOnly', false)",
+                ],
+                [
+                    'label'  => 'Pending',
+                    'value'  => $stats['pending'],
+                    'color'  => 'bg-amber-500',
+                    'icon'   => 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z',
+                    'active' => $statusFilter === 'pending',
+                    'ring'   => 'ring-amber-100',
+                    'border' => 'hover:border-amber-300',
+                    'click'  => "\$set('statusFilter', '" . ($statusFilter === 'pending' ? '' : 'pending') . "'); \$set('flaggedOnly', false)",
+                ],
+                [
+                    'label'  => 'Processing',
+                    'value'  => $stats['processing'],
+                    'color'  => 'bg-primary-500',
+                    'icon'   => 'M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15',
+                    'active' => $statusFilter === 'processing',
+                    'ring'   => 'ring-primary-100',
+                    'border' => 'hover:border-primary-300',
+                    'click'  => "\$set('statusFilter', '" . ($statusFilter === 'processing' ? '' : 'processing') . "'); \$set('flaggedOnly', false)",
+                ],
+                [
+                    'label'  => 'Delivered',
+                    'value'  => $stats['delivered'],
+                    'color'  => 'bg-green-500',
+                    'icon'   => 'M5 13l4 4L19 7',
+                    'active' => $statusFilter === 'delivered',
+                    'ring'   => 'ring-green-100',
+                    'border' => 'hover:border-green-300',
+                    'click'  => "\$set('statusFilter', '" . ($statusFilter === 'delivered' ? '' : 'delivered') . "'); \$set('flaggedOnly', false)",
+                ],
+                [
+                    'label'  => 'Flagged for Review',
+                    'value'  => $stats['flagged'],
+                    'color'  => 'bg-red-500',
+                    'icon'   => 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z',
+                    'active' => $flaggedOnly,
+                    'ring'   => 'ring-red-100',
+                    'border' => 'hover:border-red-300',
+                    'click'  => "\$set('flaggedOnly', " . ($flaggedOnly ? 'false' : 'true') . "); \$set('statusFilter', '')",
+                ],
             ];
         @endphp
 
         @foreach ($statCards as $card)
-            <div class="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm flex items-center gap-4">
+            <button type="button" wire:click="{{ $card['click'] }}"
+                    class="bg-white rounded-2xl p-5 border shadow-sm flex items-center gap-4 text-left transition
+                           {{ $card['active']
+                               ? 'border-transparent ring-2 ' . $card['ring']
+                               : 'border-gray-100 ' . $card['border'] }}">
                 <div class="w-12 h-12 {{ $card['color'] }} rounded-xl flex items-center justify-center flex-shrink-0 shadow-inner">
                     <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $card['icon'] }}"/>
@@ -40,7 +90,7 @@
                     <p class="text-xs text-gray-500 font-bold uppercase tracking-wider">{{ $card['label'] }}</p>
                     <p class="text-2xl font-black text-gray-900">{{ $card['value'] }}</p>
                 </div>
-            </div>
+            </button>
         @endforeach
     </div>
 
@@ -63,6 +113,12 @@
                 <option value="delivered">Delivered</option>
                 <option value="cancelled">Cancelled</option>
             </select>
+
+            <label class="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50 cursor-pointer">
+                <input type="checkbox" wire:model.live="flaggedOnly"
+                       class="w-4 h-4 rounded border-gray-300 text-red-600 focus:ring-red-500">
+                <span class="text-sm font-semibold text-gray-700 whitespace-nowrap">Flagged only</span>
+            </label>
         </div>
     </div>
 
@@ -182,24 +238,41 @@
                                 <span class="text-gray-400">{{ $order->created_at->format('h:i A') }}</span>
                             </td>
                             <td class="px-6 py-4">
-                                @if ($order->fraud_status === 'fraud')
-                                    <span class="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-bold bg-red-100 text-red-700 rounded-lg uppercase">
-                                        🚨 Fraud
-                                    </span>
-                                @elseif ($order->fraud_status === 'suspicious')
-                                    <span class="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-bold bg-amber-100 text-amber-700 rounded-lg uppercase">
-                                        ⚠️ Suspect
-                                    </span>
-                                @elseif ($order->fraud_status === 'safe')
-                                    <span class="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-bold bg-green-100 text-green-700 rounded-lg uppercase">
-                                        ✅ Safe
-                                    </span>
-                                @else
-                                    <button wire:click="runFraudCheck({{ $order->id }})"
-                                        class="text-[10px] font-bold text-gray-500 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition">
-                                        Check
-                                    </button>
-                                @endif
+                                <div class="flex flex-col gap-1">
+                                    @if ($order->fraud_status === 'fraud')
+                                        <span class="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-bold bg-red-100 text-red-700 rounded-lg uppercase">
+                                            🚨 Fraud
+                                        </span>
+                                    @elseif ($order->fraud_status === 'suspicious')
+                                        <span class="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-bold bg-amber-100 text-amber-700 rounded-lg uppercase">
+                                            ⚠️ Suspect
+                                        </span>
+                                    @elseif ($order->fraud_status === 'safe')
+                                        <span class="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-bold bg-green-100 text-green-700 rounded-lg uppercase">
+                                            ✅ Safe
+                                        </span>
+                                    @else
+                                        <button wire:click="runFraudCheck({{ $order->id }})"
+                                            class="text-[10px] font-bold text-gray-500 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition">
+                                            Check
+                                        </button>
+                                    @endif
+
+                                    @if ($order->fraud_status !== 'fraud')
+                                        <button wire:click="markAsFraud({{ $order->id }})"
+                                            wire:confirm="Mark this order as fraud? This will also blacklist the phone number."
+                                            class="text-[10px] font-bold text-red-600 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg transition">
+                                            🚫 Mark Fraud
+                                        </button>
+                                    @endif
+
+                                    @if ($order->is_flagged)
+                                        <span class="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-bold bg-red-50 text-red-600 border border-red-200 rounded-lg uppercase"
+                                              title="{{ is_array($order->flag_reasons) ? implode(' | ', $order->flag_reasons) : '' }}">
+                                            🚩 Flagged
+                                        </span>
+                                    @endif
+                                </div>
                             </td>
                             <td class="px-6 py-4">
                                 @if ($order->courier)
@@ -475,18 +548,63 @@
                                     <span class="font-bold block mb-1">Customer Note:</span> {{ $selectedOrder->notes }}
                                 </div>
                             @endif
+
+                            {{-- Layer 9: Flagged for Review Panel --}}
+                            @if ($selectedOrder->is_flagged)
+                                <div class="bg-red-50 border border-red-200 rounded-2xl p-5">
+                                    <div class="flex items-center justify-between mb-3">
+                                        <h4 class="text-xs font-bold text-red-600 uppercase tracking-wider flex items-center gap-1">
+                                            🚩 Flagged for Review
+                                        </h4>
+                                        <button wire:click="unflagOrder({{ $selectedOrder->id }})"
+                                            wire:loading.attr="disabled"
+                                            class="text-xs font-bold text-red-600 bg-white border border-red-200 hover:bg-red-100 px-3 py-1.5 rounded-lg transition">
+                                            Clear Flag
+                                        </button>
+                                    </div>
+                                    @if (is_array($selectedOrder->flag_reasons) && count($selectedOrder->flag_reasons) > 0)
+                                        <ul class="space-y-1.5">
+                                            @foreach ($selectedOrder->flag_reasons as $reason)
+                                                <li class="text-xs text-red-700 flex items-start gap-1.5">
+                                                    <span class="mt-0.5">•</span>
+                                                    <span>{{ $reason }}</span>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    @else
+                                        <p class="text-xs text-red-700">No specific reason recorded.</p>
+                                    @endif
+                                </div>
+                            @endif
+
                             {{-- Fraud Check Panel --}}
                             <div class="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
                                 <div class="flex items-center justify-between mb-3">
                                     <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1">
                                         🔍 Courier Fraud Check
                                     </h4>
-                                    <button wire:click="runFraudCheck({{ $selectedOrder->id }})"
-                                        wire:loading.attr="disabled"
-                                        class="text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition disabled:opacity-50">
-                                        <span wire:loading.remove wire:target="runFraudCheck({{ $selectedOrder->id }})">Re-check</span>
-                                        <span wire:loading wire:target="runFraudCheck({{ $selectedOrder->id }})">Checking...</span>
-                                    </button>
+                                    <div class="flex items-center gap-2">
+                                        @if ($selectedOrder->fraud_status !== 'fraud')
+                                            <button wire:click="markAsFraud({{ $selectedOrder->id }})"
+                                                wire:confirm="Mark this order as fraud? This will also blacklist the phone number."
+                                                wire:loading.attr="disabled"
+                                                class="text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg transition disabled:opacity-50">
+                                                🚫 Mark Fraud
+                                            </button>
+                                        @else
+                                            <button wire:click="markAsSafe({{ $selectedOrder->id }})"
+                                                wire:loading.attr="disabled"
+                                                class="text-xs font-bold text-green-600 bg-green-50 hover:bg-green-100 px-3 py-1.5 rounded-lg transition disabled:opacity-50">
+                                                ✅ Mark Safe
+                                            </button>
+                                        @endif
+                                        <button wire:click="runFraudCheck({{ $selectedOrder->id }})"
+                                            wire:loading.attr="disabled"
+                                            class="text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition disabled:opacity-50">
+                                            <span wire:loading.remove wire:target="runFraudCheck({{ $selectedOrder->id }})">Re-check</span>
+                                            <span wire:loading wire:target="runFraudCheck({{ $selectedOrder->id }})">Checking...</span>
+                                        </button>
+                                    </div>
                                 </div>
 
                                 @if ($selectedOrder->fraud_status)

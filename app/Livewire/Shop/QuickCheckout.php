@@ -6,6 +6,8 @@ use Livewire\Component;
 use Livewire\Attributes\On;
 use App\Services\CartService;
 use App\Services\FraudCheckService;
+use App\Services\OrderFraudGuardService;
+use Illuminate\Support\Facades\RateLimiter;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
@@ -36,6 +38,7 @@ class QuickCheckout extends Component
     public ?int  $selectedZoneId  = null;
     public float $shippingCharge  = 0;
     public bool  $submitting      = false;
+    public string $hp_website     = '';
 
     public function mount(): void
     {
@@ -128,12 +131,44 @@ class QuickCheckout extends Component
 
     public function placeQuickOrder(): void
     {
+        // ── Layer 6: Honeypot ────────────────────────────────────────────────
+        if (! empty($this->hp_website)) {
+            Log::warning('Honeypot triggered on quick checkout — order silently dropped.', [
+                'ip' => request()->ip(),
+            ]);
+            app(CartService::class)->clear();
+            $this->dispatch('cart-updated');
+            $this->redirect(route('home'));
+            return;
+        }
+
+        // ── Layer 7: Rate limiting per IP ───────────────────────────────────
+        $rateKey = 'place-order:' . request()->ip();
+        if (RateLimiter::tooManyAttempts($rateKey, (int) config('antifraud.rate_limit_attempts'))) {
+            $this->addError('customer_name', 'Too many attempts. Please wait a moment and try again.');
+            return;
+        }
+        RateLimiter::hit($rateKey, (int) config('antifraud.rate_limit_decay_seconds'));
+
         $this->validate([
             'customer_name'    => 'required|string|max:255',
-            'customer_phone'   => 'required|string|max:20',
+            'customer_phone'   => ['required', 'string', 'max:20', new \App\Rules\ValidBangladeshiPhone()],
             'shipping_address' => 'required|string|max:500',
             'selectedZoneId'   => 'nullable|exists:shipping_zones,id',
         ]);
+
+        // ── Layer 1: Basic gibberish validation (no external API) ──────────
+        $guardService = app(OrderFraudGuardService::class);
+
+        if ($nameError = $guardService->validateName($this->customer_name)) {
+            $this->addError('customer_name', $nameError);
+            return;
+        }
+
+        if ($addressError = $guardService->validateAddress($this->shipping_address)) {
+            $this->addError('shipping_address', $addressError);
+            return;
+        }
 
         if (app(CartService::class)->count() === 0) {
             $this->addError('shipping_address', 'Your cart is empty.');
@@ -160,6 +195,8 @@ class QuickCheckout extends Component
             'payment_method'   => 'cod',
             'status'           => 'pending',
             'payment_status'   => 'unpaid',
+            'ip_address'       => request()->ip(),
+            'user_agent'       => request()->userAgent(),
         ]);
 
         // Fraud check (non-blocking)
@@ -173,6 +210,24 @@ class QuickCheckout extends Component
             ]);
         } catch (\Throwable $e) {
             Log::warning('Fraud check skipped: ' . $e->getMessage());
+        }
+
+        // ── Layers 2, 5, 10: IP limit / duplicate / blacklist (flag only) ──
+        try {
+            $guard = $guardService->evaluate([
+                'phone'   => $this->customer_phone,
+                'address' => $this->shipping_address,
+                'ip'      => request()->ip(),
+            ]);
+
+            if ($guard['flagged']) {
+                $order->update([
+                    'is_flagged'   => true,
+                    'flag_reasons' => $guard['reasons'],
+                ]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Order fraud guard skipped: ' . $e->getMessage());
         }
 
         foreach ($cart as $item) {

@@ -20,6 +20,7 @@ class Order extends Model
         'shipping_zone_id', 'weight_kg', 'tracking_number', 'tracking_url',
         'fraud_status', 'fraud_score', 'fraud_data', 'fraud_checked_at',
         'courier', 'consignment_id', 'courier_status', 'fb_event_id',
+        'ip_address', 'user_agent', 'is_flagged', 'flag_reasons',
     ];
 
     protected $casts = [
@@ -28,6 +29,8 @@ class Order extends Model
         'total'         => 'decimal:2',
         'fraud_data'       => 'array',
         'fraud_checked_at' => 'datetime',
+        'is_flagged'    => 'boolean',
+        'flag_reasons'  => 'array',
     ];
 
     // Auto-generate order number
@@ -63,6 +66,11 @@ class Order extends Model
     public function shippingZone(): BelongsTo
     {
         return $this->belongsTo(ShippingZone::class);
+    }
+
+    public function scopeFlagged($query)
+    {
+        return $query->where('is_flagged', true);
     }
 
     public function getStatusColorAttribute(): string

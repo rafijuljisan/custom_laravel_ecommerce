@@ -12,6 +12,10 @@ use App\Models\ShippingZone;
 use App\Notifications\OrderPlacedNotification;
 use Illuminate\Support\Facades\Notification;
 use App\Services\FraudCheckService;
+use App\Services\OrderFraudGuardService;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 #[Title('Checkout')]
 class Checkout extends Component
@@ -25,6 +29,7 @@ class Checkout extends Component
     public string $postal_code      = '';
     public string $notes            = '';
     public string $payment_method   = 'cod';
+    public string $hp_website       = '';
     public string $coupon_code      = '';
     public float  $discount         = 0;
     public ?string $couponError     = null;
@@ -155,6 +160,26 @@ class Checkout extends Component
 
     public function placeOrder(): void
     {
+        // ── Layer 6: Honeypot ────────────────────────────────────────────────
+        // Real users never see or fill this field. If it's filled, it's a bot.
+        if (! empty($this->hp_website)) {
+            Log::warning('Honeypot triggered on checkout — order silently dropped.', [
+                'ip' => request()->ip(),
+            ]);
+            app(CartService::class)->clear();
+            $this->dispatch('cart-updated');
+            redirect()->route('home');
+            return;
+        }
+
+        // ── Layer 7: Rate limiting per IP ───────────────────────────────────
+        $rateKey = 'place-order:' . request()->ip();
+        if (RateLimiter::tooManyAttempts($rateKey, (int) config('antifraud.rate_limit_attempts'))) {
+            $this->addError('customer_name', 'Too many attempts. Please wait a moment and try again.');
+            return;
+        }
+        RateLimiter::hit($rateKey, (int) config('antifraud.rate_limit_decay_seconds'));
+
         $rules = [
         'customer_name' => 'required|string|max:255',
         'payment_method' => 'required|in:cod,bkash,nagad,card',
@@ -166,9 +191,9 @@ class Checkout extends Component
         $rules['customer_email'] = 'nullable|email';
 
     if ($this->fieldPhoneVisible && $this->fieldPhoneRequired)
-        $rules['customer_phone'] = 'required|string|max:20';
+        $rules['customer_phone'] = ['required', 'string', 'max:20', new \App\Rules\ValidBangladeshiPhone()];
     elseif ($this->fieldPhoneVisible)
-        $rules['customer_phone'] = 'nullable|string|max:20';
+        $rules['customer_phone'] = ['nullable', 'string', 'max:20', new \App\Rules\ValidBangladeshiPhone()];
 
     if ($this->fieldAddressVisible && $this->fieldAddressRequired)
         $rules['shipping_address'] = 'required|string|max:500';
@@ -192,6 +217,21 @@ class Checkout extends Component
 
     $this->validate($rules);
 
+        // ── Layer 1: Basic gibberish validation (no external API) ──────────
+        $guardService = app(OrderFraudGuardService::class);
+
+        if ($nameError = $guardService->validateName($this->customer_name)) {
+            $this->addError('customer_name', $nameError);
+            return;
+        }
+
+        if ($this->fieldAddressVisible && $this->shipping_address !== '') {
+            if ($addressError = $guardService->validateAddress($this->shipping_address)) {
+                $this->addError('shipping_address', $addressError);
+                return;
+            }
+        }
+
         $cart     = app(CartService::class)->all();
         $subtotal = app(CartService::class)->subtotal();
         $total    = max(0, $subtotal - $this->discount + $this->shippingCharge);
@@ -214,7 +254,10 @@ class Checkout extends Component
             'notes'            => $this->notes,
             'status'           => 'pending',
             'payment_status'   => $this->payment_method === 'cod' ? 'unpaid' : 'paid',
+            'ip_address'       => request()->ip(),
+            'user_agent'       => request()->userAgent(),
         ]);
+
         // ── Fraud check (non-blocking) ──────────────────────────────────────
         try {
             $fraud = app(FraudCheckService::class)->check($this->customer_phone);
@@ -226,9 +269,27 @@ class Checkout extends Component
             ]);
         } catch (\Throwable $e) {
             // Fraud check failure must never block order placement
-            \Illuminate\Support\Facades\Log::warning('Fraud check skipped: ' . $e->getMessage());
+            Log::warning('Fraud check skipped: ' . $e->getMessage());
         }
-        // ────────────────────────────────────────────────────────────────────
+
+        // ── Layers 2, 5, 10: IP limit / duplicate / blacklist (flag only) ──
+        try {
+            $guard = $guardService->evaluate([
+                'phone'   => $this->customer_phone,
+                'address' => $this->shipping_address,
+                'ip'      => request()->ip(),
+            ]);
+
+            if ($guard['flagged']) {
+                $order->update([
+                    'is_flagged'   => true,
+                    'flag_reasons' => $guard['reasons'],
+                ]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Order fraud guard skipped: ' . $e->getMessage());
+        }
+        // ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
         foreach ($cart as $item) {
             OrderItem::create([
