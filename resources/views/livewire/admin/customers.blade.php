@@ -22,13 +22,12 @@
     @endif
 
     {{-- Stats --}}
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         @php
             $statCards = [
                 ['label' => 'Total Customers', 'value' => $stats['total'],      'color' => 'bg-gray-800',    'icon' => 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z'],
                 ['label' => 'New Today',       'value' => $stats['new'],        'color' => 'bg-green-500',   'icon' => 'M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z'],
                 ['label' => 'Have Orders',     'value' => $stats['withOrders'], 'color' => 'bg-primary-500', 'icon' => 'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z'],
-                ['label' => 'Admins',          'value' => $stats['admins'],     'color' => 'bg-amber-500',   'icon' => 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z'],
             ];
         @endphp
 
@@ -62,7 +61,6 @@
                         <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Customer</th>
                         <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Orders</th>
                         <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Total Spent</th>
-                        <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Role</th>
                         <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Joined</th>
                         <th class="px-6 py-4 text-right text-xs font-bold text-gray-400 uppercase tracking-wider">Actions</th>
                     </tr>
@@ -88,13 +86,6 @@
                             <td class="px-6 py-4">
                                 <span class="text-sm font-bold text-primary-600">৳{{ number_format($customer->orders_sum_total ?? 0, 2) }}</span>
                             </td>
-                            <td class="px-6 py-4">
-                                @if ($customer->is_admin)
-                                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800">Admin</span>
-                                @else
-                                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-gray-100 text-gray-600">Customer</span>
-                                @endif
-                            </td>
                             <td class="px-6 py-4 text-xs font-medium text-gray-500">
                                 {{ $customer->created_at->format('d M Y') }}
                             </td>
@@ -103,16 +94,12 @@
                                     <button wire:click="viewCustomer({{ $customer->id }})" class="text-primary-600 text-xs font-bold bg-primary-50 hover:bg-primary-100 px-3 py-1.5 rounded-lg transition">
                                         View
                                     </button>
-                                    <button wire:click="toggleAdmin({{ $customer->id }})" wire:confirm="Are you sure you want to change this user's role?"
-                                        class="text-xs font-bold px-3 py-1.5 rounded-lg transition {{ $customer->is_admin ? 'bg-amber-50 text-amber-700 hover:bg-amber-100' : 'bg-gray-100 text-gray-600 hover:bg-gray-200' }}">
-                                        {{ $customer->is_admin ? 'Revoke Admin' : 'Make Admin' }}
-                                    </button>
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-6 py-16 text-center">
+                            <td colspan="5" class="px-6 py-16 text-center">
                                 <p class="text-gray-400 text-sm font-medium">No customers found</p>
                             </td>
                         </tr>

@@ -139,10 +139,10 @@ class Settings extends Component
             'store_currency' => 'required|string|max:5',
 
             // Appearance
-            'store_theme' => 'required|string|in:indigo,blue,orange,green,red',
+            'store_theme' => 'required|string|in:indigo,blue,orange,green,red,likey',
             'new_logo'    => 'nullable|image|max:2048', // Max 2MB
             'new_favicon' => 'nullable|image|mimes:ico,png,jpg|max:512', // Max 512KB
-
+            
             // Orders
             'shipping_cost'       => 'required|numeric|min:0',
             'free_shipping_above' => 'required|numeric|min:0',

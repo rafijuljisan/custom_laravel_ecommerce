@@ -66,27 +66,18 @@ class Customers extends Component
         $this->reset(['edit_name', 'edit_email', 'edit_phone', 'edit_address']);
     }
 
-    public function toggleAdmin(int $id): void
-    {
-        $user = User::findOrFail($id);
-
-        if ($user->id === auth()->id()) {
-            session()->flash('error', 'You cannot change your own admin status.');
-            return;
-        }
-
-        $user->update(['is_admin' => ! $user->is_admin]);
-        session()->flash('success', "User role updated.");
-    }
-
     public function render()
     {
-        $customers = User::withCount('orders')
+        $customers = User::where('is_admin', false)
+            ->whereDoesntHave('roles')
+            ->withCount('orders')
             ->withSum('orders', 'total')
-            ->when($this->search, fn($q) =>
-                $q->where('name', 'like', "%{$this->search}%")
-                  ->orWhere('email', 'like', "%{$this->search}%")
-            )
+            ->when($this->search, function ($q) {
+                $q->where(function ($q2) {
+                    $q2->where('name', 'like', "%{$this->search}%")
+                       ->orWhere('email', 'like', "%{$this->search}%");
+                });
+            })
             ->latest()
             ->paginate(10);
 
@@ -106,10 +97,9 @@ class Customers extends Component
             'selectedCustomer' => $selectedCustomer,
             'customerOrders'   => $customerOrders,
             'stats' => [
-                'total'  => User::where('is_admin', false)->count(),
-                'admins' => User::where('is_admin', true)->count(),
-                'new'    => User::where('is_admin', false)->whereDate('created_at', today())->count(),
-                'withOrders' => User::where('is_admin', false)->has('orders')->count(),
+                'total'      => User::where('is_admin', false)->whereDoesntHave('roles')->count(),
+                'new'        => User::where('is_admin', false)->whereDoesntHave('roles')->whereDate('created_at', today())->count(),
+                'withOrders' => User::where('is_admin', false)->whereDoesntHave('roles')->has('orders')->count(),
             ],
         ]);
     }

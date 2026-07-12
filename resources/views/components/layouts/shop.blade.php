@@ -15,22 +15,27 @@
         $storeLogo    = \App\Models\Setting::get('store_logo');
         $storeFavicon = \App\Models\Setting::get('store_favicon');
 
-        // SEO — pages pass $seo array, fallback to store defaults
-        $seoTitle       = $seo['title']       ?? ($title ?? $storeName . ' - ' . $storeSlogan);
-        $seoDescription = $seo['description'] ?? ($description ?? $storeName . ' is ' . strtolower($storeSlogan));
-        $seoOgImage     = $seo['og_image']    ?? ($storeLogo ? Storage::url($storeLogo) : null);
+        // SEO — pages can pass a $seo array; otherwise fall back to store-wide defaults
+        // (never Laravel's config('app.name'), which is why sharing links showed "Laravel").
+        $seoTitle       = $seo['title']       ?? ($title ?? ($storeName . ' - ' . $storeSlogan));
+        $seoDescription = $seo['description']
+                            ?? ($description
+                            ?? \App\Models\Setting::get('seo_default_description', $storeName . ' is ' . strtolower($storeSlogan)));
+        $seoOgImage     = $seo['og_image']
+                            ?? \App\Models\Setting::get('seo_default_og_image')
+                            ?? ($storeLogo ? Storage::url($storeLogo) : null);
         $seoOgType      = $seo['og_type']     ?? 'website';
         $seoCanonical   = $seo['og_url']      ?? url()->current();
     @endphp
 
     <x-seo
-        :title="$seo['title']       ?? config('app.name')"
-        :description="$seo['description'] ?? ''"
-        :og_image="$seo['og_image']    ?? ''"
-        :og_type="$seo['og_type']     ?? 'website'"
-        :og_url="$seo['og_url']      ?? request()->url()"
-        :site_name="$seo['site_name']   ?? config('app.name')"
-        :schemas="$seo['schemas']     ?? []"
+        :title="$seoTitle"
+        :description="$seoDescription"
+        :og_image="$seoOgImage ?? ''"
+        :og_type="$seoOgType"
+        :og_url="$seoCanonical"
+        :site_name="$seo['site_name'] ?? $storeName"
+        :schemas="$seo['schemas'] ?? []"
     />
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/lazysizes/5.3.2/lazysizes.min.js" async></script>
@@ -97,6 +102,15 @@
                 --color-primary-600: #E11D48;
                 --color-primary-700: #BE123C;
                 --color-primary-800: #9F1239;
+            }
+        @elseif($theme === 'likey')
+            :root {
+                --color-primary-50: #F4F9F0;
+                --color-primary-100: #E3F1D8;
+                --color-primary-500: #7BBC3A; /* Logo Light Green */
+                --color-primary-600: #659B2F;
+                --color-primary-700: #3B621E;
+                --color-primary-800: #113A24; /* Logo Dark Green */
             }
         @endif
 

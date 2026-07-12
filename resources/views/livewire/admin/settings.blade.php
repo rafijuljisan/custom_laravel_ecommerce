@@ -229,6 +229,18 @@
                                 </div>
                             </label>
 
+                            {{-- Likey Theme --}}
+                            <label class="cursor-pointer relative">
+                                <input type="radio" wire:model="store_theme" value="likey" class="peer sr-only">
+                                <div class="rounded-xl border-2 p-4 text-center transition-all peer-checked:border-lime-500 peer-checked:bg-lime-50 border-gray-200 hover:bg-gray-50">
+                                    <div class="w-8 h-8 rounded-full mx-auto mb-2 shadow-sm" style="background-color: #7BBC3A;"></div>
+                                    <span class="text-xs font-bold text-gray-700">Likey</span>
+                                </div>
+                                <div class="absolute top-2 right-2 opacity-0 peer-checked:opacity-100 transition-opacity" style="color: #7BBC3A;">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                                </div>
+                            </label>
+
                         </div>
                         @error('store_theme') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
                     </div>
@@ -455,25 +467,27 @@
             </div>
 
             {{-- Universal Footer / Save Button --}}
-            <div class="border-t border-gray-100 bg-gray-50 px-6 py-4 flex items-center justify-between shrink-0">
+            <div class="border-t border-gray-100 bg-gray-50 px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
                 <span class="text-xs text-gray-400 font-medium hidden sm:inline-block">Click save to apply changes across all tabs.</span>
-                <button wire:click="clearCache"
-                        wire:confirm="This will clear application cache, config cache, and compiled views. Continue?"
-                        wire:loading.attr="disabled"
-                        class="flex items-center gap-2 bg-gray-900 hover:bg-gray-800 disabled:opacity-60 text-white text-sm font-bold px-4 py-2.5 rounded-xl transition shadow-sm">
-                    <svg wire:loading.remove wire:target="clearCache" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                    </svg>
-                    <svg wire:loading wire:target="clearCache" class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    Clear Cache
-                </button>
-                <button type="submit" class="w-full sm:w-auto px-8 py-3 bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold rounded-xl transition shadow-sm flex items-center justify-center gap-2">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                    Save All Settings
-                </button>
+                <div class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                    <button wire:click="clearCache"
+                            wire:confirm="This will clear application cache, config cache, and compiled views. Continue?"
+                            wire:loading.attr="disabled"
+                            class="w-full sm:w-auto flex items-center justify-center gap-2 bg-gray-900 hover:bg-gray-800 disabled:opacity-60 text-white text-sm font-bold px-4 py-2.5 rounded-xl transition shadow-sm">
+                        <svg wire:loading.remove wire:target="clearCache" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                        </svg>
+                        <svg wire:loading wire:target="clearCache" class="animate-spin w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        Clear Cache
+                    </button>
+                    <button type="submit" class="w-full sm:w-auto px-8 py-3 bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold rounded-xl transition shadow-sm flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        Save All Settings
+                    </button>
+                </div>
             </div>
 
         </form>

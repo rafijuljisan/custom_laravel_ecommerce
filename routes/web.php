@@ -137,6 +137,7 @@ Route::prefix('admin')
         Route::get('/orders/{order}',             Orders::class)->name('admin.orders.show');
         Route::get('/customers/{user}',           Customers::class)->name('admin.customers.show');
         Route::get('/customers',                  Customers::class)->name('admin.customers');
+        Route::get('/staff',                      \App\Livewire\Admin\Staff::class)->name('admin.staff');
         Route::get('/settings',                   Settings::class)->name('admin.settings');
         Route::get('/coupons',                    Coupons::class)->name('admin.coupons');
         Route::get('/banners',                    Banners::class)->name('admin.banners');
