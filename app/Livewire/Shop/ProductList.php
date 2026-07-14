@@ -82,7 +82,10 @@ class ProductList extends Component
             $cat = Category::where('slug', $this->category)->first();
             if ($cat) {
                 $childIds = $cat->children->pluck('id')->push($cat->id);
-                $query->whereIn('category_id', $childIds);
+                $query->where(fn ($q) => $q
+                    ->whereIn('category_id', $childIds)
+                    ->orWhereHas('categories', fn ($q2) => $q2->whereIn('categories.id', $childIds))
+                );
             }
         }
 
@@ -147,9 +150,22 @@ class ProductList extends Component
             ),
         ];
 
+        $productsCountSql = '(
+            select count(distinct p.id) from products p
+            left join category_product cp on cp.product_id = p.id
+            where p.is_active = 1
+              and (p.category_id = categories.id or cp.category_id = categories.id)
+        )';
+
         return view('livewire.shop.product-list', [
             'products'   => $query->paginate($this->perPage),
-            'categories' => Category::whereNull('parent_id')->where('is_active', true)->withCount('products')->with(['children' => fn($q) => $q->withCount('products')])->get(),
+            'categories' => Category::whereNull('parent_id')
+                ->where('is_active', true)
+                ->selectRaw("categories.*, {$productsCountSql} as products_count")
+                ->with(['children' => fn($q) => $q
+                    ->selectRaw("categories.*, {$productsCountSql} as products_count")
+                ])
+                ->get(),
             'allTags'    => \App\Models\Tag::orderBy('name')->get(),
         ])->layout('components.layouts.shop', ['seo' => $seo]);
     }

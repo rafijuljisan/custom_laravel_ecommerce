@@ -10,9 +10,22 @@ class NotificationBell extends Component
     public function markRead($id)
     {
         $notification = Auth::user()->notifications()->find($id);
-        if ($notification) {
-            $notification->markAsRead();
+        if (!$notification) {
+            return;
         }
+
+        $notification->markAsRead();
+
+        return $this->redirectForType($notification->data['type'] ?? null, $notification->data);
+    }
+
+    /** Map a notification's type to its dedicated admin page. */
+    private function redirectForType(?string $type, array $data)
+    {
+        return match ($type) {
+            'new_order' => redirect()->route('admin.orders.show', $data['order_id']),
+            default     => null, // stay on current page for unknown/unhandled types
+        };
     }
 
     public function markAllRead()

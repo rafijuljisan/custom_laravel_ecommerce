@@ -9,214 +9,150 @@
 
     body {
         font-family: 'dejavusans', 'DejaVu Sans', sans-serif;
-        font-size: 10pt;
-        color: #1a1a2e;
+        font-size: 9.5pt;
+        color: #33453a;
         background: #ffffff;
         line-height: 1.5;
     }
 
-    /* ── Layout helpers ─────────────────────────────────────────────────────── */
-    .w-full  { width: 100%; }
-    .mt-4    { margin-top: 16px; }
-    .mt-6    { margin-top: 24px; }
-    .mt-8    { margin-top: 32px; }
-    .mb-1    { margin-bottom: 4px; }
-    .mb-2    { margin-bottom: 8px; }
-    .text-right  { text-align: right; }
-    .text-center { text-align: center; }
-    .text-left   { text-align: left; }
+    /* Brand palette — pulled from the LikeyShop mark:
+       #0B2E1A deep forest green (wordmark) / #6EC13F leaf green (bubble + dots) */
 
-    /* ── Header band ────────────────────────────────────────────────────────── */
-    .header-band {
-        background: #1a1a2e;
+    .mono { font-family: monospace; }
+    table { border-collapse: collapse; }
+
+    /* ── Top bar: logo + ribbon ─────────────────────────────────────────────── */
+    .top-bar { width: 100%; }
+    .top-bar td { vertical-align: top; }
+
+    .logo-img { height: 32px; }
+    .brand-name-fallback { font-size: 18pt; font-weight: bold; color: #0B2E1A; }
+    .brand-tagline { font-size: 8pt; color: #8a9c8f; margin-top: 4px; }
+
+    .ribbon-body {
+        background: #0B2E1A;
         color: #ffffff;
-        padding: 22px 24px;
-        border-radius: 6px 6px 0 0;
+        padding: 11px 26px;
+        text-align: center;
+        white-space: nowrap;
+        border-radius: 4px;
+        border-right: 4px solid #6EC13F;
     }
+    .ribbon-title { font-size: 13pt; font-weight: bold; letter-spacing: 2px; }
+    .ribbon-sub   { font-size: 7.5pt; color: #a9d999; margin-top: 3px; letter-spacing: 0.5px; }
 
-    .header-table { width: 100%; border-collapse: collapse; }
-    .header-table td { vertical-align: middle; }
+    /* ── Rule under header ─────────────────────────────────────────────────── */
+    .rule       { border-top: 2px solid #6EC13F; margin-top: 14px; }
+    .rule-thin  { border-top: 1px solid #e2ebdd; }
 
-    .brand-name {
-        font-size: 22pt;
-        font-weight: bold;
-        color: #ffffff;
-        letter-spacing: 0.5px;
-    }
+    /* ── Supplier / Client row ──────────────────────────────────────────────── */
+    .party-row { width: 100%; margin-top: 20px; }
+    .party-row td { vertical-align: top; width: 50%; padding-right: 20px; }
 
-    .brand-tagline {
+    .party-label {
         font-size: 8pt;
-        color: #a0aec0;
-        margin-top: 2px;
-    }
-
-    .invoice-label {
-        font-size: 20pt;
         font-weight: bold;
-        color: #7c83fd;
-        text-align: right;
+        text-transform: uppercase;
         letter-spacing: 1px;
+        color: #6EC13F;
+        margin-bottom: 6px;
     }
+    .party-name { font-size: 10.5pt; font-weight: bold; color: #14231a; margin-bottom: 2px; }
+    .party-line { font-size: 9pt; color: #5b6b60; margin-bottom: 1px; }
+    .ship-note  { font-size: 8pt; color: #8a9c8f; margin-top: 6px; }
+    .ship-note strong { color: #33453a; }
 
-    .invoice-meta {
-        font-size: 8pt;
-        color: #cbd5e0;
-        text-align: right;
-        margin-top: 4px;
+    /* ── Meta strip: payment / order# / issue date ──────────────────────────── */
+    .meta-strip {
+        width: 100%;
+        margin-top: 18px;
+        border-top: 1px solid #e2ebdd;
+        border-bottom: 1px solid #e2ebdd;
     }
+    .meta-strip td { padding: 9px 4px; width: 33.33%; }
+    .meta-label { font-size: 7pt; text-transform: uppercase; letter-spacing: 0.6px; color: #8a9c8f; }
+    .meta-value { font-size: 9.5pt; font-weight: bold; color: #14231a; margin-top: 2px; }
 
     /* ── Status badge ───────────────────────────────────────────────────────── */
     .status-badge {
         display: inline-block;
-        padding: 3px 10px;
+        padding: 2px 9px;
         border-radius: 20px;
+        font-size: 7.5pt;
+        font-weight: bold;
+        text-transform: uppercase;
+    }
+    .status-paid       { background: #DCF3CE; color: #1F5C11; }
+    .status-pending    { background: #fef3c7; color: #7a5b06; }
+    .status-processing { background: #dbeafe; color: #1e429f; }
+    .status-cancelled  { background: #fde0e0; color: #7a1f1f; }
+    .status-shipped    { background: #e6e0fb; color: #402a8f; }
+    .status-delivered  { background: #DCF3CE; color: #1F5C11; }
+
+    /* ── Items table ────────────────────────────────────────────────────────── */
+    .items-table { width: 100%; margin-top: 20px; }
+
+    .items-table thead tr { background: #0B2E1A; color: #ffffff; }
+    .items-table thead th {
+        padding: 9px 10px;
         font-size: 7.5pt;
         font-weight: bold;
         text-transform: uppercase;
         letter-spacing: 0.5px;
     }
-    .status-paid       { background: #c6f6d5; color: #22543d; }
-    .status-pending    { background: #fefcbf; color: #744210; }
-    .status-processing { background: #bee3f8; color: #2a4365; }
-    .status-cancelled  { background: #fed7d7; color: #742a2a; }
-    .status-shipped    { background: #e9d8fd; color: #44337a; }
-    .status-delivered  { background: #c6f6d5; color: #22543d; }
 
-    /* ── Info cards row ─────────────────────────────────────────────────────── */
-    .info-row { width: 100%; border-collapse: collapse; margin-top: 18px; }
-    .info-row td { vertical-align: top; padding: 0 6px; }
-    .info-row td:first-child { padding-left: 0; }
-    .info-row td:last-child  { padding-right: 0; }
+    .items-table tbody tr { border-bottom: 1px solid #eef3ec; }
+    .items-table tbody td { padding: 9px 10px; font-size: 9pt; vertical-align: middle; }
 
-    .info-card {
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 6px;
-        padding: 14px 16px;
-        height: 100%;
+    .item-thumb { width: 32px; height: 32px; border-radius: 4px; border: 1px solid #e0e8dc; }
+    .product-name    { font-weight: bold; color: #14231a; }
+    .product-variant { font-size: 7.5pt; color: #8a9c8f; margin-top: 1px; }
+    .product-sku     { font-size: 7pt; color: #b0bdb3; margin-top: 1px; }
+
+    /* ── Notes + totals row ─────────────────────────────────────────────────── */
+    .bottom-row { width: 100%; margin-top: 6px; }
+    .bottom-row td { vertical-align: top; }
+
+    .notes-cell { width: 55%; padding-right: 16px; }
+    .notes-title { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.6px; color: #8a9c8f; margin-bottom: 4px; }
+    .notes-text  { font-size: 8.5pt; color: #5b6b60; font-style: italic; }
+
+    .totals-cell { width: 45%; }
+    .totals-table { width: 100%; }
+    .totals-table td { padding: 4px 0; font-size: 9pt; }
+    .totals-table .label { color: #8a9c8f; }
+    .totals-table .value { text-align: right; font-weight: bold; color: #33453a; }
+    .discount-row .label, .discount-row .value { color: #2f8f1f; }
+
+    .total-bar {
+        background: #6EC13F;
+        margin-top: 8px;
     }
-
-    .info-card-title {
-        font-size: 7pt;
-        font-weight: bold;
-        text-transform: uppercase;
-        letter-spacing: 0.8px;
-        color: #718096;
-        margin-bottom: 8px;
-        border-bottom: 1px solid #e2e8f0;
-        padding-bottom: 5px;
-    }
-
-    .info-card p {
-        font-size: 9pt;
-        color: #2d3748;
-        margin-bottom: 2px;
-    }
-
-    .info-card .name {
-        font-size: 10pt;
-        font-weight: bold;
-        color: #1a202c;
-    }
-
-    /* ── Items table ────────────────────────────────────────────────────────── */
-    .items-table {
-        width: 100%;
-        border-collapse: collapse;
-        margin-top: 20px;
-    }
-
-    .items-table thead tr {
-        background: #1a1a2e;
-        color: #ffffff;
-    }
-
-    .items-table thead th {
-        padding: 10px 12px;
-        font-size: 8pt;
-        font-weight: bold;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-    }
-
-    .items-table thead th:first-child { border-radius: 6px 0 0 0; }
-    .items-table thead th:last-child  { border-radius: 0 6px 0 0; }
-
-    .items-table tbody tr { border-bottom: 1px solid #edf2f7; }
-    .items-table tbody tr:nth-child(even) { background: #f8fafc; }
-    .items-table tbody tr:last-child { border-bottom: 2px solid #e2e8f0; }
-
-    .items-table tbody td {
-        padding: 11px 12px;
-        font-size: 9.5pt;
-        color: #2d3748;
-        vertical-align: middle;
-    }
-
-    .product-name  { font-weight: bold; color: #1a202c; }
-    .product-variant { font-size: 8pt; color: #718096; margin-top: 2px; }
-    .product-sku   { font-size: 7.5pt; color: #a0aec0; margin-top: 1px; font-family: monospace; }
-
-    /* ── Totals block ───────────────────────────────────────────────────────── */
-    .totals-table {
-        width: 260px;
-        border-collapse: collapse;
-        margin-left: auto;
-        margin-top: 16px;
-    }
-
-    .totals-table td {
-        padding: 5px 10px;
-        font-size: 9.5pt;
-    }
-
-    .totals-table .label { color: #718096; }
-    .totals-table .value { text-align: right; font-weight: bold; color: #2d3748; }
-
-    .totals-table .divider td {
-        border-top: 1px solid #e2e8f0;
-        padding-top: 8px;
-    }
-
-    .totals-table .grand-total td {
-        background: #1a1a2e;
-        color: #ffffff;
+    .total-bar td {
+        padding: 9px 12px;
         font-size: 11pt;
         font-weight: bold;
-        padding: 10px 12px;
-        border-radius: 0 0 6px 6px;
+        color: #0B2E1A;
     }
 
-    .totals-table .grand-total .value { color: #7c83fd; }
-
-    .discount-row .label,
-    .discount-row .value { color: #38a169; }
-
-    /* ── Notes ──────────────────────────────────────────────────────────────── */
-    .notes-box {
-        background: #fffbeb;
-        border: 1px solid #f6e05e;
-        border-left: 4px solid #f6ad55;
+    /* ── Footer bar ─────────────────────────────────────────────────────────── */
+    .footer-bar {
+        margin-top: 30px;
+        background: #0B2E1A;
         border-radius: 4px;
-        padding: 10px 14px;
-        margin-top: 20px;
-        font-size: 9pt;
-        color: #744210;
+        width: 100%;
     }
-
-    /* ── Footer ─────────────────────────────────────────────────────────────── */
-    .footer {
-        margin-top: 32px;
-        border-top: 1px solid #e2e8f0;
-        padding-top: 12px;
+    .footer-bar td {
+        padding: 11px 16px;
         text-align: center;
         font-size: 8pt;
-        color: #a0aec0;
+        color: #d7ead0;
     }
+    .footer-bar .sep { color: #4a6b4e; padding: 0 4px; }
+    .footer-bar strong { color: #ffffff; }
+    .footer-note { text-align: center; font-size: 7.5pt; color: #a9bcae; margin-top: 8px; }
 
-    .footer strong { color: #718096; }
-
-    /* ── Watermark for unpaid ────────────────────────────────────────────────── */
+    /* ── Unpaid watermark ───────────────────────────────────────────────────── */
     .watermark {
         position: fixed;
         top: 40%;
@@ -228,105 +164,155 @@
         z-index: -1;
         letter-spacing: 4px;
     }
-
-    /* ── Utility ────────────────────────────────────────────────────────────── */
-    .taka { font-family: 'dejavusans', sans-serif; }
-    .mono { font-family: monospace; }
 </style>
 </head>
 <body>
 
-    {{-- ── Unpaid watermark ──────────────────────────────────────────────── --}}
+    @php
+        $storeName    = \App\Models\Setting::get('store_name', config('app.name', 'ShopName'));
+        $storeSlogan  = \App\Models\Setting::get('store_slogan', config('app.url'));
+        $storeEmail   = \App\Models\Setting::get('store_email', config('mail.from.address', 'support@example.com'));
+        $storePhone   = \App\Models\Setting::get('store_phone', '');
+        $storeAddress = \App\Models\Setting::get('store_address', '');
+        $storeWebsite = \App\Models\Setting::get('cf_worker_url', config('app.url'));
+        $currency     = \App\Models\Setting::get('store_currency', '৳');
+
+        $logoRelative = \App\Models\Setting::get('store_logo', '');
+        $logoAbsolute = null;
+        $logoWidthPx  = null;
+        $logoHeightPx = 32; // fixed render height in the header
+
+        if (!empty($logoRelative)) {
+            $candidate = public_path('storage/' . ltrim($logoRelative, '/'));
+            if (file_exists($candidate)) {
+                // mPDF calculates a missing image width/height by reading the file
+                // itself — a corrupt/unreadable image (0 width or height) is exactly
+                // what triggers "Division by zero" inside its scaling code. So we
+                // validate the image ourselves and pass explicit dimensions instead
+                // of ever letting mPDF guess.
+                $dims = @getimagesize($candidate);
+                if ($dims && (int) $dims[0] > 0 && (int) $dims[1] > 0) {
+                    $logoAbsolute = $candidate;
+                    $logoWidthPx  = (int) round($logoHeightPx * ($dims[0] / $dims[1]));
+                }
+            }
+        }
+    @endphp
+
+    {{-- Unpaid watermark --}}
     @if (!in_array($order->payment_status ?? '', ['paid', 'completed']))
         <div class="watermark">UNPAID</div>
     @endif
 
     {{-- ══════════════════════════════════════════════════════════════════════
-         HEADER BAND
+         TOP BAR — logo left, flag-style INVOICE ribbon right
     ══════════════════════════════════════════════════════════════════════ --}}
-    <div class="header-band">
-        <table class="header-table">
-            <tr>
-                <td style="width:60%">
-                    <div class="brand-name">{{ config('app.name', 'ShopName') }}</div>
-                    <div class="brand-tagline">{{ config('app.url') }}</div>
-                </td>
-                <td style="width:40%">
-                    <div class="invoice-label">INVOICE</div>
-                    <div class="invoice-meta">
-                        #{{ $order->invoice_number ?? $order->id }}<br>
-                        Issued: {{ $order->created_at->format('d M Y') }}
-                    </div>
-                </td>
-            </tr>
-        </table>
-    </div>
-
-    {{-- ══════════════════════════════════════════════════════════════════════
-         INFO CARDS ROW  (Bill To | Ship To | Order Details)
-    ══════════════════════════════════════════════════════════════════════ --}}
-    <table class="info-row">
+    <table class="top-bar">
         <tr>
-            {{-- Bill To --}}
-            <td style="width:33%">
-                <div class="info-card">
-                    <div class="info-card-title">Bill To</div>
-                    <p class="name">{{ $order->user->name ?? $order->customer_name }}</p>
-                    <p>{{ $order->user->email ?? $order->customer_email }}</p>
-                    @if ($order->user?->phone ?? $order->customer_phone)
-                        <p>{{ $order->user?->phone ?? $order->customer_phone }}</p>
-                    @endif
-                </div>
+            <td style="width:55%">
+                @if ($logoAbsolute)
+                    <img src="{{ $logoAbsolute }}" width="{{ $logoWidthPx }}" height="{{ $logoHeightPx }}" alt="{{ $storeName }}">
+                @else
+                    <div class="brand-name-fallback">{{ $storeName }}</div>
+                @endif
+                <div class="brand-tagline">{{ $storeSlogan }}</div>
             </td>
-
-            {{-- Ship To --}}
-            <td style="width:33%">
-                <div class="info-card">
-                    <div class="info-card-title">Ship To</div>
-                    @php $addr = $order->shippingAddress ?? null; @endphp
-                    @if ($addr)
-                        <p class="name">{{ $addr->name ?? ($order->user->name ?? '') }}</p>
-                        <p>{{ $addr->address_line_1 }}</p>
-                        @if (!empty($addr->address_line_2))
-                            <p>{{ $addr->address_line_2 }}</p>
-                        @endif
-                        <p>{{ $addr->city }}@if($addr->state), {{ $addr->state }}@endif {{ $addr->postal_code }}</p>
-                        <p>{{ $addr->country }}</p>
-                    @else
-                        <p style="color:#a0aec0">No shipping address on record.</p>
-                    @endif
-                </div>
-            </td>
-
-            {{-- Order Details --}}
-            <td style="width:34%">
-                <div class="info-card">
-                    <div class="info-card-title">Order Details</div>
-                    <p><strong>Order #:</strong> <span class="mono">{{ $order->order_number ?? $order->id }}</span></p>
-                    <p><strong>Date:</strong> {{ $order->created_at->format('d M Y, h:i A') }}</p>
-                    <p style="margin-top:6px">
-                        <strong>Status:</strong>
-                        @php
-                            $statusClass = match(strtolower($order->status ?? '')) {
-                                'paid', 'completed', 'delivered' => 'status-paid',
-                                'pending'                        => 'status-pending',
-                                'processing'                     => 'status-processing',
-                                'cancelled', 'refunded'          => 'status-cancelled',
-                                'shipped'                        => 'status-shipped',
-                                default                          => 'status-pending',
-                            };
-                        @endphp
-                        <span class="status-badge {{ $statusClass }}">
-                            {{ ucfirst($order->status ?? 'Pending') }}
-                        </span>
-                    </p>
-                    @if (!empty($order->payment_method))
-                        <p style="margin-top:4px"><strong>Payment:</strong> {{ ucfirst($order->payment_method) }}</p>
-                    @endif
-                </div>
+            <td style="width:45%">
+                <table style="margin-left:auto">
+                    <tr>
+                        <td class="ribbon-body">
+                            <div class="ribbon-title">INVOICE</div>
+                            <div class="ribbon-sub">NO: #{{ $order->invoice_number ?? $order->id }}</div>
+                        </td>
+                    </tr>
+                </table>
             </td>
         </tr>
     </table>
+
+    <div class="rule"></div>
+
+    {{-- ══════════════════════════════════════════════════════════════════════
+         SUPPLIER / CLIENT
+    ══════════════════════════════════════════════════════════════════════ --}}
+    <table class="party-row">
+        <tr>
+            <td>
+                <div class="party-label">Supplier</div>
+                <div class="party-name">{{ $storeName }}</div>
+                @if (!empty($storeAddress))
+                    <div class="party-line">{{ $storeAddress }}</div>
+                @endif
+                @if (!empty($storePhone))
+                    <div class="party-line">{{ $storePhone }}</div>
+                @endif
+                <div class="party-line">{{ $storeEmail }}</div>
+            </td>
+            <td>
+                <div class="party-label">Client</div>
+                <div class="party-name">{{ $order->user->name ?? $order->customer_name }}</div>
+                <div class="party-line">{{ $order->user->email ?? $order->customer_email }}</div>
+                @if ($order->user?->phone ?? $order->customer_phone)
+                    <div class="party-line">{{ $order->user?->phone ?? $order->customer_phone }}</div>
+                @endif
+
+                {{-- Ship-to note. FIX: Checkout::placeOrder() stores shipping_address /
+                     city / postal_code as flat columns directly on Order — there is no
+                     shippingAddress relation being populated. The old blade only ever
+                     read $order->shippingAddress and so silently showed nothing. We now
+                     read the flat columns first, with the relation kept as a future-proof
+                     fallback if a saved address book is ever added. --}}
+                @php $addr = $order->shippingAddress ?? null; @endphp
+                @if ($addr)
+                    <div class="ship-note">
+                        <strong>Ship to:</strong>
+                        {{ $addr->address_line_1 }}@if(!empty($addr->address_line_2)), {{ $addr->address_line_2 }}@endif,
+                        {{ $addr->city }}@if($addr->state), {{ $addr->state }}@endif {{ $addr->postal_code }}
+                        @if (!empty($addr->country)), {{ $addr->country }}@endif
+                    </div>
+                @elseif (!empty($order->shipping_address))
+                    <div class="ship-note">
+                        <strong>Ship to:</strong>
+                        {{ $order->shipping_address }}, {{ $order->city }}@if(!empty($order->postal_code)) - {{ $order->postal_code }}@endif
+                    </div>
+                @endif
+            </td>
+        </tr>
+    </table>
+
+    {{-- ══════════════════════════════════════════════════════════════════════
+         META STRIP — payment method / order number / issue date
+    ══════════════════════════════════════════════════════════════════════ --}}
+    <table class="meta-strip">
+        <tr>
+            <td>
+                <div class="meta-label">Payment Method</div>
+                <div class="meta-value">{{ ucfirst($order->payment_method ?? 'COD') }}</div>
+            </td>
+            <td>
+                <div class="meta-label">Order Number</div>
+                <div class="meta-value mono">{{ $order->order_number ?? $order->id }}</div>
+            </td>
+            <td>
+                <div class="meta-label">Issue Date</div>
+                <div class="meta-value">{{ $order->created_at->format('d M Y') }}</div>
+            </td>
+        </tr>
+    </table>
+
+    <div style="margin-top:10px">
+        @php
+            $statusClass = match(strtolower($order->status ?? '')) {
+                'paid', 'completed', 'delivered' => 'status-paid',
+                'pending'                        => 'status-pending',
+                'processing'                     => 'status-processing',
+                'cancelled', 'refunded'          => 'status-cancelled',
+                'shipped'                        => 'status-shipped',
+                default                          => 'status-pending',
+            };
+        @endphp
+        <span class="status-badge {{ $statusClass }}">{{ ucfirst($order->status ?? 'Pending') }}</span>
+    </div>
 
     {{-- ══════════════════════════════════════════════════════════════════════
          ITEMS TABLE
@@ -334,134 +320,152 @@
     <table class="items-table">
         <thead>
             <tr>
-                <th style="text-align:left; width:5%">#</th>
-                <th style="text-align:left; width:43%">Product</th>
-                <th style="text-align:center; width:12%">Qty</th>
-                <th style="text-align:right; width:18%">Unit Price</th>
-                <th style="text-align:right; width:22%">Total</th>
+                <th style="text-align:left; width:52%">Item Description</th>
+                <th style="text-align:right; width:16%">Price</th>
+                <th style="text-align:center; width:14%">Quantity</th>
+                <th style="text-align:right; width:18%">Total</th>
             </tr>
         </thead>
         <tbody>
-            @foreach ($order->items as $i => $item)
+            @foreach ($order->items as $item)
                 @php
-                    $unitPrice  = $item->unit_price ?? $item->price ?? 0;
-                    $lineTotal  = $unitPrice * $item->quantity;
-                    $productImg = $item->product?->images
-                                    ->firstWhere('is_primary', true)
-                                    ?->url
-                                ?? $item->product?->images->first()?->url
-                                ?? null;
+                    // FIX: OrderItem is created with 'unit_price' + 'subtotal' — 'price' was a stale fallback.
+                    $unitPrice = $item->unit_price ?? $item->price ?? 0;
+                    $lineTotal = $item->subtotal ?? ($unitPrice * $item->quantity);
+
+                    // FIX: the actual column is 'variant_name', not 'variant'/'sku'.
+                    $variantText = $item->variant_name
+                        ?? (is_string($item->variant ?? null) ? $item->variant : null);
+                    $skuText = $item->sku ?? $item->variant?->sku ?? null;
+
+                    $productImgRaw = $item->product?->images
+                                        ->firstWhere('is_primary', true)
+                                        ?->url
+                                    ?? $item->product?->images->first()?->url
+                                    ?? null;
+
+                    $productImg = null;
+                    if (!empty($productImgRaw)) {
+                        $isLocal      = !str_starts_with($productImgRaw, 'http');
+                        $candidateImg = $isLocal
+                            ? public_path('storage/' . ltrim($productImgRaw, '/'))
+                            : $productImgRaw;
+
+                        if (!$isLocal || file_exists($candidateImg)) {
+                            // Same guard as the logo above — skip any image mPDF
+                            // can't read real dimensions from.
+                            $imgDims = @getimagesize($candidateImg);
+                            if ($imgDims && (int) $imgDims[0] > 0 && (int) $imgDims[1] > 0) {
+                                $productImg = $candidateImg;
+                            }
+                        }
+                    }
                 @endphp
                 <tr>
-                    <td style="color:#a0aec0">{{ $i + 1 }}</td>
                     <td>
-                        <div class="product-name">{{ $item->product_name ?? $item->product?->name }}</div>
-                        @if (!empty($item->variant) || $item->variant?->attribute_name)
-                            <div class="product-variant">
-                                {{ is_string($item->variant)
-                                    ? $item->variant
-                                    : ($item->variant?->attribute_name . ': ' . $item->variant?->attribute_value) }}
-                            </div>
-                        @endif
-                        @if (!empty($item->sku ?? $item->variant?->sku))
-                            <div class="product-sku">SKU: {{ $item->sku ?? $item->variant?->sku }}</div>
-                        @endif
+                        <table style="width:100%">
+                            <tr>
+                                @if ($productImg)
+                                    <td style="width:40px; padding:0 8px 0 0">
+                                        <img src="{{ $productImg }}" class="item-thumb" width="32" height="32">
+                                    </td>
+                                @endif
+                                <td>
+                                    <div class="product-name">{{ $item->product_name ?? $item->product?->name }}</div>
+                                    @if (!empty($variantText))
+                                        <div class="product-variant">{{ $variantText }}</div>
+                                    @endif
+                                    @if (!empty($skuText))
+                                        <div class="product-sku">SKU: {{ $skuText }}</div>
+                                    @endif
+                                </td>
+                            </tr>
+                        </table>
                     </td>
+                    <td style="text-align:right">{{ $currency }}{{ number_format($unitPrice, 2) }}</td>
                     <td style="text-align:center">{{ $item->quantity }}</td>
-                    <td style="text-align:right" class="taka">&#2547;{{ number_format($unitPrice, 2) }}</td>
-                    <td style="text-align:right; font-weight:bold" class="taka">&#2547;{{ number_format($lineTotal, 2) }}</td>
+                    <td style="text-align:right; font-weight:bold">{{ $currency }}{{ number_format($lineTotal, 2) }}</td>
                 </tr>
             @endforeach
         </tbody>
     </table>
 
     {{-- ══════════════════════════════════════════════════════════════════════
-         TOTALS BLOCK
+         NOTES + TOTALS
     ══════════════════════════════════════════════════════════════════════ --}}
     @php
-        $subtotal        = $order->subtotal        ?? $order->items->sum(fn($i) => ($i->unit_price ?? $i->price ?? 0) * $i->quantity);
-        $discountAmount  = $order->discount_amount  ?? 0;
-        $shippingAmount  = $order->shipping_amount  ?? $order->shipping_cost ?? 0;
-        $taxAmount       = $order->tax_amount       ?? 0;
-        $grandTotal      = $order->total_amount     ?? $order->total ?? ($subtotal - $discountAmount + $shippingAmount + $taxAmount);
+        $subtotal       = $order->subtotal ?? $order->items->sum(fn($i) => ($i->unit_price ?? $i->price ?? 0) * $i->quantity);
+        $discountAmount = $order->discount_amount ?? 0;
+        $shippingAmount = $order->shipping_amount ?? $order->shipping_cost ?? 0;
+        $taxAmount      = $order->tax_amount ?? 0;
+        $grandTotal     = $order->total_amount ?? $order->total ?? ($subtotal - $discountAmount + $shippingAmount + $taxAmount);
     @endphp
 
-    <table class="totals-table">
+    <table class="bottom-row">
         <tr>
-            <td class="label">Subtotal</td>
-            <td class="value taka">&#2547;{{ number_format($subtotal, 2) }}</td>
-        </tr>
-
-        @if ($discountAmount > 0)
-            <tr class="discount-row">
-                <td class="label">Discount
-                    @if (!empty($order->coupon_code))
-                        <span style="font-size:8pt">({{ $order->coupon_code }})</span>
+            <td class="notes-cell">
+                @if (!empty($order->notes) || !empty($order->customer_notes))
+                    <div class="notes-title">Notes</div>
+                    <div class="notes-text">{{ $order->notes ?? $order->customer_notes }}</div>
+                @endif
+            </td>
+            <td class="totals-cell">
+                <table class="totals-table">
+                    <tr>
+                        <td class="label">Subtotal</td>
+                        <td class="value">{{ $currency }}{{ number_format($subtotal, 2) }}</td>
+                    </tr>
+                    @if ($discountAmount > 0)
+                        <tr class="discount-row">
+                            <td class="label">
+                                Discount
+                                @if (!empty($order->coupon_code))
+                                    <span style="font-size:7.5pt">({{ $order->coupon_code }})</span>
+                                @endif
+                            </td>
+                            <td class="value">- {{ $currency }}{{ number_format($discountAmount, 2) }}</td>
+                        </tr>
                     @endif
-                </td>
-                <td class="value taka">- &#2547;{{ number_format($discountAmount, 2) }}</td>
-            </tr>
-        @endif
-
-        @if ($shippingAmount > 0)
-            <tr>
-                <td class="label">Shipping</td>
-                <td class="value taka">&#2547;{{ number_format($shippingAmount, 2) }}</td>
-            </tr>
-        @elseif ($shippingAmount == 0)
-            <tr>
-                <td class="label">Shipping</td>
-                <td class="value" style="color:#38a169">Free</td>
-            </tr>
-        @endif
-
-        @if ($taxAmount > 0)
-            <tr>
-                <td class="label">Tax / VAT</td>
-                <td class="value taka">&#2547;{{ number_format($taxAmount, 2) }}</td>
-            </tr>
-        @endif
-
-        <tr class="divider">
-            <td colspan="2" style="padding:0; border-top:1px solid #e2e8f0"></td>
-        </tr>
-
-        <tr class="grand-total">
-            <td class="label" style="color:#ffffff">Total Due</td>
-            <td class="value taka">&#2547;{{ number_format($grandTotal, 2) }}</td>
+                    <tr>
+                        <td class="label">Shipping</td>
+                        <td class="value" @if($shippingAmount == 0) style="color:#2f8f1f" @endif>
+                            {{ $shippingAmount > 0 ? $currency . number_format($shippingAmount, 2) : 'Free' }}
+                        </td>
+                    </tr>
+                    @if ($taxAmount > 0)
+                        <tr>
+                            <td class="label">Tax / VAT</td>
+                            <td class="value">{{ $currency }}{{ number_format($taxAmount, 2) }}</td>
+                        </tr>
+                    @endif
+                </table>
+                <table class="total-bar">
+                    <tr>
+                        <td>Total</td>
+                        <td style="text-align:right">{{ $currency }}{{ number_format($grandTotal, 2) }}</td>
+                    </tr>
+                </table>
+            </td>
         </tr>
     </table>
 
     {{-- ══════════════════════════════════════════════════════════════════════
-         ORDER NOTES (optional)
+         FOOTER BAR
     ══════════════════════════════════════════════════════════════════════ --}}
-    @if (!empty($order->notes) || !empty($order->customer_notes))
-        <div class="notes-box">
-            <strong>Notes:</strong> {{ $order->notes ?? $order->customer_notes }}
-        </div>
-    @endif
-
-    {{-- ══════════════════════════════════════════════════════════════════════
-         THANK-YOU MESSAGE
-    ══════════════════════════════════════════════════════════════════════ --}}
-    <div class="mt-8" style="text-align:center; padding: 14px; background:#f8fafc; border-radius:6px; border:1px solid #e2e8f0">
-        <p style="font-size:11pt; font-weight:bold; color:#1a1a2e; margin-bottom:4px">
-            Thank you for your purchase!
-        </p>
-        <p style="font-size:8.5pt; color:#718096">
-            Questions? Contact us at
-            <strong>{{ config('mail.from.address', 'support@example.com') }}</strong>
-        </p>
-    </div>
-
-    {{-- ══════════════════════════════════════════════════════════════════════
-         FOOTER
-    ══════════════════════════════════════════════════════════════════════ --}}
-    <div class="footer">
-        <strong>{{ config('app.name') }}</strong> &bull;
-        {{ config('app.url') }} &bull;
-        This is a computer-generated invoice and requires no signature.
-    </div>
+    <table class="footer-bar">
+        <tr>
+            <td>
+                @if (!empty($storePhone))
+                    <strong>{{ $storePhone }}</strong><span class="sep">|</span>
+                @endif
+                <strong>{{ $storeEmail }}</strong>
+                @if (!empty($storeWebsite))
+                    <span class="sep">|</span><strong>{{ $storeWebsite }}</strong>
+                @endif
+            </td>
+        </tr>
+    </table>
+    <div class="footer-note">This is a computer-generated invoice and requires no signature.</div>
 
 </body>
 </html>

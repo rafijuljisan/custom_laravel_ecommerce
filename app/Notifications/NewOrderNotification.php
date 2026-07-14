@@ -4,9 +4,10 @@ namespace App\Notifications;
 
 use App\Models\Order;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 
-class NewOrderNotification extends Notification
+class NewOrderNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
@@ -14,7 +15,7 @@ class NewOrderNotification extends Notification
 
     public function via(object $notifiable): array
     {
-        return ['database'];
+        return ['database', 'mail'];
     }
 
     public function toDatabase(object $notifiable): array
@@ -27,5 +28,19 @@ class NewOrderNotification extends Notification
             'message'       => "New order #{$this->order->order_number} from {$this->order->customer_name}",
             'type'          => 'new_order',
         ];
+    }
+
+    public function toMail(object $notifiable): \Illuminate\Notifications\Messages\MailMessage
+    {
+        $orderUrl = route('admin.orders.show', $this->order->id);
+
+        return (new \Illuminate\Notifications\Messages\MailMessage)
+            ->subject("New Order Received – #{$this->order->order_number}")
+            ->greeting('New order received!')
+            ->line("A new order has just been placed by **{$this->order->customer_name}**.")
+            ->line("**Order Number:** #{$this->order->order_number}")
+            ->line("**Total:** ৳" . number_format($this->order->total, 2))
+            ->action('View Order', $orderUrl)
+            ->line('Please process this order as soon as possible.');
     }
 }

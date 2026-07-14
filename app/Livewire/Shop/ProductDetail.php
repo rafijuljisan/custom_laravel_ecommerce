@@ -50,7 +50,7 @@ class ProductDetail extends Component
     {
         $this->product = Product::where('slug', $slug)
             ->where('is_active', true)
-            ->with(['category', 'variants', 'attributes', 'tags', 'images', 'approvedReviews.user'])
+            ->with(['category', 'variants', 'attributes', 'tags', 'images', 'faqs', 'approvedReviews.user'])
             ->firstOrFail();
 
         // Auto-select first variant

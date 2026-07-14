@@ -50,7 +50,7 @@
                 <!-- Notice the wire:key added here! -->
                 <div wire:key="notify-{{ $notification->id }}"
                      wire:click.stop="markRead('{{ $notification->id }}')"
-                     class="px-5 py-4 hover:bg-gray-50 transition cursor-pointer {{ $notification->read_at ? 'opacity-60' : 'bg-white' }}">
+                     class="px-5 py-4 hover:bg-gray-50 transition {{ !empty($notification->data['order_id']) ? 'cursor-pointer' : 'cursor-default' }} {{ $notification->read_at ? 'opacity-60' : 'bg-white' }}">
 
                     <div class="flex items-start gap-3">
                         {{-- Icon --}}

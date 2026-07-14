@@ -51,16 +51,83 @@
                             class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 text-gray-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition">
                         @error('slug') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
+                    <div class="grid grid-cols-1 gap-4">
+                        <div wire:ignore wire:key="short-desc-editor-wrap" class="relative isolate"
+                             x-data="{
+                                editor: null,
+                                initQuill() {
+                                    if (this.editor) return; // guard against double-init on Livewire re-render
+                                    this.editor = new Quill(this.$refs.shortEditorEl, {
+                                        theme: 'snow',
+                                        placeholder: 'Short teaser shown on product cards…',
+                                        modules: {
+                                            toolbar: [['bold','italic','underline'],[{list:'ordered'},{list:'bullet'}],['link'],['clean']],
+                                            keyboard: {
+                                                bindings: {
+                                                    shiftEnter: {
+                                                        key: 13,
+                                                        shiftKey: true,
+                                                        handler: function (range) {
+                                                            this.quill.insertText(range.index, '\n', Quill.sources.USER);
+                                                            this.quill.setSelection(range.index + 1, Quill.sources.SILENT);
+                                                            return false;
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    });
+                                    this.editor.root.innerHTML = @js($short_description);
+                                    this.editor.on('text-change', () => {
+                                        $wire.set('short_description', this.editor.root.innerHTML, false);
+                                    });
+                                }
+                             }"
+                             x-init="$nextTick(() => initQuill())">
                             <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">Short Description</label>
-                            <textarea wire:model="short_description" rows="3"
-                                    class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition resize-none"></textarea>
+                            <div class="overflow-hidden rounded-xl border border-gray-200">
+                                <div x-ref="shortEditorEl" class="bg-gray-50" style="min-height:110px"></div>
+                            </div>
+                            @error('short_description') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
                         </div>
-                        <div>
+
+                        <div wire:ignore wire:key="full-desc-editor-wrap" class="relative isolate mt-2"
+                             x-data="{
+                                editor: null,
+                                initQuill() {
+                                    if (this.editor) return;
+                                    this.editor = new Quill(this.$refs.fullEditorEl, {
+                                        theme: 'snow',
+                                        placeholder: 'Full product description…',
+                                        modules: {
+                                            toolbar: [['bold','italic','underline'],[{header:[2,3,false]}],[{list:'ordered'},{list:'bullet'}],['link'],['clean']],
+                                            keyboard: {
+                                                bindings: {
+                                                    shiftEnter: {
+                                                        key: 13,
+                                                        shiftKey: true,
+                                                        handler: function (range) {
+                                                            this.quill.insertText(range.index, '\n', Quill.sources.USER);
+                                                            this.quill.setSelection(range.index + 1, Quill.sources.SILENT);
+                                                            return false;
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    });
+                                    this.editor.root.innerHTML = @js($description);
+                                    this.editor.on('text-change', () => {
+                                        $wire.set('description', this.editor.root.innerHTML, false);
+                                    });
+                                }
+                             }"
+                             x-init="$nextTick(() => initQuill())">
                             <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">Full Description</label>
-                            <textarea wire:model="description" rows="3"
-                                    class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition resize-none"></textarea>
+                            <div class="overflow-hidden rounded-xl border border-gray-200">
+                                <div x-ref="fullEditorEl" class="bg-gray-50" style="min-height:180px"></div>
+                            </div>
+                            @error('description') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
                         </div>
                     </div>
                 </div>
@@ -309,6 +376,59 @@
                     + Add Spec
                 </button>
             </div>
+
+            {{-- ── FAQs ──────────────────────────────────────────────────── --}}
+            <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+                <h2 class="text-base font-bold text-gray-900 mb-1">Frequently Asked Questions</h2>
+                <p class="text-xs text-gray-500 mb-5">Answer common pre-purchase questions for this product.</p>
+
+                @if (!empty($pending_faqs))
+                    <div class="space-y-2 mb-5">
+                        @foreach ($pending_faqs as $i => $faq)
+                            <div class="flex items-start justify-between gap-3 p-3 bg-gray-50 border border-gray-100 rounded-xl">
+                                <div class="min-w-0">
+                                    <p class="text-sm font-bold text-gray-800">{{ $faq['question'] }}</p>
+                                    <p class="text-xs text-gray-500 mt-0.5">{{ $faq['answer'] }}</p>
+                                    @if (!empty($faq['faq_library_id']))
+                                        <span class="inline-block mt-1 text-[9px] font-bold uppercase tracking-wide text-primary-600 bg-primary-50 px-1.5 py-0.5 rounded">From Library</span>
+                                    @endif
+                                </div>
+                                <button type="button" wire:click="removeFaq({{ $i }})"
+                                        class="shrink-0 text-red-500 text-xs font-bold hover:text-red-700">Remove</button>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                @if ($faqLibrary->isNotEmpty())
+                    <div class="flex gap-2 mb-4">
+                        <select wire:model="faq_library_pick"
+                                class="flex-1 px-3 py-2 text-sm border border-gray-200 rounded-xl bg-gray-50">
+                            <option value="">Import from FAQ library…</option>
+                            @foreach ($faqLibrary as $lib)
+                                <option value="{{ $lib->id }}">{{ $lib->question }}</option>
+                            @endforeach
+                        </select>
+                        <button type="button" wire:click="importFaqFromLibrary"
+                                class="px-4 py-2 bg-gray-900 text-white text-xs font-bold rounded-xl hover:bg-gray-800 transition">
+                            Import
+                        </button>
+                    </div>
+                @endif
+
+                <div class="space-y-2">
+                    <input type="text" wire:model="faq_question" placeholder="Question"
+                           class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50">
+                    @error('faq_question') <p class="text-red-500 text-xs font-medium">{{ $message }}</p> @enderror
+                    <textarea wire:model="faq_answer" rows="2" placeholder="Answer"
+                              class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 resize-none"></textarea>
+                    @error('faq_answer') <p class="text-red-500 text-xs font-medium">{{ $message }}</p> @enderror
+                </div>
+                <button type="button" wire:click="addFaq"
+                        class="mt-3 w-full py-2 border-2 border-dashed border-gray-200 text-gray-500 text-xs font-bold rounded-xl hover:border-primary-300 hover:text-primary-600 transition">
+                    + Add FAQ
+                </button>
+            </div>
         </div>
 
         {{-- ══ RIGHT COLUMN ═══════════════════════════════════════════════════ --}}
@@ -319,12 +439,24 @@
                 <h2 class="text-base font-bold text-gray-900 mb-4">Organization</h2>
                 <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">Category</label>
                 <select wire:model="category_id"
-                        class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition mb-4">
-                    <option value="">Select category…</option>
+                        class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition mb-2">
+                    <option value="">Select primary category…</option>
                     @foreach ($categories as $category)
                         <option value="{{ $category->id }}">{{ $category->name }}</option>
                     @endforeach
                 </select>
+
+                <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-1.5">Also show in (optional)</p>
+                <div class="flex flex-wrap gap-2 mb-4 max-h-32 overflow-y-auto p-2 bg-gray-50 rounded-xl border border-gray-100">
+                    @foreach ($categories as $category)
+                        @if ((string) $category->id !== (string) $category_id)
+                            <label class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 bg-white px-2.5 py-1.5 rounded-lg border border-gray-200 cursor-pointer hover:border-primary-300">
+                                <input type="checkbox" wire:model="category_ids" value="{{ $category->id }}" class="rounded text-primary-600">
+                                {{ $category->name }}
+                            </label>
+                        @endif
+                    @endforeach
+                </div>
                 <select wire:model="status"
                         class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-primary-500">
                     <option value="draft">Draft</option>
@@ -345,6 +477,29 @@
                 <input type="text" wire:model.live="tag_input" wire:keydown.enter.prevent="addTag"
                        placeholder="Type and press Enter or comma"
                        class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition">
+            </div>
+
+            {{-- ── SEO ───────────────────────────────────────────────────── --}}
+            <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+                <h2 class="text-base font-bold text-gray-900 mb-1">SEO</h2>
+                <p class="text-xs text-gray-500 mb-4">Optional — falls back to product name & description if left blank.</p>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">Meta Title</label>
+                        <input type="text" wire:model="meta_title" placeholder="{{ $name ?: 'Defaults to product name' }}"
+                               class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">Meta Description</label>
+                        <textarea wire:model="meta_description" rows="2" placeholder="Defaults to short description (trimmed to 160 chars)"
+                                  class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition resize-none"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">Meta Keywords</label>
+                        <input type="text" wire:model="meta_keywords" placeholder="comma, separated, keywords"
+                               class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition">
+                    </div>
+                </div>
             </div>
 
             {{-- Pricing --}}
@@ -449,17 +604,28 @@
 
             {{-- ── Stock Management ─────────────────────────────────────── --}}
             <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
-                <div class="flex items-center gap-2 mb-4">
-                    <h2 class="text-base font-bold text-gray-900">Stock Management</h2>
-                    @if ($stock_quantity <= 0)
-                        <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 bg-red-50 text-red-600 border border-red-200 rounded-full">Out of Stock</span>
-                    @elseif ($stock_quantity <= $low_stock_threshold)
-                        <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 bg-amber-50 text-amber-600 border border-amber-200 rounded-full">Low Stock</span>
-                    @else
-                        <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 bg-green-50 text-green-600 border border-green-200 rounded-full">In Stock</span>
-                    @endif
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-base font-bold text-gray-900">Stock Management</h2>
+                        @if (!$track_stock)
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 bg-blue-50 text-blue-600 border border-blue-200 rounded-full">Not Tracked</span>
+                        @elseif ($stock_quantity <= 0)
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 bg-red-50 text-red-600 border border-red-200 rounded-full">Out of Stock</span>
+                        @elseif ($stock_quantity <= $low_stock_threshold)
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 bg-amber-50 text-amber-600 border border-amber-200 rounded-full">Low Stock</span>
+                        @else
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 bg-green-50 text-green-600 border border-green-200 rounded-full">In Stock</span>
+                        @endif
+                    </div>
+                    <button type="button" wire:click="$toggle('track_stock')"
+                            class="relative inline-flex h-5 w-9 rounded-full border-2 border-transparent transition-colors {{ $track_stock ? 'bg-primary-600' : 'bg-gray-300' }}">
+                        <span class="inline-block h-4 w-4 transform rounded-full bg-white transition {{ $track_stock ? 'translate-x-4' : 'translate-x-0' }}"></span>
+                    </button>
                 </div>
-                <div class="space-y-4">
+                @if (!$track_stock)
+                    <p class="text-xs text-gray-400 font-medium mb-2">Stock tracking is off — this product is always purchasable regardless of quantity.</p>
+                @endif
+                <div class="space-y-4" @if(!$track_stock) style="display:none" @endif>
                     <div>
                         <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">Current Stock Quantity</label>
                         <input type="number" wire:model.live="stock_quantity" min="0"
@@ -476,7 +642,7 @@
                     </div>
                 </div>
                 {{-- Visual stock meter --}}
-                @if ($low_stock_threshold > 0 && $stock_quantity >= 0)
+                @if ($track_stock && $low_stock_threshold > 0 && $stock_quantity >= 0)
                     @php
                         $pct = $low_stock_threshold > 0
                             ? min(100, ($stock_quantity / max($low_stock_threshold * 2, 1)) * 100)

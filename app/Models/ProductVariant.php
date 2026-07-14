@@ -7,11 +7,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ProductVariant extends Model
 {
-    protected $fillable = ['product_id', 'name', 'price', 'stock', 'is_active'];
+    protected $fillable = [
+        'product_id',
+        'sku',
+        'attribute_name',
+        'attribute_value',
+        'price_adjustment',
+        'stock_quantity',
+    ];
 
     protected $casts = [
-        'is_active' => 'boolean',
-        'price' => 'decimal:2',
+        'price_adjustment' => 'decimal:2',
+        'stock_quantity'   => 'integer',
     ];
 
     public function product(): BelongsTo
@@ -19,9 +26,10 @@ class ProductVariant extends Model
         return $this->belongsTo(Product::class);
     }
 
-    // Returns variant price or falls back to product's base price
-    public function getEffectivePriceAttribute(): string
+    /** Base product price (discount if set) plus this variant's adjustment. */
+    public function getEffectivePriceAttribute(): float
     {
-        return $this->price ?? $this->product->base_price;
+        $base = $this->product->discount_price ?? $this->product->base_price;
+        return (float) $base + (float) $this->price_adjustment;
     }
 }

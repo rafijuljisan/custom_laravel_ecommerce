@@ -91,6 +91,7 @@
             <option value="all">All stock</option>
             <option value="low">⚠ Low stock</option>
             <option value="out">✕ Out of stock</option>
+            <option value="untracked">∞ Not tracked</option>
         </select>
 
         {{-- Featured --}}
@@ -170,6 +171,15 @@
                     {{ $lowStockCount }} low stock
                 </button>
             @endif
+            @if ($untrackedCount > 0)
+                <button wire:click="$set('stockFilter', 'untracked')"
+                        class="flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5
+                            rounded-lg bg-blue-50 border border-blue-200 text-blue-600
+                            hover:bg-blue-100 transition">
+                    <span class="w-1.5 h-1.5 rounded-full bg-blue-400 inline-block"></span>
+                    {{ $untrackedCount }} not tracked
+                </button>
+            @endif
         </div>
 
     </div>
@@ -241,7 +251,12 @@
 
                             {{-- Stock --}}
                             <td class="px-6 py-4">
-                                @if ($product->stock_quantity <= 0)
+                                @if (!$product->track_stock)
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider rounded-full bg-blue-50 border border-blue-200 text-blue-600">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-blue-400 inline-block"></span>
+                                        Not Tracked
+                                    </span>
+                                @elseif ($product->stock_quantity <= 0)
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider rounded-full bg-red-50 border border-red-200 text-red-600">
                                         <span class="w-1.5 h-1.5 rounded-full bg-red-500 inline-block"></span>
                                         Out of Stock

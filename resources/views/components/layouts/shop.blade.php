@@ -31,6 +31,7 @@
     <x-seo
         :title="$seoTitle"
         :description="$seoDescription"
+        :keywords="$seo['keywords'] ?? ''"
         :og_image="$seoOgImage ?? ''"
         :og_type="$seoOgType"
         :og_url="$seoCanonical"

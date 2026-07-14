@@ -31,9 +31,24 @@ class ProductForm extends Component
     public bool $is_featured        = false;
     public bool $has_landing_page = false;
 
+    // ── Categories (multi) ────────────────────────────────────────────────────
+    public array $category_ids = []; // secondary categories, category_id remains primary
+
+    // ── SEO (optional, falls back to name/short_description at render time) ───
+    public string $meta_title       = '';
+    public string $meta_description = '';
+    public string $meta_keywords    = '';
+
     // ── Stock ──────────────────────────────────────────────────────────────────
+    public bool $track_stock        = true;
     public int $stock_quantity      = 0;
     public int $low_stock_threshold = 5;
+
+    // ── FAQs ───────────────────────────────────────────────────────────────────
+    public array $pending_faqs = [];   // create mode: [['question'=>..,'answer'=>..]]
+    public string $faq_question = '';
+    public string $faq_answer   = '';
+    public $faq_library_pick    = '';  // selected faq_library id to import
 
     // ── Gallery ────────────────────────────────────────────────────────────────
     /** @var \Livewire\Features\SupportFileUploads\TemporaryUploadedFile[] */
@@ -85,6 +100,22 @@ class ProductForm extends Component
             $this->flash_ends_at   = $product->flash_ends_at?->format('Y-m-d\TH:i');
             $this->stock_quantity      = $product->stock_quantity;
             $this->low_stock_threshold = $product->low_stock_threshold;
+            $this->track_stock         = $product->track_stock;
+
+            $this->meta_title       = $product->meta_title ?? '';
+            $this->meta_description = $product->meta_description ?? '';
+            $this->meta_keywords    = $product->meta_keywords ?? '';
+
+            $this->category_ids = $product->categories->pluck('id')->toArray();
+
+            foreach ($product->faqs as $faq) {
+                $this->pending_faqs[] = [
+                    'id'             => $faq->id,
+                    'question'       => $faq->question,
+                    'answer'         => $faq->answer,
+                    'faq_library_id' => $faq->faq_library_id,
+                ];
+            }
 
             $this->selected_tags = $product->tags->pluck('name')->toArray();
 
@@ -139,10 +170,29 @@ class ProductForm extends Component
 
     public function updatedTagInput(string $value): void
     {
-        if (str_ends_with($value, ',')) {
-            $this->tag_input = rtrim($value, ',');
-            $this->addTag();
+        // Handles a single trailing comma AND pasted text containing multiple
+        // commas (e.g. "red, blue, green") — previously only the first tag
+        // was ever captured because the check bailed after one addTag() call.
+        if (!str_contains($value, ',')) {
+            return;
         }
+
+        $parts = explode(',', $value);
+        $hasTrailingComma = str_ends_with($value, ',');
+
+        // The last segment is left in the input box if there's no trailing
+        // comma yet (user is still typing it); otherwise everything is a
+        // completed tag.
+        $remainder = $hasTrailingComma ? '' : array_pop($parts);
+
+        foreach ($parts as $part) {
+            $name = trim($part);
+            if ($name !== '' && !in_array($name, $this->selected_tags, true)) {
+                $this->selected_tags[] = $name;
+            }
+        }
+
+        $this->tag_input = $remainder;
     }
 
     // ── Attribute Methods ─────────────────────────────────────────────────────
@@ -162,6 +212,53 @@ class ProductForm extends Component
     {
         unset($this->pending_attributes[$index]);
         $this->pending_attributes = array_values($this->pending_attributes);
+    }
+
+    // ── FAQ Methods ───────────────────────────────────────────────────────────
+
+    public function addFaq(): void
+    {
+        $this->validate([
+            'faq_question' => 'required|string|max:255',
+            'faq_answer'   => 'required|string|max:5000',
+        ]);
+
+        $this->pending_faqs[] = [
+            'id'             => null,
+            'question'       => trim($this->faq_question),
+            'answer'         => trim($this->faq_answer),
+            'faq_library_id' => null,
+        ];
+
+        $this->reset(['faq_question', 'faq_answer']);
+    }
+
+    /** Pull a question/answer from the reusable library instead of typing it. */
+    public function importFaqFromLibrary(): void
+    {
+        if (!$this->faq_library_pick) {
+            return;
+        }
+
+        $libraryFaq = \App\Models\FaqLibrary::find($this->faq_library_pick);
+        if (!$libraryFaq) {
+            return;
+        }
+
+        $this->pending_faqs[] = [
+            'id'             => null,
+            'question'       => $libraryFaq->question,
+            'answer'         => $libraryFaq->answer,
+            'faq_library_id' => $libraryFaq->id,
+        ];
+
+        $this->faq_library_pick = '';
+    }
+
+    public function removeFaq(int $index): void
+    {
+        unset($this->pending_faqs[$index]);
+        $this->pending_faqs = array_values($this->pending_faqs);
     }
 
     // ── Gallery Methods ───────────────────────────────────────────────────────
@@ -328,15 +425,43 @@ class ProductForm extends Component
             'description'         => $this->description,
             'is_active'           => $this->is_active,
             'is_featured'         => $this->is_featured,
-            'has_landing_page'    => $this->has_landing_page, 
+            'has_landing_page'    => $this->has_landing_page,
             'is_flash_sale'   => $this->is_flash_sale,
             'flash_price'     => $this->is_flash_sale ? $this->flash_price : null,
             'flash_starts_at' => $this->is_flash_sale ? $this->flash_starts_at : null,
             'flash_ends_at'   => $this->is_flash_sale ? $this->flash_ends_at : null,
+            'track_stock'         => $this->track_stock,
             'stock_quantity'      => $this->stock_quantity,
             'low_stock_threshold' => $this->low_stock_threshold,
+            // Fallback chain: explicit SEO value, else sensible defaults from content.
+            'meta_title'          => $this->meta_title ?: $this->name,
+            'meta_description'    => $this->meta_description ?: Str::limit(strip_tags($this->short_description ?: $this->description), 160),
+            'meta_keywords'       => $this->meta_keywords ?: null,
         ]);
         $this->product->save();
+
+        // Secondary categories
+        $this->product->categories()->sync($this->category_ids);
+
+        // Auto-capture any spec/FAQ still sitting in the input fields but never
+        // explicitly "Added" — prevents silent data loss on save.
+        if (trim($this->attr_key) !== '' && trim($this->attr_value) !== '') {
+            $this->pending_attributes[] = [
+                'key'   => trim($this->attr_key),
+                'value' => trim($this->attr_value),
+            ];
+            $this->reset(['attr_key', 'attr_value']);
+        }
+
+        if (trim($this->faq_question) !== '' && trim($this->faq_answer) !== '') {
+            $this->pending_faqs[] = [
+                'id'             => null,
+                'question'       => trim($this->faq_question),
+                'answer'         => trim($this->faq_answer),
+                'faq_library_id' => null,
+            ];
+            $this->reset(['faq_question', 'faq_answer']);
+        }
 
         // Tags
         if (!empty($this->selected_tags)) {
@@ -355,6 +480,17 @@ class ProductForm extends Component
                 'attribute_key'   => $attr['key'],
                 'attribute_value' => $attr['value'],
                 'sort_order'      => $i,
+            ]);
+        }
+
+        // FAQs
+        $this->product->faqs()->delete();
+        foreach ($this->pending_faqs as $i => $faq) {
+            $this->product->faqs()->create([
+                'question'       => $faq['question'],
+                'answer'         => $faq['answer'],
+                'faq_library_id' => $faq['faq_library_id'] ?? null,
+                'sort_order'     => $i,
             ]);
         }
 
@@ -381,6 +517,7 @@ class ProductForm extends Component
         return view('livewire.admin.product-form', [
             'categories' => Category::where('is_active', true)->get(),
             'allTags'    => Tag::orderBy('name')->pluck('name'),
+            'faqLibrary' => \App\Models\FaqLibrary::orderBy('question')->get(),
         ])->title($this->isEditMode ? 'Edit Product' : 'Add New Product');
     }
 }

@@ -1,6 +1,7 @@
 @props([
     'title'       => config('app.name'),
     'description' => '',
+    'keywords'    => '',
     'og_image'    => '',
     'og_type'     => 'website',
     'og_url'      => '',
@@ -17,6 +18,9 @@
     <meta name="robots" content="index, follow">
 @endif
 <meta name="description" content="{{ $description }}">
+@if($keywords)
+<meta name="keywords" content="{{ $keywords }}">
+@endif
 <link rel="canonical" href="{{ $og_url }}">
 
 {{-- Open Graph --}}

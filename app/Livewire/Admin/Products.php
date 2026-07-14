@@ -21,7 +21,7 @@ class Products extends Component
         'stockFilter'    => ['except' => 'all'],
         'sortBy'         => ['except' => 'latest'],
     ];
-    public string $stockFilter = 'all';   // all | low | out
+    public string $stockFilter = 'all';   // all | low | out | untracked
     public string $search = '';
     public array $selectedIds  = [];
     public bool  $selectAll    = false;
@@ -52,8 +52,9 @@ class Products extends Component
         $this->selectedIds = $val
             ? Product::query()
                 ->when($this->search, fn($q) => $q->where('name', 'like', "%{$this->search}%"))
-                ->when($this->stockFilter === 'low', fn($q) => $q->whereRaw('stock_quantity > 0 AND stock_quantity <= low_stock_threshold'))
-                ->when($this->stockFilter === 'out', fn($q) => $q->where('stock_quantity', 0))
+                ->when($this->stockFilter === 'low',       fn($q) => $q->where('track_stock', true)->whereRaw('stock_quantity > 0 AND stock_quantity <= low_stock_threshold'))
+                ->when($this->stockFilter === 'out',       fn($q) => $q->where('track_stock', true)->where('stock_quantity', 0))
+                ->when($this->stockFilter === 'untracked', fn($q) => $q->where('track_stock', false))
                 ->latest()->paginate(20)->pluck('id')->map(fn($id) => (string) $id)->toArray()
             : [];
     }
@@ -84,7 +85,7 @@ class Products extends Component
     }
     public function duplicate(int $id): void
     {
-        $original = Product::with(['tags', 'attributes', 'variants', 'images'])->findOrFail($id);
+        $original = Product::with(['tags', 'attributes', 'variants', 'images', 'categories', 'faqs'])->findOrFail($id);
 
         $copy = $original->replicate(['slug']); // exclude slug, we regenerate
         $copy->name   = $original->name . ' (Copy)';
@@ -97,6 +98,9 @@ class Products extends Component
         // Sync tags
         $copy->tags()->sync($original->tags->pluck('id'));
 
+        // Sync secondary categories (primary category_id already copied via replicate())
+        $copy->categories()->sync($original->categories->pluck('id'));
+
         // Duplicate attributes
         foreach ($original->attributes as $attr) {
             $copy->attributes()->create($attr->only(['attribute_key', 'attribute_value', 'sort_order']));
@@ -105,6 +109,11 @@ class Products extends Component
         // Duplicate variants
         foreach ($original->variants as $v) {
             $copy->variants()->create($v->only(['sku', 'attribute_name', 'attribute_value', 'price_adjustment', 'stock_quantity']));
+        }
+
+        // Duplicate FAQs (keeps faq_library_id link so library usage count stays accurate)
+        foreach ($original->faqs as $faq) {
+            $copy->faqs()->create($faq->only(['question', 'answer', 'faq_library_id', 'sort_order']));
         }
 
         // Copy images (file copy on disk)
@@ -137,8 +146,9 @@ class Products extends Component
             )
         );
         $query->when($this->statusFilter !== 'all', fn($q) => $q->where('status', $this->statusFilter));
-        $query->when($this->stockFilter === 'low',  fn($q) => $q->whereRaw('stock_quantity > 0 AND stock_quantity <= low_stock_threshold'));
-        $query->when($this->stockFilter === 'out',  fn($q) => $q->where('stock_quantity', 0));
+        $query->when($this->stockFilter === 'low',       fn($q) => $q->where('track_stock', true)->whereRaw('stock_quantity > 0 AND stock_quantity <= low_stock_threshold'));
+        $query->when($this->stockFilter === 'out',       fn($q) => $q->where('track_stock', true)->where('stock_quantity', 0));
+        $query->when($this->stockFilter === 'untracked', fn($q) => $q->where('track_stock', false));
         $query->when($this->categoryFilter, fn($q) => $q->where('category_id', $this->categoryFilter));
         $query->when($this->featuredFilter !== '', fn($q) => $q->where('is_featured', (bool) $this->featuredFilter));
         $query->when($this->flashSaleFilter, fn($q) => $q->where('is_flash_sale', true));
@@ -153,13 +163,15 @@ class Products extends Component
             default      => $query->latest(),
         };
 
-        $lowStockCount   = Product::whereRaw('stock_quantity > 0 AND stock_quantity <= low_stock_threshold')->count();
-        $outOfStockCount = Product::where('stock_quantity', 0)->count();
+        $lowStockCount    = Product::where('track_stock', true)->whereRaw('stock_quantity > 0 AND stock_quantity <= low_stock_threshold')->count();
+        $outOfStockCount  = Product::where('track_stock', true)->where('stock_quantity', 0)->count();
+        $untrackedCount   = Product::where('track_stock', false)->count();
 
         return view('livewire.admin.products', [
             'products'        => $query->paginate(20),
             'lowStockCount'   => $lowStockCount,
             'outOfStockCount' => $outOfStockCount,
+            'untrackedCount'  => $untrackedCount,
             'categories'      => \App\Models\Category::where('is_active', true)->orderBy('name')->get(),
         ]);
     }

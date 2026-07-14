@@ -264,11 +264,6 @@
                     @endif
                 </div>
 
-                {{-- Short description --}}
-                @if ($product->short_description)
-                    <p class="text-gray-500 text-sm leading-relaxed font-normal">{{ $product->short_description }}</p>
-                @endif
-
                 {{-- Variants --}}
                 @if ($product->variants->isNotEmpty())
                     @foreach ($product->variants->groupBy('attribute_name') as $attrName => $variants)
@@ -429,6 +424,13 @@
                     </div>
                 </div>
 
+                {{-- Short description --}}
+                @if ($product->short_description)
+                    <div class="prose prose-sm max-w-none text-gray-500 leading-relaxed font-normal">
+                        {!! $product->short_description !!}
+                    </div>
+                @endif
+
                 {{-- Tags --}}
                 @if ($product->tags->isNotEmpty())
                     <div class="flex flex-wrap gap-1.5">
@@ -566,7 +568,7 @@
                          x-transition:enter-start="opacity-0"
                          x-transition:enter-end="opacity-100"
                          class="prose prose-sm sm:prose max-w-none text-gray-600 leading-relaxed font-normal">
-                        {!! nl2br(e($product->description)) !!}
+                        {!! $product->description !!}
                     </div>
                 @endif
                 @if ($product->attributes->isNotEmpty())
@@ -584,6 +586,40 @@
                         </div>
                     </div>
                 @endif
+            </div>
+        </div>
+    @endif
+
+    {{-- ══════════════════════════════════════════════════════════════
+         FAQ SECTION
+    ══════════════════════════════════════════════════════════════════ --}}
+    @if ($product->faqs->isNotEmpty())
+        <div class="mt-8 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+            <div class="p-5 sm:p-8">
+                <h2 class="text-xl font-bold text-gray-900 tracking-tight mb-1">Frequently Asked Questions</h2>
+                <p class="text-xs text-gray-400 mb-6">Answers to common questions about this product.</p>
+
+                <div class="divide-y divide-gray-100 border-t border-gray-100">
+                    @foreach ($product->faqs as $faq)
+                        <div x-data="{ open: {{ $loop->first ? 'true' : 'false' }} }" class="py-1">
+                            <button type="button" @click="open = !open"
+                                    class="w-full flex items-center justify-between gap-4 py-3.5 text-left group">
+                                <span class="text-sm font-semibold text-gray-800 group-hover:text-primary-600 transition-colors">
+                                    {{ $faq->question }}
+                                </span>
+                                <svg class="w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200"
+                                     :class="open ? 'rotate-180 text-primary-600' : ''"
+                                     fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </button>
+                            <div x-show="open" x-collapse x-cloak
+                                 class="pb-4 pr-8 text-sm text-gray-500 leading-relaxed font-normal">
+                                {{ $faq->answer }}
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
             </div>
         </div>
     @endif

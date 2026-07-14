@@ -23,6 +23,7 @@ class FraudCheckService
         }
 
         try {
+            Log::debug('FraudCheckService: calling CourierChecker with phone', ['phone' => $phone, 'length' => strlen($phone)]);
             $report    = \CourierChecker::check($phone);
             $aggregate = $report['aggregate'] ?? [];
 

@@ -14,6 +14,7 @@ class SeoService
         string $ogType = 'website',
         string $url = null,
         bool $noindex = false,
+        string $keywords = null,
     ): array {
         $siteName    = Setting::get('store_name', config('app.name'));
         $defaultDesc = Setting::get('seo_default_description', '');
@@ -22,6 +23,7 @@ class SeoService
         return [
             'title'       => $title ? "{$title} — {$siteName}" : $siteName,
             'description' => $description ?: $defaultDesc,
+            'keywords'    => $keywords ?: '',
             'og_image'    => $ogImage ?: $defaultImg,
             'og_type'     => $ogType,
             // Explicitly strip query strings (sort/page/filters) so paginated and
@@ -41,6 +43,7 @@ class SeoService
             ogImage:     $product->og_image ?: $product->primary_image_url,
             ogType:      'product',
             url:         route('product.detail', $product->slug), // ← fixed
+            keywords:    $product->meta_keywords ?: null,
         );
     }
 
@@ -52,6 +55,7 @@ class SeoService
             ogImage:     $category->og_image,
             ogType:      'website',
             url:         route('category', $category->slug), // ← fixed
+            keywords:    $category->meta_keywords ?: null,
         );
     }
     public static function schemaOrganization(): array

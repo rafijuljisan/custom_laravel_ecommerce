@@ -28,6 +28,7 @@ class Product extends Model implements HasMedia
         'has_landing_page',
         'stock_quantity',
         'low_stock_threshold',
+        'track_stock',
         'flash_price',
         'flash_starts_at',
         'flash_ends_at',
@@ -35,6 +36,7 @@ class Product extends Model implements HasMedia
         'status',
         'meta_title',
         'meta_description',
+        'meta_keywords',
         'og_image',
     ];
 
@@ -46,6 +48,7 @@ class Product extends Model implements HasMedia
         'discount_price'      => 'float',
         'stock_quantity'      => 'integer',
         'low_stock_threshold' => 'integer',
+        'track_stock'         => 'boolean',
         'flash_price' => 'float',
         'flash_starts_at'     => 'datetime',
         'flash_ends_at'       => 'datetime',
@@ -58,6 +61,28 @@ class Product extends Model implements HasMedia
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    /** Secondary/additional categories (category_id remains the primary one). */
+    public function categories(): BelongsToMany
+    {
+        return $this->belongsToMany(Category::class, 'category_product');
+    }
+
+    /** All category IDs this product belongs to, primary first. */
+    public function getAllCategoryIdsAttribute(): array
+    {
+        return collect([$this->category_id])
+            ->merge($this->categories->pluck('id'))
+            ->filter()
+            ->unique()
+            ->values()
+            ->toArray();
+    }
+
+    public function faqs(): HasMany
+    {
+        return $this->hasMany(ProductFaq::class)->orderBy('sort_order');
     }
 
     public function tags(): BelongsToMany
@@ -164,16 +189,25 @@ class Product extends Model implements HasMedia
 
     public function isInStock(): bool
     {
+        if (! $this->track_stock) {
+            return true;
+        }
         return $this->stock_quantity > 0;
     }
 
     public function isLowStock(): bool
     {
+        if (! $this->track_stock) {
+            return false;
+        }
         return $this->stock_quantity > 0 && $this->stock_quantity <= $this->low_stock_threshold;
     }
 
     public function isOutOfStock(): bool
     {
+        if (! $this->track_stock) {
+            return false;
+        }
         return $this->stock_quantity <= 0;
     }
     protected static function booted()

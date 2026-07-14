@@ -20,6 +20,7 @@ use App\Livewire\Shop\OrderTracking;
 use App\Livewire\Admin\ShippingZones;
 use App\Livewire\Admin\Analytics;
 use App\Http\Controllers\AnalyticsReportController;
+use App\Livewire\Admin\FaqLibraryManager;
 
 // Shop & Customer Livewire Components
 use App\Livewire\Shop\Home;
@@ -133,6 +134,7 @@ Route::prefix('admin')
         Route::get('/products',                   Products::class)->name('admin.products');
         Route::get('/products/create',            ProductForm::class)->name('admin.products.create');
         Route::get('/products/{product}/edit',    ProductForm::class)->name('admin.products.edit');
+        Route::get('/faq-library',                 FaqLibraryManager::class)->name('admin.faq-library');
         Route::get('/orders',                     Orders::class)->name('admin.orders');
         Route::get('/orders/{order}',             Orders::class)->name('admin.orders.show');
         Route::get('/customers/{user}',           Customers::class)->name('admin.customers.show');
