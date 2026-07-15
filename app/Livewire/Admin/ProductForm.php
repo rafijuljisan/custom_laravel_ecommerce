@@ -49,6 +49,7 @@ class ProductForm extends Component
     public string $faq_question = '';
     public string $faq_answer   = '';
     public $faq_library_pick    = '';  // selected faq_library id to import
+    public bool|int $editing_faq_index = false; // false = adding new, else index into pending_faqs
 
     // ── Gallery ────────────────────────────────────────────────────────────────
     /** @var \Livewire\Features\SupportFileUploads\TemporaryUploadedFile[] */
@@ -62,6 +63,7 @@ class ProductForm extends Component
     public string $attr_key         = '';
     public string $attr_value       = '';
     public array $pending_attributes = [];
+    public bool|int $editing_attribute_index = false; // false = adding new, else index into pending_attributes
 
     // ── Flash Sale Fields ───────────────────────────────────────────────────────
     public bool   $is_flash_sale   = false;
@@ -69,19 +71,25 @@ class ProductForm extends Component
     public $flash_starts_at        = '';
     public $flash_ends_at          = '';
     // Variants
-    public string $v_sku       = '';
-    public string $v_attr_name = '';
-    public string $v_attr_value= '';
-    public $v_price_adj        = 0;
-    public $v_stock            = 0;
+    public string $v_sku           = '';
+    public string $v_variant_title = '';
+    public string $v_attr_name     = '';
+    public string $v_attr_value    = '';
+    public $v_price_adj            = 0;
+    public $v_price_override       = '';
+    public $v_image_id             = '';
+    public bool   $v_track_stock   = true;
+    public $v_stock                = 0;
     public array $pending_variants = [];
+    public $editing_variant_ref        = null;  // variant id (edit mode) or pending_variants index (create mode), null = adding new
+    public bool $editing_variant_persisted = false; // true if editing_variant_ref points at a DB-persisted variant
 
     // ── Mount ──────────────────────────────────────────────────────────────────
 
     public function mount(?Product $product = null): void
     {
         if ($product && $product->exists) {
-            $this->product = $product->load(['tags', 'attributes', 'variants']);
+            $this->product = $product->load(['tags', 'attributes', 'variants.image']);
             $this->isEditMode   = true;
             $this->name         = $product->name;
             $this->slug         = $product->slug;
@@ -197,14 +205,40 @@ class ProductForm extends Component
 
     // ── Attribute Methods ─────────────────────────────────────────────────────
 
+    public function editAttribute(int $index): void
+    {
+        if (! isset($this->pending_attributes[$index])) {
+            return;
+        }
+
+        $this->attr_key   = $this->pending_attributes[$index]['key'];
+        $this->attr_value = $this->pending_attributes[$index]['value'];
+        $this->editing_attribute_index = $index;
+    }
+
+    public function cancelAttributeEdit(): void
+    {
+        $this->reset(['attr_key', 'attr_value']);
+        $this->editing_attribute_index = false;
+    }
+
     public function addAttribute(): void
     {
         $this->validateOnly('attr_key',   ['attr_key'   => 'required|string']);
         $this->validateOnly('attr_value', ['attr_value' => 'required|string']);
-        $this->pending_attributes[] = [
+
+        $data = [
             'key'   => trim($this->attr_key),
             'value' => trim($this->attr_value),
         ];
+
+        if ($this->editing_attribute_index !== false) {
+            $this->pending_attributes[$this->editing_attribute_index] = $data;
+            $this->editing_attribute_index = false;
+        } else {
+            $this->pending_attributes[] = $data;
+        }
+
         $this->reset(['attr_key', 'attr_value']);
     }
 
@@ -212,9 +246,32 @@ class ProductForm extends Component
     {
         unset($this->pending_attributes[$index]);
         $this->pending_attributes = array_values($this->pending_attributes);
+
+        // If the row being edited was removed (or shifted), drop out of edit mode
+        // rather than risk saving over the wrong row.
+        if ($this->editing_attribute_index !== false) {
+            $this->cancelAttributeEdit();
+        }
     }
 
     // ── FAQ Methods ───────────────────────────────────────────────────────────
+
+    public function editFaq(int $index): void
+    {
+        if (! isset($this->pending_faqs[$index])) {
+            return;
+        }
+
+        $this->faq_question = $this->pending_faqs[$index]['question'];
+        $this->faq_answer   = $this->pending_faqs[$index]['answer'];
+        $this->editing_faq_index = $index;
+    }
+
+    public function cancelFaqEdit(): void
+    {
+        $this->reset(['faq_question', 'faq_answer']);
+        $this->editing_faq_index = false;
+    }
 
     public function addFaq(): void
     {
@@ -223,12 +280,24 @@ class ProductForm extends Component
             'faq_answer'   => 'required|string|max:5000',
         ]);
 
-        $this->pending_faqs[] = [
-            'id'             => null,
-            'question'       => trim($this->faq_question),
-            'answer'         => trim($this->faq_answer),
-            'faq_library_id' => null,
-        ];
+        if ($this->editing_faq_index !== false) {
+            // Preserve id / faq_library_id from the row being edited.
+            $existing = $this->pending_faqs[$this->editing_faq_index];
+            $this->pending_faqs[$this->editing_faq_index] = [
+                'id'             => $existing['id'] ?? null,
+                'question'       => trim($this->faq_question),
+                'answer'         => trim($this->faq_answer),
+                'faq_library_id' => $existing['faq_library_id'] ?? null,
+            ];
+            $this->editing_faq_index = false;
+        } else {
+            $this->pending_faqs[] = [
+                'id'             => null,
+                'question'       => trim($this->faq_question),
+                'answer'         => trim($this->faq_answer),
+                'faq_library_id' => null,
+            ];
+        }
 
         $this->reset(['faq_question', 'faq_answer']);
     }
@@ -259,6 +328,10 @@ class ProductForm extends Component
     {
         unset($this->pending_faqs[$index]);
         $this->pending_faqs = array_values($this->pending_faqs);
+
+        if ($this->editing_faq_index !== false) {
+            $this->cancelFaqEdit();
+        }
     }
 
     // ── Gallery Methods ───────────────────────────────────────────────────────
@@ -359,25 +432,96 @@ class ProductForm extends Component
 
     // ── Variant Methods ───────────────────────────────────────────────────────
 
+    /** @param int|string $ref Variant id when isEditMode, otherwise the pending_variants array index. */
+    public function editVariant($ref): void
+    {
+        if ($this->isEditMode) {
+            $variant = $this->product->variants->firstWhere('id', (int) $ref);
+            if (! $variant) {
+                return;
+            }
+
+            $this->v_sku            = $variant->sku;
+            $this->v_variant_title  = $variant->variant_title ?? '';
+            $this->v_attr_name      = $variant->attribute_name;
+            $this->v_attr_value     = $variant->attribute_value;
+            $this->v_price_adj      = $variant->price_adjustment;
+            $this->v_price_override = $variant->price_override ?? '';
+            $this->v_image_id       = $variant->image_id ?? '';
+            $this->v_track_stock    = $variant->track_stock;
+            $this->v_stock          = $variant->stock_quantity;
+            $this->editing_variant_persisted = true;
+        } else {
+            if (! isset($this->pending_variants[$ref])) {
+                return;
+            }
+
+            $variant = $this->pending_variants[$ref];
+            $this->v_sku            = $variant['sku'];
+            $this->v_variant_title  = $variant['variant_title'] ?? '';
+            $this->v_attr_name      = $variant['attribute_name'];
+            $this->v_attr_value     = $variant['attribute_value'];
+            $this->v_price_adj      = $variant['price_adjustment'];
+            $this->v_price_override = $variant['price_override'] ?? '';
+            $this->v_image_id       = $variant['image_id'] ?? '';
+            $this->v_track_stock    = $variant['track_stock'] ?? true;
+            $this->v_stock          = $variant['stock_quantity'];
+            $this->editing_variant_persisted = false;
+        }
+
+        $this->editing_variant_ref = $ref;
+    }
+
+    public function cancelVariantEdit(): void
+    {
+        $this->reset([
+            'v_sku', 'v_variant_title', 'v_attr_name', 'v_attr_value',
+            'v_price_adj', 'v_price_override', 'v_image_id', 'v_track_stock', 'v_stock',
+        ]);
+        $this->editing_variant_ref = null;
+        $this->editing_variant_persisted = false;
+    }
+
     public function addVariant(): void
     {
         $this->validate([
-            'v_sku'        => 'required|string',
-            'v_attr_name'  => 'required|string',
-            'v_attr_value' => 'required|string',
-            'v_price_adj'  => 'required|numeric',
-            'v_stock'      => 'required|integer|min:0',
+            'v_sku'            => 'required|string',
+            'v_variant_title'  => 'nullable|string|max:255',
+            'v_attr_name'      => 'required|string',
+            'v_attr_value'     => 'required|string',
+            'v_price_adj'      => 'required|numeric',
+            'v_price_override' => 'nullable|numeric|min:0',
+            'v_image_id'       => 'nullable|integer|exists:media,id',
+            'v_track_stock'    => 'boolean',
+            // Stock quantity is only meaningful when tracking is on, but we still
+            // store whatever number is present so re-enabling tracking later
+            // doesn't silently reset it to zero.
+            'v_stock'          => 'required|integer|min:0',
         ]);
 
         $variantData = [
-            'sku'             => strtoupper($this->v_sku),
-            'attribute_name'  => $this->v_attr_name,
-            'attribute_value' => $this->v_attr_value,
-            'price_adjustment'=> $this->v_price_adj,
-            'stock_quantity'  => $this->v_stock,
+            'sku'              => strtoupper($this->v_sku),
+            'variant_title'    => trim($this->v_variant_title) !== '' ? trim($this->v_variant_title) : null,
+            'attribute_name'   => $this->v_attr_name,
+            'attribute_value'  => $this->v_attr_value,
+            'price_adjustment' => $this->v_price_adj,
+            'price_override'   => $this->v_price_override !== '' ? $this->v_price_override : null,
+            'image_id'         => $this->v_image_id !== '' ? $this->v_image_id : null,
+            'track_stock'      => $this->v_track_stock,
+            'stock_quantity'   => $this->v_stock,
         ];
 
-        if ($this->isEditMode) {
+        if ($this->editing_variant_ref !== null) {
+            if ($this->editing_variant_persisted) {
+                $this->product->variants()->where('id', (int) $this->editing_variant_ref)->update($variantData);
+                $this->product->refresh();
+                session()->flash('variant_success', 'Variant updated.');
+            } else {
+                $this->pending_variants[$this->editing_variant_ref] = $variantData;
+            }
+            $this->editing_variant_ref = null;
+            $this->editing_variant_persisted = false;
+        } elseif ($this->isEditMode) {
             $this->product->variants()->create($variantData);
             $this->product->refresh();
             session()->flash('variant_success', 'Variant saved.');
@@ -385,7 +529,10 @@ class ProductForm extends Component
             $this->pending_variants[] = $variantData;
         }
 
-        $this->reset(['v_sku', 'v_attr_name', 'v_attr_value', 'v_price_adj', 'v_stock']);
+        $this->reset([
+            'v_sku', 'v_variant_title', 'v_attr_name', 'v_attr_value',
+            'v_price_adj', 'v_price_override', 'v_image_id', 'v_track_stock', 'v_stock',
+        ]);
     }
 
     public function removeVariant(int $indexOrId): void
@@ -396,6 +543,11 @@ class ProductForm extends Component
         } else {
             unset($this->pending_variants[$indexOrId]);
             $this->pending_variants = array_values($this->pending_variants);
+        }
+
+        // Bail out of an in-progress edit if its row no longer exists.
+        if ($this->editing_variant_ref !== null) {
+            $this->cancelVariantEdit();
         }
     }
 

@@ -50,7 +50,7 @@ class ProductDetail extends Component
     {
         $this->product = Product::where('slug', $slug)
             ->where('is_active', true)
-            ->with(['category', 'variants', 'attributes', 'tags', 'images', 'faqs', 'approvedReviews.user'])
+            ->with(['category', 'variants.image', 'attributes', 'tags', 'images', 'faqs', 'approvedReviews.user'])
             ->firstOrFail();
 
         // Auto-select first variant
@@ -82,6 +82,19 @@ class ProductDetail extends Component
     public function selectVariant(int $variantId): void
     {
         $this->selectedVariantId = $variantId;
+
+        // If this variant has its own gallery image, tell the frontend which
+        // slide index to jump to so the main image + thumbnail highlight sync up.
+        $variant = $this->product->variants->firstWhere('id', $variantId);
+        if ($variant && $variant->image_id) {
+            $index = $this->product->getMedia('images')->search(
+                fn ($media) => $media->id === $variant->image_id
+            );
+
+            if ($index !== false) {
+                $this->dispatch('variant-image-selected', index: $index);
+            }
+        }
     }
 
     // ── Quantity ──────────────────────────────────────────────────────────────
@@ -187,18 +200,18 @@ class ProductDetail extends Component
 
     public function getEffectivePriceProperty(): float
     {
-        // 1. Flash sale wins above everything
-        if ($this->product->isActiveFlashSale() && $this->product->flash_price) {
-            return (float) $this->product->flash_price;
-        }
-
-        // 2. Variant selected
+        // 1. Variant selected — its own effective_price accessor already layers
+        //    override → flash → discount → base + adjustment, in the right order.
         if ($this->selectedVariantId) {
             $variant = $this->product->variants->firstWhere('id', $this->selectedVariantId);
             if ($variant) {
-                $base = $this->product->discount_price ?: $this->product->base_price;
-                return (float) ($base + $variant->price_adjustment);
+                return $variant->effective_price;
             }
+        }
+
+        // 2. Flash sale (no variant selected)
+        if ($this->product->isActiveFlashSale() && $this->product->flash_price) {
+            return (float) $this->product->flash_price;
         }
 
         // 3. Regular discount

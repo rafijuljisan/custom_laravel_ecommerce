@@ -36,7 +36,8 @@
          active: {{ $activeImageIndex ?? 0 }},
          modalOpen: false,
          get count() { return {{ $images->count() }}; }
-     }">
+     }"
+     @variant-image-selected.window="active = $event.detail.index">
      <style>
         @keyframes shimmer-slide {
             0%   { transform: translateX(-100%) skewX(-20deg); }
@@ -272,15 +273,16 @@
                             <div class="flex flex-wrap gap-1.5">
                                 @foreach ($variants as $variant)
                                     <button wire:click="selectVariant({{ $variant->id }})"
+                                            title="{{ $variant->display_name }}"
                                             @class([
                                                 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all border-2',
                                                 'border-primary-500 bg-primary-50 text-primary-700 shadow-sm' => $selectedVariantId === $variant->id,
-                                                'border-gray-200 bg-white text-gray-300 line-through cursor-not-allowed opacity-50' => $variant->stock_quantity <= 0,
-                                                'border-gray-200 bg-white text-gray-600 hover:border-primary-300 hover:text-primary-600' => $selectedVariantId !== $variant->id && $variant->stock_quantity > 0,
+                                                'border-gray-200 bg-white text-gray-300 line-through cursor-not-allowed opacity-50' => $variant->isOutOfStock(),
+                                                'border-gray-200 bg-white text-gray-600 hover:border-primary-300 hover:text-primary-600' => $selectedVariantId !== $variant->id && !$variant->isOutOfStock(),
                                             ])
-                                            @if ($variant->stock_quantity <= 0) disabled @endif>
+                                            @if ($variant->isOutOfStock()) disabled @endif>
                                         {{ $variant->attribute_value }}
-                                        @if ($variant->price_adjustment != 0)
+                                        @if ($variant->price_override === null && $variant->price_adjustment != 0)
                                             <span class="text-[10px] ml-0.5 opacity-70">
                                                 ({{ $variant->price_adjustment > 0 ? '+' : '' }}৳{{ number_format($variant->price_adjustment, 0) }})
                                             </span>

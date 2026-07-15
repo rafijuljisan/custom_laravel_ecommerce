@@ -263,10 +263,17 @@
                 </div>
 
                 <div class="bg-gray-50/50 border border-gray-100 rounded-xl p-4 mb-6">
-                    <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+                    <div class="grid grid-cols-2 md:grid-cols-6 gap-3">
                         <div class="col-span-2 md:col-span-1">
                             <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">SKU</label>
                             <input type="text" wire:model="v_sku" placeholder="SKU-01"
+                                   class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg">
+                        </div>
+                        <div class="col-span-2 md:col-span-1">
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                                Variant Title <span class="normal-case font-normal text-gray-400">optional</span>
+                            </label>
+                            <input type="text" wire:model="v_variant_title" placeholder="e.g. Pro Max Edition"
                                    class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg">
                         </div>
                         <div>
@@ -285,15 +292,70 @@
                                    class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Stock</label>
-                            <input type="number" wire:model="v_stock" placeholder="0"
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                                Override Price <span class="normal-case font-normal text-gray-400">optional</span>
+                            </label>
+                            <input type="number" step="0.01" wire:model="v_price_override" placeholder="Absolute ৳"
                                    class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg">
                         </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider">Stock</label>
+                                <button type="button" wire:click="$toggle('v_track_stock')"
+                                        class="relative inline-flex h-4 w-7 rounded-full border-2 border-transparent transition-colors
+                                               {{ $v_track_stock ? 'bg-primary-600' : 'bg-gray-300' }}"
+                                        title="Toggle stock tracking for this variant">
+                                    <span class="inline-block h-3 w-3 transform rounded-full bg-white transition
+                                                {{ $v_track_stock ? 'translate-x-3' : 'translate-x-0' }}"></span>
+                                </button>
+                            </div>
+                            <input type="number" wire:model="v_stock" placeholder="0" @disabled(!$v_track_stock)
+                                   class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg disabled:bg-gray-100 disabled:text-gray-400">
+                            @if (!$v_track_stock)
+                                <p class="text-[9px] text-gray-400 mt-0.5 font-medium">Not tracked — always purchasable</p>
+                            @endif
+                        </div>
                     </div>
-                    <button type="button" wire:click="addVariant"
-                            class="mt-3 w-full py-2 bg-gray-900 text-white text-xs font-bold rounded-lg hover:bg-gray-800 transition">
-                        Add Variant
-                    </button>
+
+                    {{-- Variant image picker — reuses the product's own gallery (edit mode only, since
+                         create-mode products have no persisted media yet). --}}
+                    @if ($isEditMode)
+                        <div class="mt-3">
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">
+                                Variant Image <span class="normal-case font-normal text-gray-400">optional — pick from gallery above</span>
+                            </label>
+                            @if (!empty($existing_images))
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="button" wire:click="$set('v_image_id', '')"
+                                            class="w-14 h-14 rounded-lg border-2 flex items-center justify-center text-[9px] font-bold uppercase text-gray-400 transition
+                                                   {{ $v_image_id === '' ? 'border-primary-500 bg-primary-50 text-primary-600' : 'border-gray-200 bg-white' }}">
+                                        None
+                                    </button>
+                                    @foreach ($existing_images as $img)
+                                        <button type="button" wire:click="$set('v_image_id', {{ $img['id'] }})"
+                                                class="w-14 h-14 rounded-lg overflow-hidden border-2 transition
+                                                       {{ (string) $v_image_id === (string) $img['id'] ? 'border-primary-500 ring-2 ring-primary-200' : 'border-gray-200' }}">
+                                            <img src="{{ $img['thumb'] ?? $img['url'] }}" class="w-full h-full object-cover">
+                                        </button>
+                                    @endforeach
+                                </div>
+                            @else
+                                <p class="text-xs text-gray-400">Upload gallery images above first, then assign one here.</p>
+                            @endif
+                        </div>
+                    @endif
+
+                    <div class="flex items-center gap-2 mt-3">
+                        <button type="button" wire:click="addVariant"
+                                class="flex-1 py-2 text-white text-xs font-bold rounded-lg transition
+                                       {{ $editing_variant_ref !== null ? 'bg-primary-600 hover:bg-primary-700' : 'bg-gray-900 hover:bg-gray-800' }}">
+                            {{ $editing_variant_ref !== null ? 'Update Variant' : 'Add Variant' }}
+                        </button>
+                        @if ($editing_variant_ref !== null)
+                            <button type="button" wire:click="cancelVariantEdit"
+                                    class="px-4 py-2 text-xs font-bold text-gray-400 hover:text-gray-600">Cancel</button>
+                        @endif
+                    </div>
                     @if (session()->has('variant_success'))
                         <p class="text-green-600 text-xs mt-2 font-bold">{{ session('variant_success') }}</p>
                     @endif
@@ -303,10 +365,12 @@
                     <table class="min-w-full">
                         <thead>
                             <tr class="border-b border-gray-100">
-                                <th class="py-2 text-left text-[11px] font-bold text-gray-400 uppercase">SKU</th>
+                                <th class="py-2 text-left text-[11px] font-bold text-gray-400 uppercase">Image</th>
+                                <th class="py-2 text-left text-[11px] font-bold text-gray-400 uppercase">Title / SKU</th>
                                 <th class="py-2 text-left text-[11px] font-bold text-gray-400 uppercase">Attribute</th>
                                 <th class="py-2 text-left text-[11px] font-bold text-gray-400 uppercase">Value</th>
                                 <th class="py-2 text-left text-[11px] font-bold text-gray-400 uppercase">Price Adj.</th>
+                                <th class="py-2 text-left text-[11px] font-bold text-gray-400 uppercase">Final Price</th>
                                 <th class="py-2 text-left text-[11px] font-bold text-gray-400 uppercase">Stock</th>
                                 <th class="py-2"></th>
                             </tr>
@@ -314,22 +378,53 @@
                         <tbody class="divide-y divide-gray-50">
                             @forelse ($isEditMode ? $product->variants : $pending_variants as $key => $variant)
                                 @php
-                                    $sku    = $isEditMode ? $variant->sku             : $variant['sku'];
-                                    $aName  = $isEditMode ? $variant->attribute_name  : $variant['attribute_name'];
-                                    $aVal   = $isEditMode ? $variant->attribute_value : $variant['attribute_value'];
-                                    $padj   = $isEditMode ? $variant->price_adjustment: $variant['price_adjustment'];
-                                    $stk    = $isEditMode ? $variant->stock_quantity  : $variant['stock_quantity'];
-                                    $ref    = $isEditMode ? $variant->id              : $key;
+                                    $sku          = $isEditMode ? $variant->sku              : $variant['sku'];
+                                    $variantTitle = $isEditMode ? $variant->variant_title     : ($variant['variant_title'] ?? null);
+                                    $aName        = $isEditMode ? $variant->attribute_name    : $variant['attribute_name'];
+                                    $aVal         = $isEditMode ? $variant->attribute_value   : $variant['attribute_value'];
+                                    $padj         = $isEditMode ? $variant->price_adjustment  : $variant['price_adjustment'];
+                                    $override     = $isEditMode ? $variant->price_override    : ($variant['price_override'] ?? null);
+                                    $trackStock   = $isEditMode ? $variant->track_stock       : ($variant['track_stock'] ?? true);
+                                    $stk          = $isEditMode ? $variant->stock_quantity     : $variant['stock_quantity'];
+                                    $ref          = $isEditMode ? $variant->id                : $key;
+                                    $thumbUrl     = $isEditMode ? ($variant->image?->getUrl('thumb') ?? $variant->image?->getUrl()) : null;
+                                    $finalPrice   = $isEditMode ? $variant->effective_price : null;
                                 @endphp
                                 <tr>
-                                    <td class="py-2.5 text-sm font-mono text-gray-700">{{ $sku }}</td>
+                                    <td class="py-2.5">
+                                        @if ($thumbUrl)
+                                            <img src="{{ $thumbUrl }}" class="w-9 h-9 rounded-lg object-cover border border-gray-200">
+                                        @else
+                                            <span class="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center text-[9px] text-gray-300 font-bold">—</span>
+                                        @endif
+                                    </td>
+                                    <td class="py-2.5 text-sm">
+                                        @if ($variantTitle)
+                                            <span class="font-bold text-gray-800">{{ $variantTitle }}</span>
+                                            <span class="block text-[10px] font-mono text-gray-400">{{ $sku }}</span>
+                                        @else
+                                            <span class="font-mono text-gray-700">{{ $sku }}</span>
+                                        @endif
+                                    </td>
                                     <td class="py-2.5 text-sm text-gray-600">{{ $aName }}</td>
                                     <td class="py-2.5 text-sm font-bold text-gray-800">{{ $aVal }}</td>
                                     <td class="py-2.5 text-sm {{ $padj >= 0 ? 'text-gray-600' : 'text-green-600' }}">
                                         {{ $padj >= 0 ? '+' : '' }}৳{{ number_format($padj, 0) }}
                                     </td>
+                                    <td class="py-2.5 text-sm font-bold text-primary-600">
+                                        @if ($override !== null)
+                                            ৳{{ number_format($override, 2) }}
+                                            <span class="text-[9px] font-bold uppercase text-amber-600 bg-amber-50 px-1 py-0.5 rounded ml-1">Override</span>
+                                        @elseif ($finalPrice !== null)
+                                            ৳{{ number_format($finalPrice, 2) }}
+                                        @else
+                                            <span class="text-gray-300">—</span>
+                                        @endif
+                                    </td>
                                     <td class="py-2.5 text-sm">
-                                        @if ($stk <= 0)
+                                        @if (!$trackStock)
+                                            <span class="text-blue-600 font-bold text-[11px] uppercase">Not Tracked</span>
+                                        @elseif ($stk <= 0)
                                             <span class="text-red-600 font-bold">Out</span>
                                         @elseif ($stk <= 5)
                                             <span class="text-amber-600 font-bold">{{ $stk }} ⚠</span>
@@ -337,14 +432,16 @@
                                             <span class="text-gray-700">{{ $stk }}</span>
                                         @endif
                                     </td>
-                                    <td class="py-2.5 text-right">
+                                    <td class="py-2.5 text-right whitespace-nowrap">
+                                        <button wire:click="editVariant({{ $isEditMode ? $ref : "'{$ref}'" }})"
+                                                class="text-xs font-bold text-primary-600 hover:text-primary-700 mr-3">Edit</button>
                                         <button wire:click="removeVariant({{ $ref }})"
                                                 class="text-xs font-bold text-red-500 hover:text-red-700">Remove</button>
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="py-6 text-center text-sm text-gray-400 font-medium">No variants added yet.</td>
+                                    <td colspan="8" class="py-6 text-center text-sm text-gray-400 font-medium">No variants added yet.</td>
                                 </tr>
                             @endforelse
                         </tbody>
@@ -356,13 +453,21 @@
             <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
                 <h2 class="text-base font-bold text-gray-900 mb-5">Product Specifications</h2>
                 @foreach ($pending_attributes as $i => $attr)
-                    <div class="flex items-center justify-between p-3 bg-gray-50 border border-gray-100 rounded-xl mb-2">
+                    <div @class([
+                            'flex items-center justify-between p-3 border rounded-xl mb-2',
+                            'bg-primary-50 border-primary-200' => $editing_attribute_index === $i,
+                            'bg-gray-50 border-gray-100' => $editing_attribute_index !== $i,
+                        ])>
                         <span class="text-sm">
                             <strong class="text-gray-800">{{ $attr['key'] }}:</strong>
                             <span class="text-gray-600">{{ $attr['value'] }}</span>
                         </span>
-                        <button type="button" wire:click="removeAttribute({{ $i }})"
-                                class="text-red-500 text-xs font-bold">Remove</button>
+                        <span class="flex items-center gap-3 shrink-0">
+                            <button type="button" wire:click="editAttribute({{ $i }})"
+                                    class="text-primary-600 text-xs font-bold hover:text-primary-700">Edit</button>
+                            <button type="button" wire:click="removeAttribute({{ $i }})"
+                                    class="text-red-500 text-xs font-bold">Remove</button>
+                        </span>
                     </div>
                 @endforeach
                 <div class="grid grid-cols-2 gap-3 mt-3">
@@ -371,10 +476,19 @@
                     <input type="text" wire:model="attr_value" placeholder="Value (e.g. Apple)"
                            class="px-4 py-2.5 text-sm border border-gray-200 rounded-xl">
                 </div>
-                <button type="button" wire:click="addAttribute"
-                        class="mt-3 w-full py-2 border-2 border-dashed border-gray-200 text-gray-500 text-xs font-bold rounded-xl hover:border-primary-300 hover:text-primary-600 transition">
-                    + Add Spec
-                </button>
+                <div class="flex items-center gap-2 mt-3">
+                    <button type="button" wire:click="addAttribute"
+                            class="flex-1 py-2 border-2 border-dashed rounded-xl text-xs font-bold transition
+                                   {{ $editing_attribute_index !== false
+                                        ? 'border-primary-400 text-primary-600 bg-primary-50 hover:bg-primary-100'
+                                        : 'border-gray-200 text-gray-500 hover:border-primary-300 hover:text-primary-600' }}">
+                        {{ $editing_attribute_index !== false ? 'Update Spec' : '+ Add Spec' }}
+                    </button>
+                    @if ($editing_attribute_index !== false)
+                        <button type="button" wire:click="cancelAttributeEdit"
+                                class="px-3 py-2 text-xs font-bold text-gray-400 hover:text-gray-600">Cancel</button>
+                    @endif
+                </div>
             </div>
 
             {{-- ── FAQs ──────────────────────────────────────────────────── --}}
@@ -385,7 +499,11 @@
                 @if (!empty($pending_faqs))
                     <div class="space-y-2 mb-5">
                         @foreach ($pending_faqs as $i => $faq)
-                            <div class="flex items-start justify-between gap-3 p-3 bg-gray-50 border border-gray-100 rounded-xl">
+                            <div @class([
+                                    'flex items-start justify-between gap-3 p-3 border rounded-xl',
+                                    'bg-primary-50 border-primary-200' => $editing_faq_index === $i,
+                                    'bg-gray-50 border-gray-100' => $editing_faq_index !== $i,
+                                ])>
                                 <div class="min-w-0">
                                     <p class="text-sm font-bold text-gray-800">{{ $faq['question'] }}</p>
                                     <p class="text-xs text-gray-500 mt-0.5">{{ $faq['answer'] }}</p>
@@ -393,8 +511,12 @@
                                         <span class="inline-block mt-1 text-[9px] font-bold uppercase tracking-wide text-primary-600 bg-primary-50 px-1.5 py-0.5 rounded">From Library</span>
                                     @endif
                                 </div>
-                                <button type="button" wire:click="removeFaq({{ $i }})"
-                                        class="shrink-0 text-red-500 text-xs font-bold hover:text-red-700">Remove</button>
+                                <span class="flex items-center gap-3 shrink-0">
+                                    <button type="button" wire:click="editFaq({{ $i }})"
+                                            class="text-primary-600 text-xs font-bold hover:text-primary-700">Edit</button>
+                                    <button type="button" wire:click="removeFaq({{ $i }})"
+                                            class="text-red-500 text-xs font-bold hover:text-red-700">Remove</button>
+                                </span>
                             </div>
                         @endforeach
                     </div>
@@ -424,10 +546,19 @@
                               class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 resize-none"></textarea>
                     @error('faq_answer') <p class="text-red-500 text-xs font-medium">{{ $message }}</p> @enderror
                 </div>
-                <button type="button" wire:click="addFaq"
-                        class="mt-3 w-full py-2 border-2 border-dashed border-gray-200 text-gray-500 text-xs font-bold rounded-xl hover:border-primary-300 hover:text-primary-600 transition">
-                    + Add FAQ
-                </button>
+                <div class="flex items-center gap-2 mt-3">
+                    <button type="button" wire:click="addFaq"
+                            class="flex-1 py-2 border-2 border-dashed rounded-xl text-xs font-bold transition
+                                   {{ $editing_faq_index !== false
+                                        ? 'border-primary-400 text-primary-600 bg-primary-50 hover:bg-primary-100'
+                                        : 'border-gray-200 text-gray-500 hover:border-primary-300 hover:text-primary-600' }}">
+                        {{ $editing_faq_index !== false ? 'Update FAQ' : '+ Add FAQ' }}
+                    </button>
+                    @if ($editing_faq_index !== false)
+                        <button type="button" wire:click="cancelFaqEdit"
+                                class="px-3 py-2 text-xs font-bold text-gray-400 hover:text-gray-600">Cancel</button>
+                    @endif
+                </div>
             </div>
         </div>
 
