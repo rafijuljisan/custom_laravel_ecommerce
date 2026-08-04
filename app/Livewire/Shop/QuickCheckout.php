@@ -7,6 +7,7 @@ use Livewire\Attributes\On;
 use App\Services\CartService;
 use App\Services\FraudCheckService;
 use App\Services\OrderFraudGuardService;
+use App\Services\FacebookConversionService;
 use Illuminate\Support\Facades\RateLimiter;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -30,6 +31,47 @@ class QuickCheckout extends Component
     public function refreshCart(): void
     {
         $this->recalculateShipping();
+    }
+
+    // ---------------------------------------------------------------
+    // Facebook Pixel / CAPI — InitiateCheckout
+    // ---------------------------------------------------------------
+
+    #[On('quick-checkout-opened')]
+    public function trackInitiateCheckout(): void
+    {
+        if (app(CartService::class)->count() === 0) {
+            return;
+        }
+
+        $cart     = app(CartService::class)->all();
+        $subtotal = app(CartService::class)->subtotal();
+        $eventId  = (string) Str::uuid();
+
+        // Client-side (fbq + GA4), handled by the layout's window.trackEvent
+        $this->dispatch(
+            'checkout-initiated',
+            eventId: $eventId,
+            value: $subtotal,
+            currency: 'BDT',
+            contentIds: $cart->pluck('product_id')->values()->all(),
+            numItems: $cart->sum('quantity'),
+        );
+
+        // Server-side CAPI, deduped against the client event via $eventId
+        FacebookConversionService::send(
+            'InitiateCheckout',
+            $eventId,
+            [
+                'value'        => $subtotal,
+                'currency'     => 'BDT',
+                'content_ids'  => $cart->pluck('product_id')->values()->all(),
+                'content_type' => 'product',
+                'num_items'    => $cart->sum('quantity'),
+            ],
+            null,
+            $this->customer_phone ?: null
+        );
     }
     public string $customer_name    = '';
     public string $customer_phone   = '';

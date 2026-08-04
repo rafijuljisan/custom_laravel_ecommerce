@@ -13,6 +13,7 @@ use App\Notifications\OrderPlacedNotification;
 use Illuminate\Support\Facades\Notification;
 use App\Services\FraudCheckService;
 use App\Services\OrderFraudGuardService;
+use App\Services\FacebookConversionService;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -91,6 +92,7 @@ class Checkout extends Component
 
         if (app(CartService::class)->count() === 0) {
             redirect()->route('cart');
+            return;
         }
 
         // Pre-select the first active zone
@@ -99,6 +101,44 @@ class Checkout extends Component
             $this->selectedZoneId = $firstZone->id;
             $this->recalculateShipping();
         }
+
+        $this->trackInitiateCheckout();
+    }
+
+    // ---------------------------------------------------------------
+    // Facebook Pixel / CAPI — InitiateCheckout
+    // ---------------------------------------------------------------
+
+    private function trackInitiateCheckout(): void
+    {
+        $cart     = app(CartService::class)->all();
+        $subtotal = app(CartService::class)->subtotal();
+        $eventId  = (string) Str::uuid();
+
+        // Client-side (fbq + GA4), handled by the layout's window.trackEvent
+        $this->dispatch(
+            'checkout-initiated',
+            eventId: $eventId,
+            value: $subtotal,
+            currency: 'BDT',
+            contentIds: $cart->pluck('product_id')->values()->all(),
+            numItems: $cart->sum('quantity'),
+        );
+
+        // Server-side CAPI, deduped against the client event via $eventId
+        FacebookConversionService::send(
+            'InitiateCheckout',
+            $eventId,
+            [
+                'value'        => $subtotal,
+                'currency'     => 'BDT',
+                'content_ids'  => $cart->pluck('product_id')->values()->all(),
+                'content_type' => 'product',
+                'num_items'    => $cart->sum('quantity'),
+            ],
+            $this->customer_email ?: null,
+            $this->customer_phone ?: null
+        );
     }
 
     // ---------------------------------------------------------------

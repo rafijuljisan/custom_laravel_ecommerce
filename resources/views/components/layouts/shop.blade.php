@@ -131,9 +131,20 @@
     <x-analytics />
 </head>
 <body class="bg-white text-gray-800 antialiased pb-16 lg:pb-0" x-data="{ sidebarOpen: false, mobileSearchOpen: false, scrolled: false, quickCheckoutOpen: false }"
+      x-init="$watch('quickCheckoutOpen', (value) => { if (value && window.Livewire) { Livewire.dispatch('quick-checkout-opened'); } })"
       @scroll.window="scrolled = (window.pageYOffset > 150) ? true : (window.pageYOffset < 50 ? false : scrolled)"
       @buy-now-clicked.window="quickCheckoutOpen = true"
-      @quick-order-placed.window="quickCheckoutOpen = false">
+      @quick-order-placed.window="quickCheckoutOpen = false"
+      @checkout-initiated.window="
+        if (window.trackEvent) {
+            window.trackEvent('begin_checkout', {
+                value: $event.detail.value,
+                currency: $event.detail.currency,
+                content_ids: $event.detail.contentIds,
+                num_items: $event.detail.numItems
+            }, $event.detail.eventId);
+        }
+      ">
 
     {{-- Top Bar Utility --}}
     <div class="bg-gray-100 text-gray-600 text-[11px] font-medium py-1.5 border-b border-gray-200 hidden sm:block">
