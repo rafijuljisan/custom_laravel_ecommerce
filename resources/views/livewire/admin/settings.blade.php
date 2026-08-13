@@ -56,6 +56,14 @@
                     </svg>
                     SEO & Analytics
                 </button>
+                <button type="button" @click="activeTab = 'courier'"
+                    :class="activeTab === 'courier' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                    class="pb-3 border-b-2 font-bold text-sm transition flex items-center gap-2 whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V7a2 2 0 00-2-2H6a2 2 0 00-2 2v6m16 0l-1.5 5H5.5L4 13m16 0H4m4 5a2 2 0 11-4 0 2 2 0 014 0zm12 0a2 2 0 11-4 0 2 2 0 014 0z"/>
+                    </svg>
+                    Courier
+                </button>
             </div>
 
             {{-- Tab Contents --}}
@@ -479,6 +487,73 @@
                         </div>
                     </div>
 
+                </div>
+
+                {{-- TAB: Courier (Carrybee) --}}
+                <div x-show="activeTab === 'courier'"
+                    x-transition:enter="transition ease-out duration-200 delay-100"
+                    x-transition:enter-start="opacity-0"
+                    x-transition:enter-end="opacity-100"
+                    class="space-y-8" style="display: none;">
+
+                    <div>
+                        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Carrybee Courier</h3>
+                        <p class="text-xs text-gray-500 mb-5">
+                            Credentials for the Carrybee courier API. Create your pickup store manually in the
+                            <a href="https://developers.carrybee.com" target="_blank" class="text-primary-600 underline">Carrybee dashboard</a>
+                            first, then paste its Store ID below.
+                        </p>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Environment</label>
+                                <select wire:model="carrybee_environment" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                    <option value="sandbox">Sandbox (testing)</option>
+                                    <option value="production">Production (live)</option>
+                                </select>
+                                @error('carrybee_environment') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Store ID</label>
+                                <input type="text" wire:model="carrybee_store_id" placeholder="Paste the store_id from Carrybee dashboard"
+                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                @error('carrybee_store_id') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Client ID</label>
+                                <input type="text" wire:model="carrybee_client_id"
+                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                @error('carrybee_client_id') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Client Secret</label>
+                                <input type="password" wire:model="carrybee_client_secret"
+                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                @error('carrybee_client_secret') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Client Context</label>
+                                <input type="text" wire:model="carrybee_client_context"
+                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                @error('carrybee_client_context') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-gray-100 pt-6">
+                        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Webhook</h3>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Webhook Secret</label>
+                            <input type="text" wire:model="carrybee_webhook_secret"
+                                placeholder="Must exactly match the secret set on Carrybee's Webhook Integration page"
+                                class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                            @error('carrybee_webhook_secret') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                            <p class="text-xs text-gray-400 mt-2">
+                                Register this URL in Carrybee's dashboard:
+                                <code class="bg-gray-100 px-1.5 py-0.5 rounded font-mono text-[11px]">{{ url('/webhooks/carrybee') }}</code>
+                            </p>
+                        </div>
+                    </div>
                 </div>
 
             </div>

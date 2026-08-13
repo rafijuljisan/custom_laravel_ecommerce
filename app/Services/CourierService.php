@@ -11,16 +11,25 @@ use Illuminate\Http\Request as HttpRequest;
 
 class CourierService
 {
+    public function __construct(protected CarrybeeService $carrybee)
+    {
+    }
+
     // ---------------------------------------------------------------
     // Unified entry point
+    //
+    // $options is used by couriers that need extra runtime data not
+    // stored on the Order model (e.g. Carrybee's city_id/zone_id/area_id
+    // picked by the admin right before booking).
     // ---------------------------------------------------------------
 
-    public function book(Order $order, string $courier): array
+    public function book(Order $order, string $courier, array $options = []): array
     {
         return match ($courier) {
             'steadfast' => $this->bookSteadfast($order),
             'redx'      => $this->bookRedx($order),
             'pathao'    => $this->bookPathao($order),
+            'carrybee'  => $this->bookCarrybee($order, $options),
             default     => throw new \InvalidArgumentException("Unsupported courier: {$courier}"),
         };
     }
@@ -135,7 +144,56 @@ class CourierService
     }
 
     // ---------------------------------------------------------------
-    // Status sync (Steadfast only for now)
+    // Carrybee
+    // ---------------------------------------------------------------
+
+    private function bookCarrybee(Order $order, array $options): array
+    {
+        foreach (['city_id', 'zone_id'] as $required) {
+            if (empty($options[$required])) {
+                throw new \InvalidArgumentException("Carrybee: '{$required}' is required — please select it before booking.");
+            }
+        }
+
+        if (! $this->carrybee->isConfigured()) {
+            throw new \RuntimeException('Carrybee is not configured yet. Add your API credentials and store ID in Settings.');
+        }
+
+        $payload = array_filter([
+            'store_id'              => $this->carrybee->storeId(),
+            'merchant_order_id'     => $order->order_number,
+            'delivery_type'         => $options['delivery_type'] ?? 1, // 1=Normal, 2=Express
+            'product_type'          => $options['product_type'] ?? 1,  // 1=Parcel
+            'recipient_phone'       => $order->customer_phone,
+            'recipient_name'        => $order->customer_name,
+            'recipient_address'     => trim($order->shipping_address . ', ' . $order->city),
+            'city_id'                => $options['city_id'],
+            'zone_id'                => $options['zone_id'],
+            'area_id'                => $options['area_id'] ?? null,
+            'special_instruction'   => $order->notes ?? null,
+            'product_description'   => 'Order #' . $order->order_number,
+            'item_weight'           => (int) round((($order->weight_kg ?? 0.5)) * 1000), // kg → grams
+            'item_quantity'         => max(1, $order->items->count()),
+            'collectable_amount'    => $order->payment_method === 'cod' ? (int) round($order->total) : 0,
+        ], fn ($v) => $v !== null);
+
+        $result = $this->carrybee->createOrder($payload);
+
+        if (empty($result['consignment_id'])) {
+            throw new \RuntimeException('Carrybee: booking failed — no consignment ID returned.');
+        }
+
+        return [
+            'courier'         => 'carrybee',
+            'consignment_id'  => (string) $result['consignment_id'],
+            'tracking_number' => (string) $result['consignment_id'],
+            'tracking_url'    => null,
+            'courier_status'  => 'pending',
+        ];
+    }
+
+    // ---------------------------------------------------------------
+    // Status sync
     // ---------------------------------------------------------------
 
     public function syncStatus(Order $order): ?string
@@ -151,10 +209,24 @@ class CourierService
                 $res = RedxCourier::order()->orderDetails($order->consignment_id);
                 return $res['parcel']['status'] ?? null;
             }
+            if ($order->courier === 'carrybee') {
+                $res = $this->carrybee->orderDetails($order->consignment_id);
+                return $res['transfer_status'] ?? null;
+            }
         } catch (\Throwable $e) {
             Log::warning('CourierService::syncStatus failed — ' . $e->getMessage());
         }
 
         return null;
+    }
+
+    // ---------------------------------------------------------------
+    // Exposes the CarrybeeService for callers that need location
+    // lookups (city/zone/area dropdowns) without a separate binding.
+    // ---------------------------------------------------------------
+
+    public function carrybee(): CarrybeeService
+    {
+        return $this->carrybee;
     }
 }

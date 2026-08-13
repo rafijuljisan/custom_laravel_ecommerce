@@ -13,6 +13,7 @@ use App\Notifications\OrderDeliveredNotification;
 use Illuminate\Support\Facades\Notification;
 use App\Services\FraudCheckService;
 use App\Services\CourierService;
+use App\Services\CarrybeeService;
 
 #[Layout('components.layouts.admin')]
 #[Title('Manage Orders')]
@@ -43,6 +44,15 @@ class Orders extends Component
     public string $bulkStatus     = '';
     public string $selectedCourier = 'steadfast';
 
+    // Carrybee city/zone/area picker (only relevant when selectedCourier = 'carrybee')
+    public array   $carrybeeCities  = [];
+    public array   $carrybeeZones   = [];
+    public array   $carrybeeAreas   = [];
+    public ?int    $carrybeeCityId  = null;
+    public ?int    $carrybeeZoneId  = null;
+    public ?int    $carrybeeAreaId  = null;
+    public int     $carrybeeDeliveryType = 1; // 1=Normal, 2=Express
+
     // ---------------------------------------------------------------
     // Pagination reset
     // ---------------------------------------------------------------
@@ -50,6 +60,53 @@ class Orders extends Component
     public function updatingSearch(): void       { $this->resetPage(); }
     public function updatingStatusFilter(): void { $this->resetPage(); }
     public function updatingFlaggedOnly(): void  { $this->resetPage(); }
+
+    public function updatedSelectedCourier(string $value): void
+    {
+        if ($value === 'carrybee' && empty($this->carrybeeCities)) {
+            $this->loadCarrybeeCities();
+        }
+    }
+
+    public function loadCarrybeeCities(): void
+    {
+        try {
+            $this->carrybeeCities = app(CarrybeeService::class)->cities();
+        } catch (\Throwable $e) {
+            $this->carrybeeCities = [];
+            session()->flash('error', 'Could not load Carrybee cities: ' . $e->getMessage());
+        }
+    }
+
+    public function updatedCarrybeeCityId($value): void
+    {
+        $this->carrybeeZones  = [];
+        $this->carrybeeAreas  = [];
+        $this->carrybeeZoneId = null;
+        $this->carrybeeAreaId = null;
+
+        if (! $value) return;
+
+        try {
+            $this->carrybeeZones = app(CarrybeeService::class)->zones((int) $value);
+        } catch (\Throwable $e) {
+            session()->flash('error', 'Could not load Carrybee zones: ' . $e->getMessage());
+        }
+    }
+
+    public function updatedCarrybeeZoneId($value): void
+    {
+        $this->carrybeeAreas  = [];
+        $this->carrybeeAreaId = null;
+
+        if (! $value || ! $this->carrybeeCityId) return;
+
+        try {
+            $this->carrybeeAreas = app(CarrybeeService::class)->areas((int) $this->carrybeeCityId, (int) $value);
+        } catch (\Throwable $e) {
+            session()->flash('error', 'Could not load Carrybee areas: ' . $e->getMessage());
+        }
+    }
 
     public function unflagOrder(int $orderId): void
     {
@@ -326,8 +383,24 @@ class Orders extends Component
     {
         $order = Order::with('items')->findOrFail($orderId);
 
+        $options = [];
+
+        if ($this->selectedCourier === 'carrybee') {
+            if (! $this->carrybeeCityId || ! $this->carrybeeZoneId) {
+                session()->flash('error', 'Please select a City and Zone for Carrybee before booking.');
+                return;
+            }
+
+            $options = [
+                'city_id'       => $this->carrybeeCityId,
+                'zone_id'       => $this->carrybeeZoneId,
+                'area_id'       => $this->carrybeeAreaId,
+                'delivery_type' => $this->carrybeeDeliveryType,
+            ];
+        }
+
         try {
-            $result = app(CourierService::class)->book($order, $this->selectedCourier);
+            $result = app(CourierService::class)->book($order, $this->selectedCourier, $options);
 
             $order->update([
                 'courier'         => $result['courier'],
@@ -356,6 +429,9 @@ class Orders extends Component
             Log::error('Courier booking failed', ['order' => $orderId, 'error' => $e->getMessage()]);
             session()->flash('error', 'Booking failed: ' . $e->getMessage());
         }
+
+        // Reset the picker after a booking attempt so it's fresh for the next order
+        $this->reset(['carrybeeCityId', 'carrybeeZoneId', 'carrybeeAreaId', 'carrybeeZones', 'carrybeeAreas']);
     }
 
     public function syncCourierStatus(int $orderId): void

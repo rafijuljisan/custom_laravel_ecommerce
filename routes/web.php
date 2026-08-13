@@ -74,6 +74,10 @@ Route::get('/sitemap.xml', function () {
         'Content-Type' => 'application/xml',
     ]);
 });
+Route::post('/webhooks/carrybee', [\App\Http\Controllers\CarrybeeWebhookController::class, 'handle'])
+    ->name('webhooks.carrybee')
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
+
 Route::get('/robots.txt', function () {
     $content = "User-agent: *\n";
     $content .= "Allow: /\n";

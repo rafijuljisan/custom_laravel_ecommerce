@@ -63,6 +63,14 @@ class Settings extends Component
     public bool $checkout_zone_visible     = true;
     public bool $checkout_zone_required    = true;
 
+    // ── Carrybee Courier ───────────────────────────────────────────────────────
+    public string $carrybee_environment      = 'sandbox'; // sandbox | production
+    public string $carrybee_client_id        = '';
+    public string $carrybee_client_secret    = '';
+    public string $carrybee_client_context   = '';
+    public string $carrybee_store_id         = '';
+    public string $carrybee_webhook_secret   = '';
+
     // ── SEO & Analytics ────────────────────────────────────────────────────────
     public string $ga4_measurement_id          = '';
     public string $ga4_enabled                 = '1';
@@ -88,6 +96,8 @@ class Settings extends Component
             'facebook_pixel_enabled', 'facebook_conversions_api_token', 'fb_test_event_code',
             'seo_default_description', 'seo_home_description', 'seo_default_og_image',
             'cf_worker_url',
+            'carrybee_environment', 'carrybee_client_id', 'carrybee_client_secret',
+            'carrybee_client_context', 'carrybee_store_id', 'carrybee_webhook_secret',
         ];
     }
 
@@ -167,6 +177,13 @@ class Settings extends Component
             'seo_home_description'           => 'nullable|string|max:300',
             'seo_default_og_image'           => 'nullable|url|max:500',
             'cf_worker_url'                  => 'nullable|url|max:500',
+
+            'carrybee_environment'    => 'required|in:sandbox,production',
+            'carrybee_client_id'      => 'nullable|string|max:255',
+            'carrybee_client_secret'  => 'nullable|string|max:255',
+            'carrybee_client_context' => 'nullable|string|max:255',
+            'carrybee_store_id'       => 'nullable|string|max:100',
+            'carrybee_webhook_secret' => 'nullable|string|max:255',
             // Booleans excluded for brevity (handled by default boolean casting in save)
         ]);
 
