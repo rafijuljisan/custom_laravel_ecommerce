@@ -459,6 +459,23 @@
                                 @error('cf_worker_url') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
                             </div>
 
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Test Event Code (Meta Test Events)</label>
+                                <input type="text" wire:model="fb_test_event_code"
+                                    placeholder="e.g. TEST80264"
+                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition font-mono">
+                                <p class="text-xs text-gray-400 mt-1">
+                                    Find this in Events Manager → Test Events. When set, server-side events are tagged as test events and appear in that panel matched against your browser events.
+                                </p>
+                                @if ($fb_test_event_code)
+                                    <div class="flex items-start gap-2.5 mt-3 px-4 py-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-xs font-bold">
+                                        <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                                        <span>Test mode is ACTIVE. All server-side events are being marked as test events and excluded from live ad reporting and optimization. Clear this field after testing.</span>
+                                    </div>
+                                @endif
+                                @error('fb_test_event_code') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                            </div>
+
                         </div>
                     </div>
 

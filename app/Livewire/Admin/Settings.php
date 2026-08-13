@@ -69,6 +69,7 @@ class Settings extends Component
     public string $facebook_pixel_id           = '';
     public string $facebook_pixel_enabled      = '1';
     public string $facebook_conversions_api_token = '';
+    public string $fb_test_event_code          = '';
     public string $seo_default_description     = '';
     public string $seo_home_description        = '';
     public string $seo_default_og_image        = '';
@@ -84,7 +85,7 @@ class Settings extends Component
             'shipping_cost', 'free_shipping_above', 'order_prefix',
             'facebook', 'instagram', 'whatsapp', 'twitter', 'youtube', 'tiktok',
             'ga4_measurement_id', 'ga4_enabled', 'facebook_pixel_id',
-            'facebook_pixel_enabled', 'facebook_conversions_api_token',
+            'facebook_pixel_enabled', 'facebook_conversions_api_token', 'fb_test_event_code',
             'seo_default_description', 'seo_home_description', 'seo_default_og_image',
             'cf_worker_url',
         ];
@@ -142,7 +143,7 @@ class Settings extends Component
             'store_theme' => 'required|string|in:indigo,blue,orange,green,red,likey',
             'new_logo'    => 'nullable|image|max:2048', // Max 2MB
             'new_favicon' => 'nullable|image|mimes:ico,png,jpg|max:512', // Max 512KB
-            
+
             // Orders
             'shipping_cost'       => 'required|numeric|min:0',
             'free_shipping_above' => 'required|numeric|min:0',
@@ -161,6 +162,7 @@ class Settings extends Component
             'facebook_pixel_id'              => 'nullable|string|max:50',
             'facebook_pixel_enabled'         => 'nullable|string',
             'facebook_conversions_api_token' => 'nullable|string|max:500',
+            'fb_test_event_code'             => 'nullable|string|max:50',
             'seo_default_description'        => 'nullable|string|max:300',
             'seo_home_description'           => 'nullable|string|max:300',
             'seo_default_og_image'           => 'nullable|url|max:500',
