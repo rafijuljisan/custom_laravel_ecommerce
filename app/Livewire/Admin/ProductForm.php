@@ -551,6 +551,85 @@ class ProductForm extends Component
         }
     }
 
+    // ── Category Methods ──────────────────────────────────────────────────────
+
+    /**
+     * Toggle a category on/off in the "also show in" (secondary) list.
+     *
+     * If no primary category has been chosen yet, the first category the user
+     * checks is promoted to primary instead of being added as secondary — a
+     * product always needs exactly one primary category, and silently
+     * rejecting the click (leaving the old "required" validation error) was
+     * confusing since nothing on screen explained why it failed.
+     */
+    public function toggleSecondaryCategory($categoryId): void
+    {
+        $categoryId = (int) $categoryId;
+
+        // Uncheck
+        if (in_array($categoryId, $this->category_ids, true)) {
+            $this->category_ids = array_values(array_diff($this->category_ids, [$categoryId]));
+            return;
+        }
+
+        // Check, no primary yet -> promote to primary
+        if ($this->category_id === '' || $this->category_id === null) {
+            $this->category_id = $categoryId;
+            return;
+        }
+
+        // Check, primary already set -> add as secondary
+        if (!in_array($categoryId, $this->category_ids, true)) {
+            $this->category_ids[] = $categoryId;
+        }
+    }
+
+    /**
+     * Flatten active categories into parent -> children order with a `depth`
+     * marker, so the view can render an indented tree instead of a flat,
+     * unordered list that gives no sense of which categories are top-level.
+     */
+    private function getCategoryTree(): \Illuminate\Support\Collection
+    {
+        $all = Category::where('is_active', true)->orderBy('name')->get();
+
+        $parents = $all->whereNull('parent_id');
+
+        $tree = collect();
+
+        foreach ($parents as $parent) {
+            $tree->push((object) [
+                'id'        => $parent->id,
+                'name'      => $parent->name,
+                'depth'     => 0,
+                'is_parent' => true,
+            ]);
+
+            foreach ($all->where('parent_id', $parent->id) as $child) {
+                $tree->push((object) [
+                    'id'        => $child->id,
+                    'name'      => $child->name,
+                    'depth'     => 1,
+                    'is_parent' => false,
+                ]);
+            }
+        }
+
+        // Categories whose parent_id points to an inactive/missing parent —
+        // still show them (as top-level) rather than silently hiding them.
+        $seenIds = $tree->pluck('id');
+        foreach ($all->reject(fn ($c) => $seenIds->contains($c->id)) as $orphan) {
+            $tree->push((object) [
+                'id'        => $orphan->id,
+                'name'      => $orphan->name,
+                'depth'     => 0,
+                'is_parent' => true,
+            ]);
+        }
+
+        return $tree;
+    }
+
     // ── Save ──────────────────────────────────────────────────────────────────
 
     public function save(): void
@@ -667,7 +746,7 @@ class ProductForm extends Component
     public function render()
     {
         return view('livewire.admin.product-form', [
-            'categories' => Category::where('is_active', true)->get(),
+            'categories' => $this->getCategoryTree(),
             'allTags'    => Tag::orderBy('name')->pluck('name'),
             'faqLibrary' => \App\Models\FaqLibrary::orderBy('question')->get(),
         ])->title($this->isEditMode ? 'Edit Product' : 'Add New Product');

@@ -568,22 +568,40 @@
             {{-- Organization --}}
             <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
                 <h2 class="text-base font-bold text-gray-900 mb-4">Organization</h2>
-                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">Category</label>
+                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">
+                    Category <span class="text-red-500">*</span>
+                </label>
                 <select wire:model="category_id"
-                        class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition mb-2">
+                        class="w-full px-4 py-2.5 text-sm border rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition mb-2
+                               {{ $errors->has('category_id') ? 'border-red-300' : 'border-gray-200' }}">
                     <option value="">Select primary category…</option>
                     @foreach ($categories as $category)
-                        <option value="{{ $category->id }}">{{ $category->name }}</option>
+                        <option value="{{ $category->id }}">
+                            {{ $category->is_parent ? '' : '— ' }}{{ $category->name }}
+                        </option>
                     @endforeach
                 </select>
+                @error('category_id')
+                    <p class="text-red-500 text-xs -mt-1 mb-2 font-medium">{{ $message }}</p>
+                @else
+                    <p class="text-[11px] text-gray-400 -mt-1 mb-2">Required — pick a top-level or sub-category below the tree.</p>
+                @enderror
 
                 <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-1.5">Also show in (optional)</p>
-                <div class="flex flex-wrap gap-2 mb-4 max-h-32 overflow-y-auto p-2 bg-gray-50 rounded-xl border border-gray-100">
+                <div class="max-h-40 sm:max-h-48 overflow-y-auto p-2 bg-gray-50 rounded-xl border border-gray-100 mb-4 divide-y divide-gray-100">
                     @foreach ($categories as $category)
                         @if ((string) $category->id !== (string) $category_id)
-                            <label class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 bg-white px-2.5 py-1.5 rounded-lg border border-gray-200 cursor-pointer hover:border-primary-300">
-                                <input type="checkbox" wire:model="category_ids" value="{{ $category->id }}" class="rounded text-primary-600">
-                                {{ $category->name }}
+                            <label wire:key="cat-toggle-{{ $category->id }}"
+                                   class="flex items-center gap-2 py-2 px-1.5 cursor-pointer hover:bg-white rounded-lg transition
+                                          {{ $category->is_parent ? '' : 'pl-6' }}">
+                                <input type="checkbox"
+                                       wire:click="toggleSecondaryCategory({{ $category->id }})"
+                                       @checked(in_array($category->id, $category_ids, true))
+                                       class="rounded text-primary-600 shrink-0">
+                                <span class="text-xs sm:text-sm break-words
+                                             {{ $category->is_parent ? 'font-bold text-gray-800' : 'font-medium text-gray-600' }}">
+                                    {{ $category->name }}
+                                </span>
                             </label>
                         @endif
                     @endforeach
