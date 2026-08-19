@@ -108,8 +108,15 @@ class ProductDetail extends Component
 
     // ── Cart ──────────────────────────────────────────────────────────────────
 
-    public function addToCart(): void
+    public function addToCart(?int $productId = null): void
     {
+        // Called with no args from the main product panel (uses selected variant + quantity),
+        // or with a productId from a reused product-card partial (Related / Recently Viewed).
+        if ($productId !== null && $productId !== $this->product->id) {
+            $this->addToCartForProduct($productId);
+            return;
+        }
+
         app(CartService::class)->add($this->product->id, $this->quantity, $this->selectedVariantId);
 
         $this->dispatch('cart-updated',
@@ -123,8 +130,12 @@ class ProductDetail extends Component
         session()->flash('cart_success', 'Added to cart!');
     }
 
-    public function buyNow()
+    public function buyNow(?int $productId = null)
     {
+        if ($productId !== null && $productId !== $this->product->id) {
+            return $this->buyNowForProduct($productId);
+        }
+
         app(CartService::class)->add($this->product->id, $this->quantity, $this->selectedVariantId);
 
         $this->dispatch('cart-updated',
@@ -132,6 +143,58 @@ class ProductDetail extends Component
             name: $this->product->name,
             price: $this->effectivePrice,
             quantity: $this->quantity,
+            currency: 'BDT'
+        );
+
+        return redirect()->route('cart');
+    }
+
+    /**
+     * Add-to-cart for a product card rendered elsewhere on this page
+     * (Related Products / Recently Viewed), which is not the main product.
+     */
+    private function addToCartForProduct(int $productId): void
+    {
+        $product = Product::findOrFail($productId);
+
+        if ($product->isOutOfStock()) {
+            session()->flash('cart_error', 'This product is out of stock.');
+            return;
+        }
+
+        app(CartService::class)->add($productId, 1, null);
+
+        $this->dispatch('cart-updated',
+            productId: $productId,
+            name: $product->name,
+            price: $product->effective_price,
+            quantity: 1,
+            currency: 'BDT'
+        );
+
+        session()->flash('cart_success', 'Added to cart!');
+    }
+
+    /**
+     * Buy-now for a product card rendered elsewhere on this page
+     * (Related Products / Recently Viewed), which is not the main product.
+     */
+    private function buyNowForProduct(int $productId)
+    {
+        $product = Product::findOrFail($productId);
+
+        if ($product->isOutOfStock()) {
+            session()->flash('cart_error', 'This product is out of stock.');
+            return null;
+        }
+
+        app(CartService::class)->add($productId, 1, null);
+
+        $this->dispatch('cart-updated',
+            productId: $productId,
+            name: $product->name,
+            price: $product->effective_price,
+            quantity: 1,
             currency: 'BDT'
         );
 
@@ -253,7 +316,22 @@ class ProductDetail extends Component
     }
     public function getRecentlyViewedProperty()
     {
-        return app(RecentlyViewedService::class)->get(exclude: $this->product->id, limit: 6);
+        $ids = app(RecentlyViewedService::class)
+            ->get(exclude: $this->product->id, limit: 6)
+            ->pluck('id');
+
+        if ($ids->isEmpty()) {
+            return collect();
+        }
+
+        // Re-fetch with the eager loads / aggregates product-card.blade.php requires,
+        // preserving the original recency order.
+        return Product::with(['images', 'category', 'reviews'])
+            ->whereIn('id', $ids)
+            ->where('is_active', true)
+            ->get()
+            ->sortBy(fn ($p) => array_search($p->id, $ids->all()))
+            ->values();
     }
 
     // ── Render ────────────────────────────────────────────────────────────────
@@ -263,7 +341,7 @@ class ProductDetail extends Component
         $related = Product::where('category_id', $this->product->category_id)
             ->where('id', '!=', $this->product->id)
             ->where('is_active', true)
-            ->with('images')
+            ->with(['images', 'category', 'reviews'])
             ->take(5)
             ->get();
 

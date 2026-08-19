@@ -915,25 +915,7 @@
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
                 @foreach ($recentlyViewed as $viewed)
-                    <a href="{{ route('product.detail', $viewed->slug) }}"
-                       class="group bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md
-                              hover:border-primary-100 transition-all duration-300 overflow-hidden flex flex-col">
-                        @php
-                            $vImg = $viewed->images->firstWhere('is_primary', true)?->url ?? $viewed->images->first()?->url;
-                        @endphp
-                        <div class="aspect-square bg-gray-50 flex items-center justify-center overflow-hidden">
-                            @if ($vImg)
-                                <img src="{{ $vImg }}" alt="{{ $viewed->name }}"
-                                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
-                            @else
-                                <svg class="w-8 h-8 text-gray-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                            @endif
-                        </div>
-                        <div class="p-3">
-                            <p class="text-xs font-semibold text-gray-800 truncate group-hover:text-primary-600 transition-colors leading-snug">{{ $viewed->name }}</p>
-                            <p class="text-xs font-bold text-primary-600 mt-1">৳{{ number_format($viewed->selling_price, 2) }}</p>
-                        </div>
-                    </a>
+                    @include('livewire.shop.partials.product-card', ['product' => $viewed])
                 @endforeach
             </div>
         </div>
