@@ -2,8 +2,9 @@
 
 namespace App\Services;
 
+use App\Jobs\SendFacebookConversionEvent;
+use App\Models\FbCapiEvent;
 use App\Models\Setting;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 class FacebookConversionService
@@ -14,11 +15,17 @@ class FacebookConversionService
         return hash('sha256', strtolower(trim($value)));
     }
 
-    public static function send(string $eventName, string $eventId, array $customData = [], ?string $email = null, ?string $phone = null): void
-    {
-        $pixelId = Setting::get('facebook_pixel_id');
+    public static function send(
+        string $eventName,
+        string $eventId,
+        array $customData = [],
+        ?string $email = null,
+        ?string $phone = null,
+        ?int $orderId = null
+    ): void {
+        $pixelId   = Setting::get('facebook_pixel_id');
         $workerUrl = Setting::get('cf_worker_url');
-        $enabled = Setting::get('facebook_pixel_enabled', '1');
+        $enabled   = Setting::get('facebook_pixel_enabled', '1');
 
         if (!$pixelId || !$workerUrl || $enabled !== '1') return;
 
@@ -52,10 +59,21 @@ class FacebookConversionService
             $payload['test_event_code'] = $testEventCode;
         }
 
-        try {
-            Http::timeout(3)->post($workerUrl, $payload);
-        } catch (\Throwable $e) {
-            report($e); // never break checkout flow if the worker is down
-        }
+        // Persist the event first so nothing is lost even if the queue/worker/Meta
+        // is unreachable — this row is our durable record independent of Meta.
+        $event = FbCapiEvent::create([
+            'event_name'      => $eventName,
+            'event_id'        => $eventId,
+            'order_id'        => $orderId,
+            'pixel_id'        => $pixelId,
+            'worker_url'      => $workerUrl,
+            'request_payload' => $payload,
+            'status'          => 'pending',
+            'attempts'        => 0,
+        ]);
+
+        // Dispatched to the queue — checkout no longer blocks on the Facebook/Worker
+        // round-trip, and failures are retried automatically (see job's $tries/$backoff).
+        SendFacebookConversionEvent::dispatch($event->id);
     }
 }

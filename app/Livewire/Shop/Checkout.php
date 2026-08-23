@@ -343,6 +343,11 @@ class Checkout extends Component
             ]);
         }
 
+        // Server-side Purchase event — fired here (not on the success page) so it
+        // isn't lost if the customer closes the tab before order-success loads.
+        $order->load('items');
+        \App\Services\AnalyticsService::trackPurchase($order);
+
         // Email the customer
         Notification::route('mail', $order->customer_email)
             ->notify(new OrderPlacedNotification($order));

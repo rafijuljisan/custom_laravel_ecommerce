@@ -11,10 +11,17 @@ class AnalyticsService
      */
     public static function trackPurchase(\App\Models\Order $order): void
     {
+        // Guard: Purchase must fire exactly once per order, no matter how many
+        // places in the app call this (checkout flow, order-success fallback, etc).
+        if (! empty($order->fb_purchase_sent_at)) {
+            return;
+        }
+
         if (empty($order->fb_event_id)) {
             $order->fb_event_id = (string) Str::uuid();
-            $order->save();
         }
+        $order->fb_purchase_sent_at = now();
+        $order->save();
 
         FacebookConversionService::send(
             'Purchase',
@@ -27,7 +34,8 @@ class AnalyticsService
                 'num_items'    => $order->items->sum('quantity'),
             ],
             $order->customer_email,
-            $order->customer_phone
+            $order->customer_phone,
+            $order->id
         );
     }
 

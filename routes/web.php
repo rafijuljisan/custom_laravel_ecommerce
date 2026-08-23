@@ -155,6 +155,7 @@ Route::prefix('admin')
         Route::get('/activity-log', \App\Livewire\Admin\ActivityLog::class)->name('admin.activity-log');
         Route::get('/login-attempts', \App\Livewire\Admin\LoginAttempts::class)->name('admin.login-attempts');
         Route::get('/fraud-lists', \App\Livewire\Admin\FraudLists::class)->name('admin.fraud-lists');
+        Route::get('/facebook-events', \App\Livewire\Admin\FbCapiEvents::class)->name('admin.fb-capi-events');
     });
 
 require __DIR__.'/auth.php';
