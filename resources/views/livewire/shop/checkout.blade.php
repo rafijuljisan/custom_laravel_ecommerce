@@ -25,16 +25,16 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div class="sm:col-span-2 sm:grid sm:grid-cols-2 sm:gap-3.5 contents sm:block">
                         <div>
-                            <label class="block text-xs font-semibold text-gray-500 mb-1.5">Full Name <span class="text-red-500">*</span></label>
-                            <input type="text" wire:model="customer_name"
+                            <label class="block text-xs font-semibold text-gray-500 mb-1.5">আপনার নাম <span class="text-red-500">*</span></label>
+                            <input type="text" wire:model="customer_name" placeholder="আপনার পূর্ণ নাম লিখুন"
                                    class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition bg-gray-50 focus:bg-white">
                             @error('customer_name') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                         </div>
 
                         @if($fieldPhoneVisible)
                         <div>
-                            <label class="block text-xs font-semibold text-gray-500 mb-1.5">Phone @if($fieldPhoneRequired)<span class="text-red-500">*</span>@endif</label>
-                            <input type="text" wire:model="customer_phone" placeholder="01XXXXXXXXX"
+                            <label class="block text-xs font-semibold text-gray-500 mb-1.5">মোবাইল নম্বর @if($fieldPhoneRequired)<span class="text-red-500">*</span>@endif</label>
+                            <input type="text" wire:model="customer_phone" placeholder="০১XXXXXXXXX"
                                    class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition bg-gray-50 focus:bg-white">
                             @error('customer_phone') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                         </div>
@@ -52,8 +52,8 @@
 
                     @if($fieldAddressVisible)
                     <div class="sm:col-span-2">
-                        <label class="block text-xs font-semibold text-gray-500 mb-1.5">Address @if($fieldAddressRequired)<span class="text-red-500">*</span>@endif</label>
-                        <textarea wire:model="shipping_address" rows="2" placeholder="House, Road, Area..."
+                        <label class="block text-xs font-semibold text-gray-500 mb-1.5">বিস্তারিত ঠিকানা @if($fieldAddressRequired)<span class="text-red-500">*</span>@endif</label>
+                        <textarea wire:model="shipping_address" rows="2" placeholder="বাড়ি নং, রোড, এলাকা...থানা, জেলা"
                                   class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition bg-gray-50 focus:bg-white resize-none"></textarea>
                         @error('shipping_address') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
@@ -61,8 +61,8 @@
 
                     @if($fieldCityVisible)
                     <div>
-                        <label class="block text-xs font-semibold text-gray-500 mb-1.5">City @if($fieldCityRequired)<span class="text-red-500">*</span>@endif</label>
-                        <input type="text" wire:model="city"
+                        <label class="block text-xs font-semibold text-gray-500 mb-1.5">জেলা @if($fieldCityRequired)<span class="text-red-500">*</span>@endif</label>
+                        <input type="text" wire:model="city" placeholder="যেমনঃ ঢাকা"
                                class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition bg-gray-50 focus:bg-white">
                         @error('city') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
@@ -70,19 +70,12 @@
 
                     @if($fieldPostalVisible)
                     <div>
-                        <label class="block text-xs font-semibold text-gray-500 mb-1.5">Postal Code <span class="text-gray-400 font-normal">(optional)</span></label>
-                        <input type="text" wire:model="postal_code"
+                        <label class="block text-xs font-semibold text-gray-500 mb-1.5">থানা <span class="text-gray-400 font-normal">(ঐচ্ছিক)</span></label>
+                        <input type="text" wire:model="postal_code" placeholder="যেমনঃ ধানমন্ডি"
                                class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition bg-gray-50 focus:bg-white">
                     </div>
                     @endif
 
-                    @if($fieldNotesVisible)
-                    <div class="sm:col-span-2">
-                        <label class="block text-xs font-semibold text-gray-500 mb-1.5">Order Notes <span class="text-gray-400 font-normal">(optional)</span></label>
-                        <textarea wire:model="notes" rows="2" placeholder="Any special instructions..."
-                                  class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition bg-gray-50 focus:bg-white resize-none"></textarea>
-                    </div>
-                    @endif
                 </div>
 
                 @if($fieldPhoneVisible)
@@ -128,41 +121,78 @@
 
                 <h2 class="text-sm font-bold text-gray-900 mb-4">Order Summary</h2>
 
-                {{-- Cart items — compact --}}
-                <div class="space-y-2 mb-4 max-h-40 overflow-y-auto pr-1 sidebar-scroll">
-                    @foreach ($cart as $item)
-                        <div class="flex items-center gap-2.5">
+                {{-- Cart items — with qty controls + remove, like order review sample --}}
+                <div class="space-y-3 mb-4 max-h-64 overflow-y-auto pr-1 sidebar-scroll">
+                    @foreach ($cart as $key => $item)
+                        <div class="flex items-center gap-2.5 relative pr-6" wire:key="checkout-cart-{{ $key }}">
                             @if ($item['image'])
-                                <img src="{{ $item['image'] }}" class="w-9 h-9 rounded-lg object-cover flex-shrink-0 border border-gray-100">
+                                <img src="{{ $item['image'] }}" class="w-11 h-11 rounded-lg object-cover flex-shrink-0 border border-gray-100">
                             @else
-                                <div class="w-9 h-9 rounded-lg bg-gray-100 flex-shrink-0"></div>
+                                <div class="w-11 h-11 rounded-lg bg-gray-100 flex-shrink-0"></div>
                             @endif
                             <div class="flex-1 min-w-0">
                                 <p class="text-xs font-semibold text-gray-800 truncate">{{ $item['name'] }}</p>
-                                <p class="text-[10px] text-gray-400">{{ $item['quantity'] }} × ৳{{ number_format($item['price'], 2) }}</p>
+                                @if ($item['variant'])
+                                    <span class="inline-block text-[10px] font-semibold text-primary-600 bg-primary-50 px-1.5 py-0.5 rounded mt-1">{{ $item['variant'] }}</span>
+                                @endif
+                                <div class="flex items-center justify-between mt-1.5">
+                                    <div class="flex items-center bg-gray-50 border border-gray-200 rounded-lg">
+                                        <button type="button" wire:click="decrementQty('{{ $key }}')"
+                                                wire:loading.attr="disabled"
+                                                class="w-6 h-6 flex items-center justify-center text-gray-500 hover:text-primary-600 transition text-sm font-bold leading-none">−</button>
+                                        <span class="w-6 text-center text-xs font-bold text-gray-800">{{ $item['quantity'] }}</span>
+                                        <button type="button" wire:click="incrementQty('{{ $key }}')"
+                                                wire:loading.attr="disabled"
+                                                class="w-6 h-6 flex items-center justify-center text-gray-500 hover:text-primary-600 transition text-sm font-bold leading-none">+</button>
+                                    </div>
+                                    <span class="text-xs font-extrabold text-gray-900 shrink-0">
+                                        ৳{{ number_format($item['price'] * $item['quantity'], 2) }}
+                                    </span>
+                                </div>
                             </div>
-                            <span class="text-xs font-bold text-gray-900 shrink-0">৳{{ number_format($item['price'] * $item['quantity'], 2) }}</span>
+
+                            {{-- Remove --}}
+                            <button type="button" wire:click="removeItem('{{ $key }}')"
+                                    wire:loading.attr="disabled"
+                                    class="absolute top-0 right-0 w-5 h-5 flex items-center justify-center bg-red-500 hover:bg-red-600 text-white rounded transition shrink-0"
+                                    title="Remove item">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                                </svg>
+                            </button>
                         </div>
                     @endforeach
                 </div>
 
-                {{-- Coupon — inline, compact --}}
-                <div class="flex gap-2 mb-4">
-                    <input type="text" wire:model="coupon_code" placeholder="Coupon code"
-                           class="flex-1 rounded-xl border border-gray-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500 uppercase font-medium">
-                    <button wire:click="applyCoupon"
-                            class="bg-gray-900 text-white text-xs font-bold px-4 py-2 rounded-xl hover:bg-gray-800 transition shrink-0">
-                        Apply
+                {{-- Coupon — collapsed by default --}}
+                <div x-data="{ showCoupon: {{ $discount > 0 ? 'true' : 'false' }} }" class="mb-4">
+                    <button type="button" @click="showCoupon = !showCoupon"
+                            class="flex items-center gap-1.5 text-xs font-bold text-primary-600 hover:text-primary-700 transition">
+                        <span x-text="showCoupon ? 'Hide coupon code' : 'Have a coupon code?'"></span>
+                        <svg class="w-3 h-3 transition-transform duration-200" :class="showCoupon && 'rotate-180'"
+                             fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                        </svg>
                     </button>
-                </div>
-                @if ($couponError)
-                    <p class="text-xs text-red-500 -mt-2.5 mb-4 font-medium">{{ $couponError }}</p>
-                @endif
-                @if ($discount > 0)
-                    <div class="flex items-center gap-1.5 -mt-2.5 mb-4 bg-green-50 text-green-700 px-3 py-1.5 rounded-lg text-xs font-bold">
-                        ✓ Saved ৳{{ number_format($discount, 2) }}
+
+                    <div x-show="showCoupon" x-transition.duration.150ms class="flex gap-2 mt-2.5" style="display: none;">
+                        <input type="text" wire:model="coupon_code" placeholder="Coupon code"
+                               class="flex-1 rounded-xl border border-gray-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500 uppercase font-medium">
+                        <button wire:click="applyCoupon"
+                                class="bg-gray-900 text-white text-xs font-bold px-4 py-2 rounded-xl hover:bg-gray-800 transition shrink-0">
+                            Apply
+                        </button>
                     </div>
-                @endif
+
+                    @if ($couponError)
+                        <p class="text-xs text-red-500 mt-2 font-medium">{{ $couponError }}</p>
+                    @endif
+                    @if ($discount > 0)
+                        <div class="flex items-center gap-1.5 mt-2 bg-green-50 text-green-700 px-3 py-1.5 rounded-lg text-xs font-bold">
+                            ✓ Saved ৳{{ number_format($discount, 2) }}
+                        </div>
+                    @endif
+                </div>
 
                 {{-- Delivery zone — compact pills, right where the decision happens --}}
                 @if($fieldZoneVisible && $zones->isNotEmpty())
@@ -230,12 +260,37 @@
                     </div>
                 </div>
 
+                {{-- Order notes — moved here to match order review layout --}}
+                @if($fieldNotesVisible)
+                <div class="mb-4">
+                    <label class="block text-xs font-semibold text-gray-500 mb-1.5">Special notes <span class="text-gray-400 font-normal">(optional)</span></label>
+                    <textarea wire:model="notes" rows="2" placeholder="Any special instructions..."
+                              class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition bg-gray-50 focus:bg-white resize-none"></textarea>
+                </div>
+                @endif
+
+                {{-- Terms agreement --}}
+                <div class="mb-4">
+                    <label class="flex items-start gap-2.5 cursor-pointer">
+                        <input type="checkbox" wire:model="agree_terms"
+                               class="mt-0.5 w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 shrink-0">
+                        <span class="text-xs text-gray-500 leading-relaxed">
+                            I have read and agree to the
+                            <a href="#" target="_blank" class="text-primary-600 font-semibold hover:underline">Terms and Conditions</a>,
+                            <a href="#" target="_blank" class="text-primary-600 font-semibold hover:underline">Privacy Policy</a>
+                            &amp;
+                            <a href="#" target="_blank" class="text-primary-600 font-semibold hover:underline">Refund and Return Policy</a>.
+                        </span>
+                    </label>
+                    @error('agree_terms') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
+                </div>
+
                 {{-- Place order --}}
                 <button wire:click="placeOrder"
                         wire:loading.attr="disabled"
                         class="mt-5 w-full bg-primary-600 hover:bg-primary-700 disabled:opacity-70 text-white font-bold py-3.5 rounded-full transition shadow-sm flex items-center justify-center gap-2 text-sm">
                     <span wire:loading.remove class="flex items-center gap-2">
-                        Place Order Securely
+                        অর্ডার কনফার্ম করুন
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
                         </svg>

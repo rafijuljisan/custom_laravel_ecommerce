@@ -39,6 +39,9 @@ class Checkout extends Component
     public ?int  $selectedZoneId   = null;
     public float $weightKg         = 1.0;
     public float $shippingCharge   = 0;
+
+    // --- Terms agreement ---
+    public bool $agree_terms = true;
     // Field visibility/required from admin settings
     public bool $fieldEmailVisible    = true;
     public bool $fieldEmailRequired   = true;
@@ -173,6 +176,52 @@ class Checkout extends Component
     }
 
     // ---------------------------------------------------------------
+    // Cart item management (qty +/-, remove) — mirrors QuickCheckout
+    // ---------------------------------------------------------------
+
+    public function incrementQty(string $key): void
+    {
+        $item = app(CartService::class)->all()->get($key);
+        if (! $item) {
+            return;
+        }
+
+        app(CartService::class)->update($key, $item['quantity'] + 1);
+        $this->recalculateShipping();
+        $this->dispatch('cart-updated');
+    }
+
+    public function decrementQty(string $key): void
+    {
+        $item = app(CartService::class)->all()->get($key);
+        if (! $item) {
+            return;
+        }
+
+        $newQty = $item['quantity'] - 1;
+
+        if ($newQty < 1) {
+            $this->removeItem($key);
+            return;
+        }
+
+        app(CartService::class)->update($key, $newQty);
+        $this->recalculateShipping();
+        $this->dispatch('cart-updated');
+    }
+
+    public function removeItem(string $key): void
+    {
+        app(CartService::class)->remove($key);
+        $this->recalculateShipping();
+        $this->dispatch('cart-updated');
+
+        if (app(CartService::class)->count() === 0) {
+            redirect()->route('cart');
+        }
+    }
+
+    // ---------------------------------------------------------------
     // Coupon
     // ---------------------------------------------------------------
 
@@ -255,7 +304,11 @@ class Checkout extends Component
     elseif ($this->fieldWeightVisible)
         $rules['weightKg'] = 'nullable|numeric|min:0';
 
-    $this->validate($rules);
+    $rules['agree_terms'] = 'accepted';
+
+    $this->validate($rules, [
+        'agree_terms.accepted' => 'Please agree to the Terms and Conditions to place your order.',
+    ]);
 
         // ── Layer 1: Basic gibberish validation (no external API) ──────────
         $guardService = app(OrderFraudGuardService::class);

@@ -5,10 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Setting;
 use App\Services\AnalyticsService;
+use App\Services\FraudCheckService;
+use App\Services\OrderFraudGuardService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Log;
 
 class LandingController extends Controller
 {
@@ -28,27 +33,114 @@ class LandingController extends Controller
 
     public function placeOrder(Request $request, string $slug)
     {
-        $validated = $request->validate([
+        // ── Honeypot ─────────────────────────────────────────────────────
+        // The landing page form does not render a visible honeypot field yet.
+        // This silently accepts a 'hp_website' key if you add one later, so
+        // both entry points share identical bot-drop behavior.
+        if (! empty($request->input('hp_website'))) {
+            Log::warning('Honeypot triggered on landing page checkout — order silently dropped.', [
+                'ip'   => $request->ip(),
+                'slug' => $slug,
+            ]);
+
+            return response()->json([
+                'redirect' => route('home'),
+                'total'    => 0,
+            ]);
+        }
+
+        // ── Rate limiting per IP (shared key with cart checkout) ────────
+        $rateKey = 'place-order:' . $request->ip();
+        if (RateLimiter::tooManyAttempts($rateKey, (int) config('antifraud.rate_limit_attempts'))) {
+            return response()->json([
+                'message' => 'Too many attempts. Please wait a moment and try again.',
+            ], 429);
+        }
+        RateLimiter::hit($rateKey, (int) config('antifraud.rate_limit_decay_seconds'));
+
+        // ── Field visibility/required settings — same toggles as Checkout.php ──
+        $emailRequired = (bool)(int) Setting::get('checkout_email_visible', '1')
+            && (bool)(int) Setting::get('checkout_email_required', '1');
+        $cityVisible   = (bool)(int) Setting::get('checkout_city_visible', '1');
+        $cityRequired  = $cityVisible && (bool)(int) Setting::get('checkout_city_required', '1');
+
+        $rules = [
             'name'     => 'required|string|max:255',
-            'phone'    => 'required|string|max:20',
+            'phone'    => ['required', 'string', 'max:20', new \App\Rules\ValidBangladeshiPhone()],
             'address'  => 'required|string|max:500',
             'quantity' => 'required|integer|min:1',
             'event_id' => 'required|uuid',
-        ]);
+            'email'    => $emailRequired ? 'required|email|max:255' : 'nullable|email|max:255',
+            'city'     => $cityRequired ? 'required|string|max:100' : 'nullable|string|max:100',
+            'thana'    => 'nullable|string|max:100',
+            'notes'    => 'nullable|string|max:1000',
+        ];
+
+        $validated = $request->validate($rules);
+
+        // ── Layer 1: Basic gibberish validation (no external API) ──────
+        $guardService = app(OrderFraudGuardService::class);
+
+        if ($nameError = $guardService->validateName($validated['name'])) {
+            return response()->json(['message' => $nameError], 422);
+        }
+
+        if ($addressError = $guardService->validateAddress($validated['address'])) {
+            return response()->json(['message' => $addressError], 422);
+        }
 
         $product = Product::where('slug', $slug)->where('is_active', true)->firstOrFail();
+
+        $subtotal = $product->effective_price * $validated['quantity'];
 
         $order = Order::create([
             'fb_event_id'       => $validated['event_id'],
             'customer_name'     => $validated['name'],
+            'customer_email'    => $validated['email'] ?? null,
             'customer_phone'    => $validated['phone'],
             'shipping_address'  => $validated['address'],
-            'subtotal'          => $product->effective_price * $validated['quantity'],
-            'total'             => $product->effective_price * $validated['quantity'],
+            'city'              => $validated['city'] ?? null,
+            'postal_code'       => $validated['thana'] ?? null,
+            'notes'             => $validated['notes'] ?? null,
+            'subtotal'          => $subtotal,
+            'total'             => $subtotal,
             'status'            => 'pending',
             'payment_method'    => 'cod',
             'payment_status'    => 'unpaid',
+            'ip_address'        => $request->ip(),
+            'user_agent'        => $request->userAgent(),
         ]);
+
+        // ── Fraud check (non-blocking) ──────────────────────────────────
+        try {
+            $fraud = app(FraudCheckService::class)->check($validated['phone']);
+            $order->update([
+                'fraud_status'     => $fraud['status'],
+                'fraud_score'      => $fraud['score'],
+                'fraud_data'       => $fraud['raw'],
+                'fraud_checked_at' => now(),
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Fraud check skipped: ' . $e->getMessage());
+        }
+
+        // ── Layers 2, 5, 10: IP limit / duplicate / blacklist (flag only) ──
+        try {
+            $guard = $guardService->evaluate([
+                'phone'   => $validated['phone'],
+                'address' => $validated['address'],
+                'ip'      => $request->ip(),
+            ]);
+
+            if ($guard['flagged']) {
+                $order->update([
+                    'is_flagged'   => true,
+                    'flag_reasons' => $guard['reasons'],
+                ]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Order fraud guard skipped: ' . $e->getMessage());
+        }
 
         OrderItem::create([
             'order_id'     => $order->id,
@@ -59,6 +151,7 @@ class LandingController extends Controller
             'subtotal'     => $order->total,
         ]);
 
+        $order->load('items');
         AnalyticsService::trackPurchase($order);
 
         session()->put('guest_order_id', $order->id);

@@ -55,6 +55,10 @@ Route::get('/shop/{slug}',         ProductDetail::class)->name('product.detail')
 Route::get('/category/{slug}',     ProductList::class)->name('category');
 Route::get('/cart',                CartPage::class)->name('cart');
 
+// ── Dedicated hardcoded landing page: Collagen Mix Beetroot Juice ──
+Route::get('/collagen-mix-beetroot-juice', [\App\Http\Controllers\CollagenLandingController::class, 'show'])->name('collagen.show');
+Route::post('/collagen-mix-beetroot-juice/order', [\App\Http\Controllers\CollagenLandingController::class, 'placeOrder'])->name('collagen.order');
+
 // REMOVED: ->middleware('auth') so guests can access these!
 Route::get('/checkout',            Checkout::class)->name('checkout');
 Route::get('/order/success/{order}', OrderSuccess::class)->name('order.success');

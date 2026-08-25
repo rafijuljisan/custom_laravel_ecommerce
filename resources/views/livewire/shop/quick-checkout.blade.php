@@ -99,32 +99,32 @@
                     <label for="hp_website_quick">Website</label>
                     <input type="text" id="hp_website_quick" wire:model="hp_website" tabindex="-1" autocomplete="off">
                 </div>
-                
+
                 <div>
-                    <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-1.5">Full Name *</label>
-                    <input type="text" wire:model="customer_name"
+                    <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-1.5">আপনার নাম *</label>
+                    <input type="text" wire:model="customer_name" placeholder="আপনার পূর্ণ নাম লিখুন"
                            class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50/50 focus:bg-white transition">
                     @error('customer_name') <p class="text-red-500 text-xs mt-1 font-medium">{{ $message }}</p> @enderror
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-1.5">Phone Number *</label>
-                    <input type="text" wire:model="customer_phone" placeholder="+880..."
+                    <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-1.5">মোবাইল নম্বর *</label>
+                    <input type="text" wire:model="customer_phone" placeholder="০১XXXXXXXXX"
                            class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50/50 focus:bg-white transition">
                     @error('customer_phone') <p class="text-red-500 text-xs mt-1 font-medium">{{ $message }}</p> @enderror
                     <p class="text-[11px] text-amber-600 font-semibold mt-1.5">📞 আপনার অর্ডার নিশ্চিত করতে আমরা কল করব। সঠিক নম্বর দিন।</p>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-1.5">Delivery Address *</label>
-                    <textarea wire:model="shipping_address" rows="2" placeholder="House, Road, Area..."
+                    <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-1.5">বিস্তারিত ঠিকানা *</label>
+                    <textarea wire:model="shipping_address" rows="2" placeholder="বাড়ি নং, রোড, এলাকা...থানা, জেলা"
                               class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50/50 focus:bg-white transition resize-none"></textarea>
                     @error('shipping_address') <p class="text-red-500 text-xs mt-1 font-medium">{{ $message }}</p> @enderror
                 </div>
 
                 @if ($zones->count() > 0)
                 <div>
-                    <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-1.5">Delivery Zone</label>
+                    <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-1.5">ডেলিভারি জোন</label>
                     <select wire:model.live="selectedZoneId"
                             class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50/50 focus:bg-white transition">
                         @foreach ($zones as $zone)
@@ -138,7 +138,7 @@
                         wire:loading.attr="disabled"
                         wire:target="placeQuickOrder"
                         class="w-full bg-primary-600 hover:bg-primary-700 disabled:opacity-70 disabled:cursor-not-allowed text-white font-bold py-3.5 rounded-full transition shadow-md flex items-center justify-center gap-2 text-sm">
-                    <span wire:loading.remove wire:target="placeQuickOrder">Place Order Securely</span>
+                    <span wire:loading.remove wire:target="placeQuickOrder">অর্ডার কনফার্ম করুন</span>
                     <span wire:loading wire:target="placeQuickOrder" class="flex items-center gap-2">
                         <svg class="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>

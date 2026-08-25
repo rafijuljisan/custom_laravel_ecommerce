@@ -5,6 +5,7 @@ use Livewire\Component;
 use Livewire\Attributes\Title;
 use App\Services\CartService;
 use App\Models\Coupon;
+use App\Models\Setting;
 
 #[Title('Your Cart')]
 class CartPage extends Component
@@ -64,8 +65,15 @@ class CartPage extends Component
     {
         $cart     = app(CartService::class)->all();
         $subtotal = app(CartService::class)->subtotal();
-        $shipping = $subtotal > 999 ? 0 : 60;
-        $total    = max(0, $subtotal - $this->discount + $shipping);
+
+        $shippingCost      = (float) Setting::get('shipping_cost', 60);
+        $freeShippingAbove = (float) Setting::get('free_shipping_above', 0);
+
+        $shipping = ($freeShippingAbove > 0 && $subtotal >= $freeShippingAbove)
+            ? 0
+            : $shippingCost;
+
+        $total = max(0, $subtotal - $this->discount + $shipping);
 
         $seo = \App\Services\SeoService::forPage(
             title: 'Your Shopping Cart',

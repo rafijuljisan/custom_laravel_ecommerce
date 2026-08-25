@@ -1,0 +1,263 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Product;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Setting;
+use App\Models\ShippingZone;
+use App\Services\AnalyticsService;
+use App\Services\FraudCheckService;
+use App\Services\OrderFraudGuardService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
+
+class CollagenLandingController extends Controller
+{
+    /**
+     * The one product this hardcoded page is permanently tied to.
+     * Price/stock/name still come live from this row — only the marketing
+     * copy around it is hardcoded in the Blade view.
+     */
+    private const PRODUCT_SLUG = 'collagen-mix-beetroot-juice';
+
+    public function show()
+    {
+        $product = Product::where('slug', self::PRODUCT_SLUG)
+            ->where('is_active', true)
+            ->firstOrFail();
+
+        $zones = ShippingZone::active()->orderBy('sort_order')->get();
+
+        // Gallery — every image uploaded in Admin → Products → Gallery.
+        // Falls back to the single primary image if that's all that exists.
+        $images = $product->getMedia('images')->map(fn ($m) => $m->getUrl())->values()->toArray();
+        if (empty($images) && $product->getFirstMediaUrl('images')) {
+            $images = [$product->getFirstMediaUrl('images')];
+        }
+
+        return view(
+            'landing.collagen-mix-beetroot-juice',
+            array_merge(compact('product', 'zones', 'images'), $this->loadFieldSettings())
+        );
+    }
+
+    /**
+     * Mirrors App\Livewire\Shop\Checkout::loadFieldSettings() so this
+     * hardcoded landing page always reflects Admin → Settings → Checkout
+     * field configuration, instead of drifting out of sync with it.
+     */
+    private function loadFieldSettings(): array
+    {
+        $map = [
+            'fieldEmailVisible'    => 'checkout_email_visible',
+            'fieldEmailRequired'   => 'checkout_email_required',
+            'fieldPhoneVisible'    => 'checkout_phone_visible',
+            'fieldPhoneRequired'   => 'checkout_phone_required',
+            'fieldAddressVisible'  => 'checkout_address_visible',
+            'fieldAddressRequired' => 'checkout_address_required',
+            'fieldCityVisible'     => 'checkout_city_visible',
+            'fieldCityRequired'    => 'checkout_city_required',
+            'fieldPostalVisible'   => 'checkout_postal_visible',
+            'fieldPostalRequired'  => 'checkout_postal_required',
+            'fieldNotesVisible'    => 'checkout_notes_visible',
+            'fieldZoneVisible'     => 'checkout_zone_visible',
+            'fieldZoneRequired'    => 'checkout_zone_required',
+        ];
+
+        $defaults = [
+            'fieldEmailVisible'    => true,
+            'fieldEmailRequired'   => false,
+            'fieldPhoneVisible'    => true,
+            'fieldPhoneRequired'   => true,
+            'fieldAddressVisible'  => true,
+            'fieldAddressRequired' => true,
+            'fieldCityVisible'     => true,
+            'fieldCityRequired'    => true,
+            'fieldPostalVisible'   => true,
+            'fieldPostalRequired'  => false,
+            'fieldNotesVisible'    => true,
+            'fieldZoneVisible'     => true,
+            'fieldZoneRequired'    => true,
+        ];
+
+        $out = [];
+        foreach ($map as $prop => $key) {
+            $out[$prop] = (bool) (int) Setting::get($key, $defaults[$prop] ? '1' : '0');
+        }
+
+        return $out;
+    }
+
+    public function placeOrder(Request $request)
+    {
+        // ── Honeypot ─────────────────────────────────────────────────
+        if (! empty($request->input('hp_website'))) {
+            Log::warning('Honeypot triggered on collagen landing page — order silently dropped.', [
+                'ip' => $request->ip(),
+            ]);
+
+            return response()->json([
+                'redirect' => route('home'),
+                'total'    => 0,
+            ]);
+        }
+
+        // ── Rate limiting per IP (shared key with cart checkout) ─────
+        $rateKey = 'place-order:' . $request->ip();
+        if (RateLimiter::tooManyAttempts($rateKey, (int) config('antifraud.rate_limit_attempts'))) {
+            return response()->json([
+                'message' => 'Too many attempts. Please wait a moment and try again.',
+            ], 429);
+        }
+        RateLimiter::hit($rateKey, (int) config('antifraud.rate_limit_decay_seconds'));
+
+        $fields = $this->loadFieldSettings();
+
+        // ── Build validation rules dynamically from checkout field settings ──
+        $rules = [
+            'name'     => 'required|string|max:255',
+            'quantity' => 'required|integer|min:1|max:20',
+            'event_id' => 'required|uuid',
+        ];
+
+        if ($fields['fieldPhoneVisible']) {
+            $rules['phone'] = $fields['fieldPhoneRequired']
+                ? ['required', 'string', 'max:20', new \App\Rules\ValidBangladeshiPhone()]
+                : ['nullable', 'string', 'max:20', new \App\Rules\ValidBangladeshiPhone()];
+        }
+
+        if ($fields['fieldEmailVisible']) {
+            $rules['email'] = $fields['fieldEmailRequired'] ? 'required|email' : 'nullable|email';
+        }
+
+        if ($fields['fieldAddressVisible']) {
+            $rules['address'] = $fields['fieldAddressRequired'] ? 'required|string|max:500' : 'nullable|string|max:500';
+        }
+
+        if ($fields['fieldCityVisible']) {
+            $rules['city'] = $fields['fieldCityRequired'] ? 'required|string|max:100' : 'nullable|string|max:100';
+        }
+
+        if ($fields['fieldPostalVisible']) {
+            $rules['thana'] = $fields['fieldPostalRequired'] ? 'required|string|max:100' : 'nullable|string|max:100';
+        }
+
+        if ($fields['fieldNotesVisible']) {
+            $rules['notes'] = 'nullable|string|max:1000';
+        }
+
+        if ($fields['fieldZoneVisible']) {
+            $rules['shipping_zone_id'] = $fields['fieldZoneRequired'] ? 'required|exists:shipping_zones,id' : 'nullable|exists:shipping_zones,id';
+        } else {
+            $rules['shipping_zone_id'] = 'nullable|exists:shipping_zones,id';
+        }
+
+        $validated = $request->validate($rules);
+
+        // ── Layer 1: Basic gibberish validation ─────────────────────
+        $guardService = app(OrderFraudGuardService::class);
+
+        if ($nameError = $guardService->validateName($validated['name'])) {
+            return response()->json(['message' => $nameError], 422);
+        }
+
+        if (! empty($validated['address'] ?? null)) {
+            if ($addressError = $guardService->validateAddress($validated['address'])) {
+                return response()->json(['message' => $addressError], 422);
+            }
+        }
+
+        $product = Product::where('slug', self::PRODUCT_SLUG)
+            ->where('is_active', true)
+            ->firstOrFail();
+
+        $unitPrice = $product->effective_price;
+        $quantity  = $validated['quantity'];
+        $subtotal  = $unitPrice * $quantity;
+
+        // ── Dynamic shipping — same logic as ShippingZone::calculateCharge() ──
+        $shippingCharge = 0;
+        if (! empty($validated['shipping_zone_id'])) {
+            $zone = ShippingZone::find($validated['shipping_zone_id']);
+            if ($zone) {
+                $shippingCharge = $zone->calculateCharge($subtotal, 1.0);
+            }
+        }
+
+        $total = max(0, $subtotal + $shippingCharge);
+
+        $order = Order::create([
+            'fb_event_id'       => $validated['event_id'],
+            'customer_name'     => $validated['name'],
+            'customer_email'    => $validated['email'] ?? null,
+            'customer_phone'    => $validated['phone'] ?? null,
+            'shipping_address'  => $validated['address'] ?? null,
+            'city'              => $validated['city'] ?? null,
+            'postal_code'       => $validated['thana'] ?? null,
+            'notes'             => $validated['notes'] ?? null,
+            'shipping_zone_id'  => $validated['shipping_zone_id'] ?? null,
+            'weight_kg'         => 1.0,
+            'subtotal'          => $subtotal,
+            'shipping_cost'     => $shippingCharge,
+            'total'             => $total,
+            'status'            => 'pending',
+            'payment_method'    => 'cod',
+            'payment_status'    => 'unpaid',
+            'ip_address'        => $request->ip(),
+            'user_agent'        => $request->userAgent(),
+        ]);
+
+        // ── Fraud check (non-blocking) ────────────────────────────────
+        try {
+            $fraud = app(FraudCheckService::class)->check($validated['phone'] ?? '');
+            $order->update([
+                'fraud_status'     => $fraud['status'],
+                'fraud_score'      => $fraud['score'],
+                'fraud_data'       => $fraud['raw'],
+                'fraud_checked_at' => now(),
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Fraud check skipped: ' . $e->getMessage());
+        }
+
+        // ── Layers 2, 5, 10: IP limit / duplicate / blacklist (flag only) ──
+        try {
+            $guard = $guardService->evaluate([
+                'phone'   => $validated['phone'] ?? '',
+                'address' => $validated['address'] ?? '',
+                'ip'      => $request->ip(),
+            ]);
+
+            if ($guard['flagged']) {
+                $order->update([
+                    'is_flagged'   => true,
+                    'flag_reasons' => $guard['reasons'],
+                ]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Order fraud guard skipped: ' . $e->getMessage());
+        }
+
+        OrderItem::create([
+            'order_id'     => $order->id,
+            'product_id'   => $product->id,
+            'product_name' => $product->name,
+            'quantity'     => $quantity,
+            'unit_price'   => $unitPrice,
+            'subtotal'     => $subtotal,
+        ]);
+
+        $order->load('items');
+        AnalyticsService::trackPurchase($order);
+
+        session()->put('guest_order_id', $order->id);
+
+        return response()->json([
+            'redirect' => route('lp.thanks', [self::PRODUCT_SLUG, $order->id]),
+            'total'    => $order->total,
+        ]);
+    }
+}

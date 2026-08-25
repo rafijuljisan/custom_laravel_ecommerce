@@ -127,20 +127,30 @@
                             <button wire:click="removeCoupon" class="text-red-400 hover:text-red-600 text-[11px] font-bold uppercase">Remove</button>
                         </div>
                     @else
-                        <div class="flex gap-2 mb-1">
-                            <input type="text" wire:model="couponCode"
-                                   placeholder="Coupon code"
-                                   class="flex-1 rounded-xl border border-gray-200 px-3.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500 uppercase font-medium">
-                            <button wire:click="applyCoupon"
-                                    class="bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold px-4 py-2 rounded-xl transition shrink-0">
-                                Apply
+                        <div x-data="{ showCoupon: false }" class="mb-5">
+                            <button type="button" @click="showCoupon = !showCoupon"
+                                    class="flex items-center gap-1.5 text-xs font-bold text-primary-600 hover:text-primary-700 transition">
+                                <span x-text="showCoupon ? 'Hide coupon code' : 'Have a coupon code?'"></span>
+                                <svg class="w-3 h-3 transition-transform duration-200" :class="showCoupon && 'rotate-180'"
+                                     fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
                             </button>
+
+                            <div x-show="showCoupon" x-transition.duration.150ms class="flex gap-2 mt-2.5" style="display: none;">
+                                <input type="text" wire:model="couponCode"
+                                       placeholder="Coupon code"
+                                       class="flex-1 rounded-xl border border-gray-200 px-3.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500 uppercase font-medium">
+                                <button wire:click="applyCoupon"
+                                        class="bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold px-4 py-2 rounded-xl transition shrink-0">
+                                    Apply
+                                </button>
+                            </div>
+
+                            @if ($couponError)
+                                <p class="text-xs text-red-500 mt-2 font-medium">{{ $couponError }}</p>
+                            @endif
                         </div>
-                        @if ($couponError)
-                            <p class="text-xs text-red-500 mb-4 font-medium">{{ $couponError }}</p>
-                        @else
-                            <div class="mb-5"></div>
-                        @endif
                     @endif
 
                     {{-- Totals --}}
@@ -181,7 +191,7 @@
                     <a href="{{ route('checkout') }}"
                         onclick="if(window.trackEvent){ window.trackEvent('begin_checkout', { value: {{ $total }}, currency: 'BDT', num_items: {{ count($cart) }} }); }"
                         class="mt-5 w-full flex items-center justify-center gap-2 bg-primary-600 hover:bg-primary-700 text-white font-bold py-3.5 rounded-full transition shadow-sm text-sm">
-                            Proceed to Checkout
+                            অর্ডার করুন
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/>
                         </svg>
