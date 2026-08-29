@@ -21,10 +21,14 @@ class Orders extends Component
 {
     use WithPagination;
 
+   public string $mainTab       = 'orders'; // 'orders' | 'incomplete'
     public string $search        = '';
     public string $statusFilter  = '';
     public bool   $flaggedOnly   = false;
     public ?int   $viewingOrder  = null;
+
+    // Incomplete Orders tab
+    public string $incompleteSearch = '';
 
     // Customer / address edit fields
     public $edit_name    = '';
@@ -60,6 +64,19 @@ class Orders extends Component
     public function updatingSearch(): void       { $this->resetPage(); }
     public function updatingStatusFilter(): void { $this->resetPage(); }
     public function updatingFlaggedOnly(): void  { $this->resetPage(); }
+    public function updatingIncompleteSearch(): void { $this->resetPage('incompletePage'); }
+
+    public function deleteIncompleteOrder(int $id): void
+    {
+        \App\Models\IncompleteOrder::findOrFail($id)->delete();
+        session()->flash('success', 'Incomplete order removed.');
+    }
+
+    public function markIncompleteAbandoned(int $id): void
+    {
+        \App\Models\IncompleteOrder::findOrFail($id)->update(['status' => 'abandoned']);
+        session()->flash('success', 'Marked as abandoned.');
+    }
 
     public function updatedSelectedCourier(string $value): void
     {
@@ -495,15 +512,28 @@ class Orders extends Component
             ? Order::with('items.product', 'statusHistory', 'shippingZone')->find($this->viewingOrder)
             : null;
 
+        $incompleteOrders = \App\Models\IncompleteOrder::with('shippingZone')
+            ->notRecovered()
+            ->when($this->incompleteSearch, fn($q) =>
+                $q->where(fn($q2) =>
+                    $q2->where('name', 'like', "%{$this->incompleteSearch}%")
+                       ->orWhere('phone', 'like', "%{$this->incompleteSearch}%")
+                )
+            )
+            ->latest('last_activity_at')
+            ->paginate(10, ['*'], 'incompletePage');
+
         return view('livewire.admin.orders', [
-            'orders'        => $orders,
-            'selectedOrder' => $selectedOrder,
+            'orders'           => $orders,
+            'selectedOrder'    => $selectedOrder,
+            'incompleteOrders' => $incompleteOrders,
             'stats' => [
                 'total'      => Order::count(),
                 'pending'    => Order::where('status', 'pending')->count(),
                 'processing' => Order::where('status', 'processing')->count(),
                 'delivered'  => Order::where('status', 'delivered')->count(),
                 'flagged'    => Order::where('is_flagged', true)->count(),
+                'incomplete' => \App\Models\IncompleteOrder::notRecovered()->count(),
             ],
         ]);
     }

@@ -58,6 +58,7 @@ Route::get('/cart',                CartPage::class)->name('cart');
 // ── Dedicated hardcoded landing page: Collagen Mix Beetroot Juice ──
 Route::get('/collagen-mix-beetroot-juice', [\App\Http\Controllers\CollagenLandingController::class, 'show'])->name('collagen.show');
 Route::post('/collagen-mix-beetroot-juice/order', [\App\Http\Controllers\CollagenLandingController::class, 'placeOrder'])->name('collagen.order');
+Route::post('/collagen-mix-beetroot-juice/autosave', [\App\Http\Controllers\CollagenLandingController::class, 'autosave'])->name('collagen.autosave');
 
 // REMOVED: ->middleware('auth') so guests can access these!
 Route::get('/checkout',            Checkout::class)->name('checkout');

@@ -13,6 +13,7 @@ use App\Services\OrderFraudGuardService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use App\Services\IncompleteOrderService;
 
 class CollagenLandingController extends Controller
 {
@@ -91,6 +92,61 @@ class CollagenLandingController extends Controller
         return $out;
     }
 
+    /**
+     * Lightweight debounced autosave from the plain-Blade order form.
+     * Called by JS on input change; requires at least name + phone.
+     */
+    public function autosave(Request $request)
+    {
+        $name  = trim((string) $request->input('name', ''));
+        $phone = trim((string) $request->input('phone', ''));
+
+        if ($name === '' || $phone === '') {
+            return response()->json(['ok' => false]);
+        }
+
+        $product = Product::where('slug', self::PRODUCT_SLUG)
+            ->where('is_active', true)
+            ->first();
+
+        $unitPrice = $product?->effective_price ?? 0;
+        $quantity  = max(1, (int) $request->input('quantity', 1));
+        $subtotal  = $unitPrice * $quantity;
+
+        $shippingCharge = 0;
+        if ($request->filled('shipping_zone_id')) {
+            $zone = ShippingZone::find($request->input('shipping_zone_id'));
+            if ($zone) {
+                $shippingCharge = $zone->calculateCharge($subtotal, 1.0);
+            }
+        }
+
+        app(IncompleteOrderService::class)->save(
+            source: 'landing',
+            data: [
+                'name'             => $name,
+                'phone'            => $phone,
+                'email'            => $request->input('email'),
+                'address'          => $request->input('address'),
+                'city'             => $request->input('city'),
+                'postal_code'      => $request->input('thana'),
+                'shipping_zone_id' => $request->input('shipping_zone_id'),
+                'cart_snapshot'    => $product ? [[
+                    'product_id' => $product->id,
+                    'name'       => $product->name,
+                    'quantity'   => $quantity,
+                    'price'      => $unitPrice,
+                ]] : null,
+                'subtotal'      => $subtotal,
+                'shipping_cost' => $shippingCharge,
+                'total'         => $subtotal + $shippingCharge,
+            ],
+            landingSlug: self::PRODUCT_SLUG,
+        );
+
+        return response()->json(['ok' => true]);
+    }
+
     public function placeOrder(Request $request)
     {
         // ── Honeypot ─────────────────────────────────────────────────
@@ -155,17 +211,47 @@ class CollagenLandingController extends Controller
             $rules['shipping_zone_id'] = 'nullable|exists:shipping_zones,id';
         }
 
-        $validated = $request->validate($rules);
+        try {
+            $validated = $request->validate($rules);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            app(IncompleteOrderService::class)->save(
+                source: 'landing',
+                data: [
+                    'name'             => $request->input('name', ''),
+                    'phone'            => $request->input('phone', ''),
+                    'email'            => $request->input('email'),
+                    'address'          => $request->input('address'),
+                    'city'             => $request->input('city'),
+                    'postal_code'      => $request->input('thana'),
+                    'shipping_zone_id' => $request->input('shipping_zone_id'),
+                ],
+                failedReason: 'Validation failed: ' . collect($e->errors())->flatten()->first(),
+                landingSlug: self::PRODUCT_SLUG,
+            );
+            throw $e;
+        }
 
         // ── Layer 1: Basic gibberish validation ─────────────────────
         $guardService = app(OrderFraudGuardService::class);
 
         if ($nameError = $guardService->validateName($validated['name'])) {
+            app(IncompleteOrderService::class)->save(
+                source: 'landing',
+                data: array_merge($validated, ['name' => $validated['name'], 'phone' => $validated['phone'] ?? '']),
+                failedReason: 'Fraud guard (name): ' . $nameError,
+                landingSlug: self::PRODUCT_SLUG,
+            );
             return response()->json(['message' => $nameError], 422);
         }
 
         if (! empty($validated['address'] ?? null)) {
             if ($addressError = $guardService->validateAddress($validated['address'])) {
+                app(IncompleteOrderService::class)->save(
+                    source: 'landing',
+                    data: array_merge($validated, ['name' => $validated['name'], 'phone' => $validated['phone'] ?? '']),
+                    failedReason: 'Fraud guard (address): ' . $addressError,
+                    landingSlug: self::PRODUCT_SLUG,
+                );
                 return response()->json(['message' => $addressError], 422);
             }
         }
@@ -252,6 +338,8 @@ class CollagenLandingController extends Controller
 
         $order->load('items');
         AnalyticsService::trackPurchase($order);
+
+        app(IncompleteOrderService::class)->markRecovered($validated['phone'] ?? null);
 
         session()->put('guest_order_id', $order->id);
 

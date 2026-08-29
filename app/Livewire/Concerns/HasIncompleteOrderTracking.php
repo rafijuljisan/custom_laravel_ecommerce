@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Livewire\Concerns;
+
+use App\Services\IncompleteOrderService;
+
+/**
+ * Adds incomplete-order capture to a checkout-style Livewire component.
+ * The consuming component must define customer_name / customer_phone
+ * properties, and implement ioSource() + ioCollectData().
+ */
+trait HasIncompleteOrderTracking
+{
+    protected function ioSource(): string
+    {
+        return 'checkout';
+    }
+
+    protected function ioLandingSlug(): ?string
+    {
+        return null;
+    }
+
+    /**
+     * Override in the consuming component to supply extra fields
+     * (address, cart snapshot, totals, etc).
+     */
+    protected function ioCollectData(): array
+    {
+        return [];
+    }
+
+    public function saveIncompleteOrder(?string $failedReason = null): void
+    {
+        app(IncompleteOrderService::class)->save(
+            source: $this->ioSource(),
+            data: array_merge($this->ioCollectData(), [
+                'name'  => $this->customer_name ?? '',
+                'phone' => $this->customer_phone ?? '',
+            ]),
+            failedReason: $failedReason,
+            landingSlug: $this->ioLandingSlug(),
+        );
+    }
+
+    public function markIncompleteOrderRecovered(): void
+    {
+        app(IncompleteOrderService::class)->markRecovered($this->customer_phone ?? null);
+    }
+}

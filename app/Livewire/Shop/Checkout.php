@@ -17,10 +17,12 @@ use App\Services\FacebookConversionService;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use App\Livewire\Concerns\HasIncompleteOrderTracking;
 
 #[Title('Checkout')]
 class Checkout extends Component
 {
+    use HasIncompleteOrderTracking;
     // Customer fields
     public string $customer_name    = '';
     public string $customer_email   = '';
@@ -60,6 +62,42 @@ class Checkout extends Component
     public bool $fieldZoneRequired    = true;
 
     // ---------------------------------------------------------------
+
+    protected function ioSource(): string
+    {
+        return 'checkout';
+    }
+
+    protected function ioCollectData(): array
+    {
+        $cart     = app(CartService::class)->all();
+        $subtotal = app(CartService::class)->subtotal();
+        $total    = max(0, $subtotal - $this->discount + $this->shippingCharge);
+
+        return [
+            'email'            => $this->customer_email,
+            'address'          => $this->shipping_address,
+            'city'             => $this->city,
+            'postal_code'      => $this->postal_code,
+            'shipping_zone_id' => $this->selectedZoneId,
+            'cart_snapshot'    => $cart->values()->toArray(),
+            'subtotal'         => $subtotal,
+            'shipping_cost'    => $this->shippingCharge,
+            'total'            => $total,
+        ];
+    }
+
+    /**
+     * Fired by Livewire whenever a `.live` bound property updates.
+     * Debounced client-side (see checkout.blade.php) so this doesn't
+     * fire on every keystroke.
+     */
+    public function updated($propertyName): void
+    {
+        if (in_array($propertyName, ['customer_name', 'customer_phone', 'customer_email', 'shipping_address', 'city'], true)) {
+            $this->saveIncompleteOrder();
+        }
+    }
 
     private function loadFieldSettings(): void
     {
@@ -306,20 +344,27 @@ class Checkout extends Component
 
     $rules['agree_terms'] = 'accepted';
 
-    $this->validate($rules, [
-        'agree_terms.accepted' => 'Please agree to the Terms and Conditions to place your order.',
-    ]);
+    try {
+        $this->validate($rules, [
+            'agree_terms.accepted' => 'Please agree to the Terms and Conditions to place your order.',
+        ]);
+    } catch (\Illuminate\Validation\ValidationException $e) {
+        $this->saveIncompleteOrder('Validation failed: ' . collect($e->errors())->flatten()->first());
+        throw $e;
+    }
 
         // ── Layer 1: Basic gibberish validation (no external API) ──────────
         $guardService = app(OrderFraudGuardService::class);
 
         if ($nameError = $guardService->validateName($this->customer_name)) {
+            $this->saveIncompleteOrder('Fraud guard (name): ' . $nameError);
             $this->addError('customer_name', $nameError);
             return;
         }
 
         if ($this->fieldAddressVisible && $this->shipping_address !== '') {
             if ($addressError = $guardService->validateAddress($this->shipping_address)) {
+                $this->saveIncompleteOrder('Fraud guard (address): ' . $addressError);
                 $this->addError('shipping_address', $addressError);
                 return;
             }
@@ -418,6 +463,8 @@ class Checkout extends Component
         foreach ($admins as $admin) {
             $admin->notify(new \App\Notifications\NewOrderNotification($order));
         }
+
+        $this->markIncompleteOrderRecovered();
 
         app(CartService::class)->clear();
         $this->dispatch('cart-updated');

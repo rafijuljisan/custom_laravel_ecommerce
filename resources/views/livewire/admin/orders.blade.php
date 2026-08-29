@@ -31,6 +31,30 @@
     @endif
 
     {{-- ============================================================
+         Main Tabs
+    ============================================================ --}}
+    <div class="flex gap-1 bg-white rounded-2xl border border-gray-100 shadow-sm p-1.5 w-fit">
+        <button type="button" wire:click="$set('mainTab', 'orders')"
+            class="px-4 py-2 text-sm font-bold rounded-xl transition
+                   {{ $mainTab === 'orders' ? 'bg-primary-600 text-white' : 'text-gray-500 hover:bg-gray-50' }}">
+            Orders
+        </button>
+        <button type="button" wire:click="$set('mainTab', 'incomplete')"
+            class="px-4 py-2 text-sm font-bold rounded-xl transition flex items-center gap-1.5
+                   {{ $mainTab === 'incomplete' ? 'bg-primary-600 text-white' : 'text-gray-500 hover:bg-gray-50' }}">
+            Incomplete Orders
+            @if ($stats['incomplete'] > 0)
+                <span class="text-[10px] font-black px-1.5 py-0.5 rounded-full
+                             {{ $mainTab === 'incomplete' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700' }}">
+                    {{ $stats['incomplete'] }}
+                </span>
+            @endif
+        </button>
+    </div>
+
+    @if ($mainTab === 'orders')
+
+    {{-- ============================================================
          Stats — horizontal scroll-snap strip on mobile, grid on desktop
     ============================================================ --}}
     @php
@@ -315,6 +339,81 @@
         <div class="bg-white rounded-2xl border border-gray-100 px-4 py-3">
             {{ $orders->links() }}
         </div>
+    @endif
+
+    @endif
+
+    {{-- ============================================================
+         INCOMPLETE ORDERS TAB
+    ============================================================ --}}
+    @if ($mainTab === 'incomplete')
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 sm:p-4">
+            <div class="relative">
+                <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                </svg>
+                <input type="text" wire:model.live.debounce.300ms="incompleteSearch" placeholder="Search by name or phone"
+                    class="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 focus:bg-white transition">
+            </div>
+        </div>
+
+        <div class="space-y-3">
+            @forelse ($incompleteOrders as $io)
+                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <p class="text-sm font-black text-gray-900">{{ $io->name }}</p>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 uppercase">{{ str_replace('_', ' ', $io->source) }}</span>
+                                @if ($io->attempts > 1)
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-700">{{ $io->attempts }}× attempts</span>
+                                @endif
+                            </div>
+                            <p class="text-xs text-gray-500 mt-0.5">{{ $io->phone }} @if($io->email) · {{ $io->email }} @endif</p>
+                            @if ($io->shipping_address)
+                                <p class="text-xs text-gray-400 mt-1 truncate">{{ $io->shipping_address }}{{ $io->city ? ', ' . $io->city : '' }}</p>
+                            @endif
+                            @if ($io->failed_reason)
+                                <p class="text-xs text-red-500 font-medium mt-1.5">⚠️ {{ $io->failed_reason }}</p>
+                            @endif
+                        </div>
+                        <div class="text-right shrink-0">
+                            @if ($io->total)
+                                <p class="text-sm font-bold text-primary-600">৳{{ number_format($io->total, 2) }}</p>
+                            @endif
+                            <p class="text-[11px] text-gray-400 mt-1">{{ $io->last_activity_at?->diffForHumans() }}</p>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2 mt-3">
+                        @if ($io->phone)
+                            <a href="tel:{{ $io->phone }}" class="flex-1 text-center text-green-600 text-xs font-bold bg-green-50 hover:bg-green-100 px-3 py-2 rounded-xl transition">
+                                📞 Call
+                            </a>
+                        @endif
+                        <button wire:click="markIncompleteAbandoned({{ $io->id }})"
+                            class="flex-1 text-gray-500 text-xs font-bold bg-gray-50 hover:bg-gray-100 px-3 py-2 rounded-xl transition">
+                            Mark Abandoned
+                        </button>
+                        <button wire:click="deleteIncompleteOrder({{ $io->id }})"
+                            wire:confirm="Remove this incomplete order record?"
+                            class="flex-1 text-red-600 text-xs font-bold bg-red-50 hover:bg-red-100 px-3 py-2 rounded-xl transition">
+                            Delete
+                        </button>
+                    </div>
+                </div>
+            @empty
+                <div class="bg-white rounded-2xl border border-gray-100 p-10 text-center text-gray-500 font-medium text-sm">
+                    No incomplete orders right now — nice.
+                </div>
+            @endforelse
+        </div>
+
+        @if ($incompleteOrders->hasPages())
+            <div class="bg-white rounded-2xl border border-gray-100 px-4 py-3">
+                {{ $incompleteOrders->links() }}
+            </div>
+        @endif
     @endif
 
     {{-- ============================================================

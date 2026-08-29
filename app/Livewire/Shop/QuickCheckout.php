@@ -19,9 +19,11 @@ use App\Notifications\NewOrderNotification;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use App\Livewire\Concerns\HasIncompleteOrderTracking;
 
 class QuickCheckout extends Component
 {
+    use HasIncompleteOrderTracking;
     /**
      * Re-render the sidebar (cart items, subtotal, shipping) whenever
      * the cart changes anywhere on the page — Add to Cart, Buy Now,
@@ -82,7 +84,7 @@ class QuickCheckout extends Component
     public bool  $submitting      = false;
     public string $hp_website     = '';
 
-    public function mount(): void
+public function mount(): void
     {
         if (auth()->check()) {
             $this->customer_name = auth()->user()->name;
@@ -92,6 +94,38 @@ class QuickCheckout extends Component
         if ($firstZone) {
             $this->selectedZoneId = $firstZone->id;
             $this->recalculateShipping();
+        }
+    }
+
+    protected function ioSource(): string
+    {
+        return 'quick_checkout';
+    }
+
+    protected function ioCollectData(): array
+    {
+        $cart     = app(CartService::class)->all();
+        $subtotal = app(CartService::class)->subtotal();
+        $total    = max(0, $subtotal + $this->shippingCharge);
+
+        return [
+            'address'          => $this->shipping_address,
+            'shipping_zone_id' => $this->selectedZoneId,
+            'cart_snapshot'    => $cart->values()->toArray(),
+            'subtotal'         => $subtotal,
+            'shipping_cost'    => $this->shippingCharge,
+            'total'            => $total,
+        ];
+    }
+
+    public function updated($propertyName): void
+    {
+        if ($this->selectedZoneId !== null) {
+            $this->recalculateShipping();
+        }
+
+        if (in_array($propertyName, ['customer_name', 'customer_phone', 'shipping_address'], true)) {
+            $this->saveIncompleteOrder();
         }
     }
 
@@ -192,22 +226,29 @@ class QuickCheckout extends Component
         }
         RateLimiter::hit($rateKey, (int) config('antifraud.rate_limit_decay_seconds'));
 
-        $this->validate([
-            'customer_name'    => 'required|string|max:255',
-            'customer_phone'   => ['required', 'string', 'max:20', new \App\Rules\ValidBangladeshiPhone()],
-            'shipping_address' => 'required|string|max:500',
-            'selectedZoneId'   => 'nullable|exists:shipping_zones,id',
-        ]);
+        try {
+            $this->validate([
+                'customer_name'    => 'required|string|max:255',
+                'customer_phone'   => ['required', 'string', 'max:20', new \App\Rules\ValidBangladeshiPhone()],
+                'shipping_address' => 'required|string|max:500',
+                'selectedZoneId'   => 'nullable|exists:shipping_zones,id',
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->saveIncompleteOrder('Validation failed: ' . collect($e->errors())->flatten()->first());
+            throw $e;
+        }
 
         // ── Layer 1: Basic gibberish validation (no external API) ──────────
         $guardService = app(OrderFraudGuardService::class);
 
         if ($nameError = $guardService->validateName($this->customer_name)) {
+            $this->saveIncompleteOrder('Fraud guard (name): ' . $nameError);
             $this->addError('customer_name', $nameError);
             return;
         }
 
         if ($addressError = $guardService->validateAddress($this->shipping_address)) {
+            $this->saveIncompleteOrder('Fraud guard (address): ' . $addressError);
             $this->addError('shipping_address', $addressError);
             return;
         }
@@ -305,6 +346,8 @@ class QuickCheckout extends Component
         foreach ($admins as $admin) {
             $admin->notify(new NewOrderNotification($order));
         }
+
+        $this->markIncompleteOrderRecovered();
 
         app(CartService::class)->clear();
         $this->dispatch('cart-updated');

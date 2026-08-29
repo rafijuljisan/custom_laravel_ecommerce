@@ -923,6 +923,33 @@ function selectZone(label) {
 
 recalc();
 
+// ── Incomplete-order autosave: debounced, fires once name+phone present ──
+let autosaveTimer = null;
+function scheduleAutosave() {
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(sendAutosave, 1500);
+}
+function sendAutosave() {
+    const form = document.getElementById('orderForm');
+    const name  = form.querySelector('[name=name]')?.value?.trim();
+    const phone = form.querySelector('[name=phone]')?.value?.trim();
+    if (!name || !phone) return;
+
+    const formData = new FormData(form);
+    const payload  = Object.fromEntries(formData);
+
+    fetch('{{ route('collagen.autosave') }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+            'Accept': 'application/json'
+        },
+        body: JSON.stringify(payload)
+    }).catch(() => { /* silent — never block the customer on this */ });
+}
+document.getElementById('orderForm').addEventListener('input', scheduleAutosave);
+
 document.getElementById('orderForm').addEventListener('submit', async function (e) {
     e.preventDefault();
     const btn = document.getElementById('submitBtn');
