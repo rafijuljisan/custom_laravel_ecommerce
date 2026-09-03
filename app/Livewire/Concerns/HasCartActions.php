@@ -3,6 +3,7 @@
 namespace App\Livewire\Concerns;
 
 use App\Models\Product;
+use App\Services\AnalyticsService;
 use App\Services\CartService;
 
 trait HasCartActions
@@ -20,6 +21,7 @@ trait HasCartActions
         }
 
         app(CartService::class)->add($productId, 1);
+        AnalyticsService::trackAddToCart($product, 1);
 
         $this->dispatch('cart-updated',
             productId: $product->id,
@@ -45,6 +47,7 @@ trait HasCartActions
         }
 
         app(CartService::class)->add($productId, 1);
+        AnalyticsService::trackAddToCart($product, 1);
 
         // Keep cart-count widgets (header, floating button) in sync
         $this->dispatch('cart-updated',

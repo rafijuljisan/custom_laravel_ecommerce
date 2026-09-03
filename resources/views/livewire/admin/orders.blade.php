@@ -611,8 +611,47 @@
                         </div>
                     </div>
 
-                    {{-- TAB: Fraud --}}
+                   {{-- TAB: Fraud --}}
                     <div x-show="tab === 'fraud'" x-cloak class="space-y-4">
+
+                        {{-- Meta Purchase confirmation --}}
+                        <div class="rounded-2xl border p-4 {{ $selectedOrder->fb_purchase_sent_at ? 'bg-green-50 border-green-200' : 'bg-amber-50 border-amber-200' }}">
+                            <div class="flex items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <h4 class="text-xs font-bold uppercase tracking-wider {{ $selectedOrder->fb_purchase_sent_at ? 'text-green-700' : 'text-amber-700' }}">
+                                        Meta Purchase Event
+                                    </h4>
+                                    @if ($selectedOrder->fb_purchase_sent_at)
+                                        <p class="text-xs text-green-700 mt-1">
+                                            ✅ Sent {{ $selectedOrder->fb_purchase_sent_at->diffForHumans() }}
+                                            @if ($selectedOrder->purchaseConfirmedBy)
+                                                by {{ $selectedOrder->purchaseConfirmedBy->name }}
+                                            @endif
+                                        </p>
+                                    @else
+                                        <p class="text-xs text-amber-700 mt-1">⚠️ Not sent yet — confirm this is a genuine order first.</p>
+                                    @endif
+                                </div>
+                            </div>
+
+                            <div class="flex gap-2 mt-3">
+                                @if (! $selectedOrder->fb_purchase_sent_at)
+                                    <button wire:click="confirmPurchase({{ $selectedOrder->id }})"
+                                        wire:confirm="Confirm this is a genuine order and send the Purchase event to Meta?"
+                                        class="flex-1 py-2.5 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded-xl transition shadow-sm">
+                                        <span wire:loading.remove wire:target="confirmPurchase({{ $selectedOrder->id }})">✓ Confirm Purchase</span>
+                                        <span wire:loading wire:target="confirmPurchase({{ $selectedOrder->id }})">Sending…</span>
+                                    </button>
+                                @else
+                                    <button wire:click="resendPurchase({{ $selectedOrder->id }})"
+                                        wire:confirm="Re-send the Purchase event for this order to Meta?"
+                                        class="flex-1 py-2.5 bg-white border border-green-300 text-green-700 hover:bg-green-100 text-xs font-bold rounded-xl transition">
+                                        <span wire:loading.remove wire:target="resendPurchase({{ $selectedOrder->id }})">↻ Resend Purchase Event</span>
+                                        <span wire:loading wire:target="resendPurchase({{ $selectedOrder->id }})">Sending…</span>
+                                    </button>
+                                @endif
+                            </div>
+                        </div>
 
                         @if ($selectedOrder->is_flagged)
                             <div class="bg-red-50 border border-red-200 rounded-2xl p-4">

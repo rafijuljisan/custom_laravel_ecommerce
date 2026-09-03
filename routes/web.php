@@ -41,6 +41,7 @@ use App\Http\Controllers\LandingController;
 
 Route::prefix('lp')->name('lp.')->group(function () {
     Route::get('/{slug}', [LandingController::class, 'show'])->name('show');
+    Route::post('/{slug}/initiate-checkout', [LandingController::class, 'initiateCheckout'])->name('initiate-checkout');
     Route::post('/{slug}/order', [LandingController::class, 'placeOrder'])->name('order');
     Route::get('/{slug}/thank-you/{order}', [LandingController::class, 'thankYou'])->name('thanks');
 });
@@ -59,6 +60,13 @@ Route::get('/cart',                CartPage::class)->name('cart');
 Route::get('/collagen-mix-beetroot-juice', [\App\Http\Controllers\CollagenLandingController::class, 'show'])->name('collagen.show');
 Route::post('/collagen-mix-beetroot-juice/order', [\App\Http\Controllers\CollagenLandingController::class, 'placeOrder'])->name('collagen.order');
 Route::post('/collagen-mix-beetroot-juice/autosave', [\App\Http\Controllers\CollagenLandingController::class, 'autosave'])->name('collagen.autosave');
+Route::post('/collagen-mix-beetroot-juice/initiate-checkout', [\App\Http\Controllers\CollagenLandingController::class, 'initiateCheckout'])->name('collagen.initiate-checkout');
+
+// ── Dedicated hardcoded landing page: Zero Body Mist Combo ──
+Route::get('/zero-body-mist-combo', [\App\Http\Controllers\ZeroBodyMistLandingController::class, 'show'])->name('bodymist.show');
+Route::post('/zero-body-mist-combo/order', [\App\Http\Controllers\ZeroBodyMistLandingController::class, 'placeOrder'])->name('bodymist.order');
+Route::post('/zero-body-mist-combo/autosave', [\App\Http\Controllers\ZeroBodyMistLandingController::class, 'autosave'])->name('bodymist.autosave');
+Route::post('/zero-body-mist-combo/initiate-checkout', [\App\Http\Controllers\ZeroBodyMistLandingController::class, 'initiateCheckout'])->name('bodymist.initiate-checkout');
 
 // REMOVED: ->middleware('auth') so guests can access these!
 Route::get('/checkout',            Checkout::class)->name('checkout');

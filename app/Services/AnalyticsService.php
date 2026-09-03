@@ -7,22 +7,52 @@ use Illuminate\Support\Str;
 class AnalyticsService
 {
     /**
-     * Track Purchase (call after order is placed) — server-side via Cloudflare Worker
+     * Fire the Purchase event to Meta.
+     *
+     * IMPORTANT: this is now a MANUAL action only, triggered by an admin
+     * clicking "Confirm Purchase" in the Orders panel — it is intentionally
+     * NOT called automatically at order creation anymore. This prevents
+     * fake/fraudulent orders from polluting ad optimization data (Meta
+     * learns from every Purchase event it receives, so sending events for
+     * bot/fraud orders actively makes ad targeting worse).
+     *
+     * @param bool $force When true, re-sends even if already confirmed —
+     *                    used by the admin "Resend" action. The original
+     *                    fb_event_id is preserved on resend so Meta's
+     *                    dedup against any client-side pixel fire still works.
      */
-    public static function trackPurchase(\App\Models\Order $order): void
+    public static function trackPurchase(\App\Models\Order $order, bool $force = false, ?int $confirmedByUserId = null): void
     {
-        // Guard: Purchase must fire exactly once per order, no matter how many
-        // places in the app call this (checkout flow, order-success fallback, etc).
-        if (! empty($order->fb_purchase_sent_at)) {
+        if (! $force && ! empty($order->fb_purchase_sent_at)) {
             return;
         }
 
         if (empty($order->fb_event_id)) {
             $order->fb_event_id = (string) Str::uuid();
         }
-        $order->fb_purchase_sent_at = now();
+        $order->fb_purchase_sent_at   = now();
+        $order->purchase_confirmed_by = $confirmedByUserId;
         $order->save();
 
+        // ── Extra matchable parameters for higher Event Match Quality ──
+        $nameParts = preg_split('/\s+/', trim((string) $order->customer_name), 2);
+        $firstName = $nameParts[0] ?? null;
+        $lastName  = $nameParts[1] ?? null;
+
+        $extraUserData = [
+            'fn'          => [FacebookConversionService::hash($firstName)],
+            'ln'          => [FacebookConversionService::hash($lastName)],
+            'ct'          => [FacebookConversionService::hash($order->city)],
+            'zp'          => [FacebookConversionService::hash($order->postal_code)],
+            'country'     => [FacebookConversionService::hash('bd')],
+            'external_id' => [FacebookConversionService::hash((string) $order->id)],
+        ];
+
+        // CRITICAL: Purchase is confirmed by an admin, possibly hours/days
+        // after the order was placed, from the ADMIN's own browser. Using
+        // live request() here would report the admin's IP/UA/cookies/URL
+        // instead of the customer's — breaking attribution and tanking EMQ.
+        // Always use what was captured on the order at creation time.
         FacebookConversionService::send(
             'Purchase',
             $order->fb_event_id,
@@ -35,7 +65,15 @@ class AnalyticsService
             ],
             $order->customer_email,
             $order->customer_phone,
-            $order->id
+            $order->id,
+            $extraUserData,
+            [
+                'ip'               => $order->ip_address,
+                'user_agent'       => $order->user_agent,
+                'fbc'              => $order->fbc,
+                'fbp'              => $order->fbp,
+                'event_source_url' => $order->landing_url,
+            ]
         );
     }
 

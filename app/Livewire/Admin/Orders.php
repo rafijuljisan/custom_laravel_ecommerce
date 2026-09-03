@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Notification;
 use App\Services\FraudCheckService;
 use App\Services\CourierService;
 use App\Services\CarrybeeService;
+use App\Services\AnalyticsService;
 
 #[Layout('components.layouts.admin')]
 #[Title('Manage Orders')]
@@ -376,6 +377,28 @@ class Orders extends Component
         ]);
 
         session()->flash('success', 'Order marked as safe.');
+    }
+
+    // ---------------------------------------------------------------
+    // Meta Purchase confirmation (manual, admin-controlled)
+    // ---------------------------------------------------------------
+
+    public function confirmPurchase(int $orderId): void
+    {
+        $order = Order::with('items')->findOrFail($orderId);
+
+        AnalyticsService::trackPurchase($order, force: false, confirmedByUserId: auth()->id());
+
+        session()->flash('success', 'Purchase event sent to Meta for order #' . ($order->order_number ?? $order->id) . '.');
+    }
+
+    public function resendPurchase(int $orderId): void
+    {
+        $order = Order::with('items')->findOrFail($orderId);
+
+        AnalyticsService::trackPurchase($order, force: true, confirmedByUserId: auth()->id());
+
+        session()->flash('success', 'Purchase event re-sent to Meta for order #' . ($order->order_number ?? $order->id) . '.');
     }
 
     private function normalizePhone(string $phone): string

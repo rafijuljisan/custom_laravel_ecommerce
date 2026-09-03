@@ -9,7 +9,11 @@
 <meta property="og:title" content="কোলাজেন মিক্স বিটরুট জুস — প্রিমিয়াম ওয়েলনেস সাপ্লিমেন্ট">
 <meta property="og:description" content="ওজন নিয়ন্ত্রণ, ত্বকের উজ্জ্বলতা ও প্রতিদিনের এনার্জির জন্য কোলাজেন মিক্স বিটরুট জুস — মাত্র ৳{{ number_format($product->effective_price, 0) }}">
 <meta name="robots" content="index, follow">
-<link rel="icon" href="/favicon.ico">
+@php
+    $storeFaviconPath = \App\Models\Setting::get('store_favicon');
+    $storeFavicon     = $storeFaviconPath ? \Illuminate\Support\Facades\Storage::disk('public')->url($storeFaviconPath) : null;
+@endphp
+<link rel="icon" href="{{ $storeFavicon ?: '/favicon.ico' }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Noto+Serif+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
@@ -64,7 +68,7 @@ fbq('track', 'ViewContent', {
     content_type: 'product',
     value: {{ $price }},
     currency: 'BDT'
-});
+}, { eventID: '{{ $viewContentEventId }}' });
 </script>
 
 <style>
@@ -831,16 +835,33 @@ function galleryGoTo(index) {
 }
 
 // ── Facebook Pixel: InitiateCheckout (fires once, when the order form opens) ──
+// Fires BOTH the browser pixel and a server-side CAPI mirror, sharing one
+// eventID so Meta dedupes them instead of counting InitiateCheckout twice.
 let initiateCheckoutFired = false;
 function fireInitiateCheckout() {
-  if (initiateCheckoutFired || typeof fbq === 'undefined') return;
+  if (initiateCheckoutFired) return;
   initiateCheckoutFired = true;
-  fbq('track', 'InitiateCheckout', {
-    content_ids: ['{{ $product->id }}'],
-    content_type: 'product',
-    value: unitPrice,
-    currency: 'BDT'
-  });
+
+  const eventId = (self.crypto?.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random());
+
+  if (typeof fbq !== 'undefined') {
+    fbq('track', 'InitiateCheckout', {
+      content_ids: ['{{ $product->id }}'],
+      content_type: 'product',
+      value: unitPrice,
+      currency: 'BDT'
+    }, { eventID: eventId });
+  }
+
+  fetch('{{ route('collagen.initiate-checkout') }}', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-TOKEN': '{{ csrf_token() }}',
+      'Accept': 'application/json'
+    },
+    body: JSON.stringify({ event_id: eventId })
+  }).catch(() => { /* silent — never block the customer on this */ });
 }
 
 function scrollToOrder() {

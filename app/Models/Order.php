@@ -21,6 +21,8 @@ class Order extends Model
         'fraud_status', 'fraud_score', 'fraud_data', 'fraud_checked_at',
         'courier', 'consignment_id', 'courier_status', 'fb_event_id',
         'ip_address', 'user_agent', 'is_flagged', 'flag_reasons',
+        'fb_purchase_sent_at', 'purchase_confirmed_by',
+        'fbc', 'fbp', 'landing_url',
     ];
 
     protected $casts = [
@@ -31,6 +33,7 @@ class Order extends Model
         'fraud_checked_at' => 'datetime',
         'is_flagged'    => 'boolean',
         'flag_reasons'  => 'array',
+        'fb_purchase_sent_at' => 'datetime',
     ];
 
     // Auto-generate order number
@@ -66,6 +69,11 @@ class Order extends Model
     public function shippingZone(): BelongsTo
     {
         return $this->belongsTo(ShippingZone::class);
+    }
+
+    public function purchaseConfirmedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'purchase_confirmed_by');
     }
 
     public function scopeFlagged($query)

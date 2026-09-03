@@ -377,6 +377,9 @@ class Checkout extends Component
         $order = Order::create([
             'user_id'          => auth()->id(),
             'fb_event_id'      => (string) Str::uuid(),
+            'fbc'              => request()->cookie('_fbc'),
+            'fbp'              => request()->cookie('_fbp'),
+            'landing_url'      => request()->headers->get('referer', url()->current()),
             'customer_name'    => $this->customer_name,
             'customer_email'   => $this->customer_email,
             'customer_phone'   => $this->customer_phone,
@@ -412,10 +415,11 @@ class Checkout extends Component
 
         // ── Layers 2, 5, 10: IP limit / duplicate / blacklist (flag only) ──
         try {
-            $guard = $guardService->evaluate([
-                'phone'   => $this->customer_phone,
-                'address' => $this->shipping_address,
-                'ip'      => request()->ip(),
+           $guard = $guardService->evaluate([
+                'phone'            => $this->customer_phone,
+                'address'          => $this->shipping_address,
+                'ip'               => request()->ip(),
+                'exclude_order_id' => $order->id,
             ]);
 
             if ($guard['flagged']) {
@@ -441,10 +445,11 @@ class Checkout extends Component
             ]);
         }
 
-        // Server-side Purchase event — fired here (not on the success page) so it
-        // isn't lost if the customer closes the tab before order-success loads.
+        // NOTE: Purchase CAPI event is NO LONGER auto-fired here.
+        // Admin now manually confirms genuine orders from Admin → Orders,
+        // which prevents fake/fraud orders from polluting Meta's ad
+        // optimization data. See AnalyticsService::trackPurchase().
         $order->load('items');
-        \App\Services\AnalyticsService::trackPurchase($order);
 
         // Email the customer
         Notification::route('mail', $order->customer_email)

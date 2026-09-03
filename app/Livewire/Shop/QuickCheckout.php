@@ -298,9 +298,10 @@ public function mount(): void
         // ── Layers 2, 5, 10: IP limit / duplicate / blacklist (flag only) ──
         try {
             $guard = $guardService->evaluate([
-                'phone'   => $this->customer_phone,
-                'address' => $this->shipping_address,
-                'ip'      => request()->ip(),
+                'phone'            => $this->customer_phone,
+                'address'          => $this->shipping_address,
+                'ip'               => request()->ip(),
+                'exclude_order_id' => $order->id,
             ]);
 
             if ($guard['flagged']) {
@@ -325,10 +326,9 @@ public function mount(): void
             ]);
         }
 
-        // Server-side Purchase event — fired here (not on the success page) so it
-        // isn't lost if the customer closes the tab before order-success loads.
+        // NOTE: Purchase CAPI event is NO LONGER auto-fired here — confirmed
+        // manually by admin. See AnalyticsService::trackPurchase().
         $order->load('items');
-        \App\Services\AnalyticsService::trackPurchase($order);
 
         if (! empty($order->customer_email)) {
             Notification::route('mail', $order->customer_email)

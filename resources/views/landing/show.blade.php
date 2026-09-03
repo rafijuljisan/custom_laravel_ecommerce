@@ -299,25 +299,11 @@ body { padding-bottom: 78px; }
 
 <div class="hero">
   <div class="container">
-.sticky-cta {
-  position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
-  background: #fff; border-top: 1px solid var(--line); padding: .6rem .75rem;
-  box-shadow: 0 -4px 14px rgba(0,0,0,.06); display: flex; align-items: center; gap: .6rem;
-}
-.sticky-cta .info { flex: 1 1 auto; min-width: 0; }
-.sticky-cta .info .p { font-weight: 800; color: var(--p-600); font-size: .95rem; line-height: 1.1; white-space: nowrap; }
-.sticky-cta .info .l { font-size: .68rem; color: #9ca3af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sticky-cta button {
-  flex-shrink: 0; background: var(--p-600); color: #fff; border: none; border-radius: 8px;
-  padding: .7rem 1rem; font-weight: 800; font-size: .85rem; white-space: nowrap;
-}
-
-@media (min-width: 380px) {
-  .sticky-cta { padding: .7rem 1rem; gap: .8rem; }
-  .sticky-cta .info .p { font-size: 1.05rem; }
-  .sticky-cta .info .l { font-size: .72rem; }
-  .sticky-cta button { padding: .85rem 1.3rem; font-size: .95rem; }
-}
+    <div class="eyebrow">প্রিমিয়াম ওয়েলনেস সাপ্লিমেন্ট</div>
+    <h1>{{ $product->name }}</h1>
+    @if($product->short_description)
+      <p class="lede">{{ $product->short_description }}</p>
+    @endif
   </div>
 </div>
 
@@ -609,7 +595,7 @@ body { padding-bottom: 78px; }
     <div class="p">৳{{ number_format($price, 0) }}</div>
     <div class="l">{{ $product->name }}</div>
   </div>
-  <button onclick="document.getElementById('order').scrollIntoView({behavior:'smooth'}); document.querySelector('input[name=name]').focus();">
+  <button onclick="document.getElementById('order').scrollIntoView({behavior:'smooth'}); document.querySelector('input[name=name]').focus(); fireInitiateCheckout();">
     অর্ডার করুন
   </button>
 </div>
@@ -627,13 +613,49 @@ fbq('track', 'ViewContent', {
     content_type: 'product',
     value: {{ $price }},
     currency: 'BDT'
-});
+}, { eventID: '{{ $viewContentEventId }}' });
 
 function setGalleryImage(url, el) {
     document.getElementById('galleryMainImg').src = url;
     document.querySelectorAll('.gallery-thumbs .thumb').forEach(t => t.classList.remove('active'));
     el.classList.add('active');
 }
+
+// ── Facebook Pixel: InitiateCheckout (fires once, when the order form is reached) ──
+// Fires BOTH the browser pixel and a server-side CAPI mirror, sharing one
+// eventID so Meta dedupes them instead of counting InitiateCheckout twice.
+let initiateCheckoutFired = false;
+function fireInitiateCheckout() {
+  if (initiateCheckoutFired) return;
+  initiateCheckoutFired = true;
+
+  const eventId = (self.crypto?.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random());
+
+  if (typeof fbq !== 'undefined') {
+    fbq('track', 'InitiateCheckout', {
+      content_ids: ['{{ $product->id }}'],
+      content_type: 'product',
+      value: {{ $price }},
+      currency: 'BDT'
+    }, { eventID: eventId });
+  }
+
+  fetch(window.location.pathname + '/initiate-checkout', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-TOKEN': '{{ csrf_token() }}',
+      'Accept': 'application/json'
+    },
+    body: JSON.stringify({ event_id: eventId })
+  }).catch(() => { /* silent — never block the customer on this */ });
+}
+
+const orderSection = document.getElementById('order');
+const orderViewObs = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) { fireInitiateCheckout(); orderViewObs.disconnect(); } });
+}, { threshold: 0.3 });
+orderViewObs.observe(orderSection);
 
 const unitPrice = {{ $price }};
 const qtyInput = document.getElementById('qtyInput');

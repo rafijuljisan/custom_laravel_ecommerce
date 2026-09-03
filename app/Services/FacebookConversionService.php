@@ -21,7 +21,9 @@ class FacebookConversionService
         array $customData = [],
         ?string $email = null,
         ?string $phone = null,
-        ?int $orderId = null
+        ?int $orderId = null,
+        array $extraUserData = [],
+        array $context = []
     ): void {
         $pixelId   = Setting::get('facebook_pixel_id');
         $workerUrl = Setting::get('cf_worker_url');
@@ -31,21 +33,43 @@ class FacebookConversionService
 
         $request = request();
 
+        // For events confirmed/resent later by an admin (Purchase), the
+        // CURRENT request() is the admin's own browser — not the customer's.
+        // $context lets the caller pass the customer's ORIGINAL
+        // ip/user_agent/fbc/fbp/url (captured at order-creation time) so we
+        // never report the admin's session to Meta instead of the buyer's.
+        $ip             = $context['ip']               ?? $request->ip();
+        $userAgent      = $context['user_agent']        ?? $request->userAgent();
+        $fbc            = array_key_exists('fbc', $context) ? $context['fbc'] : $request->cookie('_fbc');
+        $fbp            = array_key_exists('fbp', $context) ? $context['fbp'] : $request->cookie('_fbp');
+        $eventSourceUrl = $context['event_source_url']  ?? $request->headers->get('referer', url()->current());
+
         $userData = [
-            'client_ip_address' => $request->ip(),
-            'client_user_agent' => $request->userAgent(),
-            'fbc' => $request->cookie('_fbc'),
-            'fbp' => $request->cookie('_fbp'),
+            'client_ip_address' => $ip,
+            'client_user_agent' => $userAgent,
+            'fbc' => $fbc,
+            'fbp' => $fbp,
         ];
         if ($email) $userData['em'] = [self::hash($email)];
         if ($phone) $userData['ph'] = [self::hash(preg_replace('/\D/', '', $phone))];
+
+        // Additional matchable parameters (fn, ln, ct, zp, country, external_id) —
+        // each entry is expected pre-hashed and wrapped in an array by the caller.
+        // Anything with a null/empty hash is dropped so we never send `[null]`
+        // to Meta, which would hurt rather than help match quality.
+        foreach ($extraUserData as $key => $value) {
+            $value = array_values(array_filter((array) $value, fn ($v) => !empty($v)));
+            if (! empty($value)) {
+                $userData[$key] = $value;
+            }
+        }
 
         $payload = [
             'pixel_id' => $pixelId,
             'event_name' => $eventName,
             'event_id' => $eventId,
             'event_time' => now()->timestamp,
-            'event_source_url' => $request->headers->get('referer', url()->current()),
+            'event_source_url' => $eventSourceUrl,
             'user_data' => $userData,
             'custom_data' => $customData,
         ];

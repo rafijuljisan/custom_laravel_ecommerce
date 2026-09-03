@@ -8,11 +8,13 @@ use App\Models\OrderItem;
 use App\Models\Setting;
 use App\Models\ShippingZone;
 use App\Services\AnalyticsService;
+use App\Services\FacebookConversionService;
 use App\Services\FraudCheckService;
 use App\Services\OrderFraudGuardService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use App\Services\IncompleteOrderService;
 
 class CollagenLandingController extends Controller
@@ -39,9 +41,25 @@ class CollagenLandingController extends Controller
             $images = [$product->getFirstMediaUrl('images')];
         }
 
+        // Shared event_id lets the browser pixel call below (in the blade view)
+        // and this server-side CAPI call dedupe as ONE event in Meta, instead
+        // of being counted twice.
+        $viewContentEventId = (string) Str::uuid();
+
+        FacebookConversionService::send(
+            eventName: 'ViewContent',
+            eventId: $viewContentEventId,
+            customData: [
+                'content_ids'  => [$product->id],
+                'content_type' => 'product',
+                'value'        => $product->effective_price,
+                'currency'     => 'BDT',
+            ],
+        );
+
         return view(
             'landing.collagen-mix-beetroot-juice',
-            array_merge(compact('product', 'zones', 'images'), $this->loadFieldSettings())
+            array_merge(compact('product', 'zones', 'images', 'viewContentEventId'), $this->loadFieldSettings())
         );
     }
 
@@ -142,6 +160,36 @@ class CollagenLandingController extends Controller
                 'total'         => $subtotal + $shippingCharge,
             ],
             landingSlug: self::PRODUCT_SLUG,
+        );
+
+        return response()->json(['ok' => true]);
+    }
+
+    /**
+     * Server-side (CAPI) mirror of the browser InitiateCheckout pixel event.
+     * Called by JS the moment the order form is opened/scrolled into view.
+     * $request->event_id must match the eventID passed to fbq() client-side
+     * so Meta dedupes them into a single event.
+     */
+    public function initiateCheckout(Request $request)
+    {
+        $validated = $request->validate([
+            'event_id' => 'required|uuid',
+        ]);
+
+        $product = Product::where('slug', self::PRODUCT_SLUG)
+            ->where('is_active', true)
+            ->first();
+
+        FacebookConversionService::send(
+            eventName: 'InitiateCheckout',
+            eventId: $validated['event_id'],
+            customData: [
+                'content_ids'  => $product ? [$product->id] : [],
+                'content_type' => 'product',
+                'value'        => $product?->effective_price ?? 0,
+                'currency'     => 'BDT',
+            ],
         );
 
         return response()->json(['ok' => true]);
@@ -312,9 +360,10 @@ class CollagenLandingController extends Controller
         // ── Layers 2, 5, 10: IP limit / duplicate / blacklist (flag only) ──
         try {
             $guard = $guardService->evaluate([
-                'phone'   => $validated['phone'] ?? '',
-                'address' => $validated['address'] ?? '',
-                'ip'      => $request->ip(),
+                'phone'            => $validated['phone'] ?? '',
+                'address'          => $validated['address'] ?? '',
+                'ip'               => $request->ip(),
+                'exclude_order_id' => $order->id,
             ]);
 
             if ($guard['flagged']) {
@@ -336,8 +385,9 @@ class CollagenLandingController extends Controller
             'subtotal'     => $subtotal,
         ]);
 
+        // NOTE: Purchase CAPI event is NO LONGER auto-fired here — confirmed
+        // manually by admin. See AnalyticsService::trackPurchase().
         $order->load('items');
-        AnalyticsService::trackPurchase($order);
 
         app(IncompleteOrderService::class)->markRecovered($validated['phone'] ?? null);
 

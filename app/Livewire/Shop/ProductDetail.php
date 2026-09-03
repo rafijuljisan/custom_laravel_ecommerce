@@ -7,6 +7,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Rule;
 use App\Models\Product;
 use App\Models\ProductReview;
+use App\Services\AnalyticsService;
 use App\Services\CartService;
 use App\Services\RecentlyViewedService;
 use App\Models\Wishlist;
@@ -118,6 +119,7 @@ class ProductDetail extends Component
         }
 
         app(CartService::class)->add($this->product->id, $this->quantity, $this->selectedVariantId);
+        AnalyticsService::trackAddToCart($this->product, $this->quantity);
 
         $this->dispatch('cart-updated',
             productId: $this->product->id,
@@ -137,6 +139,7 @@ class ProductDetail extends Component
         }
 
         app(CartService::class)->add($this->product->id, $this->quantity, $this->selectedVariantId);
+        AnalyticsService::trackAddToCart($this->product, $this->quantity);
 
         $this->dispatch('cart-updated',
             productId: $this->product->id,
@@ -163,6 +166,7 @@ class ProductDetail extends Component
         }
 
         app(CartService::class)->add($productId, 1, null);
+        AnalyticsService::trackAddToCart($product, 1);
 
         $this->dispatch('cart-updated',
             productId: $productId,
@@ -189,6 +193,7 @@ class ProductDetail extends Component
         }
 
         app(CartService::class)->add($productId, 1, null);
+        AnalyticsService::trackAddToCart($product, 1);
 
         $this->dispatch('cart-updated',
             productId: $productId,

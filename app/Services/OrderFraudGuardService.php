@@ -65,8 +65,13 @@ class OrderFraudGuardService
 
     /**
      * Layer 5: Detect a duplicate order (same phone + address) within the window.
+     *
+     * @param  int|null  $excludeOrderId  Exclude this order from the match — required
+     *                                    when checking AFTER the current order has
+     *                                    already been inserted, otherwise every order
+     *                                    matches itself and is always flagged.
      */
-    public function isDuplicate(string $phone, string $address, int $minutes): bool
+    public function isDuplicate(string $phone, string $address, int $minutes, ?int $excludeOrderId = null): bool
     {
         if ($phone === '' || $address === '') {
             return false;
@@ -75,6 +80,7 @@ class OrderFraudGuardService
         return Order::where('customer_phone', $phone)
             ->where('shipping_address', $address)
             ->where('created_at', '>=', now()->subMinutes($minutes))
+            ->when($excludeOrderId, fn ($q) => $q->where('id', '!=', $excludeOrderId))
             ->exists();
     }
 
@@ -117,9 +123,10 @@ class OrderFraudGuardService
      */
     public function evaluate(array $data): array
     {
-        $phone   = $data['phone']   ?? '';
-        $address = $data['address'] ?? '';
-        $ip      = $data['ip']      ?? '';
+        $phone          = $data['phone']          ?? '';
+        $address        = $data['address']        ?? '';
+        $ip             = $data['ip']              ?? '';
+        $excludeOrderId = $data['exclude_order_id'] ?? null;
 
         try {
             if ($phone !== '' && $this->isWhitelisted($phone)) {
@@ -146,7 +153,7 @@ class OrderFraudGuardService
             }
 
             $dupMinutes = (int) config('antifraud.duplicate_window_minutes');
-            if ($this->isDuplicate($phone, $address, $dupMinutes)) {
+            if ($this->isDuplicate($phone, $address, $dupMinutes, $excludeOrderId)) {
                 $reasons[] = "Duplicate order (same phone & address within {$dupMinutes} minutes).";
             }
 

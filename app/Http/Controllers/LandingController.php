@@ -28,7 +28,37 @@ class LandingController extends Controller
                 ->firstOrFail();
         });
 
-        return view('landing.show', compact('product'));
+        // Shared event_id lets a browser-pixel ViewContent call in
+        // landing.show (wire it up there if not already present) dedupe
+        // against this server-side CAPI call instead of double counting.
+        $viewContentEventId = (string) Str::uuid();
+        AnalyticsService::trackViewContent($product, $viewContentEventId);
+
+        return view('landing.show', compact('product', 'viewContentEventId'));
+    }
+
+    /**
+     * Server-side (CAPI) mirror of the browser InitiateCheckout pixel event.
+     * Call this from landing.show's JS when the order form opens/comes into
+     * view, passing the same event_id used for the client-side fbq() call so
+     * Meta dedupes them into a single event.
+     */
+    public function initiateCheckout(Request $request, string $slug)
+    {
+        $validated = $request->validate([
+            'event_id' => 'required|uuid',
+        ]);
+
+        $product = Product::where('slug', $slug)
+            ->where('is_active', true)
+            ->where('has_landing_page', true)
+            ->first();
+
+        if ($product) {
+            AnalyticsService::trackInitiateCheckout($product, $validated['event_id']);
+        }
+
+        return response()->json(['ok' => true]);
     }
 
     public function placeOrder(Request $request, string $slug)
@@ -151,8 +181,12 @@ class LandingController extends Controller
             'subtotal'     => $order->total,
         ]);
 
+        // NOTE: Purchase CAPI event is NO LONGER auto-fired here — admin now
+        // manually confirms genuine orders from Admin → Orders, which
+        // prevents fake/fraudulent orders from polluting Meta's ad
+        // optimization data. Matches Checkout.php and
+        // CollagenLandingController. See AnalyticsService::trackPurchase().
         $order->load('items');
-        AnalyticsService::trackPurchase($order);
 
         session()->put('guest_order_id', $order->id);
 
