@@ -208,8 +208,10 @@
                                 <p class="text-xs font-bold {{ (int)$selectedZoneId === $zone->id ? 'text-primary-700' : 'text-gray-700' }}">
                                     {{ $zone->name }}
                                 </p>
-                                <p class="text-[10px] text-gray-400 mt-0.5">
-                                    @if ($zone->per_kg_charge > 0)
+                                <p class="text-[10px] {{ $freeShippingActive ? 'text-green-600 font-bold' : 'text-gray-400' }} mt-0.5">
+                                    @if ($freeShippingActive)
+                                        Free shipping
+                                    @elseif ($zone->per_kg_charge > 0)
                                         ৳{{ number_format($zone->base_charge, 0) }} + ৳{{ number_format($zone->per_kg_charge, 0) }}/kg
                                     @else
                                         ৳{{ number_format($zone->base_charge, 0) }} flat

@@ -45,8 +45,18 @@ class ShippingZone extends Model
      * Calculate the shipping charge for a given subtotal and weight.
      * Returns 0 if the subtotal meets the free-shipping threshold.
      */
-    public function calculateCharge(float $subtotal, float $weightKg = 0): float
+        /**
+     * Calculate the shipping charge for a given subtotal and weight.
+     * Returns 0 if the subtotal meets the free-shipping threshold, OR if
+     * $forceFree is true — used when every item in the cart is individually
+     * marked as free-shipping-eligible (see CartService::allItemsFreeShipping()).
+     */
+    public function calculateCharge(float $subtotal, float $weightKg = 0, bool $forceFree = false): float
     {
+        if ($forceFree) {
+            return 0.0;
+        }
+
         if ($this->free_above !== null && $subtotal >= $this->free_above) {
             return 0.0;
         }

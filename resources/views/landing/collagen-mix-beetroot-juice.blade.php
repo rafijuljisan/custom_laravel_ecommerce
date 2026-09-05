@@ -53,6 +53,11 @@
     $fieldNotesVisible    = $fieldNotesVisible    ?? true;
     $fieldZoneVisible     = $fieldZoneVisible     ?? true;
     $fieldZoneRequired    = $fieldZoneRequired    ?? true;
+
+    // Single-product page — "all cart items free-shipping" is simply this
+    // product's own flag. Mirrors the $forceFree param already used in
+    // CollagenLandingController::placeOrder()/autosave().
+    $productFreeShipping  = (bool) $product->is_free_shipping;
 @endphp
 
 <script>
@@ -676,7 +681,7 @@ button[type=submit]:disabled { opacity: .6; }
             @if($fieldAddressVisible)
             <div class="field-group">
               <label class="field-label">বিস্তারিত ঠিকানা @if($fieldAddressRequired)<span style="color:var(--p-600);">*</span>@else<span class="opt">(ঐচ্ছিক)</span>@endif</label>
-              <textarea name="address" placeholder="বাড়ি নং, রোড, এলাকা" @if($fieldAddressRequired) required @endif></textarea>
+              <textarea name="address" placeholder="বাড়ি নং, রোড, এলাকা...উপজেলা, জেলা" @if($fieldAddressRequired) required @endif></textarea>
             </div>
             @endif
 
@@ -703,8 +708,10 @@ button[type=submit]:disabled { opacity: .6; }
                   <label class="zone-pill {{ $i === 0 ? 'active' : '' }}" data-zone-id="{{ $zone->id }}" onclick="selectZone(this)">
                     <input type="radio" name="shipping_zone_id" value="{{ $zone->id }}" data-base="{{ $zone->base_charge }}" data-perkg="{{ $zone->per_kg_charge }}" data-freeabove="{{ $zone->free_above ?? '' }}" {{ $i === 0 ? 'checked' : '' }}>
                     <div class="zn">{{ $zone->name }}</div>
-                    <div class="zc">
-                      @if($zone->per_kg_charge > 0)
+                    <div class="zc" style="{{ $productFreeShipping ? 'color:var(--p-600);font-weight:700;' : '' }}">
+                      @if($productFreeShipping)
+                        Free shipping
+                      @elseif($zone->per_kg_charge > 0)
                         ৳{{ number_format($zone->base_charge, 0) }} + ৳{{ number_format($zone->per_kg_charge, 0) }}/kg
                       @else
                         ৳{{ number_format($zone->base_charge, 0) }}
@@ -896,6 +903,7 @@ function toggleFaq(btn) {
 
 // ── Price / shipping calc ──
 const unitPrice = {{ $price }};
+const productFreeShipping = @json($productFreeShipping);
 const qtyInput = document.getElementById('qtyInput');
 const subtotalEl = document.getElementById('subtotalAmount');
 const shippingEl = document.getElementById('shippingAmount');
@@ -918,9 +926,12 @@ function recalc() {
     const subtotal = unitPrice * qty;
     const zone = getSelectedZone();
 
-    let shipping = zone.base + (zone.perkg * 1.0); // weight fixed at 1kg for this single-product page
-    if (zone.freeAbove !== null && subtotal >= zone.freeAbove) {
-        shipping = 0;
+    let shipping = 0;
+    if (!productFreeShipping) {
+        shipping = zone.base + (zone.perkg * 1.0); // weight fixed at 1kg for this single-product page
+        if (zone.freeAbove !== null && subtotal >= zone.freeAbove) {
+            shipping = 0;
+        }
     }
 
     subtotalEl.textContent = formatBDT(subtotal);

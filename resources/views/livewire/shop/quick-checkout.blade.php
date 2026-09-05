@@ -128,7 +128,9 @@
                     <select wire:model.live="selectedZoneId"
                             class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50/50 focus:bg-white transition">
                         @foreach ($zones as $zone)
-                            <option value="{{ $zone->id }}">{{ $zone->name }} — ৳{{ number_format($zone->base_charge, 0) }}</option>
+                            <option value="{{ $zone->id }}">
+                                {{ $zone->name }} — {{ $freeShippingActive ? 'Free' : '৳' . number_format($zone->base_charge, 0) }}
+                            </option>
                         @endforeach
                     </select>
                 </div>

@@ -79,10 +79,11 @@ class QuickCheckout extends Component
     public string $customer_phone   = '';
     public string $shipping_address = '';
 
-    public ?int  $selectedZoneId  = null;
-    public float $shippingCharge  = 0;
-    public bool  $submitting      = false;
-    public string $hp_website     = '';
+    public ?int  $selectedZoneId       = null;
+    public float $shippingCharge       = 0;
+    public bool  $freeShippingActive   = false;
+    public bool  $submitting           = false;
+    public string $hp_website          = '';
 
 public function mount(): void
     {
@@ -188,7 +189,7 @@ public function mount(): void
         $this->dispatch('cart-updated');
     }
 
-    private function recalculateShipping(): void
+        private function recalculateShipping(): void
     {
         if (! $this->selectedZoneId) {
             $this->shippingCharge = 0;
@@ -201,8 +202,10 @@ public function mount(): void
             return;
         }
 
-        $subtotal             = app(CartService::class)->subtotal();
-        $this->shippingCharge = $zone->calculateCharge($subtotal, 1.0);
+        $subtotal                  = app(CartService::class)->subtotal();
+        $forceFree                 = app(CartService::class)->allItemsFreeShipping();
+        $this->freeShippingActive  = $forceFree;
+        $this->shippingCharge      = $zone->calculateCharge($subtotal, 1.0, $forceFree);
     }
 
     public function placeQuickOrder(): void

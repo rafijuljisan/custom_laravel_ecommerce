@@ -131,11 +131,11 @@ class CollagenLandingController extends Controller
         $quantity  = max(1, (int) $request->input('quantity', 1));
         $subtotal  = $unitPrice * $quantity;
 
-        $shippingCharge = 0;
+                $shippingCharge = 0;
         if ($request->filled('shipping_zone_id')) {
             $zone = ShippingZone::find($request->input('shipping_zone_id'));
             if ($zone) {
-                $shippingCharge = $zone->calculateCharge($subtotal, 1.0);
+                $shippingCharge = $zone->calculateCharge($subtotal, 1.0, (bool) ($product?->is_free_shipping));
             }
         }
 
@@ -312,12 +312,14 @@ class CollagenLandingController extends Controller
         $quantity  = $validated['quantity'];
         $subtotal  = $unitPrice * $quantity;
 
-        // ── Dynamic shipping — same logic as ShippingZone::calculateCharge() ──
+                // ── Dynamic shipping — same logic as ShippingZone::calculateCharge() ──
+        // Single-product landing page, so "all cart items free-shipping" is
+        // simply this one product's own flag.
         $shippingCharge = 0;
         if (! empty($validated['shipping_zone_id'])) {
             $zone = ShippingZone::find($validated['shipping_zone_id']);
             if ($zone) {
-                $shippingCharge = $zone->calculateCharge($subtotal, 1.0);
+                $shippingCharge = $zone->calculateCharge($subtotal, 1.0, (bool) $product->is_free_shipping);
             }
         }
 

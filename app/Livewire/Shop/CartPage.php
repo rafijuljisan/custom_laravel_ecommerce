@@ -66,14 +66,13 @@ class CartPage extends Component
         $cart     = app(CartService::class)->all();
         $subtotal = app(CartService::class)->subtotal();
 
-        $shippingCost      = (float) Setting::get('shipping_cost', 60);
-        $freeShippingAbove = (float) Setting::get('free_shipping_above', 0);
+        // Only free-shipping if every item in the cart is tagged free-shipping.
+        // Otherwise we don't know the real cost yet (zone/weight not chosen
+        // until Checkout), so we don't add anything to the total here.
+        $isFreeShipping = app(CartService::class)->allItemsFreeShipping();
+        $shipping       = $isFreeShipping ? 0 : null;
 
-        $shipping = ($freeShippingAbove > 0 && $subtotal >= $freeShippingAbove)
-            ? 0
-            : $shippingCost;
-
-        $total = max(0, $subtotal - $this->discount + $shipping);
+        $total = max(0, $subtotal - $this->discount + ($shipping ?? 0));
 
         $seo = \App\Services\SeoService::forPage(
             title: 'Your Shopping Cart',

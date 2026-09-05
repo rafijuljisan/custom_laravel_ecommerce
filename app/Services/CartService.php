@@ -36,7 +36,7 @@ class CartService
         $cart = session(self::KEY, []);
         $key  = $productId . '_' . ($variantId ?? 0);
 
-        if (isset($cart[$key])) {
+                if (isset($cart[$key])) {
             $cart[$key]['quantity'] += $quantity;
 
             // Self-heal: if this item was added before image resolution
@@ -48,6 +48,16 @@ class CartService
                     $cart[$key]['image'] = $this->resolveProductImageUrl($product);
                 }
             }
+
+            // Self-heal: is_free_shipping may be missing (item was added
+            // before this feature existed) or stale (admin toggled the
+            // product's flag after it was already sitting in the cart).
+            // Always re-check against the live product record so an
+            // in-progress cart reflects the current admin setting.
+            $freshProduct = $product ?? Product::find($productId);
+            if ($freshProduct) {
+                $cart[$key]['is_free_shipping'] = (bool) $freshProduct->is_free_shipping;
+            }
         } else {
             // Eager-load images so we can resolve the primary thumbnail
             $product = Product::with('images')->find($productId);
@@ -55,20 +65,21 @@ class CartService
 
             $imageUrl = $this->resolveProductImageUrl($product);
 
-            $cart[$key] = [
-                'key'        => $key,
-                'product_id' => $productId,
-                'variant_id' => $variantId,
-                'name'       => $product->name,
-                'variant'    => $variant
-                                    ? "{$variant->attribute_name}: {$variant->attribute_value}"
-                                    : null,
-                'price'      => ($product->isActiveFlashSale() && $product->flash_price)
-                                ? $product->flash_price
-                                : ($variant ? $variant->effective_price : $product->selling_price),
-                'image'      => $imageUrl,
-                'slug'       => $product->slug,
-                'quantity'   => $quantity,
+                        $cart[$key] = [
+                'key'              => $key,
+                'product_id'       => $productId,
+                'variant_id'       => $variantId,
+                'name'             => $product->name,
+                'variant'          => $variant
+                                        ? "{$variant->attribute_name}: {$variant->attribute_value}"
+                                        : null,
+                'price'            => ($product->isActiveFlashSale() && $product->flash_price)
+                                    ? $product->flash_price
+                                    : ($variant ? $variant->effective_price : $product->selling_price),
+                'image'            => $imageUrl,
+                'slug'             => $product->slug,
+                'quantity'         => $quantity,
+                'is_free_shipping' => (bool) $product->is_free_shipping,
             ];
         }
 
@@ -106,7 +117,7 @@ class CartService
         return $primaryImage?->url ?? null;
     }
 
-    public function update(string $key, int $quantity): void
+        public function update(string $key, int $quantity): void
     {
         $cart = session(self::KEY, []);
 
@@ -115,6 +126,16 @@ class CartService
                 unset($cart[$key]);
             } else {
                 $cart[$key]['quantity'] = $quantity;
+
+                // Self-heal: keep is_free_shipping in sync with the live
+                // product record in case it was toggled after this item
+                // was added to the cart (same reasoning as in add()).
+                if (! empty($cart[$key]['product_id'])) {
+                    $product = Product::find($cart[$key]['product_id']);
+                    if ($product) {
+                        $cart[$key]['is_free_shipping'] = (bool) $product->is_free_shipping;
+                    }
+                }
             }
             // ← session must be persisted inside the if-block (was missing in previous version)
             session([self::KEY => $cart]);
@@ -148,8 +169,25 @@ class CartService
         return $this->subtotal();
     }
 
-    public function count(): int
+        public function count(): int
     {
         return $this->all()->sum(fn($item) => $item['quantity']);
+    }
+
+    /**
+     * True only if the cart is non-empty AND every line item is individually
+     * flagged as free-shipping-eligible. A single non-eligible item in the
+     * cart disqualifies the whole order — this is intentionally "all or
+     * nothing", not a per-item shipping split.
+     */
+    public function allItemsFreeShipping(): bool
+    {
+        $items = $this->all();
+
+        if ($items->isEmpty()) {
+            return false;
+        }
+
+        return $items->every(fn ($item) => (bool) ($item['is_free_shipping'] ?? false));
     }
 }

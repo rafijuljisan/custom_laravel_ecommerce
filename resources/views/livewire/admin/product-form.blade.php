@@ -835,7 +835,7 @@
                     <span class="text-sm font-semibold text-gray-700">Enable Landing Page (/lp/{{ $product->slug ?? 'slug' }})</span>
                 </div>
 
-                <div class="flex items-center justify-between">
+                                <div class="flex items-center justify-between">
                     <div>
                         <span class="text-sm font-bold text-gray-700">Flash Sale</span>
                         <p class="text-[11px] text-gray-400">Show in flash sale section</p>
@@ -843,6 +843,17 @@
                     <button type="button" wire:click="$toggle('is_flash_sale')"
                             class="relative inline-flex h-5 w-9 rounded-full border-2 border-transparent transition-colors {{ $is_flash_sale ? 'bg-red-500' : 'bg-gray-300' }}">
                         <span class="inline-block h-4 w-4 transform rounded-full bg-white transition {{ $is_flash_sale ? 'translate-x-4' : 'translate-x-0' }}"></span>
+                    </button>
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <div>
+                        <span class="text-sm font-bold text-gray-700">Free Shipping</span>
+                        <p class="text-[11px] text-gray-400">Order ships free only if every cart item is free-shipping eligible</p>
+                    </div>
+                    <button type="button" wire:click="$toggle('is_free_shipping')"
+                            class="relative inline-flex h-5 w-9 rounded-full border-2 border-transparent transition-colors {{ $is_free_shipping ? 'bg-green-500' : 'bg-gray-300' }}">
+                        <span class="inline-block h-4 w-4 transform rounded-full bg-white transition {{ $is_free_shipping ? 'translate-x-4' : 'translate-x-0' }}"></span>
                     </button>
                 </div>
             </div>

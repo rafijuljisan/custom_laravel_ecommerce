@@ -172,15 +172,9 @@
                             @if ($shipping === 0)
                                 <span class="text-green-600 font-semibold">Free</span>
                             @else
-                                <span class="text-gray-900 font-semibold">৳{{ number_format($shipping, 2) }}</span>
+                                <span class="text-gray-400 font-medium text-xs">Calculated at checkout</span>
                             @endif
                         </div>
-
-                        @if ($shipping > 0)
-                            <p class="text-xs text-primary-700 bg-primary-50 rounded-lg px-3 py-2 mt-1">
-                                Add <span class="font-bold">৳{{ number_format(999 - $subtotal, 2) }}</span> more for free shipping
-                            </p>
-                        @endif
 
                         <div class="flex justify-between items-center pt-3 mt-1 border-t border-gray-100">
                             <span class="text-sm font-bold text-gray-900">Total</span>

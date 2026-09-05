@@ -38,9 +38,10 @@ class Checkout extends Component
     public ?string $couponError     = null;
 
     // --- Shipping zone ---
-    public ?int  $selectedZoneId   = null;
-    public float $weightKg         = 1.0;
-    public float $shippingCharge   = 0;
+    public ?int  $selectedZoneId    = null;
+    public float $weightKg          = 1.0;
+    public float $shippingCharge    = 0;
+    public bool  $freeShippingActive = false;
 
     // --- Terms agreement ---
     public bool $agree_terms = true;
@@ -196,7 +197,7 @@ class Checkout extends Component
         $this->recalculateShipping();
     }
 
-    private function recalculateShipping(): void
+        private function recalculateShipping(): void
     {
         if (! $this->selectedZoneId) {
             $this->shippingCharge = 0;
@@ -209,8 +210,10 @@ class Checkout extends Component
             return;
         }
 
-        $subtotal             = app(CartService::class)->subtotal();
-        $this->shippingCharge = $zone->calculateCharge($subtotal, max(0, (float) $this->weightKg));
+        $subtotal                  = app(CartService::class)->subtotal();
+        $forceFree                 = app(CartService::class)->allItemsFreeShipping();
+        $this->freeShippingActive  = $forceFree;
+        $this->shippingCharge      = $zone->calculateCharge($subtotal, max(0, (float) $this->weightKg), $forceFree);
     }
 
     // ---------------------------------------------------------------
