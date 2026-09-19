@@ -841,9 +841,46 @@ function galleryGoTo(index) {
   galleryTrack.scrollTo({ left: index * galleryTrack.clientWidth, behavior: 'smooth' });
 }
 
-// ── Facebook Pixel: InitiateCheckout (fires once, when the order form opens) ──
+// ── Facebook Pixel: AddToCart (fires once, on "Order Now" CTA click) ──
+// This is the real buy-intent moment on a single-product landing page.
 // Fires BOTH the browser pixel and a server-side CAPI mirror, sharing one
-// eventID so Meta dedupes them instead of counting InitiateCheckout twice.
+// eventID so Meta dedupes them instead of counting AddToCart twice.
+let addToCartFired = false;
+function fireAddToCart() {
+  if (addToCartFired) return;
+  addToCartFired = true;
+
+  const eventId = (self.crypto?.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random());
+
+  if (typeof fbq !== 'undefined') {
+    fbq('track', 'AddToCart', {
+      content_ids: ['{{ $product->id }}'],
+      content_type: 'product',
+      value: unitPrice,
+      currency: 'BDT'
+    }, { eventID: eventId });
+  }
+
+  fetch('{{ route('collagen.add-to-cart') }}', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-TOKEN': '{{ csrf_token() }}',
+      'Accept': 'application/json'
+    },
+    body: JSON.stringify({ event_id: eventId })
+  }).catch(() => { /* silent — never block the customer on this */ });
+}
+
+function scrollToOrder() {
+  orderSection.scrollIntoView({ behavior: 'smooth' });
+  setTimeout(() => document.querySelector('input[name=name]')?.focus(), 400);
+  fireAddToCart();
+}
+
+// ── Facebook Pixel: InitiateCheckout (fires once, on first keystroke in the
+// order form) — a stronger checkout-intent signal than just scrolling the
+// form into view, since it means the person actually started filling it in.
 let initiateCheckoutFired = false;
 function fireInitiateCheckout() {
   if (initiateCheckoutFired) return;
@@ -870,19 +907,7 @@ function fireInitiateCheckout() {
     body: JSON.stringify({ event_id: eventId })
   }).catch(() => { /* silent — never block the customer on this */ });
 }
-
-function scrollToOrder() {
-  orderSection.scrollIntoView({ behavior: 'smooth' });
-  setTimeout(() => document.querySelector('input[name=name]')?.focus(), 400);
-  fireInitiateCheckout();
-}
-
-// Also fire InitiateCheckout the moment the order form scrolls into view
-// naturally (not just via the CTA buttons).
-const orderViewObs = new IntersectionObserver(entries => {
-  entries.forEach(e => { if (e.isIntersecting) { fireInitiateCheckout(); orderViewObs.disconnect(); } });
-}, { threshold: 0.3 });
-orderViewObs.observe(orderSection);
+document.getElementById('orderForm').addEventListener('input', fireInitiateCheckout, { once: true });
 
 // ── Facebook Pixel: Contact (WhatsApp clicks) ──
 document.querySelectorAll('.wa-btn, .wa-float').forEach(el => {
@@ -981,19 +1006,28 @@ function sendAutosave() {
     }).catch(() => { /* silent — never block the customer on this */ });
 }
 document.getElementById('orderForm').addEventListener('input', scheduleAutosave);
+// (fireInitiateCheckout is registered separately above with { once: true })
 
-document.getElementById('orderForm').addEventListener('submit', async function (e) {
-    e.preventDefault();
+let currentEventId = null;
+
+async function submitOrder(customerChoice) {
     const btn = document.getElementById('submitBtn');
     const errorMsg = document.getElementById('errorMsg');
     btn.disabled = true;
     btn.textContent = 'অপেক্ষা করুন...';
+    errorMsg.innerHTML = '';
     errorMsg.style.display = 'none';
 
-    const eventId = (self.crypto?.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random());
-    const formData = new FormData(e.target);
+    // Reuse the same event_id across a conflict-retry so Meta still
+    // dedupes correctly once the order is actually placed.
+    if (!currentEventId) {
+        currentEventId = (self.crypto?.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random());
+    }
+
+    const formData = new FormData(document.getElementById('orderForm'));
     const payload = Object.fromEntries(formData);
-    payload.event_id = eventId;
+    payload.event_id = currentEventId;
+    if (customerChoice) payload.customer_choice = customerChoice;
 
     try {
         const res = await fetch('{{ route('collagen.order') }}', {
@@ -1006,6 +1040,12 @@ document.getElementById('orderForm').addEventListener('submit', async function (
             body: JSON.stringify(payload)
         });
 
+        if (res.status === 409) {
+            const data = await res.json();
+            showCustomerConflict(data.masked_email);
+            return;
+        }
+
         if (!res.ok) {
             const err = await res.json();
             throw new Error(err.message || 'Something went wrong');
@@ -1016,7 +1056,7 @@ document.getElementById('orderForm').addEventListener('submit', async function (
         fbq('track', 'Purchase', {
             value: data.total, currency: 'BDT',
             content_ids: ['{{ $product->id }}'], content_type: 'product'
-        }, { eventID: eventId });
+        }, { eventID: currentEventId });
 
         window.location = data.redirect;
     } catch (err) {
@@ -1025,6 +1065,30 @@ document.getElementById('orderForm').addEventListener('submit', async function (
         btn.disabled = false;
         btn.textContent = 'অর্ডার কনফার্ম করুন';
     }
+}
+
+function showCustomerConflict(maskedEmail) {
+    const btn = document.getElementById('submitBtn');
+    const errorMsg = document.getElementById('errorMsg');
+    btn.disabled = false;
+    btn.textContent = 'অর্ডার কনফার্ম করুন';
+
+    errorMsg.style.display = 'block';
+    errorMsg.style.color = 'inherit';
+    errorMsg.innerHTML = `
+        <div style="background:var(--p-50); border:1px solid var(--p-100); border-radius:10px; padding:.85rem; margin-top:.4rem;">
+            <p style="font-size:.85rem; color:#374151; margin-bottom:.6rem;">আপনার নম্বরের সাথে <strong>${maskedEmail}</strong> ইমেইলের একটি অ্যাকাউন্ট যুক্ত আছে। কীভাবে এগিয়ে যেতে চান?</p>
+            <div style="display:flex; gap:.5rem; flex-wrap:wrap;">
+                <button type="button" onclick="submitOrder('email')" style="flex:1; background:var(--p-600); color:#fff; border:none; border-radius:8px; padding:.6rem .8rem; font-weight:700; font-size:.8rem; cursor:pointer;">ঐ অ্যাকাউন্ট দিয়ে চালিয়ে যান</button>
+                <button type="button" onclick="submitOrder('new')" style="flex:1; background:#fff; color:#374151; border:1.5px solid var(--line); border-radius:8px; padding:.6rem .8rem; font-weight:700; font-size:.8rem; cursor:pointer;">নতুন অ্যাকাউন্ট তৈরি করুন</button>
+            </div>
+        </div>
+    `;
+}
+
+document.getElementById('orderForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    submitOrder(null);
 });
 </script>
 </body>

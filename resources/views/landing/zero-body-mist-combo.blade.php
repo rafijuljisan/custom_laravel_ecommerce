@@ -80,13 +80,14 @@ fbq('track', 'ViewContent', {
 :root {
   --p-50: {{ $c['50'] }}; --p-100: {{ $c['100'] }}; --p-500: {{ $c['500'] }};
   --p-600: {{ $c['600'] }}; --p-700: {{ $c['700'] }}; --p-800: {{ $c['800'] }};
+  --cta-red: #dc2626; --cta-red-dark: #b91c1c; --cta-red-light: #fef2f2;
   --pink: #ec4899; --pink-light: #fdf2f8;
   --blue-mist: #3b82f6; --blue-mist-light: #eff6ff;
   --ink: #1a1a1a; --muted: #666666; --line: #e5e7eb; --bg-alt: #f9f9fa;
   --radius: 8px; --radius-lg: 16px;
   --font-display: 'Noto Serif Bengali', serif;
   --font-body: 'Noto Sans Bengali', sans-serif;
-  --section-pad: clamp(48px, 8vw, 88px);
+  --section-pad: clamp(32px, 6vw, 64px);
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --shadow-sm: 0 4px 6px -1px rgba(0,0,0,0.05);
   --shadow-md: 0 10px 30px rgba(0,0,0,0.08);
@@ -100,10 +101,11 @@ body {
 img { max-width: 100%; display: block; }
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font-family: inherit; }
-.container { max-width: 1140px; margin: 0 auto; padding: 0 20px; }
+.container { max-width: 1140px; margin: 0 auto; padding: 0 16px; }
+@media (max-width: 480px) { .container { padding: 0 12px; } }
 
 /* ── Reveal ── */
-.reveal { opacity: 0; transform: translateY(24px); transition: opacity .8s var(--ease), transform .8s var(--ease); }
+.reveal { opacity: 0; transform: translateY(12px); transition: opacity .5s var(--ease), transform .5s var(--ease); }
 .reveal.visible { opacity: 1; transform: translateY(0); }
 
 /* ── Topbar + Nav ── */
@@ -119,39 +121,35 @@ button, input, select, textarea { font-family: inherit; }
 
 /* ── Hero ── */
 .hero {
-  padding: 56px 20px 40px; text-align: center;
-  background: radial-gradient(circle at 70% 15%, var(--pink-light), transparent 45%),
-              radial-gradient(circle at 10% 85%, var(--blue-mist-light), transparent 40%);
+  padding: 32px 16px 28px; text-align: center;
+  background: #fff;
   position: relative;
 }
+@media (max-width: 480px) { .hero { padding: 24px 12px 20px; } }
 .hero-eyebrow {
-  display: inline-flex; align-items: center; gap: 10px;
-  font-size: .82rem; font-weight: 700; color: var(--p-600);
-  text-transform: uppercase; letter-spacing: .05em; margin-bottom: 18px;
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: .76rem; font-weight: 700; color: var(--p-600);
+  letter-spacing: .02em; margin-bottom: 12px;
   opacity: 0; animation: fadeUp .8s .1s var(--ease) forwards;
 }
-.hero-eyebrow::before, .hero-eyebrow::after { content: ''; width: 30px; height: 2px; background: var(--p-600); opacity: .35; }
+.hero-eyebrow::before, .hero-eyebrow::after { content: ''; width: 22px; height: 2px; background: var(--p-600); opacity: .35; }
 .hero-headline {
-  font-family: var(--font-display); font-size: clamp(1.7rem, 5vw, 2.9rem);
-  font-weight: 700; line-height: 1.25; color: var(--ink);
-  max-width: 720px; margin: 0 auto 16px;
+  font-family: var(--font-display); font-size: clamp(1.35rem, 4vw, 1.9rem);
+  font-weight: 700; line-height: 1.3; color: var(--ink);
+  max-width: 560px; margin: 0 auto 18px;
   opacity: 0; animation: fadeUp .9s .25s var(--ease) forwards;
 }
 .hero-headline em { font-style: normal; color: var(--p-600); }
-.hero-sub {
-  font-size: clamp(.92rem, 2vw, 1.05rem); color: var(--muted);
-  max-width: 560px; margin: 0 auto 20px;
-  opacity: 0; animation: fadeUp .9s .4s var(--ease) forwards;
-}
 @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
 
-.hero-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-bottom: 24px; }
-.hero-badge { font-size: .76rem; font-weight: 700; color: var(--p-700); background: var(--p-50); border: 1px solid var(--p-100); padding: .4rem .85rem; border-radius: 30px; }
+.hero-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin: 4px 0 22px; }
+.hero-badge { font-size: .74rem; font-weight: 700; color: var(--p-700); background: var(--p-50); border: 1px solid var(--p-100); padding: .38rem .8rem; border-radius: 30px; }
+.hero-badge.free-delivery { color: var(--cta-red-dark); background: var(--cta-red-light); border-color: #fecaca; }
 
 .gallery-carousel { position: relative; max-width: 420px; margin: 0 auto 24px; }
 .gallery-track {
   display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
-  border-radius: var(--radius-lg); border: 1px solid var(--line); box-shadow: var(--shadow-md);
+  border-radius: 10px; border: 1px solid var(--line); box-shadow: none;
   scrollbar-width: none; -ms-overflow-style: none;
 }
 .gallery-track::-webkit-scrollbar { display: none; }
@@ -181,8 +179,8 @@ button, input, select, textarea { font-family: inherit; }
 .badge-amount { font-family: var(--font-display); font-size: 1.9rem; font-weight: 700; color: var(--p-600); line-height: 1; }
 .badge-amount.old { font-size: 1.1rem; color: #9ca3af; text-decoration: line-through; font-family: var(--font-body); }
 
-.hero-cta { display: inline-flex; align-items: center; gap: .5rem; background: var(--p-600); color: #fff; font-weight: 800; padding: 1rem 2rem; border-radius: var(--radius); font-size: .98rem; box-shadow: 0 6px 18px rgba(0,0,0,.12); transition: all .3s var(--ease); border: none; cursor: pointer; }
-.hero-cta:hover { background: var(--p-700); transform: translateY(-2px); }
+.hero-cta { display: inline-flex; align-items: center; gap: .5rem; background: var(--cta-red); color: #fff; font-weight: 700; padding: .85rem 1.6rem; border-radius: var(--radius); font-size: .95rem; box-shadow: none; transition: background .2s; border: none; cursor: pointer; }
+.hero-cta:hover { background: var(--cta-red-dark); }
 .hero-cta-secondary { display: block; margin-top: 12px; font-size: .82rem; color: var(--muted); font-weight: 600; }
 
 /* ── Stats bar ── */
@@ -204,11 +202,17 @@ button, input, select, textarea { font-family: inherit; }
 .section-sub { font-size: .95rem; color: var(--muted); }
 
 /* ── Problem cards ── */
-.problem-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
-.problem-card { padding: 22px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); display: flex; gap: 14px; align-items: flex-start; }
-.problem-icon { font-size: 1.6rem; flex-shrink: 0; }
-.problem-title { font-weight: 700; font-size: .92rem; margin-bottom: 4px; }
-.problem-desc { font-size: .86rem; color: var(--muted); }
+.problem-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.problem-card { padding: 20px; background: #fff; border: 1px solid var(--line); border-radius: 12px; display: flex; gap: 14px; align-items: flex-start; }
+.problem-icon {
+  width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%;
+  background: var(--p-50); border: 1px solid var(--p-100);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.25rem;
+}
+.problem-body { min-width: 0; }
+.problem-title { font-weight: 700; font-size: .9rem; line-height: 1.5; margin-bottom: 6px; color: var(--ink); }
+.problem-desc { font-size: .84rem; color: var(--muted); line-height: 1.6; }
 @media (min-width: 640px) { .problem-grid { grid-template-columns: repeat(2,1fr); } }
 
 /* ── Benefits ── */
@@ -231,20 +235,19 @@ button, input, select, textarea { font-family: inherit; }
 @media (min-width: 980px) { .use-grid { grid-template-columns: repeat(4,1fr); } }
 
 /* ── Showcase banner (why different) ── */
-.showcase-banner { background: linear-gradient(135deg, #1a1a1a 0%, {{ $c['800'] }} 60%, #1a1a1a 100%); position: relative; overflow: hidden; }
-.showcase-inner { max-width: 1140px; margin: 0 auto; padding: 56px 20px; display: grid; grid-template-columns: 1fr; gap: 40px; align-items: center; position: relative; z-index: 1; }
-.showcase-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: .76rem; font-weight: 700; color: #fff; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 16px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); padding: 5px 14px; border-radius: 20px; }
-.showcase-heading { font-family: var(--font-display); font-size: clamp(1.5rem, 3.5vw, 2.2rem); font-weight: 700; line-height: 1.3; margin-bottom: 14px; color: #fff; }
-.showcase-heading span { color: var(--p-500); }
-.showcase-desc { font-size: .92rem; color: rgba(255,255,255,.65); line-height: 1.75; margin-bottom: 22px; }
+.showcase-banner { background: var(--bg-alt); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.showcase-inner { max-width: 1140px; margin: 0 auto; padding: 40px 16px; display: grid; grid-template-columns: 1fr; gap: 32px; align-items: center; }
+.showcase-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: .76rem; font-weight: 700; color: var(--p-700); letter-spacing: .04em; margin-bottom: 14px; background: var(--p-50); border: 1px solid var(--p-100); padding: 5px 14px; border-radius: 20px; }
+.showcase-heading { font-family: var(--font-display); font-size: clamp(1.35rem, 3.2vw, 1.9rem); font-weight: 700; line-height: 1.3; margin-bottom: 12px; color: var(--ink); }
+.showcase-heading span { color: var(--p-600); }
+.showcase-desc { font-size: .9rem; color: var(--muted); line-height: 1.7; margin-bottom: 20px; }
 .showcase-list { display: flex; flex-direction: column; gap: 12px; }
 .showcase-item { display: flex; align-items: flex-start; gap: 12px; }
-.showcase-item-icon { width: 36px; height: 36px; flex-shrink: 0; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1rem; }
-.showcase-item-text strong { display: block; color: #fff; font-size: .88rem; margin-bottom: 1px; }
-.showcase-item-text span { color: rgba(255,255,255,.55); font-size: .8rem; }
+.showcase-item-icon { width: 34px; height: 34px; flex-shrink: 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: .95rem; font-weight: 700; color: var(--p-600); }
+.showcase-item-text strong { display: block; color: var(--ink); font-size: .87rem; margin-bottom: 1px; }
+.showcase-item-text span { color: var(--muted); font-size: .8rem; }
 .showcase-visual { display: flex; justify-content: center; }
-.showcase-card { width: 100%; max-width: 320px; border-radius: var(--radius-lg); overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.4); background: #fff; transform: rotate(-2deg); transition: transform .4s var(--ease); }
-.showcase-card:hover { transform: rotate(0deg) scale(1.02); }
+.showcase-card { width: 100%; max-width: 300px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #fff; }
 .showcase-card img { width: 100%; aspect-ratio: 1/1; object-fit: cover; }
 @media (min-width: 900px) { .showcase-inner { grid-template-columns: 1.1fr .9fr; } }
 
@@ -272,10 +275,10 @@ button, input, select, textarea { font-family: inherit; }
 @media (min-width: 700px) { .ba-grid { grid-template-columns: 1fr 1fr; } }
 
 /* ── Guarantee ── */
-.guarantee-wrap { background: linear-gradient(135deg, #1a1a1a 0%, {{ $c['800'] }} 100%); border-radius: var(--radius-lg); padding: 40px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; }
-.guarantee-icon { width: 64px; height: 64px; border-radius: 50%; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); display: flex; align-items: center; justify-content: center; font-size: 1.8rem; }
-.guarantee-wrap h3 { font-family: var(--font-display); color: #fff; font-size: 1.2rem; font-weight: 700; }
-.guarantee-wrap p { color: rgba(255,255,255,.65); font-size: .9rem; max-width: 520px; line-height: 1.75; }
+.guarantee-wrap { background: var(--p-50); border: 1px solid var(--p-100); border-radius: 12px; padding: 32px 20px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; }
+.guarantee-icon { width: 56px; height: 56px; border-radius: 50%; background: #fff; border: 1px solid var(--p-100); display: flex; align-items: center; justify-content: center; font-size: 1.6rem; }
+.guarantee-wrap h3 { font-family: var(--font-display); color: var(--p-800); font-size: 1.1rem; font-weight: 700; }
+.guarantee-wrap p { color: var(--muted); font-size: .88rem; max-width: 520px; line-height: 1.7; }
 
 /* ── Testimonials ── */
 .testimonials-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
@@ -337,8 +340,8 @@ textarea { resize: vertical; min-height: 68px; }
 .total-lines .row2.grand { border-top: 1px dashed var(--p-100); margin-top: .3rem; padding-top: .65rem; font-weight: 800; color: var(--p-800); font-size: 1.05rem; }
 .total-lines .amount { color: var(--p-700); font-weight: 800; }
 
-button[type=submit] { width: 100%; padding: 1.05rem; background: var(--p-600); color: #fff; border: none; border-radius: var(--radius); font-weight: 800; font-size: 1rem; cursor: pointer; margin-top: 1rem; transition: all .3s var(--ease); }
-button[type=submit]:hover { background: var(--p-700); }
+button[type=submit] { width: 100%; padding: 1.05rem; background: var(--cta-red); color: #fff; border: none; border-radius: var(--radius); font-weight: 800; font-size: 1rem; cursor: pointer; margin-top: 1rem; transition: all .3s var(--ease); }
+button[type=submit]:hover { background: var(--cta-red-dark); }
 button[type=submit]:disabled { opacity: .6; }
 .cod-note { text-align: center; font-size: .8rem; color: var(--muted); margin-top: .6rem; }
 .error { color: #dc2626; font-size: .85rem; margin-top: .5rem; }
@@ -353,6 +356,21 @@ button[type=submit]:disabled { opacity: .6; }
   .field-row { grid-template-columns: 1fr 1fr; }
   .zone-grid { grid-template-columns: repeat(3,1fr); }
 }
+
+/* ── Countdown card (lives inside hero, under the product image) ── */
+.countdown-card {
+  display: inline-flex; flex-direction: column; align-items: center; gap: 8px;
+  background: #fff; border: 1.5px solid #fecaca; border-radius: var(--radius-lg);
+  padding: 14px 20px; margin: 0 auto 20px; box-shadow: var(--shadow-sm);
+  max-width: 100%;
+}
+.countdown-card-label { color: var(--cta-red-dark); font-weight: 800; font-size: .82rem; }
+.countdown-timer { display: flex; align-items: center; gap: 6px; }
+.countdown-unit { background: var(--cta-red-light); border: 1px solid #fecaca; border-radius: 8px; padding: 6px 9px; min-width: 46px; display: flex; flex-direction: column; align-items: center; }
+.countdown-unit span { color: var(--cta-red-dark); font-weight: 800; font-size: 1.05rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.countdown-unit small { color: #9ca3af; font-size: .6rem; font-weight: 600; margin-top: 2px; }
+.countdown-sep { color: #fca5a5; font-weight: 800; }
+@media (max-width: 380px) { .countdown-unit { min-width: 38px; padding: 5px 6px; } .countdown-unit span { font-size: .92rem; } }
 
 /* ── Footer ── */
 .foot { background: #1a1a1a; color: #aaa; padding: 40px 20px 26px; }
@@ -377,11 +395,11 @@ button[type=submit]:disabled { opacity: .6; }
 .sticky-cta-bar .info .p { font-weight: 800; color: var(--p-600); font-size: .98rem; line-height: 1.1; white-space: nowrap; }
 .sticky-cta-bar .info .l { font-size: .66rem; color: #9ca3af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 140px; }
 .sticky-cta-bar button {
-  flex-shrink: 0; background: var(--p-600); color: #fff; border: none;
+  flex-shrink: 0; background: var(--cta-red); color: #fff; border: none;
   border-radius: 100px; padding: .75rem 1.4rem; font-weight: 800; font-size: .88rem;
   white-space: nowrap; cursor: pointer; transition: background .2s, transform .2s;
 }
-.sticky-cta-bar button:hover { background: var(--p-700); transform: translateY(-1px); }
+.sticky-cta-bar button:hover { background: var(--cta-red-dark); transform: translateY(-1px); }
 @media (max-width: 380px) {
   .sticky-cta-bar { padding: .45rem .45rem .45rem .9rem; gap: .6rem; }
   .sticky-cta-bar .info .l { max-width: 90px; }
@@ -390,14 +408,11 @@ button[type=submit]:disabled { opacity: .6; }
 
 /* ── WhatsApp floating button ── */
 .wa-float {
-  position: fixed; bottom: 90px; right: 16px; z-index: 290;
+  position: fixed; bottom: 90px; right: 14px; z-index: 290;
   display: flex; align-items: center; gap: 8px;
-  background: #25d366; color: #fff; padding: 11px 16px; border-radius: 50px;
-  box-shadow: 0 6px 20px rgba(37,211,102,.4); font-weight: 700; font-size: .84rem;
-  transition: all .3s var(--ease); animation: wa-bounce 3s ease-in-out infinite;
+  background: #25d366; color: #fff; padding: 10px 14px; border-radius: 50px;
+  box-shadow: var(--shadow-sm); font-weight: 700; font-size: .82rem;
 }
-.wa-float:hover { transform: scale(1.05) translateY(-2px); }
-@keyframes wa-bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @media (max-width: 480px) { .wa-float-text { display: none; } .wa-float { bottom: 84px; padding: 11px; } }
 
 @media (min-width: 900px) {
@@ -430,16 +445,7 @@ button[type=submit]:disabled { opacity: .6; }
 {{-- ══ HERO ══ --}}
 <section class="hero">
   <div class="container">
-    <div class="hero-eyebrow">নাচারাল ও মিনারেল বেসড মিস্ট</div>
-    <h1 class="hero-headline">Fresh Feel. Light Fragrance. <em>Everyday Care.</em></h1>
-    <p class="hero-sub">প্রাকৃতিক ও খনিজ উপাদানসমৃদ্ধ multi-purpose mist — প্রতিদিনের freshness, skin care ও unwanted odor management-এর জন্য।</p>
-
-    <div class="hero-badges">
-      <span class="hero-badge">🌿 Natural &amp; Mineral Based</span>
-      <span class="hero-badge">✨ Light Fragrance</span>
-      <span class="hero-badge">💧 Everyday Freshness</span>
-      <span class="hero-badge">🎒 Easy to Carry</span>
-    </div>
+    <div class="hero-eyebrow">🌿 প্রাকৃতিক ও খনিজ উপাদানে তৈরি</div>
 
     <div class="gallery-carousel" id="galleryCarousel">
       <div class="gallery-track" id="galleryTrack">
@@ -463,24 +469,50 @@ button[type=submit]:disabled { opacity: .6; }
       @endif
     </div>
 
+    <h1 class="hero-headline">সারাদিন ফ্রেশ থাকুন, <em>দুর্গন্ধমুক্ত থাকুন।</em></h1>
+
+    <div class="hero-badges">
+      @if($productFreeShipping)
+      <span class="hero-badge free-delivery">🚚 ফ্রি ডেলিভারি</span>
+      @endif
+      <span class="hero-badge">🌿 প্রাকৃতিক ও খনিজ উপাদান</span>
+      <span class="hero-badge">✨ হালকা সুগন্ধি</span>
+      <span class="hero-badge">🚫 অ্যালকোহল-মুক্ত</span>
+    </div>
+
+    <div class="countdown-card" id="countdownCard">
+      <span class="countdown-card-label">🔥 Offer ends in</span>
+      <div class="countdown-timer" id="countdownTimer">
+        <div class="countdown-unit"><span id="cdDays">--</span><small>Days</small></div>
+        <span class="countdown-sep">:</span>
+        <div class="countdown-unit"><span id="cdHours">--</span><small>Hrs</small></div>
+        <span class="countdown-sep">:</span>
+        <div class="countdown-unit"><span id="cdMinutes">--</span><small>Min</small></div>
+        <span class="countdown-sep">:</span>
+        <div class="countdown-unit"><span id="cdSeconds">--</span><small>Sec</small></div>
+      </div>
+    </div>
+
     <div class="price-badges">
       <div class="price-badge">
-        <div class="badge-label">Launch Price</div>
+        <div class="badge-label">লঞ্চ প্রাইস</div>
         <div class="badge-amount">৳{{ number_format($price, 0) }}</div>
       </div>
       @if($original && $original > $price)
       <div class="price-badge">
-        <div class="badge-label">Regular Price</div>
+        <div class="badge-label">রেগুলার প্রাইস</div>
         <div class="badge-amount old">৳{{ number_format($original, 0) }}</div>
       </div>
       @endif
     </div>
 
     <button type="button" class="hero-cta" onclick="scrollToOrder()">
-      🛒 অর্ডার করুন — ৳{{ number_format($price, 0) }}
+      🛒 ORDER NOW — ৳{{ number_format($price, 0) }}
       <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
     </button>
-    <span class="hero-cta-secondary">🚚 Cash on Delivery Available</span>
+    <span class="hero-cta-secondary">
+      @if($productFreeShipping)🚚 সারা বাংলাদেশে ফ্রি ডেলিভারি &nbsp;|&nbsp; @endif✅ Cash on Delivery Available
+    </span>
   </div>
 </section>
 
@@ -490,7 +522,11 @@ button[type=submit]:disabled { opacity: .6; }
     <div class="stat-item"><div class="stat-val">🌿</div><div class="stat-lbl">Natural &amp; Mineral Based</div></div>
     <div class="stat-item"><div class="stat-val">🧪</div><div class="stat-lbl">Bangladesh Science Lab Tested</div></div>
     <div class="stat-item"><div class="stat-val">🚫</div><div class="stat-lbl">Alcohol-Free</div></div>
-    <div class="stat-item"><div class="stat-val">🚚</div><div class="stat-lbl">Cash on Delivery</div></div>
+    @if($productFreeShipping)
+    <div class="stat-item"><div class="stat-val">🚚</div><div class="stat-lbl">Free Delivery</div></div>
+    @else
+    <div class="stat-item"><div class="stat-val">💵</div><div class="stat-lbl">Cash on Delivery</div></div>
+    @endif
   </div>
 </div>
 
@@ -499,14 +535,30 @@ button[type=submit]:disabled { opacity: .6; }
   <div class="container" style="max-width:900px;">
     <div class="section-head reveal">
       <div class="section-label" style="justify-content:center;">সমস্যা</div>
-      <h2 class="section-title">দিনের শেষে Fresh Feel-টা কোথায় হারিয়ে যায়?</h2>
-      <p class="section-sub">বাইরে বের হলে ঘাম, দীর্ঘসময় জুতা পরে থাকা, ব্যস্ত দিনের ধকল কিংবা unwanted odor — ছোট ছোট এসব কারণে নিজের freshness নিয়ে অস্বস্তি তৈরি হতে পারে।</p>
+      <h2 class="section-title">বুঝতেই পারছেন সমস্যা কোথায়?</h2>
     </div>
     <div class="problem-grid reveal">
-      <div class="problem-card"><div class="problem-icon">😓</div><div><div class="problem-title">অনেকক্ষণ বাইরে থাকার পর</div><div class="problem-desc">Fresh feeling কমে যায়।</div></div></div>
-      <div class="problem-card"><div class="problem-icon">👟</div><div><div class="problem-title">জুতা খোলার সময়</div><div class="problem-desc">Unwanted foot odor নিয়ে অস্বস্তি হতে পারে।</div></div></div>
-      <div class="problem-card"><div class="problem-icon">💦</div><div><div class="problem-title">গরম ও ঘামের দিনে</div><div class="problem-desc">Skin feel হয়ে যায় uncomfortable।</div></div></div>
-      <div class="problem-card"><div class="problem-icon">👜</div><div><div class="problem-title">বাইরে থাকলে</div><div class="problem-desc">Quick freshness-এর জন্য convenient কিছু দরকার হয়।</div></div></div>
+      <div class="problem-card">
+        <div class="problem-icon">👟</div>
+        <div class="problem-body">
+          <div class="problem-title">অফিসে ঢুকে জুতা খুলতেই সহকর্মীরা নাক বন্ধ করে ফেলে?</div>
+          <div class="problem-desc">বুঝতেই পারছেন সমস্যা কোথায় — জুতার গন্ধ।</div>
+        </div>
+      </div>
+      <div class="problem-card">
+        <div class="problem-icon">😶</div>
+        <div class="problem-body">
+          <div class="problem-title">হাত উঠাতেই পাশের মানুষ দূরে সরে যায়?</div>
+          <div class="problem-desc">তাহলে একবার নিজের বগলের গন্ধটা চেক করুন!</div>
+        </div>
+      </div>
+      <div class="problem-card">
+        <div class="problem-icon">💦</div>
+        <div class="problem-body">
+          <div class="problem-title">গরমে অতিরিক্ত ঘাম, দীর্ঘক্ষণ বাইরে থাকা</div>
+          <div class="problem-desc">এসবের কারণে তৈরি হতে পারে বিরক্তিকর দুর্গন্ধ।</div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -516,10 +568,16 @@ button[type=submit]:disabled { opacity: .6; }
   <div class="container" style="max-width:760px; text-align:center;">
     <div class="section-head reveal">
       <div class="section-label" style="justify-content:center;">সমাধান</div>
-      <h2 class="section-title">একটি Mist. আপনার Everyday Freshness-এর জন্য।</h2>
-      <p class="section-sub">পরিচিত body spray-এর মতো শুধু fragrance দেওয়ার জন্য নয় — Zero Body Mist তৈরি করা হয়েছে দৈনন্দিন personal care routine-কে আরও সহজ করার জন্য। Natural &amp; mineral-based formulation এবং light fragrance-এর কারণে এটি everyday use-এর জন্য convenient একটি option।</p>
+      <h2 class="section-title">আপনার এই সমস্যা সমাধানে রয়েছে Zero Body Mist</h2>
+      <p class="section-sub">প্রাকৃতিক ও খনিজ উপাদানে তৈরি এই বডি মিস্ট ত্বকের সঙ্গে মিশে ভিতর থেকে সতেজ রাখে — সারাদিন থাকবেন ফ্রেশ ও দুর্গন্ধমুক্ত।</p>
     </div>
-    <button type="button" class="hero-cta reveal" onclick="scrollToOrder()">✨ Fresh থাকুন — অর্ডার করুন ৳{{ number_format($price, 0) }}</button>
+    <ul class="ba-list reveal" style="text-align:left; max-width:520px; margin:0 auto 28px; background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px 24px; list-style:none;">
+      <li>✅ ছেলে-মেয়ে উভয়ের বগল ও পায়ের দুর্গন্ধ কমাতে সহায়ক</li>
+      <li>✅ দুই পায়ের মাঝে ও কুঁচকির জায়গা শুষ্ক রাখে, ফাঙ্গাস প্রতিরোধে সহায়তা করে</li>
+      <li>✅ তৈলাক্ত বা শুষ্ক — যেকোনো ত্বকে সারাদিন ফ্রেশ অনুভূতি দেয়</li>
+      <li>✅ শেভিং বা চুল-দাড়ি কাটার পরও ব্যবহারযোগ্য</li>
+    </ul>
+    <button type="button" class="hero-cta reveal" onclick="scrollToOrder()">✨ ORDER NOW — ৳{{ number_format($price, 0) }}</button>
   </div>
 </section>
 
@@ -537,6 +595,9 @@ button[type=submit]:disabled { opacity: .6; }
       <div class="benefit-card"><div class="benefit-icon">👟</div><div class="benefit-title">Foot Odor Management</div><div class="benefit-desc">পরিষ্কার ও শুকনো পায়ে এবং প্রয়োজন অনুযায়ী footwear-এ ব্যবহার করা যায়।</div></div>
       <div class="benefit-card"><div class="benefit-icon">👜</div><div class="benefit-title">Easy to Carry</div><div class="benefit-desc">ছোট spray format হওয়ায় bag-এ রাখা এবং বাইরে ব্যবহার করা সহজ।</div></div>
       <div class="benefit-card"><div class="benefit-icon">🔄</div><div class="benefit-title">Multi-Purpose Use</div><div class="benefit-desc">শুধু একটি জায়গার জন্য নয় — দৈনন্দিন personal care-এর বিভিন্ন প্রয়োজনেই ব্যবহার করা যায়।</div></div>
+    </div>
+    <div style="text-align:center; margin-top:32px;" class="reveal">
+      <button type="button" class="hero-cta" onclick="scrollToOrder()">🛒 অর্ডার করুন — ৳{{ number_format($price, 0) }}</button>
     </div>
   </div>
 </section>
@@ -596,6 +657,18 @@ button[type=submit]:disabled { opacity: .6; }
         <span class="cert-pill">🌿 Natural &amp; Mineral Based</span>
       </div>
     </div>
+  </div>
+</section>
+
+{{-- ══ HOW TO USE ══ --}}
+<section class="section">
+  <div class="container" style="max-width:760px; text-align:center;">
+    <div class="section-head reveal">
+      <div class="section-label" style="justify-content:center;">ব্যবহারবিধি</div>
+      <h2 class="section-title">কীভাবে ব্যবহার করবেন?</h2>
+      <p class="section-sub">গোসলের পর বা বাইরে বের হওয়ার আগে বগল ও পায়ে হালকা করে স্প্রে করুন। ব্যস, আপনার everyday fresh routine-এর জন্য প্রস্তুত।</p>
+    </div>
+    <button type="button" class="hero-cta reveal" onclick="scrollToOrder()">🛒 ORDER NOW — ৳{{ number_format($price, 0) }}</button>
   </div>
 </section>
 
@@ -718,6 +791,9 @@ button[type=submit]:disabled { opacity: .6; }
         <div class="testi-author"><div class="testi-avatar">👩</div><div><div class="testi-name">মাহিয়া ইসলাম</div><div class="testi-role">সিলেট</div><div class="testi-stars">★★★★★</div></div></div>
       </div>
     </div>
+    <div style="text-align:center; margin-top:32px;" class="reveal">
+      <button type="button" class="hero-cta" onclick="scrollToOrder()">🛒 এখনই অর্ডার করুন — ৳{{ number_format($price, 0) }}</button>
+    </div>
   </div>
 </section>
 
@@ -793,6 +869,9 @@ button[type=submit]:disabled { opacity: .6; }
         <button class="faq-question" onclick="toggleFaq(this)">Cash on Delivery আছে?<span class="faq-icon">+</span></button>
         <div class="faq-answer"><div class="faq-answer-inner">হ্যাঁ, সারা বাংলাদেশে Cash on Delivery available।</div></div>
       </div>
+    </div>
+    <div style="text-align:center; margin-top:32px;" class="reveal">
+      <button type="button" class="hero-cta" onclick="scrollToOrder()">🛒 অর্ডার করুন — ৳{{ number_format($price, 0) }}</button>
     </div>
   </div>
 </section>
@@ -916,9 +995,12 @@ button[type=submit]:disabled { opacity: .6; }
 
             <div class="total-lines">
               <div class="row2"><span>সাব-টোটাল</span><span class="amount" id="subtotalAmount">৳{{ number_format($price, 0) }}</span></div>
-              <div class="row2"><span>ডেলিভারি চার্জ</span><span class="amount" id="shippingAmount">৳0</span></div>
+              <div class="row2"><span>ডেলিভারি চার্জ</span><span class="amount" id="shippingAmount" style="{{ $productFreeShipping ? 'color:var(--cta-red-dark);font-weight:800;' : '' }}">৳0</span></div>
               <div class="row2 grand"><span>সর্বমোট</span><span class="amount" id="totalAmount">৳{{ number_format($price, 0) }}</span></div>
             </div>
+            @if($productFreeShipping)
+            <p style="font-size:.78rem; color:var(--cta-red-dark); font-weight:700; margin-top:8px; text-align:center;">🎉 আপনার জন্য ফ্রি ডেলিভারি প্রযোজ্য!</p>
+            @endif
 
             <p class="error" id="errorMsg" style="display:none"></p>
             <button type="submit" id="submitBtn">অর্ডার কনফার্ম করুন</button>
@@ -941,10 +1023,13 @@ button[type=submit]:disabled { opacity: .6; }
   <div class="container" style="max-width:700px; text-align:center;">
     <div class="section-head reveal">
       <div class="section-label" style="justify-content:center;">শেষ সুযোগ</div>
-      <h2 class="section-title">Freshness Should Be Simple. 🌿</h2>
-      <p class="section-sub">Zero Body Mist Combo — আপনার everyday personal-care routine-এর সহজ companion।</p>
+      <h2 class="section-title">আর দেরি কেন?</h2>
+      <p class="section-sub">আপনার এবং আপনার পরিবারের যত্নে ব্যবহার করুন Natural Zero Body Mist — একটি সহজ ও সতেজ সমাধান। অর্ডার করতে নিচের 'ORDER NOW' বাটনে ক্লিক করুন, অথবা মেসেজ করুন আমাদের ইনবক্সে।</p>
     </div>
-    <button type="button" class="hero-cta reveal" onclick="scrollToOrder()">🛒 অর্ডার করুন এখনই — ৳{{ number_format($price, 0) }}</button>
+    <button type="button" class="hero-cta reveal" onclick="scrollToOrder()">🛒 ORDER NOW — ৳{{ number_format($price, 0) }}</button>
+    @if($whatsappDigits)
+    <a href="https://wa.me/{{ $whatsappDigits }}" target="_blank" rel="noopener" class="hero-cta-secondary reveal" style="display:inline-block; margin-top:12px;">💬 অথবা ইনবক্সে মেসেজ করুন</a>
+    @endif
     <p class="hero-cta-secondary reveal">🚚 Cash on Delivery &nbsp;|&nbsp; 📦 Delivery Across Bangladesh</p>
   </div>
 </section>
@@ -991,6 +1076,60 @@ const revealObs = new IntersectionObserver(entries => {
 }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
 document.querySelectorAll('.reveal').forEach(el => revealObs.observe(el));
 
+// ── Countdown timer: fixed per visitor (localStorage), auto-renews with a
+// fresh random 2–3 day window once the current one expires ──
+(function () {
+  const STORAGE_KEY = 'bodymist_countdown_deadline';
+  const MIN_SECONDS = 2 * 24 * 60 * 60; // 2 days
+  const MAX_SECONDS = 3 * 24 * 60 * 60; // 3 days
+
+  function randomDeadline() {
+    const seconds = MIN_SECONDS + Math.floor(Math.random() * (MAX_SECONDS - MIN_SECONDS + 1));
+    return Date.now() + seconds * 1000;
+  }
+
+  function getDeadline() {
+    let stored = parseInt(localStorage.getItem(STORAGE_KEY), 10);
+    if (!stored || isNaN(stored) || stored <= Date.now()) {
+      stored = randomDeadline();
+      localStorage.setItem(STORAGE_KEY, String(stored));
+    }
+    return stored;
+  }
+
+  let deadline = getDeadline();
+
+  const elDays = document.getElementById('cdDays');
+  const elHours = document.getElementById('cdHours');
+  const elMinutes = document.getElementById('cdMinutes');
+  const elSeconds = document.getElementById('cdSeconds');
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function tick() {
+    let remaining = deadline - Date.now();
+
+    if (remaining <= 0) {
+      deadline = randomDeadline();
+      localStorage.setItem(STORAGE_KEY, String(deadline));
+      remaining = deadline - Date.now();
+    }
+
+    const days = Math.floor(remaining / (24 * 60 * 60 * 1000));
+    const hours = Math.floor((remaining / (60 * 60 * 1000)) % 24);
+    const minutes = Math.floor((remaining / (60 * 1000)) % 60);
+    const seconds = Math.floor((remaining / 1000) % 60);
+
+    if (elDays) elDays.textContent = pad(days);
+    if (elHours) elHours.textContent = pad(hours);
+    if (elMinutes) elMinutes.textContent = pad(minutes);
+    if (elSeconds) elSeconds.textContent = pad(seconds);
+  }
+
+  tick();
+  setInterval(tick, 1000);
+})();
+
 // ── Sticky bar: hide while the order form itself is on screen ──
 const stickyBar = document.getElementById('stickyBar');
 const orderSection = document.getElementById('order');
@@ -1025,9 +1164,46 @@ function galleryGoTo(index) {
   galleryTrack.scrollTo({ left: index * galleryTrack.clientWidth, behavior: 'smooth' });
 }
 
-// ── Facebook Pixel: InitiateCheckout (fires once, when the order form opens) ──
+// ── Facebook Pixel: AddToCart (fires once, on "Order Now" CTA click) ──
+// This is the real buy-intent moment on a single-product landing page.
 // Fires BOTH the browser pixel and a server-side CAPI mirror, sharing one
-// eventID so Meta dedupes them instead of counting InitiateCheckout twice.
+// eventID so Meta dedupes them instead of counting AddToCart twice.
+let addToCartFired = false;
+function fireAddToCart() {
+  if (addToCartFired) return;
+  addToCartFired = true;
+
+  const eventId = (self.crypto?.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random());
+
+  if (typeof fbq !== 'undefined') {
+    fbq('track', 'AddToCart', {
+      content_ids: ['{{ $product->id }}'],
+      content_type: 'product',
+      value: unitPrice,
+      currency: 'BDT'
+    }, { eventID: eventId });
+  }
+
+  fetch('{{ route('bodymist.add-to-cart') }}', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-TOKEN': '{{ csrf_token() }}',
+      'Accept': 'application/json'
+    },
+    body: JSON.stringify({ event_id: eventId })
+  }).catch(() => { /* silent — never block the customer on this */ });
+}
+
+function scrollToOrder() {
+  orderSection.scrollIntoView({ behavior: 'smooth' });
+  setTimeout(() => document.querySelector('input[name=name]')?.focus(), 400);
+  fireAddToCart();
+}
+
+// ── Facebook Pixel: InitiateCheckout (fires once, on first keystroke in the
+// order form) — a stronger checkout-intent signal than just scrolling the
+// form into view, since it means the person actually started filling it in.
 let initiateCheckoutFired = false;
 function fireInitiateCheckout() {
   if (initiateCheckoutFired) return;
@@ -1054,19 +1230,7 @@ function fireInitiateCheckout() {
     body: JSON.stringify({ event_id: eventId })
   }).catch(() => { /* silent — never block the customer on this */ });
 }
-
-function scrollToOrder() {
-  orderSection.scrollIntoView({ behavior: 'smooth' });
-  setTimeout(() => document.querySelector('input[name=name]')?.focus(), 400);
-  fireInitiateCheckout();
-}
-
-// Also fire InitiateCheckout the moment the order form scrolls into view
-// naturally (not just via the CTA buttons).
-const orderViewObs = new IntersectionObserver(entries => {
-  entries.forEach(e => { if (e.isIntersecting) { fireInitiateCheckout(); orderViewObs.disconnect(); } });
-}, { threshold: 0.3 });
-orderViewObs.observe(orderSection);
+document.getElementById('orderForm').addEventListener('input', fireInitiateCheckout, { once: true });
 
 // ── Facebook Pixel: Contact (WhatsApp clicks) ──
 document.querySelectorAll('.wa-btn, .wa-float').forEach(el => {
@@ -1165,19 +1329,26 @@ function sendAutosave() {
     }).catch(() => { /* silent — never block the customer on this */ });
 }
 document.getElementById('orderForm').addEventListener('input', scheduleAutosave);
+// (fireInitiateCheckout is registered separately above with { once: true })
 
-document.getElementById('orderForm').addEventListener('submit', async function (e) {
-    e.preventDefault();
+let currentEventId = null;
+
+async function submitOrder(customerChoice) {
     const btn = document.getElementById('submitBtn');
     const errorMsg = document.getElementById('errorMsg');
     btn.disabled = true;
     btn.textContent = 'অপেক্ষা করুন...';
+    errorMsg.innerHTML = '';
     errorMsg.style.display = 'none';
 
-    const eventId = (self.crypto?.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random());
-    const formData = new FormData(e.target);
+    if (!currentEventId) {
+        currentEventId = (self.crypto?.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random());
+    }
+
+    const formData = new FormData(document.getElementById('orderForm'));
     const payload = Object.fromEntries(formData);
-    payload.event_id = eventId;
+    payload.event_id = currentEventId;
+    if (customerChoice) payload.customer_choice = customerChoice;
 
     try {
         const res = await fetch('{{ route('bodymist.order') }}', {
@@ -1190,6 +1361,12 @@ document.getElementById('orderForm').addEventListener('submit', async function (
             body: JSON.stringify(payload)
         });
 
+        if (res.status === 409) {
+            const data = await res.json();
+            showCustomerConflict(data.masked_email);
+            return;
+        }
+
         if (!res.ok) {
             const err = await res.json();
             throw new Error(err.message || 'Something went wrong');
@@ -1200,7 +1377,7 @@ document.getElementById('orderForm').addEventListener('submit', async function (
         fbq('track', 'Purchase', {
             value: data.total, currency: 'BDT',
             content_ids: ['{{ $product->id }}'], content_type: 'product'
-        }, { eventID: eventId });
+        }, { eventID: currentEventId });
 
         window.location = data.redirect;
     } catch (err) {
@@ -1209,6 +1386,30 @@ document.getElementById('orderForm').addEventListener('submit', async function (
         btn.disabled = false;
         btn.textContent = 'অর্ডার কনফার্ম করুন';
     }
+}
+
+function showCustomerConflict(maskedEmail) {
+    const btn = document.getElementById('submitBtn');
+    const errorMsg = document.getElementById('errorMsg');
+    btn.disabled = false;
+    btn.textContent = 'অর্ডার কনফার্ম করুন';
+
+    errorMsg.style.display = 'block';
+    errorMsg.style.color = 'inherit';
+    errorMsg.innerHTML = `
+        <div style="background:var(--p-50); border:1px solid var(--p-100); border-radius:10px; padding:.85rem; margin-top:.4rem;">
+            <p style="font-size:.85rem; color:#374151; margin-bottom:.6rem;">আপনার নম্বরের সাথে <strong>${maskedEmail}</strong> ইমেইলের একটি অ্যাকাউন্ট যুক্ত আছে। কীভাবে এগিয়ে যেতে চান?</p>
+            <div style="display:flex; gap:.5rem; flex-wrap:wrap;">
+                <button type="button" onclick="submitOrder('email')" style="flex:1; background:var(--p-600); color:#fff; border:none; border-radius:8px; padding:.6rem .8rem; font-weight:700; font-size:.8rem; cursor:pointer;">ঐ অ্যাকাউন্ট দিয়ে চালিয়ে যান</button>
+                <button type="button" onclick="submitOrder('new')" style="flex:1; background:#fff; color:#374151; border:1.5px solid var(--line); border-radius:8px; padding:.6rem .8rem; font-weight:700; font-size:.8rem; cursor:pointer;">নতুন অ্যাকাউন্ট তৈরি করুন</button>
+            </div>
+        </div>
+    `;
+}
+
+document.getElementById('orderForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    submitOrder(null);
 });
 </script>
 </body>

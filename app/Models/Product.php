@@ -34,6 +34,7 @@ class Product extends Model implements HasMedia
         'flash_ends_at',
         'is_flash_sale',
         'is_free_shipping',
+        'weight_grams',
         'status',
         'meta_title',
         'meta_description',
@@ -55,6 +56,7 @@ class Product extends Model implements HasMedia
         'flash_ends_at'       => 'datetime',
         'is_flash_sale'       => 'boolean',
         'is_free_shipping'    => 'boolean',
+        'weight_grams'        => 'integer',
         'status'              => 'string',
     ];
 

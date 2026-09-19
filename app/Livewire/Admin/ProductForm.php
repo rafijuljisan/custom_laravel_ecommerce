@@ -31,6 +31,7 @@ class ProductForm extends Component
         public bool $is_featured        = false;
     public bool $has_landing_page = false;
     public bool $is_free_shipping   = false;
+    public $weight_grams            = ''; // parcel weight per unit, in grams
 
     // ── Categories (multi) ────────────────────────────────────────────────────
     public array $category_ids = []; // secondary categories, category_id remains primary
@@ -105,6 +106,7 @@ class ProductForm extends Component
             $this->has_landing_page = $product->has_landing_page;
                         $this->is_flash_sale   = $product->is_flash_sale;
             $this->is_free_shipping = $product->is_free_shipping;
+            $this->weight_grams     = $product->weight_grams ?? '';
             $this->flash_price     = $product->flash_price;
             $this->flash_starts_at = $product->flash_starts_at?->format('Y-m-d\TH:i');
             $this->flash_ends_at   = $product->flash_ends_at?->format('Y-m-d\TH:i');
@@ -646,6 +648,7 @@ class ProductForm extends Component
             'flash_ends_at'   => 'nullable|date|after:flash_starts_at',
             'stock_quantity'      => 'required|integer|min:0',
             'low_stock_threshold' => 'required|integer|min:0',
+            'weight_grams'        => 'nullable|integer|min:1|max:25000',
         ]);
 
         $this->product->fill([
@@ -661,6 +664,7 @@ class ProductForm extends Component
             'has_landing_page'    => $this->has_landing_page,
             'is_flash_sale'    => $this->is_flash_sale,
             'is_free_shipping' => $this->is_free_shipping,
+            'weight_grams'     => ($this->weight_grams !== '' && $this->weight_grams !== null) ? (int) $this->weight_grams : null,
             'flash_price'      => $this->is_flash_sale ? $this->flash_price : null,
             'flash_starts_at' => $this->is_flash_sale ? $this->flash_starts_at : null,
             'flash_ends_at'   => $this->is_flash_sale ? $this->flash_ends_at : null,

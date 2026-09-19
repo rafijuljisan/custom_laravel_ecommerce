@@ -60,12 +60,14 @@ Route::get('/cart',                CartPage::class)->name('cart');
 Route::get('/collagen-mix-beetroot-juice', [\App\Http\Controllers\CollagenLandingController::class, 'show'])->name('collagen.show');
 Route::post('/collagen-mix-beetroot-juice/order', [\App\Http\Controllers\CollagenLandingController::class, 'placeOrder'])->name('collagen.order');
 Route::post('/collagen-mix-beetroot-juice/autosave', [\App\Http\Controllers\CollagenLandingController::class, 'autosave'])->name('collagen.autosave');
+Route::post('/collagen-mix-beetroot-juice/add-to-cart', [\App\Http\Controllers\CollagenLandingController::class, 'addToCart'])->name('collagen.add-to-cart');
 Route::post('/collagen-mix-beetroot-juice/initiate-checkout', [\App\Http\Controllers\CollagenLandingController::class, 'initiateCheckout'])->name('collagen.initiate-checkout');
 
 // ── Dedicated hardcoded landing page: Zero Body Mist Combo ──
 Route::get('/zero-body-mist-combo', [\App\Http\Controllers\ZeroBodyMistLandingController::class, 'show'])->name('bodymist.show');
 Route::post('/zero-body-mist-combo/order', [\App\Http\Controllers\ZeroBodyMistLandingController::class, 'placeOrder'])->name('bodymist.order');
 Route::post('/zero-body-mist-combo/autosave', [\App\Http\Controllers\ZeroBodyMistLandingController::class, 'autosave'])->name('bodymist.autosave');
+Route::post('/zero-body-mist-combo/add-to-cart', [\App\Http\Controllers\ZeroBodyMistLandingController::class, 'addToCart'])->name('bodymist.add-to-cart');
 Route::post('/zero-body-mist-combo/initiate-checkout', [\App\Http\Controllers\ZeroBodyMistLandingController::class, 'initiateCheckout'])->name('bodymist.initiate-checkout');
 
 // REMOVED: ->middleware('auth') so guests can access these!
@@ -89,6 +91,10 @@ Route::get('/sitemap.xml', function () {
 });
 Route::post('/webhooks/carrybee', [\App\Http\Controllers\CarrybeeWebhookController::class, 'handle'])
     ->name('webhooks.carrybee')
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
+
+Route::post('/webhooks/steadfast', [\App\Http\Controllers\SteadfastWebhookController::class, 'handle'])
+    ->name('webhooks.steadfast')
     ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
 
 Route::get('/robots.txt', function () {

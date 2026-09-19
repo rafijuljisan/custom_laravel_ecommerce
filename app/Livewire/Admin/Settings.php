@@ -71,6 +71,15 @@ class Settings extends Component
     public string $carrybee_store_id         = '';
     public string $carrybee_webhook_secret   = '';
 
+    // Multiple pickup stores: [['name' => 'Dhaka Warehouse', 'store_id' => 'abc123'], ...]
+    public array $carrybee_stores = [];
+    public $carrybee_default_store = 0; // index into $carrybee_stores
+
+    // ── Steadfast Courier ──────────────────────────────────────────────────────
+    public string $steadfast_api_key      = '';
+    public string $steadfast_secret_key   = '';
+    public string $steadfast_webhook_token = '';
+
     // ── SEO & Analytics ────────────────────────────────────────────────────────
     public string $ga4_measurement_id          = '';
     public string $ga4_enabled                 = '1';
@@ -97,7 +106,8 @@ class Settings extends Component
             'seo_default_description', 'seo_home_description', 'seo_default_og_image',
             'cf_worker_url',
             'carrybee_environment', 'carrybee_client_id', 'carrybee_client_secret',
-            'carrybee_client_context', 'carrybee_store_id', 'carrybee_webhook_secret',
+            'carrybee_client_context', 'carrybee_webhook_secret',
+            'steadfast_api_key', 'steadfast_secret_key', 'steadfast_webhook_token',
         ];
     }
 
@@ -123,6 +133,8 @@ class Settings extends Component
         foreach ($this->stringKeys() as $key) {
             $this->$key = Setting::get($key, $this->$key);
         }
+
+        $this->loadCarrybeeStores();
 
         // Load existing images
         $this->current_logo = Setting::get('store_logo', '');
@@ -182,8 +194,15 @@ class Settings extends Component
             'carrybee_client_id'      => 'nullable|string|max:255',
             'carrybee_client_secret'  => 'nullable|string|max:255',
             'carrybee_client_context' => 'nullable|string|max:255',
-            'carrybee_store_id'       => 'nullable|string|max:100',
+            'carrybee_stores'            => 'array|max:20',
+            'carrybee_stores.*.name'     => 'required|string|max:100',
+            'carrybee_stores.*.store_id' => 'required|string|max:100|distinct',
+            'carrybee_default_store'     => 'integer|min:0',
             'carrybee_webhook_secret' => 'nullable|string|max:255',
+
+            'steadfast_api_key'       => 'nullable|string|max:255',
+            'steadfast_secret_key'    => 'nullable|string|max:255',
+            'steadfast_webhook_token' => 'nullable|string|max:255',
             // Booleans excluded for brevity (handled by default boolean casting in save)
         ]);
 
@@ -216,10 +235,82 @@ class Settings extends Component
             Setting::set($key, $this->$key ? '1' : '0');
         }
 
+        // 4. Save Carrybee stores. The default store's ID is mirrored into the
+        // legacy `carrybee_store_id` key so CarrybeeService::isConfigured() and
+        // any code reading it keep working unchanged.
+        $stores = collect($this->carrybee_stores)
+            ->map(fn ($s) => [
+                'name'     => trim((string) ($s['name'] ?? '')),
+                'store_id' => trim((string) ($s['store_id'] ?? '')),
+            ])
+            ->values()
+            ->all();
+
+        $default = isset($stores[(int) $this->carrybee_default_store]) ? (int) $this->carrybee_default_store : 0;
+
+        Setting::set('carrybee_stores', json_encode(
+            array_map(fn ($s, $i) => $s + ['is_default' => $i === $default], $stores, array_keys($stores)),
+            JSON_UNESCAPED_UNICODE
+        ));
+        Setting::set('carrybee_store_id', $stores[$default]['store_id'] ?? '');
+
+        $this->carrybee_stores        = $stores;
+        $this->carrybee_default_store = $default;
+
         session()->flash('success', 'All settings saved successfully!');
     }
 
     // ── Cache Management ────────────────────────────────────────────────────
+
+    // ── Carrybee pickup stores ─────────────────────────────────────────────────
+
+    private function loadCarrybeeStores(): void
+    {
+        $decoded = json_decode((string) Setting::get('carrybee_stores', ''), true);
+        $stores  = [];
+
+        foreach ((is_array($decoded) ? $decoded : []) as $row) {
+            $stores[] = [
+                'name'     => (string) ($row['name'] ?? ''),
+                'store_id' => (string) ($row['store_id'] ?? ''),
+            ];
+
+            if (! empty($row['is_default'])) {
+                $this->carrybee_default_store = count($stores) - 1;
+            }
+        }
+
+        // First time after this feature ships: migrate the old single Store ID into the list.
+        if (empty($stores) && ($legacy = Setting::get('carrybee_store_id'))) {
+            $stores[] = ['name' => 'Default Store', 'store_id' => (string) $legacy];
+            $this->carrybee_default_store = 0;
+        }
+
+        $this->carrybee_stores = $stores;
+    }
+
+    public function addCarrybeeStore(): void
+    {
+        $this->carrybee_stores[] = ['name' => '', 'store_id' => ''];
+    }
+
+    public function removeCarrybeeStore(int $index): void
+    {
+        if (! isset($this->carrybee_stores[$index])) {
+            return;
+        }
+
+        unset($this->carrybee_stores[$index]);
+        $this->carrybee_stores = array_values($this->carrybee_stores);
+
+        $default = (int) $this->carrybee_default_store;
+
+        if ($index === $default) {
+            $this->carrybee_default_store = 0;
+        } elseif ($index < $default) {
+            $this->carrybee_default_store = $default - 1;
+        }
+    }
 
     public function clearCache(): void
     {

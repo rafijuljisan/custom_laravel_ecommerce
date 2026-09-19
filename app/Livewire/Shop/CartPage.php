@@ -3,9 +3,11 @@ namespace App\Livewire\Shop;
 
 use Livewire\Component;
 use Livewire\Attributes\Title;
+use App\Services\AnalyticsService;
 use App\Services\CartService;
 use App\Models\Coupon;
 use App\Models\Setting;
+use Illuminate\Support\Str;
 
 #[Title('Your Cart')]
 class CartPage extends Component
@@ -15,6 +17,28 @@ class CartPage extends Component
     public ?string $couponSuccess = null;
     public float $discount = 0;
     public ?string $appliedCoupon = null;
+
+    /**
+     * Shared with the browser's window.trackEvent('view_cart', ..., eventId)
+     * call in cart-page.blade.php so Meta dedupes the server (CAPI) and
+     * pixel view_cart events into one, instead of double-counting.
+     */
+    public string $viewCartEventId;
+
+    public function mount(): void
+    {
+        $this->viewCartEventId = (string) Str::uuid();
+
+        $cart = app(CartService::class)->all();
+
+        if (! empty($cart)) {
+            AnalyticsService::trackViewCart(
+                collect($cart),
+                app(CartService::class)->subtotal(),
+                $this->viewCartEventId
+            );
+        }
+    }
 
     public function updateQty(string $key, int $qty): void
     {
@@ -79,7 +103,9 @@ class CartPage extends Component
             noindex: true
         );
 
-        return view('livewire.shop.cart-page', compact('cart', 'subtotal', 'shipping', 'total'))
+        $viewCartEventId = $this->viewCartEventId;
+
+        return view('livewire.shop.cart-page', compact('cart', 'subtotal', 'shipping', 'total', 'viewCartEventId'))
             ->layout('components.layouts.shop', ['seo' => $seo]);
     }
 }

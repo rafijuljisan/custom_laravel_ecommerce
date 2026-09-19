@@ -156,4 +156,32 @@
             </form>
         @endif
     </div>
+
+    @if($showCustomerConflictModal)
+    <div class="fixed inset-0 z-[60] flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/50" wire:click="cancelCustomerConflict"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+            <h3 class="text-sm font-bold text-gray-900 mb-2">We found a matching account</h3>
+            <p class="text-xs text-gray-500 mb-5 leading-relaxed">
+                This phone number is linked to an account using the email
+                <span class="font-semibold text-gray-700">{{ $conflictMaskedEmail }}</span>.
+                How would you like to continue?
+            </p>
+            <div class="space-y-2">
+                <button wire:click="chooseCustomerExistingEmail" wire:loading.attr="disabled"
+                        class="w-full bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold py-2.5 rounded-xl transition">
+                    Continue with that account
+                </button>
+                <button wire:click="chooseCustomerCreateNew" wire:loading.attr="disabled"
+                        class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold py-2.5 rounded-xl transition">
+                    Use a separate account
+                </button>
+                <button wire:click="cancelCustomerConflict"
+                        class="w-full text-gray-400 text-xs font-medium py-1">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+    @endif
 </div>

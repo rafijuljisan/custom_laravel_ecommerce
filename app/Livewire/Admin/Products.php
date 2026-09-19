@@ -51,6 +51,7 @@ class Products extends Component
         // Only select IDs on the current page
         $this->selectedIds = $val
             ? Product::query()
+                ->with('media')
                 ->when($this->search, fn($q) => $q->where('name', 'like', "%{$this->search}%"))
                 ->when($this->stockFilter === 'low',       fn($q) => $q->where('track_stock', true)->whereRaw('stock_quantity > 0 AND stock_quantity <= low_stock_threshold'))
                 ->when($this->stockFilter === 'out',       fn($q) => $q->where('track_stock', true)->where('stock_quantity', 0))
@@ -135,7 +136,7 @@ class Products extends Component
 
     public function render()
     {
-        $query = Product::with(['category', 'tags', 'images']); // ← remove ->latest() here
+        $query = Product::with(['category', 'tags', 'images', 'media']); // ← remove ->latest() here
 
         $query->when($this->search, fn($q) =>
             $q->where(fn($q2) => $q2

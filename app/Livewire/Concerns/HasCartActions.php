@@ -5,6 +5,7 @@ namespace App\Livewire\Concerns;
 use App\Models\Product;
 use App\Services\AnalyticsService;
 use App\Services\CartService;
+use Illuminate\Support\Str;
 
 trait HasCartActions
 {
@@ -21,14 +22,20 @@ trait HasCartActions
         }
 
         app(CartService::class)->add($productId, 1);
-        AnalyticsService::trackAddToCart($product, 1);
+
+        // One event_id shared with the browser pixel fire in
+        // components/layouts/shop.blade.php's @cart-updated.window handler —
+        // required so Meta dedupes AddToCart instead of double-counting it.
+        $eventId = (string) Str::uuid();
+        AnalyticsService::trackAddToCart($product, 1, $eventId);
 
         $this->dispatch('cart-updated',
             productId: $product->id,
             name: $product->name,
             price: $product->effective_price,
             quantity: 1,
-            currency: 'BDT'
+            currency: 'BDT',
+            eventId: $eventId
         );
 
         session()->flash('cart_success', 'Added to cart!');
@@ -47,7 +54,9 @@ trait HasCartActions
         }
 
         app(CartService::class)->add($productId, 1);
-        AnalyticsService::trackAddToCart($product, 1);
+
+        $eventId = (string) Str::uuid();
+        AnalyticsService::trackAddToCart($product, 1, $eventId);
 
         // Keep cart-count widgets (header, floating button) in sync
         $this->dispatch('cart-updated',
@@ -55,7 +64,8 @@ trait HasCartActions
             name: $product->name,
             price: $product->effective_price,
             quantity: 1,
-            currency: 'BDT'
+            currency: 'BDT',
+            eventId: $eventId
         );
 
         // Open the Quick Checkout sidebar (layout listens for this specifically)

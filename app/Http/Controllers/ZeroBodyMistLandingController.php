@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use App\Services\IncompleteOrderService;
+use App\Services\CustomerResolverService;
 
 class ZeroBodyMistLandingController extends Controller
 {
@@ -166,8 +167,40 @@ class ZeroBodyMistLandingController extends Controller
     }
 
     /**
+     * Server-side (CAPI) mirror of the browser AddToCart pixel event.
+     * Called by JS the moment the person clicks "Order Now" / any CTA that
+     * scrolls to the order form — this is the real "intent to buy" moment
+     * on a single-product landing page. $request->event_id must match the
+     * eventID passed to fbq() client-side so Meta dedupes them into one event.
+     */
+    public function addToCart(Request $request)
+    {
+        $validated = $request->validate([
+            'event_id' => 'required|uuid',
+        ]);
+
+        $product = Product::where('slug', self::PRODUCT_SLUG)
+            ->where('is_active', true)
+            ->first();
+
+        FacebookConversionService::send(
+            eventName: 'AddToCart',
+            eventId: $validated['event_id'],
+            customData: [
+                'content_ids'  => $product ? [$product->id] : [],
+                'content_type' => 'product',
+                'value'        => $product?->effective_price ?? 0,
+                'currency'     => 'BDT',
+            ],
+        );
+
+        return response()->json(['ok' => true]);
+    }
+
+    /**
      * Server-side (CAPI) mirror of the browser InitiateCheckout pixel event.
-     * Called by JS the moment the order form is opened/scrolled into view.
+     * Called by JS the moment the person starts TYPING into the order form —
+     * a stronger checkout-intent signal than merely scrolling it into view.
      * $request->event_id must match the eventID passed to fbq() client-side
      * so Meta dedupes them into a single event.
      */
@@ -325,7 +358,29 @@ class ZeroBodyMistLandingController extends Controller
 
         $total = max(0, $subtotal + $shippingCharge);
 
+        // ── Auto-create / merge guest customer account ─────────────────────
+        if (auth()->check()) {
+            $customerUserId = auth()->id();
+        } else {
+            $resolution = app(CustomerResolverService::class)->resolve(
+                $validated['name'],
+                $validated['email'] ?? null,
+                $validated['phone'] ?? null,
+                $request->input('customer_choice')
+            );
+
+            if ($resolution['status'] === 'conflict') {
+                return response()->json([
+                    'conflict'     => true,
+                    'masked_email' => $resolution['conflict']['masked_email'],
+                ], 409);
+            }
+
+            $customerUserId = $resolution['user']->id;
+        }
+
         $order = Order::create([
+            'user_id'           => $customerUserId,
             'fb_event_id'       => $validated['event_id'],
             'customer_name'     => $validated['name'],
             'customer_email'    => $validated['email'] ?? null,
@@ -344,6 +399,15 @@ class ZeroBodyMistLandingController extends Controller
             'payment_status'    => 'unpaid',
             'ip_address'        => $request->ip(),
             'user_agent'        => $request->userAgent(),
+            // Captured HERE because this is the only point in the entire
+            // order lifecycle where these cookies/headers are still
+            // available — trackPurchase() runs later (often hours/days
+            // later, from an admin's browser) and can no longer see them.
+            // Without this, Purchase CAPI events silently lose fbc/fbp
+            // forever, which is a direct EMQ hit.
+            'fbc'               => $request->cookie('_fbc'),
+            'fbp'               => $request->cookie('_fbp'),
+            'landing_url'       => $request->headers->get('referer'),
         ]);
 
         // ── Fraud check (non-blocking) ────────────────────────────────

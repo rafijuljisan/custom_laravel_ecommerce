@@ -29,9 +29,45 @@ class CarrybeeService
         ];
     }
 
-    public function storeId(): ?string
+    /**
+     * The store to book from. Pass a store ID to override the default one
+     * (used by the admin booking modal's store selector).
+     */
+    public function storeId(?string $override = null): ?string
     {
-        return Setting::get('carrybee_store_id');
+        return $override ?: Setting::get('carrybee_store_id');
+    }
+
+    /**
+     * All configured pickup stores, default store first.
+     *
+     * @return array<int, array{name: string, store_id: string, is_default: bool}>
+     */
+    public function stores(): array
+    {
+        $decoded = json_decode((string) Setting::get('carrybee_stores', ''), true);
+
+        $stores = collect(is_array($decoded) ? $decoded : [])
+            ->filter(fn ($s) => is_array($s) && ! empty($s['store_id']))
+            ->map(fn ($s) => [
+                'name'       => trim((string) ($s['name'] ?? '')) ?: (string) $s['store_id'],
+                'store_id'   => (string) $s['store_id'],
+                'is_default' => ! empty($s['is_default']),
+            ])
+            ->sortByDesc('is_default')
+            ->values()
+            ->all();
+
+        // Backward compatibility: a single Store ID saved before multi-store existed.
+        if (empty($stores) && $this->storeId()) {
+            $stores[] = [
+                'name'       => 'Default Store',
+                'store_id'   => (string) $this->storeId(),
+                'is_default' => true,
+            ];
+        }
+
+        return $stores;
     }
 
     public function isConfigured(): bool

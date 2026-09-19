@@ -1,0 +1,14 @@
+[90m= [39m[
+    [34m"[39m[34mstatus[39m[34m"[39m => [32m"[39m[32mresolved[39m[32m"[39m,
+    [34m"[39m[34muser[39m[34m"[39m => [34;4mApp\Models\User[39;24m {#8615
+      [34mname[39m: [32m"[39m[32mTest User[39m[32m"[39m,
+      [34memail[39m: [32m"[39m[32mtestuser1@example.com[39m[32m"[39m,
+      [34mphone[39m: [32m"[39m[32m01711111111[39m[32m"[39m,
+      #[33mpassword[39m: [32m"[39m\$[32m2y[39m\$[32m12[39m\$[32muq1qYjVTRn6AqlipQ1jffeSSbMEq65cG7up78lz/wK8WdXFTRNKAO[39m[32m"[39m,
+      [34mis_admin[39m: [36mfalse[39m,
+      [34mupdated_at[39m: [32m"[39m[32m2026-09-05 13:37:25[39m[32m"[39m,
+      [34mcreated_at[39m: [32m"[39m[32m2026-09-05 13:37:25[39m[32m"[39m,
+      [34mid[39m: [35m3[39m,
+    },
+    [34m"[39m[34mconflict[39m[34m"[39m => [36mnull[39m,
+  ]

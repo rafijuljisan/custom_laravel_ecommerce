@@ -76,6 +76,27 @@ class Order extends Model
         return $this->belongsTo(User::class, 'purchase_confirmed_by');
     }
 
+    /**
+     * Parcel weight in grams for courier booking: sum of (product weight × quantity).
+     * Falls back to the order's stored weight_kg when no item has a weight set,
+     * so products without a weight behave exactly as before.
+     * Clamped to Carrybee's allowed range (1–25,000 g).
+     */
+    public function calculateParcelWeightGrams(): int
+    {
+        $this->loadMissing('items.product');
+
+        $grams = $this->items->sum(
+            fn ($item) => (int) ($item->product?->weight_grams ?? 0) * (int) $item->quantity
+        );
+
+        if ($grams <= 0) {
+            $grams = (int) round(((float) ($this->weight_kg ?: 1.0)) * 1000);
+        }
+
+        return max(1, min(25000, (int) $grams));
+    }
+
     public function scopeFlagged($query)
     {
         return $query->where('is_flagged', true);

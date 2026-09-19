@@ -214,11 +214,10 @@
                             <td class="px-6 py-4">
                                 <div class="flex items-center gap-3">
                                     @php
-                                        $thumb = $product->images->firstWhere('is_primary', true)
-                                               ?? $product->images->first();
+                                        $thumbUrl = $product->primary_image_url;
                                     @endphp
-                                    @if ($thumb)
-                                        <img src="{{ $thumb->url }}" alt="{{ $product->name }}"
+                                    @if ($thumbUrl)
+                                        <img src="{{ $thumbUrl }}" alt="{{ $product->name }}"
                                              class="w-10 h-10 rounded-lg object-cover border border-gray-100 flex-shrink-0">
                                     @else
                                         <div class="w-10 h-10 rounded-lg bg-gray-100 border border-gray-100 flex items-center justify-center flex-shrink-0">

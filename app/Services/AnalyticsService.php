@@ -81,11 +81,11 @@ class AnalyticsService
      * Track AddToCart server-side (optional, low priority — okay if it slightly
      * over/under counts vs the browser pixel since this isn't revenue-critical)
      */
-    public static function trackAddToCart(\App\Models\Product $product, int $quantity = 1): void
+    public static function trackAddToCart(\App\Models\Product $product, int $quantity = 1, ?string $eventId = null): void
     {
         FacebookConversionService::send(
             'AddToCart',
-            (string) Str::uuid(),
+            $eventId ?? (string) Str::uuid(),
             [
                 'currency'     => 'BDT',
                 'value'        => $product->effective_price * $quantity,
@@ -98,17 +98,38 @@ class AnalyticsService
     /**
      * Track ViewContent server-side (optional, same note as above)
      */
-    public static function trackViewContent(\App\Models\Product $product): void
+    public static function trackViewContent(\App\Models\Product $product, ?string $eventId = null): void
     {
         FacebookConversionService::send(
             'ViewContent',
-            (string) Str::uuid(),
+            $eventId ?? (string) Str::uuid(),
             [
                 'currency'     => 'BDT',
                 'value'        => $product->effective_price,
                 'content_ids'  => [$product->id],
                 'content_name' => $product->name,
                 'content_type' => 'product',
+            ]
+        );
+    }
+
+    /**
+     * Track view_cart server-side. $eventId MUST match the eventID passed to
+     * the browser's window.trackEvent('view_cart', ..., eventId) call on
+     * resources/views/livewire/shop/cart-page.blade.php, or Meta will count
+     * this as two separate events instead of deduping them into one.
+     */
+    public static function trackViewCart(\Illuminate\Support\Collection $cart, float $total, string $eventId): void
+    {
+        FacebookConversionService::send(
+            'view_cart',
+            $eventId,
+            [
+                'currency'     => 'BDT',
+                'value'        => $total,
+                'content_ids'  => $cart->pluck('id')->filter()->values()->toArray(),
+                'content_type' => 'product',
+                'num_items'    => $cart->count(),
             ]
         );
     }

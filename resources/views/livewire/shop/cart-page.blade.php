@@ -8,7 +8,7 @@
                 currency: 'BDT',
                 value: {{ $total }},
                 items: {!! json_encode(collect($cart)->map(fn($i) => ['id' => $i['id'] ?? null, 'name' => $i['name'], 'price' => $i['price'], 'quantity' => $i['quantity']])->values()) !!}
-            });
+            }, '{{ $viewCartEventId }}');
         }
     });
     </script>

@@ -20,10 +20,17 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use App\Livewire\Concerns\HasIncompleteOrderTracking;
+use App\Services\CustomerResolverService;
 
 class QuickCheckout extends Component
 {
     use HasIncompleteOrderTracking;
+
+    // --- Guest customer auto-create / merge ---
+    public string $customerChoice          = ''; // '', 'email', 'new'
+    public ?string $conflictMaskedEmail    = null;
+    public bool $showCustomerConflictModal = false;
+    public bool $rateLimitHit              = false; // guards against double RateLimiter::hit() on conflict retry
     /**
      * Re-render the sidebar (cart items, subtotal, shipping) whenever
      * the cart changes anywhere on the page — Add to Cart, Buy Now,
@@ -210,6 +217,16 @@ public function mount(): void
 
     public function placeQuickOrder(): void
     {
+        // Re-entry guard: $submitting is set true further below once we
+        // commit to creating the order. If this method is somehow invoked
+        // again before that first run finishes (network retry, rapid
+        // double-submit slipping past the UI's wire:loading disable, or the
+        // conflict-modal buttons calling this again), bail out immediately
+        // instead of creating a second Order row.
+        if ($this->submitting) {
+            return;
+        }
+
         // ── Layer 6: Honeypot ────────────────────────────────────────────────
         if (! empty($this->hp_website)) {
             Log::warning('Honeypot triggered on quick checkout — order silently dropped.', [
@@ -227,7 +244,10 @@ public function mount(): void
             $this->addError('customer_name', 'Too many attempts. Please wait a moment and try again.');
             return;
         }
-        RateLimiter::hit($rateKey, (int) config('antifraud.rate_limit_decay_seconds'));
+        if (! $this->rateLimitHit) {
+            RateLimiter::hit($rateKey, (int) config('antifraud.rate_limit_decay_seconds'));
+            $this->rateLimitHit = true;
+        }
 
         try {
             $this->validate([
@@ -261,14 +281,41 @@ public function mount(): void
             return;
         }
 
+        // ── Auto-create / merge guest customer account ─────────────────────
+        if (auth()->check()) {
+            $resolvedUserId = auth()->id();
+        } else {
+            $resolution = app(CustomerResolverService::class)->resolve(
+                $this->customer_name,
+                null,
+                $this->customer_phone ?: null,
+                $this->customerChoice ?: null
+            );
+
+            if ($resolution['status'] === 'conflict') {
+                $this->conflictMaskedEmail       = $resolution['conflict']['masked_email'];
+                $this->showCustomerConflictModal = true;
+                return;
+            }
+
+            $resolvedUserId = $resolution['user']->id;
+        }
+
         $this->submitting = true;
+
+        // Row-level lock note: unlike confirmPurchase() (which updates an
+        // EXISTING row and needed lockForUpdate to serialize concurrent
+        // updates), this path INSERTS a new Order — there's no existing row
+        // to lock. The $submitting flag above is the correct guard for this
+        // shape of race; a DB lock doesn't apply to a row that doesn't exist
+        // yet.
 
         $cart     = app(CartService::class)->all();
         $subtotal = app(CartService::class)->subtotal();
         $total    = max(0, $subtotal + $this->shippingCharge);
 
         $order = Order::create([
-            'user_id'          => auth()->id(),
+            'user_id'          => $resolvedUserId,
             'fb_event_id'      => (string) Str::uuid(),
             'customer_name'    => $this->customer_name,
             'customer_phone'   => $this->customer_phone,
@@ -352,6 +399,8 @@ public function mount(): void
 
         $this->markIncompleteOrderRecovered();
 
+        $this->customerChoice = '';
+
         app(CartService::class)->clear();
         $this->dispatch('cart-updated');
         $this->dispatch('quick-order-placed');
@@ -359,6 +408,29 @@ public function mount(): void
         session()->put('guest_order_id', $order->id);
 
         $this->redirect(route('order.success', $order));
+    }
+
+    // ---------------------------------------------------------------
+    // Guest customer conflict resolution
+    // ---------------------------------------------------------------
+
+    public function chooseCustomerExistingEmail(): void
+    {
+        $this->customerChoice            = 'email';
+        $this->showCustomerConflictModal = false;
+        $this->placeQuickOrder();
+    }
+
+    public function chooseCustomerCreateNew(): void
+    {
+        $this->customerChoice            = 'new';
+        $this->showCustomerConflictModal = false;
+        $this->placeQuickOrder();
+    }
+
+    public function cancelCustomerConflict(): void
+    {
+        $this->showCustomerConflictModal = false;
     }
 
     public function render()

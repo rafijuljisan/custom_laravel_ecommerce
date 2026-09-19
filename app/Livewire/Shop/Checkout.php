@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use App\Livewire\Concerns\HasIncompleteOrderTracking;
+use App\Services\CustomerResolverService;
 
 #[Title('Checkout')]
 class Checkout extends Component
@@ -45,6 +46,12 @@ class Checkout extends Component
 
     // --- Terms agreement ---
     public bool $agree_terms = true;
+
+    // --- Guest customer auto-create / merge ---
+    public string $customerChoice            = ''; // '', 'email', 'new'
+    public ?string $conflictMaskedEmail      = null;
+    public bool $showCustomerConflictModal   = false;
+    public bool $rateLimitHit                = false; // guards against double RateLimiter::hit() on conflict retry
     // Field visibility/required from admin settings
     public bool $fieldEmailVisible    = true;
     public bool $fieldEmailRequired   = true;
@@ -308,7 +315,10 @@ class Checkout extends Component
             $this->addError('customer_name', 'Too many attempts. Please wait a moment and try again.');
             return;
         }
-        RateLimiter::hit($rateKey, (int) config('antifraud.rate_limit_decay_seconds'));
+        if (! $this->rateLimitHit) {
+            RateLimiter::hit($rateKey, (int) config('antifraud.rate_limit_decay_seconds'));
+            $this->rateLimitHit = true;
+        }
 
         $rules = [
         'customer_name' => 'required|string|max:255',
@@ -373,12 +383,32 @@ class Checkout extends Component
             }
         }
 
+        // ── Auto-create / merge guest customer account ─────────────────────
+        if (auth()->check()) {
+            $resolvedUserId = auth()->id();
+        } else {
+            $resolution = app(CustomerResolverService::class)->resolve(
+                $this->customer_name,
+                $this->customer_email ?: null,
+                $this->customer_phone ?: null,
+                $this->customerChoice ?: null
+            );
+
+            if ($resolution['status'] === 'conflict') {
+                $this->conflictMaskedEmail       = $resolution['conflict']['masked_email'];
+                $this->showCustomerConflictModal = true;
+                return;
+            }
+
+            $resolvedUserId = $resolution['user']->id;
+        }
+
         $cart     = app(CartService::class)->all();
         $subtotal = app(CartService::class)->subtotal();
         $total    = max(0, $subtotal - $this->discount + $this->shippingCharge);
 
         $order = Order::create([
-            'user_id'          => auth()->id(),
+            'user_id'          => $resolvedUserId,
             'fb_event_id'      => (string) Str::uuid(),
             'fbc'              => request()->cookie('_fbc'),
             'fbp'              => request()->cookie('_fbp'),
@@ -474,12 +504,37 @@ class Checkout extends Component
 
         $this->markIncompleteOrderRecovered();
 
+        $this->customerChoice = '';
+
         app(CartService::class)->clear();
         $this->dispatch('cart-updated');
 
         session()->put('guest_order_id', $order->id);
 
         redirect()->route('order.success', $order);
+    }
+
+    // ---------------------------------------------------------------
+    // Guest customer conflict resolution
+    // ---------------------------------------------------------------
+
+    public function chooseCustomerExistingEmail(): void
+    {
+        $this->customerChoice            = 'email';
+        $this->showCustomerConflictModal = false;
+        $this->placeOrder();
+    }
+
+    public function chooseCustomerCreateNew(): void
+    {
+        $this->customerChoice            = 'new';
+        $this->showCustomerConflictModal = false;
+        $this->placeOrder();
+    }
+
+    public function cancelCustomerConflict(): void
+    {
+        $this->showCustomerConflictModal = false;
     }
 
     // ---------------------------------------------------------------

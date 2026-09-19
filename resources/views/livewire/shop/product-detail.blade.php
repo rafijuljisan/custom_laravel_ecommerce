@@ -103,10 +103,21 @@
                     @endif
 
                     {{-- ── Main image area ── --}}
-                    {{-- Fixed height on mobile, flex-1 stretches on desktop --}}
-                    <div class="flex-1 relative bg-gray-50 cursor-zoom-in overflow-hidden
+                    {{-- Fixed height on mobile, flex-1 stretches on desktop.
+                         Swipe left/right on mobile to change image before opening the modal. --}}
+                    <div class="flex-1 relative bg-gray-50 cursor-zoom-in overflow-hidden touch-pan-y
                                 h-[270px] sm:h-[360px] md:h-auto md:min-h-[400px]"
-                         @click="modalOpen = true">
+                         x-data="{ touchStartX: 0, touchStartY: 0, swiped: false }"
+                         @touchstart="touchStartX = $event.changedTouches[0].screenX; touchStartY = $event.changedTouches[0].screenY; swiped = false"
+                         @touchend="
+                            let dx = $event.changedTouches[0].screenX - touchStartX;
+                            let dy = $event.changedTouches[0].screenY - touchStartY;
+                            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+                                swiped = true;
+                                if (dx < 0) { active = (active + 1) % count; } else { active = (active - 1 + count) % count; }
+                            }
+                         "
+                         @click="if (!swiped) modalOpen = true">
 
                         @if ($images->isNotEmpty())
                             @foreach ($images as $i => $img)
@@ -343,6 +354,8 @@
                         </button>
 
                         <button wire:click="buyNow"
+                                wire:loading.attr="disabled"
+                                wire:target="buyNow"
                                 @if ($product->isOutOfStock()) disabled @endif
                                 class="relative flex items-center justify-center gap-2
                                     bg-orange-500 hover:bg-orange-600 active:bg-orange-700
@@ -465,6 +478,7 @@
     ══════════════════════════════════════════════════════════════════ --}}
     @if ($images->isNotEmpty())
         <div wire:ignore x-show="modalOpen"
+             x-data="{ zoomed: false }"
              x-transition:enter="transition duration-200"
              x-transition:enter-start="opacity-0"
              x-transition:enter-end="opacity-100"
@@ -487,31 +501,82 @@
                     Close
                 </button>
 
-                {{-- Image area --}}
-                <div class="relative bg-white rounded-2xl overflow-hidden
-                            flex items-center justify-center
-                            h-[55vh] sm:h-[70vh] max-h-[85vh]">
-                    @foreach ($images as $i => $img)
-                        <img src="{{ $img->url }}"
-                            alt="{{ $img->alt_text ?? $product->name }}"
-                            x-show="active === {{ $i }}"
-                            x-transition:enter="transition-opacity duration-200"
-                            x-transition:enter-start="opacity-0"
-                            x-transition:enter-end="opacity-100"
-                            loading="{{ $i === 0 ? 'eager' : 'lazy' }}"
-                            decoding="async"
-                            class="absolute inset-0 w-full h-full object-cover select-none">
-                    @endforeach
+                {{-- Image area — object-contain so the whole photo is visible (no cropping),
+                     with tap/click-to-zoom + native scroll/pinch panning once zoomed.
+                     NOTE: fit-view and zoomed-view are two separate, non-flex layers on
+                     purpose — flex centering inside an overflow:auto box clips the top of
+                     tall images and makes it unreachable even with scrolling. Grid with
+                     `place-items: safe center` (zoomed view) avoids that entirely. --}}
+                <div class="relative bg-black/5 rounded-2xl overflow-hidden
+                            h-[55vh] sm:h-[70vh] max-h-[85vh]"
+                     x-data="{ zoomed: false, touchStartX: 0, touchStartY: 0 }"
+                     @keydown.window="if ($event.key === 'z') zoomed = !zoomed"
+                     @keydown.window="if (!zoomed && $event.key === 'ArrowLeft') active = (active - 1 + count) % count"
+                     @keydown.window="if (!zoomed && $event.key === 'ArrowRight') active = (active + 1) % count">
+
+                    {{-- Fit view: whole image always visible, correctly centered, never cropped.
+                         Swipe left/right on mobile to change image (only active when not
+                         zoomed, so it never fights with the zoomed view's pan/pinch). --}}
+                    <div x-show="!zoomed"
+                         class="absolute inset-0 flex items-center justify-center p-2 sm:p-4 touch-pan-y"
+                         @touchstart="touchStartX = $event.changedTouches[0].screenX; touchStartY = $event.changedTouches[0].screenY"
+                         @touchend="
+                            let dx = $event.changedTouches[0].screenX - touchStartX;
+                            let dy = $event.changedTouches[0].screenY - touchStartY;
+                            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+                                if (dx < 0) { active = (active + 1) % count; } else { active = (active - 1 + count) % count; }
+                            }
+                         ">
+                        @foreach ($images as $i => $img)
+                            <img src="{{ $img->url }}"
+                                alt="{{ $img->alt_text ?? $product->name }}"
+                                x-show="active === {{ $i }}"
+                                x-transition:enter="transition-opacity duration-200"
+                                x-transition:enter-start="opacity-0"
+                                x-transition:enter-end="opacity-100"
+                                loading="{{ $i === 0 ? 'eager' : 'lazy' }}"
+                                decoding="async"
+                                @click="zoomed = true"
+                                class="max-w-full max-h-full w-auto h-auto object-contain select-none cursor-zoom-in">
+                        @endforeach
+                    </div>
+
+                    {{-- Zoomed view: scrollable/pannable. `place-items: safe center` (not
+                         flex) is the key fix — it centers when the image fits, but as soon
+                         as it overflows it falls back to top/left alignment so scrolling can
+                         actually reach every edge instead of clipping the top permanently. --}}
+                    <div x-show="zoomed" x-cloak
+                         class="absolute inset-0 overflow-auto cursor-grab active:cursor-grabbing"
+                         style="-webkit-overflow-scrolling: touch; touch-action: pan-x pan-y pinch-zoom; display: grid; place-items: safe center;">
+                        @foreach ($images as $i => $img)
+                            <img src="{{ $img->url }}"
+                                alt="{{ $img->alt_text ?? $product->name }}"
+                                x-show="active === {{ $i }}"
+                                loading="lazy"
+                                decoding="async"
+                                @click="zoomed = false"
+                                style="grid-area: 1 / 1;"
+                                class="max-w-none w-auto h-auto scale-150 sm:scale-[1.8] select-none cursor-zoom-out">
+                        @endforeach
+                    </div>
+
+                    {{-- Zoom hint (desktop) --}}
+                    <span x-show="!zoomed" x-cloak
+                          class="hidden sm:flex absolute bottom-3 left-1/2 -translate-x-1/2 items-center gap-1.5
+                                 text-[11px] font-semibold text-white/80 bg-black/30 backdrop-blur-sm px-3 py-1 rounded-full pointer-events-none">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/></svg>
+                        Click to zoom
+                    </span>
 
                     @if ($images->count() > 1)
-                        <button @click="active = (active - 1 + count) % count"
+                        <button @click.stop="active = (active - 1 + count) % count"
                                 class="absolute left-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full
-                                       bg-black/25 hover:bg-black/45 text-white flex items-center justify-center transition">
+                                       bg-black/25 hover:bg-black/45 text-white flex items-center justify-center transition z-10">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
                         </button>
-                        <button @click="active = (active + 1) % count"
+                        <button @click.stop="active = (active + 1) % count"
                                 class="absolute right-3 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full
-                                       bg-black/25 hover:bg-black/45 text-white flex items-center justify-center transition">
+                                       bg-black/25 hover:bg-black/45 text-white flex items-center justify-center transition z-10">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                         </button>
                     @endif
@@ -521,7 +586,7 @@
                 @if ($images->count() > 1)
                     <div class="flex justify-center gap-2 mt-4 overflow-x-auto pb-1">
                         @foreach ($images as $i => $img)
-                            <button wire:key="thumb-modal-{{ $i }}" @click="active = {{ $i }}"
+                            <button wire:key="thumb-modal-{{ $i }}" @click="active = {{ $i }}; zoomed = false"
                                     class="w-14 h-14 rounded-xl overflow-hidden border-2 flex-shrink-0 transition-all"
                                     :class="active === {{ $i }}
                                         ? 'border-primary-400 shadow-md'

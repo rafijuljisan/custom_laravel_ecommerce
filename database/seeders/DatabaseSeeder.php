@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             CouponSeeder::class,
             OrderSeeder::class,
             RoleSeeder::class,
+            BangladeshLocationSeeder::class,
         ]);
     }
 }

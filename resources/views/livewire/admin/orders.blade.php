@@ -8,6 +8,11 @@
             <h1 class="text-xl sm:text-2xl font-bold text-gray-900">Orders</h1>
             <p class="text-sm text-gray-500 mt-0.5">Manage and track all customer orders</p>
         </div>
+
+        <x-admin.toolbar-button variant="primary" wire:click="openManualOrder">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            Create Order
+        </x-admin.toolbar-button>
     </div>
 
     {{-- Flash Message --}}
@@ -82,11 +87,68 @@
     </div>
 
     {{-- ============================================================
+         Toolbar — Bulk Action / Delete / Download (replaces old bar)
+    ============================================================ --}}
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+            @if (count($selectedOrders) > 0)
+                <span class="px-3 py-2.5 rounded-xl bg-primary-50 text-primary-700 text-sm font-bold">
+                    {{ count($selectedOrders) }} selected
+                </span>
+
+                <select wire:model="bulkStatus"
+                    class="px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white">
+                    <option value="">Bulk Action...</option>
+                    <option value="pending">Set: Pending</option>
+                    <option value="processing">Set: Processing</option>
+                    <option value="shipped">Set: Shipped</option>
+                    <option value="delivered">Set: Delivered</option>
+                    <option value="cancelled">Set: Cancelled</option>
+                </select>
+
+                @if ($bulkStatus)
+                    <x-admin.toolbar-button variant="primary" wire:click="applyBulkStatus">
+                        Apply
+                    </x-admin.toolbar-button>
+                @endif
+
+                <x-admin.toolbar-button variant="danger" wire:click="bulkDelete"
+                    wire:confirm="Delete {{ count($selectedOrders) }} selected order(s)? This cannot be undone.">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    Delete ({{ count($selectedOrders) }})
+                </x-admin.toolbar-button>
+
+                <button type="button" wire:click="$set('selectedOrders', []); $set('selectAll', false)"
+                    class="px-3 py-2.5 text-sm font-bold text-gray-400 hover:text-gray-700 transition">
+                    Clear selection
+                </button>
+            @endif
+        </div>
+
+        <x-admin.toolbar-button variant="primary" wire:click="downloadAllOrders">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+            Download All Orders
+        </x-admin.toolbar-button>
+    </div>
+
+    {{-- ============================================================
          Filters
     ============================================================ --}}
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 sm:p-4">
-        <div class="flex flex-col sm:flex-row gap-3">
-            <div class="relative flex-1">
+        <div class="flex flex-col lg:flex-row gap-3 lg:items-end">
+
+            <div>
+                <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Start Date</label>
+                <input type="date" wire:model.live="dateStart"
+                    class="px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">End Date</label>
+                <input type="date" wire:model.live="dateEnd"
+                    class="px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+            </div>
+
+            <div class="relative flex-1 min-w-[200px]">
                 <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                 </svg>
@@ -94,54 +156,58 @@
                     class="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 focus:bg-white transition">
             </div>
 
-            <div class="flex gap-2">
-                <select wire:model.live="statusFilter" class="flex-1 sm:flex-none px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 sm:min-w-[150px]">
-                    <option value="">All Statuses</option>
-                    <option value="pending">Pending</option>
-                    <option value="processing">Processing</option>
-                    <option value="shipped">Shipped</option>
-                    <option value="delivered">Delivered</option>
-                    <option value="cancelled">Cancelled</option>
-                </select>
+            <x-admin.filter-dropdown label="Status" :active="$statusFilter !== ''">
+                <div class="space-y-1">
+                    @foreach (['' => 'All', 'pending' => 'Pending', 'processing' => 'Processing', 'shipped' => 'Shipped', 'delivered' => 'Delivered', 'cancelled' => 'Cancelled'] as $val => $label)
+                        <button type="button" wire:click="$set('statusFilter', '{{ $val }}')"
+                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $statusFilter === $val ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                            {{ $label }}
+                        </button>
+                    @endforeach
+                </div>
+            </x-admin.filter-dropdown>
 
-                <label class="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-gray-200 bg-gray-50 cursor-pointer whitespace-nowrap">
-                    <input type="checkbox" wire:model.live="flaggedOnly"
-                           class="w-4 h-4 rounded border-gray-300 text-red-600 focus:ring-red-500">
-                    <span class="text-sm font-semibold text-gray-700 hidden sm:inline">Flagged</span>
-                    <span class="text-sm font-semibold text-gray-700 sm:hidden">🚩</span>
-                </label>
-            </div>
+            <x-admin.filter-dropdown label="Order Limits" :active="$orderLimitFilter !== ''">
+                <div class="space-y-1">
+                    @foreach (['' => 'Any amount', 'lt500' => 'Under ৳500', '500-1000' => '৳500 – ৳1,000', '1000-5000' => '৳1,000 – ৳5,000', 'gt5000' => 'Over ৳5,000'] as $val => $label)
+                        <button type="button" wire:click="$set('orderLimitFilter', '{{ $val }}')"
+                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $orderLimitFilter === $val ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                            {{ $label }}
+                        </button>
+                    @endforeach
+                </div>
+            </x-admin.filter-dropdown>
+
+            <x-admin.filter-dropdown label="Method" :active="$methodFilter !== ''">
+                <div class="space-y-1">
+                    <button type="button" wire:click="$set('methodFilter', '')"
+                        class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $methodFilter === '' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                        All Methods
+                    </button>
+                    @foreach ($paymentMethods as $method)
+                        <button type="button" wire:click="$set('methodFilter', '{{ $method }}')"
+                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold capitalize {{ $methodFilter === $method ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                            {{ $method }}
+                        </button>
+                    @endforeach
+                </div>
+            </x-admin.filter-dropdown>
+
+            <label class="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-gray-200 bg-gray-50 cursor-pointer whitespace-nowrap">
+                <input type="checkbox" wire:model.live="flaggedOnly"
+                       class="w-4 h-4 rounded border-gray-300 text-red-600 focus:ring-red-500">
+                <span class="text-sm font-semibold text-gray-700 hidden sm:inline">Flagged</span>
+                <span class="text-sm font-semibold text-gray-700 sm:hidden">🚩</span>
+            </label>
+
+            @if ($dateStart || $dateEnd || $statusFilter || $orderLimitFilter || $methodFilter || $flaggedOnly || $search)
+                <button type="button" wire:click="resetFilters"
+                    class="px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-bold text-gray-500 hover:bg-gray-50 transition whitespace-nowrap">
+                    Clear filters
+                </button>
+            @endif
         </div>
     </div>
-
-    {{-- ============================================================
-         Bulk Action Bar
-    ============================================================ --}}
-    @if (count($selectedOrders) > 0)
-        <div class="bg-primary-50 border border-primary-200 rounded-2xl px-4 py-3 flex flex-wrap items-center gap-2.5">
-            <span class="text-sm font-bold text-primary-700 whitespace-nowrap">{{ count($selectedOrders) }} selected</span>
-
-            <select wire:model="bulkStatus"
-                class="px-3 py-2 rounded-xl border border-primary-200 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white flex-1 min-w-[130px]">
-                <option value="">Set status to...</option>
-                <option value="pending">Pending</option>
-                <option value="processing">Processing</option>
-                <option value="shipped">Shipped</option>
-                <option value="delivered">Delivered</option>
-                <option value="cancelled">Cancelled</option>
-            </select>
-
-            <button wire:click="applyBulkStatus"
-                class="px-4 py-2 bg-primary-600 text-white text-sm font-bold rounded-xl hover:bg-primary-700 transition shadow-sm">
-                Apply
-            </button>
-
-            <button wire:click="$set('selectedOrders', []); $set('selectAll', false)"
-                class="px-3 py-2 bg-white border border-gray-200 text-gray-500 text-sm font-bold rounded-xl hover:bg-gray-50 transition">
-                Clear
-            </button>
-        </div>
-    @endif
 
     {{-- ============================================================
          MOBILE / TABLET — Card list (< lg)
@@ -167,21 +233,8 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-1.5 mt-2">
-                            <span class="text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wide
-                                @if($order->status === 'pending')        bg-amber-100 text-amber-800
-                                @elseif($order->status === 'processing') bg-primary-100 text-primary-800
-                                @elseif($order->status === 'shipped')    bg-purple-100 text-purple-800
-                                @elseif($order->status === 'delivered')  bg-green-100 text-green-800
-                                @elseif($order->status === 'cancelled')  bg-red-100 text-red-800
-                                @endif">
-                                {{ ucfirst($order->status) }}
-                            </span>
-                            <span class="text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wide
-                                @if($order->payment_status === 'paid')     bg-green-100 text-green-800
-                                @elseif($order->payment_status === 'unpaid')   bg-red-100 text-red-800
-                                @else bg-gray-200 text-gray-700 @endif">
-                                {{ ucfirst($order->payment_status) }}
-                            </span>
+                            <x-admin.status-pill :status="$order->status" />
+                            <x-admin.status-pill :status="$order->payment_status" :map="['paid' => 'bg-green-100 text-green-800', 'unpaid' => 'bg-red-100 text-red-800', 'refunded' => 'bg-gray-200 text-gray-700']" />
                             @if ($order->is_flagged)
                                 <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-red-50 text-red-600 border border-red-200">🚩 Flagged</span>
                             @endif
@@ -215,58 +268,58 @@
     </div>
 
     {{-- ============================================================
-         DESKTOP — Table (lg and up)
+         DESKTOP — Solid, sortable table (lg and up)
     ============================================================ --}}
-    <div class="hidden lg:block bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+    <div class="hidden lg:block bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-100">
+            <table class="min-w-full divide-y divide-gray-200">
                 <thead>
-                    <tr class="bg-gray-50/50">
-                        <th class="px-4 py-4 w-10">
+                    <tr class="bg-gray-50">
+                        <th class="px-4 py-3 w-10">
                             <input type="checkbox" wire:model.live="selectAll"
                                 class="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 cursor-pointer">
                         </th>
-                        <th class="px-5 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Order</th>
-                        <th class="px-5 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Customer</th>
-                        <th class="px-5 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Total</th>
-                        <th class="px-5 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Status</th>
-                        <th class="px-5 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Payment</th>
-                        <th class="px-5 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Date</th>
-                        <th class="px-5 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Flags</th>
-                        <th class="px-5 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Courier</th>
-                        <th class="px-5 py-4 text-right text-xs font-bold text-gray-400 uppercase tracking-wider">Actions</th>
+                        <x-admin.th-sort field="order_number" label="Invoice No" :sortField="$sortField" :sortDirection="$sortDirection" />
+                        <x-admin.th-sort field="created_at" label="Order Time" :sortField="$sortField" :sortDirection="$sortDirection" />
+                        <x-admin.th-sort field="customer_name" label="Customer Name" :sortField="$sortField" :sortDirection="$sortDirection" />
+                        <x-admin.th-sort field="payment_method" label="Method" :sortField="$sortField" :sortDirection="$sortDirection" />
+                        <x-admin.th-sort field="total" label="Amount" :sortField="$sortField" :sortDirection="$sortDirection" />
+                        <x-admin.th-sort field="status" label="Status" :sortField="$sortField" :sortDirection="$sortDirection" />
+                        <th class="px-5 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Action</th>
+                        <th class="px-5 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Invoice</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-50">
+                <tbody class="divide-y divide-gray-100">
                     @forelse ($orders as $order)
                         <tr class="hover:bg-gray-50 transition-colors {{ in_array($order->id, $selectedOrders) ? 'bg-primary-50/30' : '' }}">
-                            <td class="px-4 py-4">
+                            <td class="px-4 py-3.5">
                                 <input type="checkbox" wire:model.live="selectedOrders" value="{{ $order->id }}"
                                     class="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 cursor-pointer">
                             </td>
-                            <td class="px-5 py-4">
-                                <span class="text-sm font-black text-gray-900">#{{ $order->order_number ?? str_pad($order->id, 6, '0', STR_PAD_LEFT) }}</span>
-                                @if ($order->tracking_number)
-                                    <span class="block text-[10px] font-bold text-blue-700 mt-0.5">{{ $order->tracking_number }}</span>
-                                @endif
-                                <p class="text-xs text-gray-400 font-medium mt-0.5">{{ $order->items->count() }} item(s)</p>
+                            <td class="px-5 py-3.5">
+                                <button wire:click="viewOrder({{ $order->id }})" class="text-sm font-black text-gray-900 hover:text-primary-600 transition">
+                                    {{ $order->order_number ?? str_pad($order->id, 6, '0', STR_PAD_LEFT) }}
+                                </button>
                             </td>
-                            <td class="px-5 py-4">
+                            <td class="px-5 py-3.5 text-sm text-gray-600 whitespace-nowrap">
+                                {{ $order->created_at->format('M j, Y g:i A') }}
+                            </td>
+                            <td class="px-5 py-3.5">
                                 <p class="text-sm font-bold text-gray-800">{{ $order->customer_name }}</p>
                                 <p class="text-xs text-gray-500">{{ $order->customer_email }}</p>
                             </td>
-                            <td class="px-5 py-4">
-                                <span class="text-sm font-bold text-primary-600">৳{{ number_format($order->total, 2) }}</span>
+                            <td class="px-5 py-3.5 text-sm font-semibold text-gray-700 capitalize">
+                                {{ $order->payment_method ?: '—' }}
                             </td>
-                            <td class="px-5 py-4">
+                            <td class="px-5 py-3.5">
+                                <span class="text-sm font-black text-gray-900">৳{{ number_format($order->total, 2) }}</span>
+                            </td>
+                            <td class="px-5 py-3.5">
+                                <x-admin.status-pill :status="$order->status" />
+                            </td>
+                            <td class="px-5 py-3.5">
                                 <select wire:change="updateStatus({{ $order->id }}, $event.target.value)"
-                                    class="text-xs font-bold rounded-lg px-2 py-1.5 border-0 focus:ring-2 focus:ring-primary-500 cursor-pointer uppercase tracking-wide
-                                    @if($order->status === 'pending')        bg-amber-100 text-amber-800
-                                    @elseif($order->status === 'processing') bg-primary-100 text-primary-800
-                                    @elseif($order->status === 'shipped')    bg-purple-100 text-purple-800
-                                    @elseif($order->status === 'delivered')  bg-green-100 text-green-800
-                                    @elseif($order->status === 'cancelled')  bg-red-100 text-red-800
-                                    @endif">
+                                    class="text-xs font-bold rounded-lg px-2 py-1.5 border border-gray-200 focus:ring-2 focus:ring-primary-500 cursor-pointer">
                                     <option value="pending"    @selected($order->status === 'pending')>Pending</option>
                                     <option value="processing" @selected($order->status === 'processing')>Processing</option>
                                     <option value="shipped"    @selected($order->status === 'shipped')>Shipped</option>
@@ -274,60 +327,20 @@
                                     <option value="cancelled"  @selected($order->status === 'cancelled')>Cancelled</option>
                                 </select>
                             </td>
-                            <td class="px-5 py-4">
-                                <select wire:change="updatePaymentStatus({{ $order->id }}, $event.target.value)"
-                                    class="text-xs font-bold rounded-lg px-2 py-1.5 border-0 focus:ring-2 focus:ring-primary-500 cursor-pointer uppercase tracking-wide
-                                    @if($order->payment_status === 'paid')     bg-green-100 text-green-800
-                                    @elseif($order->payment_status === 'unpaid')   bg-red-100 text-red-800
-                                    @elseif($order->payment_status === 'refunded') bg-gray-200 text-gray-800
-                                    @endif">
-                                    <option value="unpaid"   @selected($order->payment_status === 'unpaid')>Unpaid</option>
-                                    <option value="paid"     @selected($order->payment_status === 'paid')>Paid</option>
-                                    <option value="refunded" @selected($order->payment_status === 'refunded')>Refunded</option>
-                                </select>
-                            </td>
-                            <td class="px-5 py-4 text-xs font-medium text-gray-500">
-                                {{ $order->created_at->format('d M Y') }}<br>
-                                <span class="text-gray-400">{{ $order->created_at->format('h:i A') }}</span>
-                            </td>
-                            <td class="px-5 py-4">
-                                <div class="flex flex-col gap-1">
-                                    @if ($order->fraud_status === 'fraud')
-                                        <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-red-100 text-red-700 uppercase w-fit">🚨 Fraud</span>
-                                    @elseif ($order->fraud_status === 'suspicious')
-                                        <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-amber-100 text-amber-700 uppercase w-fit">⚠️ Suspect</span>
-                                    @elseif ($order->fraud_status === 'safe')
-                                        <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-green-100 text-green-700 uppercase w-fit">✅ Safe</span>
-                                    @endif
-                                    @if ($order->is_flagged)
-                                        <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-red-50 text-red-600 border border-red-200 uppercase w-fit">🚩 Flagged</span>
-                                    @endif
-                                </div>
-                            </td>
-                            <td class="px-5 py-4">
-                                @if ($order->courier)
-                                    <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-indigo-100 text-indigo-700 uppercase">{{ $order->courier }}</span>
-                                    @if ($order->courier_status)
-                                        <span class="block text-[10px] text-gray-400 font-medium mt-1">{{ $order->courier_status }}</span>
-                                    @endif
-                                @else
-                                    <span class="text-[10px] text-gray-300">—</span>
-                                @endif
-                            </td>
-                            <td class="px-5 py-4 text-right whitespace-nowrap">
-                                <button wire:click="viewOrder({{ $order->id }})"
-                                    class="text-primary-600 hover:text-white text-xs font-bold bg-primary-50 hover:bg-primary-600 px-3.5 py-2 rounded-xl transition">
-                                    View
-                                </button>
+                            <td class="px-5 py-3.5 text-right whitespace-nowrap">
                                 <a href="{{ route('orders.invoice', $order->id) }}" target="_blank"
-                                    class="ml-1.5 text-indigo-600 hover:text-white text-xs font-bold bg-indigo-50 hover:bg-indigo-600 px-3.5 py-2 rounded-xl transition inline-block">
-                                    Invoice
+                                    class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-primary-600 hover:bg-primary-50 transition" title="Print">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a1 1 0 001-1v-4a1 1 0 00-1-1H9a1 1 0 00-1 1v4a1 1 0 001 1zM7 9V4a1 1 0 011-1h8a1 1 0 011 1v5"/></svg>
                                 </a>
+                                <button wire:click="viewOrder({{ $order->id }})"
+                                    class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-primary-600 hover:bg-primary-50 transition" title="View">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                </button>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10" class="px-6 py-16 text-center text-gray-500 font-medium">No orders match your filters.</td>
+                            <td colspan="9" class="px-6 py-16 text-center text-gray-500 font-medium">No orders match your filters.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -391,6 +404,10 @@
                                 📞 Call
                             </a>
                         @endif
+                        <button type="button" wire:click="openConfirmIncomplete({{ $io->id }})"
+                            class="flex-1 text-white text-xs font-bold bg-primary-600 hover:bg-primary-700 px-3 py-2 rounded-xl transition">
+                            ✓ Confirm Order
+                        </button>
                         <button wire:click="markIncompleteAbandoned({{ $io->id }})"
                             class="flex-1 text-gray-500 text-xs font-bold bg-gray-50 hover:bg-gray-100 px-3 py-2 rounded-xl transition">
                             Mark Abandoned
@@ -414,6 +431,210 @@
                 {{ $incompleteOrders->links() }}
             </div>
         @endif
+    @endif
+
+    {{-- ============================================================
+         CONFIRM INCOMPLETE ORDER MODAL — phone-confirmed → real order
+    ============================================================ --}}
+    @if ($confirmingIncomplete || $manualOrder)
+        <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+            <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" wire:click="closeConfirmIncomplete"></div>
+
+            <div class="relative bg-white w-full sm:max-w-2xl sm:rounded-3xl rounded-t-3xl shadow-2xl
+                        max-h-[92vh] sm:max-h-[90vh] overflow-hidden flex flex-col">
+
+                {{-- Header --}}
+                <div class="px-5 pt-5 pb-3 border-b border-gray-100 flex items-center justify-between shrink-0">
+                    <div class="min-w-0">
+                        <h2 class="text-base sm:text-lg font-black text-gray-900">{{ $manualOrder ? 'Create Order' : 'Confirm Order' }}</h2>
+                        <p class="text-xs text-gray-500 font-medium">
+                            {{ $manualOrder ? 'Enter the customer and items to create an order manually.' : 'Review or edit the details, then create the real order.' }}
+                        </p>
+                    </div>
+                    <button type="button" wire:click="closeConfirmIncomplete" class="text-gray-400 hover:text-gray-900 bg-gray-50 p-2 rounded-full transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
+                {{-- Body --}}
+                <div class="overflow-y-auto p-5 flex-1 space-y-5">
+
+                    @if ($errors->any())
+                        <div class="bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+                            <ul class="space-y-0.5">
+                                @foreach ($errors->all() as $error)
+                                    <li class="text-xs font-semibold text-red-700">• {{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+
+                    {{-- Customer --}}
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="col-span-2">
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Name</label>
+                            <input type="text" wire:model="ic_name" class="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Phone</label>
+                            <input type="text" wire:model="ic_phone" class="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Email (optional)</label>
+                            <input type="email" wire:model="ic_email" class="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500">
+                        </div>
+                        <div class="col-span-2">
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Address</label>
+                            <textarea wire:model="ic_address" rows="2" class="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl resize-none focus:outline-none focus:ring-2 focus:ring-primary-500"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">City</label>
+                            <input type="text" wire:model="ic_city" class="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Thana / Postal</label>
+                            <input type="text" wire:model="ic_postal" class="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500">
+                        </div>
+                        <div class="col-span-2">
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Shipping Zone</label>
+                            <select wire:model.live="ic_zone_id" class="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white">
+                                <option value="">No zone</option>
+                                @foreach ($icZones as $zone)
+                                    <option value="{{ $zone->id }}">{{ $zone->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-span-2">
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Payment Method</label>
+                            <select wire:model.live="ic_payment_method" class="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white">
+                                <option value="cod">Cash on Delivery</option>
+                                <option value="bkash">bKash (marked paid)</option>
+                                <option value="nagad">Nagad (marked paid)</option>
+                                <option value="card">Card (marked paid)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    {{-- Items --}}
+                    <div class="border-t border-gray-100 pt-5 space-y-3">
+                        <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Items</h4>
+
+                        @forelse ($ic_items as $index => $item)
+                            <div wire:key="ic-item-{{ $index }}-{{ $item['product_id'] ?? 'x' }}"
+                                 class="bg-gray-50 border border-gray-100 rounded-xl p-3">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-bold text-gray-800">{{ $item['name'] }}</p>
+                                        @if (! empty($item['variant']))
+                                            <p class="text-[11px] font-bold text-primary-600 uppercase tracking-wide mt-0.5">{{ $item['variant'] }}</p>
+                                        @endif
+                                    </div>
+                                    <button type="button" wire:click="removeIcItem({{ $index }})"
+                                        class="text-xs font-bold text-red-500 hover:text-red-700 shrink-0">Remove</button>
+                                </div>
+                                <div class="grid grid-cols-3 gap-2 mt-2.5 items-end">
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Unit Price ৳</label>
+                                        <input type="number" step="0.01" min="0" wire:model.blur="ic_items.{{ $index }}.price"
+                                            class="w-full px-2.5 py-2 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary-500">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Qty</label>
+                                        <input type="number" step="1" min="1" wire:model.blur="ic_items.{{ $index }}.quantity"
+                                            class="w-full px-2.5 py-2 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-primary-500">
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="text-[10px] font-bold text-gray-400 uppercase mb-1">Line Total</p>
+                                        <p class="text-sm font-black text-gray-900 py-2">৳{{ number_format((float) ($item['price'] ?? 0) * (int) ($item['quantity'] ?? 0), 2) }}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        @empty
+                            <p class="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
+                                {{ $manualOrder ? '⚠️ No products yet. Add a product below.' : '⚠️ No cart items were recorded for this customer. Add a product below.' }}
+                            </p>
+                        @endforelse
+
+                        {{-- Add product --}}
+                        <div class="flex gap-2">
+                            <select wire:model="ic_add_product_id" class="flex-1 min-w-0 px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white">
+                                <option value="">Add a product…</option>
+                                @foreach ($icProducts as $product)
+                                    <option value="{{ $product->id }}">{{ $product->name }}</option>
+                                @endforeach
+                            </select>
+                            <button type="button" wire:click="addIcProduct"
+                                class="px-4 py-2.5 text-xs font-bold text-primary-700 bg-primary-50 hover:bg-primary-100 rounded-xl transition shrink-0">
+                                + Add
+                            </button>
+                        </div>
+                    </div>
+
+                    {{-- Totals --}}
+                    <div class="bg-gray-900 text-white rounded-2xl p-5 space-y-3">
+                        <div class="flex justify-between text-sm text-gray-400 font-medium">
+                            <span>Subtotal</span>
+                            <span class="text-white">৳{{ number_format($this->icSubtotal, 2) }}</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-3 text-sm text-gray-400 font-medium">
+                            <span>Shipping</span>
+                            <input type="number" step="0.01" min="0" wire:model.blur="ic_shipping_cost"
+                                class="w-28 px-2.5 py-1.5 text-sm text-right text-gray-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500">
+                        </div>
+                        <div class="flex items-center justify-between gap-3 text-sm text-gray-400 font-medium">
+                            <span>Discount</span>
+                            <input type="number" step="0.01" min="0" wire:model.blur="ic_discount"
+                                class="w-28 px-2.5 py-1.5 text-sm text-right text-gray-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500">
+                        </div>
+                        <div class="flex justify-between items-end border-t border-gray-700 pt-3">
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Total ({{ strtoupper($ic_payment_method) }})</span>
+                            <span class="text-2xl font-black text-primary-400">৳{{ number_format($this->icTotal, 2) }}</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Order Note (optional)</label>
+                        <textarea wire:model="ic_notes" rows="2" placeholder="e.g. Confirmed by phone on {{ now()->format('d M') }}"
+                            class="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl resize-none focus:outline-none focus:ring-2 focus:ring-primary-500"></textarea>
+                    </div>
+
+                    @if ($manualOrder)
+                        <p class="text-xs text-gray-400">
+                            Manual orders have no ad attribution, so no Meta <strong>Purchase</strong> event is sent automatically.
+                            You can send it later from the order's Fraud tab.
+                        </p>
+                    @else
+                        <p class="text-xs text-gray-400">
+                            Creating this order marks the incomplete record as recovered and sends the
+                            <strong>Purchase</strong> event to Meta automatically.
+                        </p>
+                    @endif
+                </div>
+
+                {{-- Footer --}}
+                <div class="px-5 py-3.5 border-t border-gray-100 flex gap-2 shrink-0">
+                    <button type="button" wire:click="closeConfirmIncomplete"
+                        class="px-4 py-3 text-sm font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition">
+                        Cancel
+                    </button>
+                    @if ($manualOrder)
+                        <button type="button" wire:click="createManualOrder"
+                            wire:loading.attr="disabled" wire:target="createManualOrder"
+                            class="flex-1 py-3 text-sm font-bold text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-60 disabled:cursor-not-allowed rounded-xl transition shadow-sm">
+                            <span wire:loading.remove wire:target="createManualOrder">+ Create Order</span>
+                            <span wire:loading wire:target="createManualOrder">Creating order…</span>
+                        </button>
+                    @else
+                        <button type="button" wire:click="confirmIncompleteOrder"
+                            wire:loading.attr="disabled" wire:target="confirmIncompleteOrder"
+                            class="flex-1 py-3 text-sm font-bold text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-60 disabled:cursor-not-allowed rounded-xl transition shadow-sm">
+                            <span wire:loading.remove wire:target="confirmIncompleteOrder">✓ Confirm &amp; Create Order</span>
+                            <span wire:loading wire:target="confirmIncompleteOrder">Creating order…</span>
+                        </button>
+                    @endif
+                </div>
+            </div>
+        </div>
     @endif
 
     {{-- ============================================================
@@ -638,14 +859,18 @@
                                 @if (! $selectedOrder->fb_purchase_sent_at)
                                     <button wire:click="confirmPurchase({{ $selectedOrder->id }})"
                                         wire:confirm="Confirm this is a genuine order and send the Purchase event to Meta?"
-                                        class="flex-1 py-2.5 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded-xl transition shadow-sm">
+                                        wire:loading.attr="disabled"
+                                        wire:target="confirmPurchase({{ $selectedOrder->id }})"
+                                        class="flex-1 py-2.5 bg-green-600 hover:bg-green-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold rounded-xl transition shadow-sm">
                                         <span wire:loading.remove wire:target="confirmPurchase({{ $selectedOrder->id }})">✓ Confirm Purchase</span>
                                         <span wire:loading wire:target="confirmPurchase({{ $selectedOrder->id }})">Sending…</span>
                                     </button>
                                 @else
                                     <button wire:click="resendPurchase({{ $selectedOrder->id }})"
                                         wire:confirm="Re-send the Purchase event for this order to Meta?"
-                                        class="flex-1 py-2.5 bg-white border border-green-300 text-green-700 hover:bg-green-100 text-xs font-bold rounded-xl transition">
+                                        wire:loading.attr="disabled"
+                                        wire:target="resendPurchase({{ $selectedOrder->id }})"
+                                        class="flex-1 py-2.5 bg-white border border-green-300 text-green-700 hover:bg-green-100 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-bold rounded-xl transition">
                                         <span wire:loading.remove wire:target="resendPurchase({{ $selectedOrder->id }})">↻ Resend Purchase Event</span>
                                         <span wire:loading wire:target="resendPurchase({{ $selectedOrder->id }})">Sending…</span>
                                     </button>
@@ -753,6 +978,42 @@
 
                     {{-- TAB: Courier --}}
                     <div x-show="tab === 'courier'" x-cloak class="space-y-4">
+
+                        {{-- Delivery summary: what the courier will receive --}}
+                        <div class="bg-white border border-gray-200 rounded-xl px-4 py-3.5">
+                            <div class="flex items-center justify-between mb-2">
+                                <h4 class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Delivery To</h4>
+                                <button type="button" @click="tab = 'details'"
+                                    class="text-[11px] font-bold text-primary-600 hover:text-primary-700 transition">
+                                    Edit
+                                </button>
+                            </div>
+
+                            <p class="text-sm font-bold text-gray-900">{{ $selectedOrder->customer_name }}</p>
+                            <p class="text-sm font-mono text-gray-700 mt-0.5">{{ $selectedOrder->customer_phone ?: '—' }}</p>
+
+                            @php
+                                $courierAddress = collect([
+                                    $selectedOrder->shipping_address,
+                                    $selectedOrder->city,
+                                    $selectedOrder->postal_code,
+                                ])->filter()->implode(', ');
+                            @endphp
+
+                            <p class="text-sm text-gray-600 mt-1.5 leading-snug break-words">
+                                {{ $courierAddress ?: 'No address on this order.' }}
+                            </p>
+
+                            <div class="flex items-center justify-between border-t border-gray-100 mt-3 pt-2.5">
+                                <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+                                    {{ $selectedOrder->payment_method === 'cod' ? 'Collect (COD)' : 'Prepaid' }}
+                                </span>
+                                <span class="text-sm font-black {{ $selectedOrder->payment_method === 'cod' ? 'text-gray-900' : 'text-gray-400' }}">
+                                    ৳{{ number_format($selectedOrder->payment_method === 'cod' ? $selectedOrder->total : 0, 2) }}
+                                </span>
+                            </div>
+                        </div>
+
                         @if ($selectedOrder->courier)
                             <div class="bg-indigo-50 border border-indigo-100 rounded-xl px-4 py-3.5">
                                 <p class="text-xs font-bold text-indigo-500 uppercase mb-1">Booked via {{ ucfirst($selectedOrder->courier) }}</p>
@@ -792,7 +1053,59 @@
                                 </p>
                             @endif
 
+                            @if ($selectedCourier === 'steadfast')
+                                <div class="space-y-3 bg-gray-50 border border-gray-100 rounded-xl p-3.5">
+                                    <p class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Delivery Location</p>
+                                    <p class="text-[11px] text-gray-400">
+                                        Steadfast has no location API — this just builds a cleaner address for the parcel label.
+                                    </p>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">District</label>
+                                            <select wire:model.live="steadfastDistrictId"
+                                                class="w-full text-xs rounded-lg border border-gray-200 px-2 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                                                <option value="">Select</option>
+                                                @foreach ($this->steadfastDistricts as $district)
+                                                    <option value="{{ $district->id }}">{{ $district->name }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Upazila / Thana</label>
+                                            <select wire:model.live="steadfastUpazilaId" @disabled(! $steadfastDistrictId)
+                                                class="w-full text-xs rounded-lg border border-gray-200 px-2 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white disabled:bg-gray-100 disabled:text-gray-400">
+                                                <option value="">Select</option>
+                                                @foreach ($this->steadfastUpazilas as $upazila)
+                                                    <option value="{{ $upazila->id }}">{{ $upazila->name }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endif
+
                             @if ($selectedCourier === 'carrybee')
+                                <div class="space-y-1.5 bg-indigo-50/50 border border-indigo-100 rounded-xl p-3.5">
+                                    <label class="block text-[11px] font-bold text-indigo-600 uppercase tracking-wider">Pickup Store</label>
+
+                                    @if (empty($this->carrybeeStoreOptions))
+                                        <p class="text-[11px] text-amber-600 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
+                                            ⚠️ No Carrybee store configured.
+                                            <a href="{{ route('admin.settings') }}" class="underline font-bold">Add one in Settings → Courier</a>.
+                                        </p>
+                                    @else
+                                        <select wire:model="carrybeeStoreId"
+                                            class="w-full text-xs font-semibold rounded-lg border border-gray-200 px-2 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                                            @foreach ($this->carrybeeStoreOptions as $store)
+                                                <option value="{{ $store['store_id'] }}">
+                                                    {{ $store['name'] }}{{ $store['is_default'] ? ' (default)' : '' }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    @endif
+                                </div>
+
                                 <div class="space-y-3 bg-gray-50 border border-gray-100 rounded-xl p-3.5">
                                     <p class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Delivery Location</p>
 
@@ -854,6 +1167,29 @@
                                             </label>
                                         </div>
                                     </div>
+                                </div>
+                            @endif
+
+                            @if ($selectedCourier === 'carrybee')
+                                <div class="bg-gray-50 border border-gray-100 rounded-xl p-3.5">
+                                    <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Parcel Weight (grams)</label>
+                                    <div class="flex items-center gap-2">
+                                        <input type="number" min="1" max="25000" step="1"
+                                            wire:model.live.debounce.400ms="courierWeightGrams"
+                                            class="flex-1 min-w-0 text-sm font-semibold rounded-lg border border-gray-200 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                                        <span class="text-xs font-bold text-gray-500 shrink-0">
+                                            = {{ number_format(((int) $courierWeightGrams) / 1000, 3) }} kg
+                                        </span>
+                                    </div>
+                                    <p class="text-[11px] text-gray-400 mt-1.5">
+                                        Auto-calculated from product weight × quantity. Adjust it if the parcel differs.
+                                    </p>
+                                    @if ($selectedOrder->items->contains(fn ($i) => empty($i->product?->weight_grams)))
+                                        <p class="text-[11px] text-amber-600 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mt-2">
+                                            ⚠️ Some items have no weight set on the product, so this may be a default. Please check it.
+                                        </p>
+                                    @endif
+                                    @error('courierWeightGrams') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
                                 </div>
                             @endif
 

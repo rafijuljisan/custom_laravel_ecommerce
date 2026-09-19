@@ -808,6 +808,19 @@
                 @endif
             </div>
 
+            {{-- Shipping / Weight --}}
+            <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+                <h2 class="text-base font-bold text-gray-900 mb-1">Shipping</h2>
+                <p class="text-xs text-gray-500 mb-4">Used to auto-fill the parcel weight when booking a courier.</p>
+                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">
+                    Weight per unit (grams)
+                </label>
+                <input type="number" min="1" max="25000" step="1" wire:model="weight_grams" placeholder="e.g. 300"
+                       class="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition">
+                @error('weight_grams') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
+                <p class="text-[11px] text-gray-400 mt-1.5">Product only, without packaging. Leave blank if unknown.</p>
+            </div>
+
             {{-- Visibility --}}
             <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 space-y-4">
                 <h2 class="text-base font-bold text-gray-900 mb-1">Visibility</h2>

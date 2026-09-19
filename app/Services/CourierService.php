@@ -4,15 +4,16 @@ namespace App\Services;
 
 use App\Models\Order;
 use Illuminate\Support\Facades\Log;
-use SteadFast\SteadFastCourierLaravelPackage\Facades\SteadfastCourier;
 use Codeboxr\RedxCourier\Facade\RedxCourier;
 use Enan\PathaoCourier\Facades\PathaoCourier;
 use Illuminate\Http\Request as HttpRequest;
 
 class CourierService
 {
-    public function __construct(protected CarrybeeService $carrybee)
-    {
+    public function __construct(
+        protected CarrybeeService $carrybee,
+        protected SteadfastService $steadfast
+    ) {
     }
 
     // ---------------------------------------------------------------
@@ -26,7 +27,7 @@ class CourierService
     public function book(Order $order, string $courier, array $options = []): array
     {
         return match ($courier) {
-            'steadfast' => $this->bookSteadfast($order),
+            'steadfast' => $this->bookSteadfast($order, $options),
             'redx'      => $this->bookRedx($order),
             'pathao'    => $this->bookPathao($order),
             'carrybee'  => $this->bookCarrybee($order, $options),
@@ -38,22 +39,27 @@ class CourierService
     // Steadfast
     // ---------------------------------------------------------------
 
-    private function bookSteadfast(Order $order): array
+    private function bookSteadfast(Order $order, array $options = []): array
     {
-        $response = SteadfastCourier::placeOrder([
+        // Steadfast's API has no city/zone/area hierarchy of its own — it only
+        // takes one free-text `recipient_address` field. District/Upazila (when
+        // supplied from the admin picker) are prepended for a more precise,
+        // human-readable address; they're never sent as separate structured fields.
+        $addressParts = array_filter([
+            $order->shipping_address,
+            $options['upazila_name']  ?? null,
+            $options['district_name'] ?? null,
+            $order->city,
+        ]);
+
+        $consignment = $this->steadfast->createOrder([
             'invoice'           => $order->order_number,
             'recipient_name'    => $order->customer_name,
             'recipient_phone'   => $order->customer_phone,
-            'recipient_address' => $order->shipping_address . ', ' . $order->city,
+            'recipient_address' => implode(', ', $addressParts),
             'cod_amount'        => $order->payment_method === 'cod' ? (float) $order->total : 0,
             'note'              => $order->notes ?? '',
         ]);
-
-        if (($response['status'] ?? null) !== 200) {
-            throw new \RuntimeException('Steadfast: ' . ($response['message'] ?? 'Booking failed'));
-        }
-
-        $consignment = $response['consignment'];
 
         return [
             'courier'         => 'steadfast',
@@ -160,7 +166,7 @@ class CourierService
         }
 
         $payload = array_filter([
-            'store_id'              => $this->carrybee->storeId(),
+            'store_id'              => $this->carrybee->storeId($options['store_id'] ?? null),
             'merchant_order_id'     => $order->order_number,
             'delivery_type'         => $options['delivery_type'] ?? 1, // 1=Normal, 2=Express
             'product_type'          => $options['product_type'] ?? 1,  // 1=Parcel
@@ -172,8 +178,10 @@ class CourierService
             'area_id'                => $options['area_id'] ?? null,
             'special_instruction'   => $order->notes ?? null,
             'product_description'   => 'Order #' . $order->order_number,
-            'item_weight'           => (int) round((($order->weight_kg ?? 0.5)) * 1000), // kg → grams
-            'item_quantity'         => max(1, $order->items->count()),
+            // Grams. The admin-confirmed weight from the booking modal wins; otherwise fall back
+            // to the order's stored kg. Carrybee accepts 1–25,000 g.
+            'item_weight'           => max(1, min(25000, (int) ($options['weight_grams'] ?? round(($order->weight_kg ?? 0.5) * 1000)))),
+            'item_quantity'         => max(1, (int) $order->items->sum('quantity')),
             'collectable_amount'    => $order->payment_method === 'cod' ? (int) round($order->total) : 0,
         ], fn ($v) => $v !== null);
 
@@ -202,8 +210,7 @@ class CourierService
 
         try {
             if ($order->courier === 'steadfast') {
-                $res = SteadfastCourier::checkDeliveryStatusByConsignmentId($order->consignment_id);
-                return $res['delivery_status'] ?? null;
+                return $this->steadfast->statusByConsignmentId($order->consignment_id);
             }
             if ($order->courier === 'redx') {
                 $res = RedxCourier::order()->orderDetails($order->consignment_id);
@@ -228,5 +235,19 @@ class CourierService
     public function carrybee(): CarrybeeService
     {
         return $this->carrybee;
+    }
+
+    public function steadfast(): SteadfastService
+    {
+        return $this->steadfast;
+    }
+
+    /**
+     * Current Steadfast wallet balance in BDT. Throws if not configured
+     * or the API call fails — callers should catch and flash an error.
+     */
+    public function steadfastBalance(): int
+    {
+        return $this->steadfast->getBalance();
     }
 }

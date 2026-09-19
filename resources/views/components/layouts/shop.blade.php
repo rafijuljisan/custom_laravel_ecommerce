@@ -275,15 +275,18 @@
             </div>
         </div>
         <div class="likey-loader-text" aria-label="{{ $storeName }}">
-            @php $nameChars = str_split($storeName); @endphp
+            @php $nameChars = mb_str_split($storeName); @endphp
             @foreach($nameChars as $i => $char)
                 @php
                     // Highlight the "e" (or any single vowel-ish mid character) in accent color,
                     // mirroring the green bubble-letter in the Likey wordmark. Falls back gracefully
                     // for any store name, not just "Likey".
-                    $isAccentChar = strtolower($char) === 'e';
+                    $isAccentChar = mb_strtolower($char) === 'e';
+                    // Use a real Unicode non-breaking space instead of the HTML entity string,
+                    // since Blade's {{ }} escapes HTML and would print "&nbsp;" as literal text.
+                    $displayChar = $char === ' ' ? "\u{00A0}" : $char;
                 @endphp
-                <span class="{{ $isAccentChar ? 'accent' : '' }}" style="animation-delay: {{ $i * 0.08 }}s;">{{ $char === ' ' ? '&nbsp;' : $char }}</span>
+                <span class="{{ $isAccentChar ? 'accent' : '' }}" style="animation-delay: {{ $i * 0.08 }}s;">{{ $displayChar }}</span>
             @endforeach
         </div>
     </div>
@@ -558,7 +561,7 @@
                     content_type: 'product',
                     value: $event.detail.price * $event.detail.quantity,
                     currency: $event.detail.currency
-                });
+                }, $event.detail.eventId);
             }
         "
          x-init="if(show) setTimeout(() => show = false, 3000)"

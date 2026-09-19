@@ -21,6 +21,16 @@ class ProductDetail extends Component
     public ?int $selectedVariantId = null;
     public int $quantity = 1;
 
+    /**
+     * Re-entry guard against double-click/double-tap firing addToCart()
+     * or buyNow() twice before the button's wire:loading disabled state
+     * reaches the DOM — without this, a fast double click can dispatch two
+     * Livewire requests that both run to completion, each generating its
+     * own AddToCart event_id (visible as duplicate "Add to cart" events in
+     * Meta Test Events with different Event IDs but the same timestamp).
+     */
+    public bool $isAddingToCart = false;
+
     // Gallery
     public int $activeImageIndex = 0;
 
@@ -118,6 +128,12 @@ class ProductDetail extends Component
             return;
         }
 
+        // Re-entry guard — see $isAddingToCart doc comment above.
+        if ($this->isAddingToCart) {
+            return;
+        }
+        $this->isAddingToCart = true;
+
         app(CartService::class)->add($this->product->id, $this->quantity, $this->selectedVariantId);
         AnalyticsService::trackAddToCart($this->product, $this->quantity);
 
@@ -130,6 +146,8 @@ class ProductDetail extends Component
         );
 
         session()->flash('cart_success', 'Added to cart!');
+
+        $this->isAddingToCart = false;
     }
 
     public function buyNow(?int $productId = null)
@@ -137,6 +155,14 @@ class ProductDetail extends Component
         if ($productId !== null && $productId !== $this->product->id) {
             return $this->buyNowForProduct($productId);
         }
+
+        // Re-entry guard — see $isAddingToCart doc comment above. buyNow()
+        // redirects on success, so this mainly protects against a double
+        // click firing both requests before the first one's redirect lands.
+        if ($this->isAddingToCart) {
+            return null;
+        }
+        $this->isAddingToCart = true;
 
         app(CartService::class)->add($this->product->id, $this->quantity, $this->selectedVariantId);
         AnalyticsService::trackAddToCart($this->product, $this->quantity);

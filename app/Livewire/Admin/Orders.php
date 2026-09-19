@@ -11,10 +11,22 @@ use App\Models\OrderStatusHistory;
 use App\Notifications\OrderShippedNotification;
 use App\Notifications\OrderDeliveredNotification;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Log;
 use App\Services\FraudCheckService;
 use App\Services\CourierService;
 use App\Services\CarrybeeService;
 use App\Services\AnalyticsService;
+use App\Services\CustomerResolverService;
+use App\Models\IncompleteOrder;
+use App\Models\OrderItem;
+use App\Models\Product;
+use App\Models\ShippingZone;
+use App\Models\User;
+use App\Notifications\NewOrderNotification;
+use App\Notifications\OrderPlacedNotification;
+use App\Rules\ValidBangladeshiPhone;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 #[Layout('components.layouts.admin')]
 #[Title('Manage Orders')]
@@ -27,6 +39,16 @@ class Orders extends Component
     public string $statusFilter  = '';
     public bool   $flaggedOnly   = false;
     public ?int   $viewingOrder  = null;
+
+    // Table filters (new)
+    public string $dateStart        = '';
+    public string $dateEnd          = '';
+    public string $orderLimitFilter = ''; // '', 'lt500', '500-1000', '1000-5000', 'gt5000'
+    public string $methodFilter     = '';
+
+    // Table sorting (new)
+    public string $sortField     = 'created_at';
+    public string $sortDirection = 'desc';
 
     // Incomplete Orders tab
     public string $incompleteSearch = '';
@@ -57,20 +79,559 @@ class Orders extends Component
     public ?int    $carrybeeZoneId  = null;
     public ?int    $carrybeeAreaId  = null;
     public int     $carrybeeDeliveryType = 1; // 1=Normal, 2=Express
+    public ?string $carrybeeStoreId      = null; // pickup store chosen for this booking
+    public $courierWeightGrams           = null; // parcel weight for this booking (grams)
+
+    // Steadfast district/upazila picker (only relevant when selectedCourier = 'steadfast').
+    // Steadfast's API has no location hierarchy of its own — this is purely local BD
+    // reference data used to build a cleaner free-text `recipient_address` string.
+    public ?int    $steadfastDistrictId = null;
+    public ?int    $steadfastUpazilaId  = null;
+
+    // Confirm an incomplete order by phone → convert into a real order.
+    // Only the incomplete order's ID is trusted from the client; everything
+    // sensitive (IP, user agent, fbc, fbp, landing URL) is re-read from the DB.
+    public ?int   $confirmingIncomplete = null;
+    public string $ic_name      = '';
+    public string $ic_phone     = '';
+    public string $ic_email     = '';
+    public string $ic_address   = '';
+    public string $ic_city      = '';
+    public string $ic_postal    = '';
+    public string $ic_notes     = '';
+    public ?int   $ic_zone_id   = null;
+    public array  $ic_items     = [];
+    public $ic_shipping_cost    = 0;
+    public $ic_discount         = 0;
+    public $ic_add_product_id   = null;
+    public string $ic_payment_method = 'cod';
+    public bool   $manualOrder       = false; // true = "Create Order" modal (no incomplete order behind it)
 
     // ---------------------------------------------------------------
     // Pagination reset
     // ---------------------------------------------------------------
 
-    public function updatingSearch(): void       { $this->resetPage(); }
-    public function updatingStatusFilter(): void { $this->resetPage(); }
-    public function updatingFlaggedOnly(): void  { $this->resetPage(); }
-    public function updatingIncompleteSearch(): void { $this->resetPage('incompletePage'); }
+    public function updatingSearch(): void            { $this->resetPage(); }
+    public function updatingStatusFilter(): void       { $this->resetPage(); }
+    public function updatingFlaggedOnly(): void        { $this->resetPage(); }
+    public function updatingDateStart(): void          { $this->resetPage(); }
+    public function updatingDateEnd(): void            { $this->resetPage(); }
+    public function updatingOrderLimitFilter(): void   { $this->resetPage(); }
+    public function updatingMethodFilter(): void       { $this->resetPage(); }
+    public function updatingIncompleteSearch(): void   { $this->resetPage('incompletePage'); }
+
+    // ---------------------------------------------------------------
+    // Sorting
+    // ---------------------------------------------------------------
+
+    public function sortBy(string $field): void
+    {
+        if ($this->sortField === $field) {
+            $this->sortDirection = $this->sortDirection === 'asc' ? 'desc' : 'asc';
+        } else {
+            $this->sortField     = $field;
+            $this->sortDirection = 'asc';
+        }
+
+        $this->resetPage();
+    }
+
+    public function resetFilters(): void
+    {
+        $this->reset([
+            'search', 'statusFilter', 'flaggedOnly',
+            'dateStart', 'dateEnd', 'orderLimitFilter', 'methodFilter',
+        ]);
+        $this->resetPage();
+    }
+
+    // ---------------------------------------------------------------
+    // Base filtered query, shared by the table render() and CSV export
+    // ---------------------------------------------------------------
+
+    private function filteredOrdersQuery()
+    {
+        return Order::with(['items', 'shippingZone'])
+            ->when($this->search, fn ($q) =>
+                $q->where(fn ($q2) =>
+                    $q2->where('order_number', 'like', "%{$this->search}%")
+                       ->orWhere('customer_name', 'like', "%{$this->search}%")
+                       ->orWhere('customer_email', 'like', "%{$this->search}%")
+                       ->orWhere('customer_phone', 'like', "%{$this->search}%")
+                )
+            )
+            ->when($this->statusFilter, fn ($q) => $q->where('status', $this->statusFilter))
+            ->when($this->flaggedOnly, fn ($q) => $q->where('is_flagged', true))
+            ->when($this->methodFilter, fn ($q) => $q->where('payment_method', $this->methodFilter))
+            ->when($this->dateStart, fn ($q) => $q->whereDate('created_at', '>=', $this->dateStart))
+            ->when($this->dateEnd, fn ($q) => $q->whereDate('created_at', '<=', $this->dateEnd))
+            ->when($this->orderLimitFilter, function ($q) {
+                match ($this->orderLimitFilter) {
+                    'lt500'     => $q->where('total', '<', 500),
+                    '500-1000'  => $q->whereBetween('total', [500, 1000]),
+                    '1000-5000' => $q->whereBetween('total', [1000, 5000]),
+                    'gt5000'    => $q->where('total', '>', 5000),
+                    default     => null,
+                };
+            });
+    }
 
     public function deleteIncompleteOrder(int $id): void
     {
         \App\Models\IncompleteOrder::findOrFail($id)->delete();
         session()->flash('success', 'Incomplete order removed.');
+    }
+
+    // ---------------------------------------------------------------
+    // Confirm incomplete order → real order (phone-confirmed)
+    // ---------------------------------------------------------------
+
+    public function openConfirmIncomplete(int $id): void
+    {
+        $io = IncompleteOrder::notRecovered()->findOrFail($id);
+
+        $items = collect($io->cart_snapshot ?? [])
+            ->filter(fn ($i) => is_array($i))
+            ->map(fn ($i) => [
+                'product_id'       => $i['product_id'] ?? null,
+                'name'             => $i['name'] ?? 'Unknown product',
+                'variant'          => $i['variant'] ?? null,
+                'price'            => (float) ($i['price'] ?? 0),
+                'quantity'         => max(1, (int) ($i['quantity'] ?? 1)),
+                'is_free_shipping' => (bool) ($i['is_free_shipping'] ?? false),
+            ])
+            ->values()
+            ->all();
+
+        $this->resetValidation();
+
+        $this->confirmingIncomplete = $io->id;
+        $this->ic_name      = (string) $io->name;
+        $this->ic_phone     = (string) $io->phone;
+        $this->ic_email     = (string) $io->email;
+        $this->ic_address   = (string) $io->shipping_address;
+        $this->ic_city      = (string) $io->city;
+        $this->ic_postal    = (string) $io->postal_code;
+        $this->ic_notes     = '';
+        $this->ic_zone_id   = $io->shipping_zone_id ? (int) $io->shipping_zone_id : null;
+        $this->ic_items     = $this->icWithFreeShippingFlags($items);
+        $this->ic_add_product_id = null;
+
+        // Keep what the customer saw; a coupon discount is inferred from the recorded totals.
+        $this->ic_shipping_cost = $io->shipping_cost !== null ? (float) $io->shipping_cost : 0;
+        $this->ic_discount = ($io->subtotal !== null && $io->total !== null)
+            ? max(0, round((float) $io->subtotal + (float) $io->shipping_cost - (float) $io->total, 2))
+            : 0;
+
+        if ($io->shipping_cost === null && $this->ic_zone_id) {
+            $this->icRecalculateShipping();
+        }
+    }
+
+    public function closeConfirmIncomplete(): void
+    {
+        $this->reset([
+            'confirmingIncomplete', 'manualOrder', 'ic_name', 'ic_phone', 'ic_email', 'ic_address',
+            'ic_city', 'ic_postal', 'ic_notes', 'ic_zone_id', 'ic_items',
+            'ic_shipping_cost', 'ic_discount', 'ic_add_product_id', 'ic_payment_method',
+        ]);
+        $this->resetValidation();
+    }
+
+    public function updatedIcZoneId(): void
+    {
+        $this->icRecalculateShipping();
+    }
+
+    public function updatedIcItems(): void
+    {
+        $this->icRecalculateShipping();
+    }
+
+    public function removeIcItem(int $index): void
+    {
+        unset($this->ic_items[$index]);
+        $this->ic_items = array_values($this->ic_items);
+        $this->icRecalculateShipping();
+    }
+
+    public function addIcProduct(): void
+    {
+        $this->resetErrorBag('ic_add_product_id');
+
+        if (! $this->ic_add_product_id) {
+            return;
+        }
+
+        $product = Product::where('is_active', true)->find($this->ic_add_product_id);
+
+        if (! $product) {
+            $this->addError('ic_add_product_id', 'Product not found or inactive.');
+            return;
+        }
+
+        // Same product (no variant) already in the list → just bump the quantity.
+        foreach ($this->ic_items as $i => $item) {
+            if ((int) ($item['product_id'] ?? 0) === (int) $product->id && empty($item['variant'])) {
+                $this->ic_items[$i]['quantity'] = (int) $item['quantity'] + 1;
+                $this->ic_add_product_id = null;
+                $this->icRecalculateShipping();
+                return;
+            }
+        }
+
+        $this->ic_items[] = [
+            'product_id'       => $product->id,
+            'name'             => $product->name,
+            'variant'          => null,
+            'price'            => (float) $product->effective_price,
+            'quantity'         => 1,
+            'is_free_shipping' => (bool) $product->is_free_shipping,
+        ];
+
+        $this->ic_add_product_id = null;
+        $this->icRecalculateShipping();
+    }
+
+    public function getIcSubtotalProperty(): float
+    {
+        return round(
+            collect($this->ic_items)->sum(
+                fn ($i) => max(0, (float) ($i['price'] ?? 0)) * max(0, (int) ($i['quantity'] ?? 0))
+            ),
+            2
+        );
+    }
+
+    public function getIcTotalProperty(): float
+    {
+        return max(0, round(
+            $this->getIcSubtotalProperty()
+            + (float) $this->ic_shipping_cost
+            - (float) ($this->ic_discount ?: 0),
+            2
+        ));
+    }
+
+        public function openManualOrder(): void
+    {
+        $this->closeConfirmIncomplete(); // clears any stale state
+
+        $firstZone = ShippingZone::active()->first();
+
+        $this->manualOrder = true;
+        $this->ic_zone_id  = $firstZone ? (int) $firstZone->id : null;
+    }
+
+    public function confirmIncompleteOrder(): void
+    {
+        if (! $this->confirmingIncomplete) {
+            return;
+        }
+
+        $this->icSubmit($this->confirmingIncomplete);
+    }
+
+    public function createManualOrder(): void
+    {
+        if (! $this->manualOrder) {
+            return;
+        }
+
+        $this->icSubmit(null);
+    }
+
+    /**
+     * Shared by "Confirm Order" (incomplete order → real order) and
+     * "Create Order" (manual, from scratch). $incompleteId is null for manual.
+     */
+    private function icSubmit(?int $incompleteId): void
+    {
+        $this->validate([
+            'ic_name'                 => 'required|string|max:255',
+            'ic_phone'                => ['required', 'string', 'max:20', new ValidBangladeshiPhone()],
+            'ic_email'                => 'nullable|email|max:255',
+            'ic_address'              => 'required|string|max:255', // orders.shipping_address is varchar(255)
+            'ic_city'                 => 'nullable|string|max:100',
+            'ic_postal'               => 'nullable|string|max:100',
+            'ic_notes'                => 'nullable|string|max:1000',
+            'ic_zone_id'              => 'nullable|exists:shipping_zones,id',
+            'ic_payment_method'       => 'required|in:cod,bkash,nagad,card',
+            'ic_shipping_cost'        => 'required|numeric|min:0',
+            'ic_discount'             => 'nullable|numeric|min:0',
+            'ic_items'                => 'required|array|min:1',
+            'ic_items.*.name'         => 'required|string|max:255',
+            'ic_items.*.price'        => 'required|numeric|min:0',
+            'ic_items.*.quantity'     => 'required|integer|min:1|max:100',
+        ], [
+            'ic_items.required' => 'Add at least one product.',
+            'ic_items.min'      => 'Add at least one product.',
+        ]);
+
+        $items    = array_values($this->ic_items);
+        $subtotal = $this->getIcSubtotalProperty();
+        $shipping = round((float) $this->ic_shipping_cost, 2);
+        $discount = round((float) ($this->ic_discount ?: 0), 2);
+        $total    = max(0, round($subtotal + $shipping - $discount, 2));
+
+        // Never fall back to auth()->id(): the logged-in user here is the ADMIN, not the buyer.
+        $customerId = $this->icResolveCustomerId();
+
+        try {
+            [$order, $io] = DB::transaction(function () use ($incompleteId, $items, $subtotal, $shipping, $total, $customerId) {
+                $io = null;
+
+                if ($incompleteId) {
+                    // Row lock: a double-click / second admin tab blocks here, then sees
+                    // status = recovered and exits instead of creating a duplicate order.
+                    $io = IncompleteOrder::lockForUpdate()->findOrFail($incompleteId);
+
+                    if ($io->status === 'recovered') {
+                        throw new \DomainException('This incomplete order was already converted into an order.');
+                    }
+                }
+
+                $order = Order::create([
+                    'user_id'          => $customerId,
+                    'fb_event_id'      => (string) Str::uuid(),
+                    // Attribution comes from the CUSTOMER's session (incomplete order only).
+                    // Manual orders have none, and must never use the admin's session.
+                    'fbc'              => $io?->fbc,
+                    'fbp'              => $io?->fbp,
+                    'landing_url'      => $io ? ($io->landing_url ?: $this->icFallbackUrl($io)) : route('home'),
+                    'customer_name'    => trim($this->ic_name),
+                    'customer_email'   => $this->ic_email ?: null,
+                    'customer_phone'   => $this->ic_phone,
+                    'shipping_address' => $this->ic_address,
+                    'city'             => $this->ic_city ?: null,
+                    'postal_code'      => $this->ic_postal ?: null,
+                    'shipping_zone_id' => $this->ic_zone_id,
+                    'weight_kg'        => 1.0,
+                    'subtotal'         => $subtotal,
+                    'shipping_cost'    => $shipping,
+                    'total'            => $total,
+                    'payment_method'   => $this->ic_payment_method,
+                    'payment_status'   => $this->ic_payment_method === 'cod' ? 'unpaid' : 'paid',
+                    'status'           => 'pending',
+                    'notes'            => $this->ic_notes ?: null,
+                    // Manual orders: null on purpose, so the admin's IP never counts
+                    // toward the "too many orders from this IP" fraud flag.
+                    'ip_address'       => $io?->ip_address,
+                    // orders.user_agent is varchar(255); some in-app browsers exceed it.
+                    'user_agent'       => $io?->user_agent ? mb_substr($io->user_agent, 0, 255) : null,
+                ]);
+
+                foreach ($items as $item) {
+                    $qty   = (int) $item['quantity'];
+                    $price = round((float) $item['price'], 2);
+
+                    OrderItem::create([
+                        'order_id'     => $order->id,
+                        'product_id'   => $item['product_id'] ?? null,
+                        'product_name' => $item['name'],
+                        'variant_name' => $item['variant'] ?? null,
+                        'quantity'     => $qty,
+                        'unit_price'   => $price,
+                        'subtotal'     => round($price * $qty, 2),
+                    ]);
+                }
+
+                OrderStatusHistory::create([
+                    'order_id'   => $order->id,
+                    'status'     => 'pending',
+                    'note'       => $io
+                        ? 'Confirmed by phone and created from incomplete order by admin'
+                        : 'Order created manually by admin',
+                    'created_at' => now(),
+                ]);
+
+                $io?->update(['status' => 'recovered']);
+
+                return [$order, $io];
+            });
+        } catch (\DomainException $e) {
+            $this->addError('confirm', $e->getMessage());
+            return;
+        } catch (\Throwable $e) {
+            Log::error('Admin order creation failed', [
+                'incomplete_id' => $incompleteId,
+                'error'         => $e->getMessage(),
+            ]);
+            $this->addError('confirm', 'Could not create the order: ' . $e->getMessage());
+            return;
+        }
+
+        // ── Everything below runs AFTER commit; none of it may undo the order ──
+
+        // Fraud check (non-blocking)
+        try {
+            $fraud = app(FraudCheckService::class)->check($order->customer_phone);
+            $order->update([
+                'fraud_status'     => $fraud['status'],
+                'fraud_score'      => $fraud['score'],
+                'fraud_data'       => $fraud['raw'],
+                'fraud_checked_at' => now(),
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Fraud check skipped (admin order): ' . $e->getMessage());
+        }
+
+        // IP limit / duplicate / blacklist (flag only)
+        $blacklisted = false;
+        try {
+            $guard = app(\App\Services\OrderFraudGuardService::class)->evaluate([
+                'phone'            => $order->customer_phone,
+                'address'          => $order->shipping_address,
+                'ip'               => (string) ($io->ip_address ?? ''),
+                'exclude_order_id' => $order->id,
+            ]);
+
+            $blacklisted = (bool) $guard['blacklisted'];
+
+            if ($guard['flagged']) {
+                $order->update([
+                    'is_flagged'   => true,
+                    'flag_reasons' => $guard['reasons'],
+                ]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Order fraud guard skipped (admin order): ' . $e->getMessage());
+        }
+
+        $order->load('items');
+
+        // Notifications (a mail failure must never affect the created order)
+        try {
+            if ($order->customer_email) {
+                Notification::route('mail', $order->customer_email)
+                    ->notify(new OrderPlacedNotification($order));
+            }
+
+            User::where('is_admin', true)
+                ->where('id', '!=', auth()->id())
+                ->get()
+                ->each(fn ($admin) => $admin->notify(new NewOrderNotification($order)));
+        } catch (\Throwable $e) {
+            Log::warning('Notifications skipped (admin order): ' . $e->getMessage());
+        }
+
+        $label = $order->order_number ?? $order->id;
+
+        // ── Manual order: no Meta Purchase (no ad attribution available) ──
+        if (! $io) {
+            // Clear any abandoned-checkout record for the same phone.
+            try {
+                app(\App\Services\IncompleteOrderService::class)->markRecovered($order->customer_phone);
+            } catch (\Throwable $e) {
+                Log::warning('markRecovered skipped (manual order): ' . $e->getMessage());
+            }
+
+            $this->closeConfirmIncomplete();
+            $this->mainTab = 'orders';
+
+            session()->flash('success', "Order #{$label} created manually. To send the Purchase event to Meta, open the order's Fraud tab and use \"Confirm Purchase\".");
+
+            if ($blacklisted) {
+                session()->flash('error', 'This phone number is blacklisted, so the order was flagged for review.');
+            }
+
+            return;
+        }
+
+        // ── Incomplete order: Purchase fires automatically (admin verified by phone) ──
+        // Skipped for blacklisted phone numbers so they can't pollute ad optimization.
+        $purchaseSent = false;
+        if (! $blacklisted) {
+            try {
+                AnalyticsService::trackPurchase($order->fresh('items'), force: false, confirmedByUserId: auth()->id());
+                $purchaseSent = true;
+            } catch (\Throwable $e) {
+                Log::error('Purchase event failed (incomplete confirm)', [
+                    'order' => $order->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $this->closeConfirmIncomplete();
+
+        $message = "Order #{$label} created from incomplete order.";
+        if ($purchaseSent) {
+            $message .= ' Purchase event sent to Meta.';
+        }
+        session()->flash('success', $message);
+
+        if ($blacklisted) {
+            session()->flash('error', 'Purchase event NOT sent: this phone number is blacklisted. Review the order, then use "Confirm Purchase" in its Fraud tab if it is genuine.');
+        } elseif (! $purchaseSent) {
+            session()->flash('error', 'Order created, but the Purchase event failed to send. Open the order\'s Fraud tab to check or resend it.');
+        }
+    }
+
+    private function icResolveCustomerId(): ?int
+    {
+        try {
+            $resolver = app(CustomerResolverService::class);
+            $email    = $this->ic_email ?: null;
+            $phone    = $this->ic_phone ?: null;
+
+            $resolution = $resolver->resolve($this->ic_name, $email, $phone, null);
+
+            // Admin can't answer the "existing email?" prompt; treat as a new customer.
+            if (($resolution['status'] ?? null) === 'conflict') {
+                $resolution = $resolver->resolve($this->ic_name, $email, $phone, 'new');
+            }
+
+            return isset($resolution['user']) ? (int) $resolution['user']->id : null;
+        } catch (\Throwable $e) {
+            Log::warning('Customer resolve skipped (incomplete confirm): ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    private function icRecalculateShipping(): void
+    {
+        $zone = $this->ic_zone_id ? ShippingZone::find($this->ic_zone_id) : null;
+
+        if (! $zone) {
+            return;
+        }
+
+        $forceFree = ! empty($this->ic_items)
+            && collect($this->ic_items)->every(fn ($i) => ! empty($i['is_free_shipping']));
+
+        $this->ic_shipping_cost = $zone->calculateCharge($this->getIcSubtotalProperty(), 1.0, $forceFree);
+    }
+
+    /**
+     * Landing-page snapshots don't store is_free_shipping, so read the
+     * product's current flag (same source the landing controller uses).
+     */
+    private function icWithFreeShippingFlags(array $items): array
+    {
+        $ids = collect($items)->pluck('product_id')->filter()->unique()->all();
+
+        if (empty($ids)) {
+            return $items;
+        }
+
+        $flags = Product::whereIn('id', $ids)->pluck('is_free_shipping', 'id');
+
+        return array_map(function ($item) use ($flags) {
+            if (! empty($item['product_id']) && $flags->has($item['product_id'])) {
+                $item['is_free_shipping'] = (bool) $flags[$item['product_id']];
+            }
+            return $item;
+        }, $items);
+    }
+
+    /**
+     * Old incomplete rows (before the migration) have no landing_url. Never fall
+     * back to the admin's referer, which would send the admin panel URL to Meta.
+     */
+    private function icFallbackUrl(IncompleteOrder $io): string
+    {
+        return $io->landing_slug ? url('/' . $io->landing_slug) : route('checkout');
     }
 
     public function markIncompleteAbandoned(int $id): void
@@ -81,9 +642,66 @@ class Orders extends Component
 
     public function updatedSelectedCourier(string $value): void
     {
-        if ($value === 'carrybee' && empty($this->carrybeeCities)) {
-            $this->loadCarrybeeCities();
+        if ($value === 'carrybee') {
+            if (empty($this->carrybeeCities)) {
+                $this->loadCarrybeeCities();
+            }
+
+            // The store list is ordered default-first.
+            if (! $this->carrybeeStoreId) {
+                $this->carrybeeStoreId = $this->carrybeeStoreOptions[0]['store_id'] ?? null;
+            }
         }
+    }
+
+    public function updatedSteadfastDistrictId(): void
+    {
+        $this->steadfastUpazilaId = null;
+    }
+
+    public function getSteadfastDistrictsProperty()
+    {
+        return \App\Models\BdDistrict::orderBy('name')->get(['id', 'name']);
+    }
+
+    public function getSteadfastUpazilasProperty()
+    {
+        if (! $this->steadfastDistrictId) {
+            return collect();
+        }
+
+        return \App\Models\BdUpazila::where('district_id', $this->steadfastDistrictId)
+            ->orderBy('name')
+            ->get(['id', 'name']);
+    }
+
+    public function getCarrybeeStoreOptionsProperty(): array
+    {
+        try {
+            return app(CarrybeeService::class)->stores();
+        } catch (\Throwable $e) {
+            Log::warning('Could not read Carrybee stores: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
+     * The chosen store must still exist in Settings; the client value is never
+     * trusted on its own. Nothing chosen yet falls back to the default store.
+     */
+    private function resolveCarrybeeStore(): ?array
+    {
+        $stores = collect($this->carrybeeStoreOptions);
+
+        if ($stores->isEmpty()) {
+            return null;
+        }
+
+        if (! $this->carrybeeStoreId) {
+            return $stores->first();
+        }
+
+        return $stores->firstWhere('store_id', (string) $this->carrybeeStoreId);
     }
 
     public function loadCarrybeeCities(): void
@@ -146,15 +764,8 @@ class Orders extends Component
 
     private function getCurrentPageOrderIds(): array
     {
-        return Order::when($this->search, fn($q) =>
-                $q->where('order_number', 'like', "%{$this->search}%")
-                  ->orWhere('customer_name', 'like', "%{$this->search}%")
-                  ->orWhere('customer_email', 'like', "%{$this->search}%")
-            )
-            ->when($this->statusFilter, fn($q) =>
-                $q->where('status', $this->statusFilter)
-            )
-            ->latest()
+        return $this->filteredOrdersQuery()
+            ->orderBy($this->sortField, $this->sortDirection)
             ->paginate(10)
             ->pluck('id')
             ->toArray();
@@ -183,11 +794,67 @@ class Orders extends Component
         }
 
         $count = count($this->selectedOrders);
+        $status = $this->bulkStatus;
         $this->selectedOrders = [];
         $this->selectAll      = false;
         $this->bulkStatus     = '';
 
-        session()->flash('success', "{$count} orders updated to {$this->bulkStatus}.");
+        session()->flash('success', "{$count} orders updated to {$status}.");
+    }
+
+    public function bulkDelete(): void
+    {
+        if (empty($this->selectedOrders)) {
+            session()->flash('error', 'Select at least one order to delete.');
+            return;
+        }
+
+        $count = count($this->selectedOrders);
+
+        Order::whereIn('id', $this->selectedOrders)->delete();
+
+        $this->selectedOrders = [];
+        $this->selectAll      = false;
+
+        session()->flash('success', "{$count} order(s) deleted.");
+    }
+
+    // ---------------------------------------------------------------
+    // CSV export (respects current filters)
+    // ---------------------------------------------------------------
+
+    public function downloadAllOrders()
+    {
+        $orders = $this->filteredOrdersQuery()
+            ->orderBy($this->sortField, $this->sortDirection)
+            ->get();
+
+        $fileName = 'orders-' . now()->format('Y-m-d-His') . '.csv';
+
+        return response()->streamDownload(function () use ($orders) {
+            $handle = fopen('php://output', 'w');
+
+            fputcsv($handle, [
+                'Invoice No', 'Order Time', 'Customer Name', 'Customer Email',
+                'Method', 'Amount', 'Status', 'Payment Status', 'Items',
+            ]);
+
+            foreach ($orders as $order) {
+                fputcsv($handle, [
+                    $order->order_number ?? str_pad($order->id, 6, '0', STR_PAD_LEFT),
+                    $order->created_at->format('Y-m-d H:i:s'),
+                    $order->customer_name,
+                    $order->customer_email,
+                    $order->payment_method,
+                    number_format($order->total, 2, '.', ''),
+                    $order->status,
+                    $order->payment_status,
+                    $order->items->count(),
+                ]);
+            }
+
+            fclose($handle);
+        }, $fileName, ['Content-Type' => 'text/csv']);
     }
 
     // ---------------------------------------------------------------
@@ -243,6 +910,10 @@ class Orders extends Component
         // Tracking
         $this->edit_tracking_number = $order->tracking_number ?? '';
         $this->edit_tracking_url    = $order->tracking_url    ?? '';
+
+        // Parcel weight for courier booking: sum of product weights × quantity
+        $this->resetValidation('courierWeightGrams');
+        $this->courierWeightGrams = $order->calculateParcelWeightGrams();
     }
 
     public function updateOrderDetails(): void
@@ -385,11 +1056,29 @@ class Orders extends Component
 
     public function confirmPurchase(int $orderId): void
     {
-        $order = Order::with('items')->findOrFail($orderId);
+        // Wrapped in a transaction with a row lock so two near-simultaneous
+        // requests (double-click, double-tap, retried request) can never
+        // both pass the "already sent?" check — the second request blocks
+        // until the first commits, then sees fb_purchase_sent_at is already
+        // set and exits cleanly instead of sending a duplicate Purchase event.
+        $alreadySent = \Illuminate\Support\Facades\DB::transaction(function () use ($orderId) {
+            $order = Order::with('items')->lockForUpdate()->findOrFail($orderId);
 
-        AnalyticsService::trackPurchase($order, force: false, confirmedByUserId: auth()->id());
+            if (! empty($order->fb_purchase_sent_at)) {
+                return true;
+            }
 
-        session()->flash('success', 'Purchase event sent to Meta for order #' . ($order->order_number ?? $order->id) . '.');
+            AnalyticsService::trackPurchase($order, force: false, confirmedByUserId: auth()->id());
+
+            return false;
+        });
+
+        session()->flash(
+            $alreadySent ? 'error' : 'success',
+            $alreadySent
+                ? 'Purchase event was already sent for this order.'
+                : 'Purchase event sent to Meta for order #' . ($orderId) . '.'
+        );
     }
 
     public function resendPurchase(int $orderId): void
@@ -431,11 +1120,41 @@ class Orders extends Component
                 return;
             }
 
+            $store = $this->resolveCarrybeeStore();
+
+            if (! $store) {
+                session()->flash('error', 'Select a valid Carrybee pickup store (add stores in Settings → Courier).');
+                return;
+            }
+
+            $storeName = $store['name'];
+
+            $weight = (int) $this->courierWeightGrams;
+
+            if ($weight < 1 || $weight > 25000) {
+                $this->addError('courierWeightGrams', 'Parcel weight must be between 1 and 25,000 grams.');
+                return;
+            }
+
             $options = [
                 'city_id'       => $this->carrybeeCityId,
                 'zone_id'       => $this->carrybeeZoneId,
                 'area_id'       => $this->carrybeeAreaId,
                 'delivery_type' => $this->carrybeeDeliveryType,
+                'store_id'      => $store['store_id'],
+                'weight_grams'  => $weight,
+            ];
+        }
+
+        if ($this->selectedCourier === 'steadfast') {
+            if (! $this->steadfastDistrictId || ! $this->steadfastUpazilaId) {
+                session()->flash('error', 'Please select a District and Upazila for Steadfast before booking.');
+                return;
+            }
+
+            $options = [
+                'district_name' => optional(\App\Models\BdDistrict::find($this->steadfastDistrictId))->name,
+                'upazila_name'  => optional(\App\Models\BdUpazila::find($this->steadfastUpazilaId))->name,
             ];
         }
 
@@ -454,7 +1173,8 @@ class Orders extends Component
             OrderStatusHistory::create([
                 'order_id'   => $order->id,
                 'status'     => 'processing',
-                'note'       => ucfirst($result['courier']) . ' shipment booked. Consignment: ' . $result['consignment_id'],
+                'note'       => ucfirst($result['courier']) . ' shipment booked. Consignment: ' . $result['consignment_id']
+                                . (isset($storeName) ? " (Store: {$storeName})" : ''),
                 'created_at' => now(),
             ]);
 
@@ -470,8 +1190,11 @@ class Orders extends Component
             session()->flash('error', 'Booking failed: ' . $e->getMessage());
         }
 
-        // Reset the picker after a booking attempt so it's fresh for the next order
-        $this->reset(['carrybeeCityId', 'carrybeeZoneId', 'carrybeeAreaId', 'carrybeeZones', 'carrybeeAreas']);
+        // Reset the pickers after a booking attempt so they're fresh for the next order
+        $this->reset([
+            'carrybeeCityId', 'carrybeeZoneId', 'carrybeeAreaId', 'carrybeeZones', 'carrybeeAreas',
+            'steadfastDistrictId', 'steadfastUpazilaId',
+        ]);
     }
 
     public function syncCourierStatus(int $orderId): void
@@ -513,22 +1236,8 @@ class Orders extends Component
 
     public function render()
     {
-        $orders = Order::with(['items', 'shippingZone'])
-            ->when($this->search, fn($q) =>
-                $q->where(fn($q2) =>                            // ← wrap in group
-                    $q2->where('order_number',    'like', "%{$this->search}%")
-                    ->orWhere('customer_name', 'like', "%{$this->search}%")
-                    ->orWhere('customer_email','like', "%{$this->search}%")
-                    ->orWhere('customer_phone','like', "%{$this->search}%")
-                )
-            )
-            ->when($this->statusFilter, fn($q) =>
-                $q->where('status', $this->statusFilter)
-            )
-            ->when($this->flaggedOnly, fn($q) =>
-                $q->where('is_flagged', true)
-            )
-            ->latest()
+        $orders = $this->filteredOrdersQuery()
+            ->orderBy($this->sortField, $this->sortDirection)
             ->paginate(10);
 
         $selectedOrder = $this->viewingOrder
@@ -546,10 +1255,22 @@ class Orders extends Component
             ->latest('last_activity_at')
             ->paginate(10, ['*'], 'incompletePage');
 
+        $paymentMethods = Order::whereNotNull('payment_method')
+            ->distinct()
+            ->orderBy('payment_method')
+            ->pluck('payment_method');
+
+        $icModalOpen = $this->confirmingIncomplete || $this->manualOrder;
+        $icZones     = $icModalOpen ? ShippingZone::active()->get(['id', 'name']) : collect();
+        $icProducts  = $icModalOpen ? Product::where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
+
         return view('livewire.admin.orders', [
+            'icZones'          => $icZones,
+            'icProducts'       => $icProducts,
             'orders'           => $orders,
             'selectedOrder'    => $selectedOrder,
             'incompleteOrders' => $incompleteOrders,
+            'paymentMethods'   => $paymentMethods,
             'stats' => [
                 'total'      => Order::count(),
                 'pending'    => Order::where('status', 'pending')->count(),

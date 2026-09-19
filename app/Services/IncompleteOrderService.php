@@ -49,6 +49,14 @@ class IncompleteOrderService
             'status'           => 'pending',
             'ip_address'       => request()->ip(),
             'user_agent'       => request()->userAgent(),
+            // Meta attribution: captured now because the customer's cookies/referer
+            // are gone by the time an admin confirms the order by phone.
+            // A later save without the cookie never overwrites an existing value.
+            'fbc'              => request()->cookie('_fbc') ?: ($existing->fbc ?? null),
+            'fbp'              => request()->cookie('_fbp') ?: ($existing->fbp ?? null),
+            'landing_url'      => ($ref = request()->headers->get('referer'))
+                                    ? mb_substr($ref, 0, 500)
+                                    : ($existing->landing_url ?? null),
             'last_activity_at' => now(),
         ];
 

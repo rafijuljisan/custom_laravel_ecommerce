@@ -514,12 +514,6 @@
                                 @error('carrybee_environment') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Store ID</label>
-                                <input type="text" wire:model="carrybee_store_id" placeholder="Paste the store_id from Carrybee dashboard"
-                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
-                                @error('carrybee_store_id') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
-                            </div>
-                            <div>
                                 <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Client ID</label>
                                 <input type="text" wire:model="carrybee_client_id"
                                     class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
@@ -531,13 +525,64 @@
                                     class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
                                 @error('carrybee_client_secret') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
                             </div>
-                            <div class="md:col-span-2">
+                            <div>
                                 <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Client Context</label>
                                 <input type="text" wire:model="carrybee_client_context"
                                     class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
                                 @error('carrybee_client_context') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
                             </div>
                         </div>
+                    </div>
+
+                    <div class="border-t border-gray-100 pt-6">
+                        <div class="flex items-center justify-between mb-1">
+                            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest">Pickup Stores</h3>
+                            <button type="button" wire:click="addCarrybeeStore"
+                                class="text-xs font-bold text-primary-600 hover:text-primary-700 transition">
+                                + Add Store
+                            </button>
+                        </div>
+                        <p class="text-xs text-gray-500 mb-4">
+                            Add each pickup store from your Carrybee dashboard (name + Store ID). You pick the store
+                            every time you book an order; the <strong>default</strong> store is preselected.
+                            Changes apply after you click <strong>Save All Settings</strong>.
+                        </p>
+
+                        <div class="space-y-3">
+                            @forelse ($carrybee_stores as $i => $store)
+                                <div wire:key="cb-store-{{ $i }}"
+                                     class="grid grid-cols-12 gap-3 items-start bg-gray-50 border border-gray-100 rounded-xl p-3">
+                                    <div class="col-span-12 sm:col-span-4">
+                                        <input type="text" wire:model="carrybee_stores.{{ $i }}.name" placeholder="Store name (e.g. Dhaka Warehouse)"
+                                            class="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white transition">
+                                        @error('carrybee_stores.' . $i . '.name') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                    </div>
+                                    <div class="col-span-12 sm:col-span-4">
+                                        <input type="text" wire:model="carrybee_stores.{{ $i }}.store_id" placeholder="Carrybee Store ID"
+                                            class="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white transition">
+                                        @error('carrybee_stores.' . $i . '.store_id') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                    </div>
+                                    <div class="col-span-8 sm:col-span-2 flex items-center h-full">
+                                        <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-gray-600">
+                                            <input type="radio" wire:model="carrybee_default_store" value="{{ $i }}"
+                                                class="w-4 h-4 border-gray-300 text-primary-600 focus:ring-primary-500">
+                                            Default
+                                        </label>
+                                    </div>
+                                    <div class="col-span-4 sm:col-span-2 text-right">
+                                        <button type="button" wire:click="removeCarrybeeStore({{ $i }})"
+                                            class="text-xs font-bold text-red-500 hover:text-red-700 py-2.5">
+                                            Remove
+                                        </button>
+                                    </div>
+                                </div>
+                            @empty
+                                <p class="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
+                                    ⚠️ No stores yet. Click <strong>+ Add Store</strong> and paste the Store ID from your Carrybee dashboard.
+                                </p>
+                            @endforelse
+                        </div>
+                        @error('carrybee_stores') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
                     </div>
 
                     <div class="border-t border-gray-100 pt-6">
@@ -551,6 +596,46 @@
                             <p class="text-xs text-gray-400 mt-2">
                                 Register this URL in Carrybee's dashboard:
                                 <code class="bg-gray-100 px-1.5 py-0.5 rounded font-mono text-[11px]">{{ url('/webhooks/carrybee') }}</code>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border-t border-gray-100 pt-8">
+                    <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Steadfast Courier</h3>
+                    <p class="text-xs text-gray-500 mb-5">
+                        Credentials from your
+                        <a href="https://portal.packzy.com" target="_blank" class="text-primary-600 underline">Steadfast merchant panel</a>
+                        → API Support / API Docs page.
+                    </p>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Api-Key</label>
+                            <input type="text" wire:model="steadfast_api_key"
+                                class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                            @error('steadfast_api_key') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Secret-Key</label>
+                            <input type="password" wire:model="steadfast_secret_key"
+                                class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                            @error('steadfast_secret_key') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                        </div>
+                    </div>
+
+                    <div class="border-t border-gray-100 mt-6 pt-6">
+                        <h4 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Webhook Integration</h4>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Auth Token (Bearer)</label>
+                            <input type="text" wire:model="steadfast_webhook_token"
+                                placeholder="Must exactly match the Auth Token set on Steadfast's Webhook Integration page"
+                                class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                            @error('steadfast_webhook_token') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                            <p class="text-xs text-gray-400 mt-2">
+                                In Steadfast's dashboard, set the Callback URL to:
+                                <code class="bg-gray-100 px-1.5 py-0.5 rounded font-mono text-[11px]">{{ url('/webhooks/steadfast') }}</code>
+                                and paste the same token you enter here into their "Auth Token" field.
                             </p>
                         </div>
                     </div>
