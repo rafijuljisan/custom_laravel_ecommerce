@@ -30,9 +30,7 @@ class AnalyticsService
         if (empty($order->fb_event_id)) {
             $order->fb_event_id = (string) Str::uuid();
         }
-        $order->fb_purchase_sent_at   = now();
-        $order->purchase_confirmed_by = $confirmedByUserId;
-        $order->save();
+        // fb_purchase_sent_at is saved only after the event is queued (see below).
 
         // ── Extra matchable parameters for higher Event Match Quality ──
         $nameParts = preg_split('/\s+/', trim((string) $order->customer_name), 2);
@@ -43,7 +41,7 @@ class AnalyticsService
             'fn'          => [FacebookConversionService::hash($firstName)],
             'ln'          => [FacebookConversionService::hash($lastName)],
             'ct'          => [FacebookConversionService::hash($order->city)],
-            'zp'          => [FacebookConversionService::hash($order->postal_code)],
+            // 'zp' intentionally omitted: postal_code holds the thana name, not a zip code.
             'country'     => [FacebookConversionService::hash('bd')],
             'external_id' => [FacebookConversionService::hash((string) $order->id)],
         ];
@@ -53,7 +51,7 @@ class AnalyticsService
         // live request() here would report the admin's IP/UA/cookies/URL
         // instead of the customer's — breaking attribution and tanking EMQ.
         // Always use what was captured on the order at creation time.
-        FacebookConversionService::send(
+        $queued = FacebookConversionService::send(
             'Purchase',
             $order->fb_event_id,
             [
@@ -73,8 +71,22 @@ class AnalyticsService
                 'fbc'              => $order->fbc,
                 'fbp'              => $order->fbp,
                 'event_source_url' => $order->landing_url,
+                // Use the real order time while Meta still accepts it (7-day limit).
+                'event_time'       => ($order->created_at && $order->created_at->gt(now()->subDays(6)))
+                                        ? $order->created_at->timestamp
+                                        : null,
             ]
         );
+
+        if (! $queued) {
+            throw new \RuntimeException(
+                'Purchase event was not sent: Meta pixel ID, Cloudflare worker URL or the pixel-enabled setting is missing in Admin → Settings.'
+            );
+        }
+
+        $order->fb_purchase_sent_at   = now();
+        $order->purchase_confirmed_by = $confirmedByUserId;
+        $order->save();
     }
 
     /**

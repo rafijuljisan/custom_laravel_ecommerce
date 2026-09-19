@@ -26,9 +26,8 @@ class OrderSuccess extends Component
         }
 
         $this->order = $order->load('items');
-        // Purchase event is fired server-side at order placement (Checkout /
-        // QuickCheckout) so it isn't lost if this page never loads. Nothing to
-        // do here — trackPurchase() itself guards against duplicate sends.
+        // Purchase is NOT sent here or at order placement. It is sent only when
+        // an admin confirms the order (AnalyticsService::trackPurchase()).
     }
 
     public function render()

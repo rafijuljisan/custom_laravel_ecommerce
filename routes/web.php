@@ -77,6 +77,11 @@ Route::get('/flash-sale', \App\Livewire\Shop\FlashSale::class)->name('flash-sale
 Route::get('/track-order/{orderNumber?}', OrderTracking::class)->name('orders.track');
 Route::get('/policies/{slug}', PolicyPage::class)->name('policy.show');
 
+// ── MyKhata app pages (public; used for Google OAuth branding verification) ──
+Route::view('/mykhata', 'mykhata.home')->name('mykhata.home');
+Route::view('/mykhata/privacy', 'mykhata.privacy')->name('mykhata.privacy');
+Route::view('/mykhata/terms', 'mykhata.terms')->name('mykhata.terms');
+
 
 Route::get('/sitemap.xml', function () {
     $path = public_path('sitemap.xml');
@@ -159,7 +164,7 @@ Route::prefix('admin')
         Route::get('/products/{product}/edit',    ProductForm::class)->name('admin.products.edit');
         Route::get('/faq-library',                 FaqLibraryManager::class)->name('admin.faq-library');
         Route::get('/orders',                     Orders::class)->name('admin.orders');
-        Route::get('/orders/{order}',             Orders::class)->name('admin.orders.show');
+        Route::get('/orders/{order}',             \App\Livewire\Admin\OrderShow::class)->name('admin.orders.show');
         Route::get('/customers/{user}',           Customers::class)->name('admin.customers.show');
         Route::get('/customers',                  Customers::class)->name('admin.customers');
         Route::get('/staff',                      \App\Livewire\Admin\Staff::class)->name('admin.staff');

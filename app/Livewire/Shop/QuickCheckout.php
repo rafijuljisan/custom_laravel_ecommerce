@@ -317,6 +317,9 @@ public function mount(): void
         $order = Order::create([
             'user_id'          => $resolvedUserId,
             'fb_event_id'      => (string) Str::uuid(),
+            'fbc'              => request()->cookie('_fbc'),
+            'fbp'              => request()->cookie('_fbp'),
+            'landing_url'      => request()->headers->get('referer', url()->current()),
             'customer_name'    => $this->customer_name,
             'customer_phone'   => $this->customer_phone,
             'shipping_address' => $this->shipping_address,

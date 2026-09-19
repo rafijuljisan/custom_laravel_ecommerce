@@ -72,7 +72,11 @@ window.trackEvent = function(eventName, params = {}, eventId = null) {
             'purchase': 'Purchase',
         };
         const fbEventName = fbEventMap[eventName] || eventName;
-        fbq('track', fbEventName, params, { eventID: eventId });
+
+        // Purchase is sent server-side only, after admin confirmation.
+        if (fbEventName !== 'Purchase') {
+            fbq('track', fbEventName, params, { eventID: eventId });
+        }
     }
 
     return eventId; // caller reuses this for the server-side CAPI call

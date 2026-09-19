@@ -129,16 +129,6 @@
             </a>
         </div>
     </div>
-    @push('scripts')
-    <script>
-        window.trackEvent('purchase', {
-            transaction_id: '{{ $order->order_number }}',
-            value: {{ $order->total }},
-            currency: 'BDT',
-            content_ids: {!! json_encode($order->items->pluck('product_id')) !!},
-            content_type: 'product',
-            num_items: {{ $order->items->sum('quantity') }}
-        }, '{{ $order->fb_event_id }}');   {{-- ← pass the SAME id used server-side --}}
-    </script>
-    @endpush
+    {{-- Purchase is intentionally NOT tracked here. Meta Purchase is sent
+         server-side only after an admin confirms the order. --}}
 </div>

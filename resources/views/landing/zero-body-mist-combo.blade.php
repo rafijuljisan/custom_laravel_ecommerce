@@ -1374,11 +1374,8 @@ async function submitOrder(customerChoice) {
 
         const data = await res.json();
 
-        fbq('track', 'Purchase', {
-            value: data.total, currency: 'BDT',
-            content_ids: ['{{ $product->id }}'], content_type: 'product'
-        }, { eventID: currentEventId });
-
+        // Purchase is intentionally NOT fired from the browser. It is sent
+        // server-side (CAPI) only when an admin clicks "Confirm Purchase".
         window.location = data.redirect;
     } catch (err) {
         errorMsg.textContent = err.message || 'অর্ডার সম্পন্ন করা যায়নি, আবার চেষ্টা করুন।';

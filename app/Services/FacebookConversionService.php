@@ -24,12 +24,12 @@ class FacebookConversionService
         ?int $orderId = null,
         array $extraUserData = [],
         array $context = []
-    ): void {
+    ): bool {
         $pixelId   = Setting::get('facebook_pixel_id');
         $workerUrl = Setting::get('cf_worker_url');
         $enabled   = Setting::get('facebook_pixel_enabled', '1');
 
-        if (!$pixelId || !$workerUrl || $enabled !== '1') return;
+        if (!$pixelId || !$workerUrl || $enabled !== '1') return false;
 
         $request = request();
 
@@ -51,7 +51,16 @@ class FacebookConversionService
             'fbp' => $fbp,
         ];
         if ($email) $userData['em'] = [self::hash($email)];
-        if ($phone) $userData['ph'] = [self::hash(preg_replace('/\D/', '', $phone))];
+        if ($phone) {
+            // Meta expects the country code: 01712345678 → 8801712345678
+            $digits = preg_replace('/\D/', '', $phone);
+            if (str_starts_with($digits, '0')) {
+                $digits = '880' . substr($digits, 1);
+            } elseif (! str_starts_with($digits, '880')) {
+                $digits = '880' . $digits;
+            }
+            $userData['ph'] = [self::hash($digits)];
+        }
 
         // Additional matchable parameters (fn, ln, ct, zp, country, external_id) —
         // each entry is expected pre-hashed and wrapped in an array by the caller.
@@ -68,7 +77,7 @@ class FacebookConversionService
             'pixel_id' => $pixelId,
             'event_name' => $eventName,
             'event_id' => $eventId,
-            'event_time' => now()->timestamp,
+            'event_time' => $context['event_time'] ?? now()->timestamp,
             'event_source_url' => $eventSourceUrl,
             'user_data' => $userData,
             'custom_data' => $customData,
@@ -99,5 +108,7 @@ class FacebookConversionService
         // Dispatched to the queue — checkout no longer blocks on the Facebook/Worker
         // round-trip, and failures are retried automatically (see job's $tries/$backoff).
         SendFacebookConversionEvent::dispatch($event->id);
+
+        return true;
     }
 }

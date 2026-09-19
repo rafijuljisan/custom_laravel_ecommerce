@@ -1061,17 +1061,23 @@ class Orders extends Component
         // both pass the "already sent?" check — the second request blocks
         // until the first commits, then sees fb_purchase_sent_at is already
         // set and exits cleanly instead of sending a duplicate Purchase event.
-        $alreadySent = \Illuminate\Support\Facades\DB::transaction(function () use ($orderId) {
-            $order = Order::with('items')->lockForUpdate()->findOrFail($orderId);
+        try {
+            $alreadySent = \Illuminate\Support\Facades\DB::transaction(function () use ($orderId) {
+                $order = Order::with('items')->lockForUpdate()->findOrFail($orderId);
 
-            if (! empty($order->fb_purchase_sent_at)) {
-                return true;
-            }
+                if (! empty($order->fb_purchase_sent_at)) {
+                    return true;
+                }
 
-            AnalyticsService::trackPurchase($order, force: false, confirmedByUserId: auth()->id());
+                AnalyticsService::trackPurchase($order, force: false, confirmedByUserId: auth()->id());
 
-            return false;
-        });
+                return false;
+            });
+        } catch (\Throwable $e) {
+            Log::error('Purchase confirm failed', ['order' => $orderId, 'error' => $e->getMessage()]);
+            session()->flash('error', 'Purchase event failed: ' . $e->getMessage());
+            return;
+        }
 
         session()->flash(
             $alreadySent ? 'error' : 'success',
@@ -1085,7 +1091,13 @@ class Orders extends Component
     {
         $order = Order::with('items')->findOrFail($orderId);
 
-        AnalyticsService::trackPurchase($order, force: true, confirmedByUserId: auth()->id());
+        try {
+            AnalyticsService::trackPurchase($order, force: true, confirmedByUserId: auth()->id());
+        } catch (\Throwable $e) {
+            Log::error('Purchase resend failed', ['order' => $orderId, 'error' => $e->getMessage()]);
+            session()->flash('error', 'Purchase event failed: ' . $e->getMessage());
+            return;
+        }
 
         session()->flash('success', 'Purchase event re-sent to Meta for order #' . ($order->order_number ?? $order->id) . '.');
     }

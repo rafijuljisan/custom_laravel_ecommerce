@@ -248,10 +248,10 @@
                         </div>
 
                         <div class="flex gap-2 mt-3">
-                            <button wire:click="viewOrder({{ $order->id }})"
-                                class="flex-1 text-primary-600 text-xs font-bold bg-primary-50 active:bg-primary-100 px-3 py-2.5 rounded-xl transition">
+                            <a href="{{ route('admin.orders.show', $order->id) }}"
+                                class="flex-1 text-center text-primary-600 text-xs font-bold bg-primary-50 active:bg-primary-100 px-3 py-2.5 rounded-xl transition">
                                 View / Edit
-                            </button>
+                            </a>
                             <a href="{{ route('orders.invoice', $order->id) }}" target="_blank"
                                 class="flex-1 text-center text-indigo-600 text-xs font-bold bg-indigo-50 active:bg-indigo-100 px-3 py-2.5 rounded-xl transition">
                                 Invoice
@@ -297,9 +297,9 @@
                                     class="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 cursor-pointer">
                             </td>
                             <td class="px-5 py-3.5">
-                                <button wire:click="viewOrder({{ $order->id }})" class="text-sm font-black text-gray-900 hover:text-primary-600 transition">
+                                <a href="{{ route('admin.orders.show', $order->id) }}" class="text-sm font-black text-gray-900 hover:text-primary-600 transition">
                                     {{ $order->order_number ?? str_pad($order->id, 6, '0', STR_PAD_LEFT) }}
-                                </button>
+                                </a>
                             </td>
                             <td class="px-5 py-3.5 text-sm text-gray-600 whitespace-nowrap">
                                 {{ $order->created_at->format('M j, Y g:i A') }}
@@ -332,10 +332,10 @@
                                     class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-primary-600 hover:bg-primary-50 transition" title="Print">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a1 1 0 001-1v-4a1 1 0 00-1-1H9a1 1 0 00-1 1v4a1 1 0 001 1zM7 9V4a1 1 0 011-1h8a1 1 0 011 1v5"/></svg>
                                 </a>
-                                <button wire:click="viewOrder({{ $order->id }})"
+                                <a href="{{ route('admin.orders.show', $order->id) }}"
                                     class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-primary-600 hover:bg-primary-50 transition" title="View">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                </button>
+                                </a>
                             </td>
                         </tr>
                     @empty

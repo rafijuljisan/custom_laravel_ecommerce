@@ -1,0 +1,626 @@
+<?php
+
+namespace App\Livewire\Admin;
+
+use Livewire\Component;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
+use App\Models\BdDistrict;
+use App\Models\BdUpazila;
+use App\Models\FraudList;
+use App\Models\Order;
+use App\Models\OrderStatusHistory;
+use App\Notifications\OrderDeliveredNotification;
+use App\Notifications\OrderShippedNotification;
+use App\Services\AnalyticsService;
+use App\Services\CarrybeeService;
+use App\Services\CourierService;
+use App\Services\FraudCheckService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
+
+#[Layout('components.layouts.admin')]
+#[Title('Order Details')]
+class OrderShow extends Component
+{
+    public int $orderId;
+
+    // ── Customer / address edit ────────────────────────────────────────────────
+    public bool   $editingCustomer = false;
+    public string $edit_name       = '';
+    public string $edit_email      = '';
+    public string $edit_phone      = '';
+    public string $edit_address    = '';
+    public string $edit_city       = '';
+    public string $edit_postal     = '';
+
+    // ── Tracking ───────────────────────────────────────────────────────────────
+    public string $edit_tracking_number = '';
+    public string $edit_tracking_url    = '';
+
+    // ── Courier booking ────────────────────────────────────────────────────────
+    public string  $selectedCourier = 'steadfast';
+
+    // Carrybee
+    public array   $carrybeeCities        = [];
+    public array   $carrybeeZones         = [];
+    public array   $carrybeeAreas         = [];
+    public ?int    $carrybeeCityId        = null;
+    public ?int    $carrybeeZoneId        = null;
+    public ?int    $carrybeeAreaId        = null;
+    public int     $carrybeeDeliveryType  = 1; // 1 = Normal, 2 = Express
+    public ?string $carrybeeStoreId       = null;
+    public $courierWeightGrams            = null;
+
+    // Steadfast (local BD reference data only — builds a cleaner address string)
+    public ?int $steadfastDistrictId = null;
+    public ?int $steadfastUpazilaId  = null;
+
+    // ---------------------------------------------------------------
+    // Lifecycle
+    // ---------------------------------------------------------------
+
+    public function mount(Order $order): void
+    {
+        $this->orderId = $order->id;
+
+        $this->fillCustomerFields($order);
+        $this->fillTrackingFields($order);
+
+        // Parcel weight = sum of (product weight × quantity); falls back to the order's weight.
+        $this->courierWeightGrams = $order->calculateParcelWeightGrams();
+    }
+
+    private function findOrder(): Order
+    {
+        return Order::findOrFail($this->orderId);
+    }
+
+    private function fillCustomerFields(Order $order): void
+    {
+        $this->edit_name    = (string) $order->customer_name;
+        $this->edit_email   = (string) $order->customer_email;
+        $this->edit_phone   = (string) $order->customer_phone;
+        $this->edit_address = (string) $order->shipping_address;
+        $this->edit_city    = (string) $order->city;
+        $this->edit_postal  = (string) $order->postal_code;
+    }
+
+    private function fillTrackingFields(Order $order): void
+    {
+        $this->edit_tracking_number = (string) $order->tracking_number;
+        $this->edit_tracking_url    = (string) $order->tracking_url;
+    }
+
+    // ---------------------------------------------------------------
+    // Status & payment
+    // ---------------------------------------------------------------
+
+    public function updateStatus(string $status): void
+    {
+        if (! in_array($status, ['pending', 'processing', 'shipped', 'delivered', 'cancelled'], true)) {
+            session()->flash('error', 'Invalid status.');
+            return;
+        }
+
+        $order = $this->findOrder();
+
+        if ($order->status === $status) {
+            return;
+        }
+
+        $order->update(['status' => $status]);
+
+        OrderStatusHistory::create([
+            'order_id'   => $order->id,
+            'status'     => $status,
+            'note'       => 'Status updated by admin',
+            'created_at' => now(),
+        ]);
+
+        $this->sendStatusNotification($order->fresh(), $status);
+
+        session()->flash('success', 'Order status updated.');
+    }
+
+    public function updatePaymentStatus(string $status): void
+    {
+        if (! in_array($status, ['unpaid', 'paid', 'refunded'], true)) {
+            session()->flash('error', 'Invalid payment status.');
+            return;
+        }
+
+        $this->findOrder()->update(['payment_status' => $status]);
+
+        session()->flash('success', 'Payment status updated.');
+    }
+
+    // ---------------------------------------------------------------
+    // Customer details
+    // ---------------------------------------------------------------
+
+    public function startEditingCustomer(): void
+    {
+        $this->fillCustomerFields($this->findOrder());
+        $this->resetValidation();
+        $this->editingCustomer = true;
+    }
+
+    public function cancelEditingCustomer(): void
+    {
+        $this->fillCustomerFields($this->findOrder());
+        $this->resetValidation();
+        $this->editingCustomer = false;
+    }
+
+    public function updateOrderDetails(): void
+    {
+        $this->validate([
+            'edit_name'    => 'required|string|max:255',
+            'edit_email'   => 'nullable|email|max:255', // landing / manual orders often have no email
+            'edit_phone'   => 'nullable|string|max:20',
+            'edit_address' => 'required|string|max:255', // orders.shipping_address is varchar(255)
+            'edit_city'    => 'nullable|string|max:100',
+            'edit_postal'  => 'nullable|string|max:100',
+        ]);
+
+        $this->findOrder()->update([
+            'customer_name'    => trim($this->edit_name),
+            'customer_email'   => $this->edit_email ?: null,
+            'customer_phone'   => $this->edit_phone ?: null,
+            'shipping_address' => $this->edit_address,
+            'city'             => $this->edit_city ?: null,
+            'postal_code'      => $this->edit_postal ?: null,
+        ]);
+
+        $this->editingCustomer = false;
+
+        session()->flash('success', 'Order details updated successfully.');
+    }
+
+    // ---------------------------------------------------------------
+    // Tracking
+    // ---------------------------------------------------------------
+
+    public function updateTracking(): void
+    {
+        $this->validate([
+            'edit_tracking_number' => 'nullable|string|max:100',
+            'edit_tracking_url'    => 'nullable|url|max:500',
+        ]);
+
+        $order = $this->findOrder();
+
+        $order->update([
+            'tracking_number' => $this->edit_tracking_number ?: null,
+            'tracking_url'    => $this->edit_tracking_url    ?: null,
+        ]);
+
+        // Auto-advance to "shipped" when a tracking number is added.
+        if (
+            $this->edit_tracking_number &&
+            ! in_array($order->status, ['shipped', 'delivered', 'cancelled'], true)
+        ) {
+            $order->update(['status' => 'shipped']);
+
+            OrderStatusHistory::create([
+                'order_id'   => $order->id,
+                'status'     => 'shipped',
+                'note'       => 'Marked as shipped after tracking number added by admin',
+                'created_at' => now(),
+            ]);
+
+            $this->sendStatusNotification($order->fresh(), 'shipped');
+        }
+
+        session()->flash('success', 'Tracking information saved.');
+    }
+
+    // ---------------------------------------------------------------
+    // Fraud tools
+    // ---------------------------------------------------------------
+
+    public function runFraudCheck(): void
+    {
+        $order = $this->findOrder();
+
+        try {
+            $result = app(FraudCheckService::class)->check($order->customer_phone);
+        } catch (\Throwable $e) {
+            Log::warning('Fraud check failed (order page): ' . $e->getMessage());
+            session()->flash('error', 'Fraud check failed: ' . $e->getMessage());
+            return;
+        }
+
+        $order->update([
+            'fraud_status'     => $result['status'],
+            'fraud_score'      => $result['score'],
+            'fraud_data'       => $result['raw'],
+            'fraud_checked_at' => now(),
+        ]);
+
+        session()->flash('success', 'Fraud check completed: ' . ucfirst($result['status'] ?? 'unknown'));
+    }
+
+    public function markAsFraud(bool $blacklistPhone = true): void
+    {
+        $order = $this->findOrder();
+
+        $order->update([
+            'fraud_status'     => 'fraud',
+            'fraud_checked_at' => now(),
+            'is_flagged'       => true,
+            'flag_reasons'     => array_values(array_unique(array_merge(
+                $order->flag_reasons ?? [],
+                ['Manually marked as fraud by admin.']
+            ))),
+        ]);
+
+        if ($blacklistPhone && $order->customer_phone) {
+            FraudList::updateOrCreate(
+                ['type' => 'phone', 'value' => $this->normalizePhone($order->customer_phone)],
+                [
+                    'list_type'  => 'blacklist',
+                    'reason'     => 'Auto-added: marked as fraud on order #' . ($order->order_number ?? $order->id),
+                    'created_by' => auth()->id(),
+                ]
+            );
+        }
+
+        session()->flash('success', 'Order marked as fraud' . ($blacklistPhone ? ' and phone number blacklisted.' : '.'));
+    }
+
+    public function markAsSafe(): void
+    {
+        $this->findOrder()->update([
+            'fraud_status'     => 'safe',
+            'fraud_checked_at' => now(),
+        ]);
+
+        session()->flash('success', 'Order marked as safe.');
+    }
+
+    public function unflagOrder(): void
+    {
+        $this->findOrder()->update([
+            'is_flagged'   => false,
+            'flag_reasons' => null,
+        ]);
+
+        session()->flash('success', 'Order cleared from flagged review.');
+    }
+
+    // ---------------------------------------------------------------
+    // Meta Purchase (manual, admin-controlled)
+    // ---------------------------------------------------------------
+
+    public function confirmPurchase(): void
+    {
+        // Row lock: a double-click / second tab blocks until the first commits,
+        // then sees fb_purchase_sent_at and exits instead of sending a duplicate.
+        $alreadySent = DB::transaction(function () {
+            $order = Order::with('items')->lockForUpdate()->findOrFail($this->orderId);
+
+            if (! empty($order->fb_purchase_sent_at)) {
+                return true;
+            }
+
+            AnalyticsService::trackPurchase($order, force: false, confirmedByUserId: auth()->id());
+
+            return false;
+        });
+
+        session()->flash(
+            $alreadySent ? 'error' : 'success',
+            $alreadySent
+                ? 'Purchase event was already sent for this order.'
+                : 'Purchase event sent to Meta.'
+        );
+    }
+
+    public function resendPurchase(): void
+    {
+        $order = Order::with('items')->findOrFail($this->orderId);
+
+        AnalyticsService::trackPurchase($order, force: true, confirmedByUserId: auth()->id());
+
+        session()->flash('success', 'Purchase event re-sent to Meta.');
+    }
+
+    // ---------------------------------------------------------------
+    // Courier: pickers
+    // ---------------------------------------------------------------
+
+    public function updatedSelectedCourier(string $value): void
+    {
+        if ($value === 'carrybee') {
+            if (empty($this->carrybeeCities)) {
+                $this->loadCarrybeeCities();
+            }
+
+            // The store list is ordered default-first.
+            if (! $this->carrybeeStoreId) {
+                $this->carrybeeStoreId = $this->carrybeeStoreOptions[0]['store_id'] ?? null;
+            }
+        }
+    }
+
+    public function updatedSteadfastDistrictId(): void
+    {
+        $this->steadfastUpazilaId = null;
+    }
+
+    public function getSteadfastDistrictsProperty()
+    {
+        return BdDistrict::orderBy('name')->get(['id', 'name']);
+    }
+
+    public function getSteadfastUpazilasProperty()
+    {
+        if (! $this->steadfastDistrictId) {
+            return collect();
+        }
+
+        return BdUpazila::where('district_id', $this->steadfastDistrictId)
+            ->orderBy('name')
+            ->get(['id', 'name']);
+    }
+
+    public function getCarrybeeStoreOptionsProperty(): array
+    {
+        try {
+            return app(CarrybeeService::class)->stores();
+        } catch (\Throwable $e) {
+            Log::warning('Could not read Carrybee stores: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
+     * The chosen store must still exist in Settings; the client value is never
+     * trusted on its own. Nothing chosen yet falls back to the default store.
+     */
+    private function resolveCarrybeeStore(): ?array
+    {
+        $stores = collect($this->carrybeeStoreOptions);
+
+        if ($stores->isEmpty()) {
+            return null;
+        }
+
+        if (! $this->carrybeeStoreId) {
+            return $stores->first();
+        }
+
+        return $stores->firstWhere('store_id', (string) $this->carrybeeStoreId);
+    }
+
+    public function loadCarrybeeCities(): void
+    {
+        try {
+            $this->carrybeeCities = app(CarrybeeService::class)->cities();
+        } catch (\Throwable $e) {
+            $this->carrybeeCities = [];
+            session()->flash('error', 'Could not load Carrybee cities: ' . $e->getMessage());
+        }
+    }
+
+    public function updatedCarrybeeCityId($value): void
+    {
+        $this->carrybeeZones  = [];
+        $this->carrybeeAreas  = [];
+        $this->carrybeeZoneId = null;
+        $this->carrybeeAreaId = null;
+
+        if (! $value) {
+            return;
+        }
+
+        try {
+            $this->carrybeeZones = app(CarrybeeService::class)->zones((int) $value);
+        } catch (\Throwable $e) {
+            session()->flash('error', 'Could not load Carrybee zones: ' . $e->getMessage());
+        }
+    }
+
+    public function updatedCarrybeeZoneId($value): void
+    {
+        $this->carrybeeAreas  = [];
+        $this->carrybeeAreaId = null;
+
+        if (! $value || ! $this->carrybeeCityId) {
+            return;
+        }
+
+        try {
+            $this->carrybeeAreas = app(CarrybeeService::class)->areas((int) $this->carrybeeCityId, (int) $value);
+        } catch (\Throwable $e) {
+            session()->flash('error', 'Could not load Carrybee areas: ' . $e->getMessage());
+        }
+    }
+
+    // ---------------------------------------------------------------
+    // Courier: booking & sync
+    // ---------------------------------------------------------------
+
+    public function bookShipment(): void
+    {
+        $order = Order::with('items')->findOrFail($this->orderId);
+
+        // Guard against double booking (double-click, second tab).
+        if ($order->courier) {
+            session()->flash('error', 'This order is already booked with ' . ucfirst($order->courier) . '.');
+            return;
+        }
+
+        $options   = [];
+        $storeName = null;
+
+        if ($this->selectedCourier === 'carrybee') {
+            if (! $this->carrybeeCityId || ! $this->carrybeeZoneId) {
+                session()->flash('error', 'Please select a City and Zone for Carrybee before booking.');
+                return;
+            }
+
+            $store = $this->resolveCarrybeeStore();
+
+            if (! $store) {
+                session()->flash('error', 'Select a valid Carrybee pickup store (add stores in Settings → Courier).');
+                return;
+            }
+
+            $storeName = $store['name'];
+
+            $weight = (int) $this->courierWeightGrams;
+
+            if ($weight < 1 || $weight > 25000) {
+                $this->addError('courierWeightGrams', 'Parcel weight must be between 1 and 25,000 grams.');
+                return;
+            }
+
+            $options = [
+                'city_id'       => $this->carrybeeCityId,
+                'zone_id'       => $this->carrybeeZoneId,
+                'area_id'       => $this->carrybeeAreaId,
+                'delivery_type' => $this->carrybeeDeliveryType,
+                'store_id'      => $store['store_id'],
+                'weight_grams'  => $weight,
+            ];
+        }
+
+        if ($this->selectedCourier === 'steadfast') {
+            if (! $this->steadfastDistrictId || ! $this->steadfastUpazilaId) {
+                session()->flash('error', 'Please select a District and Upazila for Steadfast before booking.');
+                return;
+            }
+
+            $options = [
+                'district_name' => optional(BdDistrict::find($this->steadfastDistrictId))->name,
+                'upazila_name'  => optional(BdUpazila::find($this->steadfastUpazilaId))->name,
+            ];
+        }
+
+        try {
+            $result = app(CourierService::class)->book($order, $this->selectedCourier, $options);
+
+            $order->update([
+                'courier'         => $result['courier'],
+                'consignment_id'  => $result['consignment_id'],
+                'tracking_number' => $result['tracking_number'],
+                'tracking_url'    => $result['tracking_url'] ?? null,
+                'courier_status'  => $result['courier_status'] ?? null,
+                'status'          => 'processing',
+            ]);
+
+            OrderStatusHistory::create([
+                'order_id'   => $order->id,
+                'status'     => 'processing',
+                'note'       => ucfirst($result['courier']) . ' shipment booked. Consignment: ' . $result['consignment_id']
+                                . ($storeName ? " (Store: {$storeName})" : ''),
+                'created_at' => now(),
+            ]);
+
+            $this->edit_tracking_number = (string) $result['tracking_number'];
+            $this->edit_tracking_url    = (string) ($result['tracking_url'] ?? '');
+
+            session()->flash('success', ucfirst($result['courier']) . ' booked ✓ Tracking: ' . $result['tracking_number']);
+        } catch (\Throwable $e) {
+            Log::error('Courier booking failed', ['order' => $this->orderId, 'error' => $e->getMessage()]);
+            session()->flash('error', 'Booking failed: ' . $e->getMessage());
+        }
+
+        $this->reset([
+            'carrybeeCityId', 'carrybeeZoneId', 'carrybeeAreaId', 'carrybeeZones', 'carrybeeAreas',
+            'steadfastDistrictId', 'steadfastUpazilaId',
+        ]);
+    }
+
+    public function syncCourierStatus(): void
+    {
+        $order  = $this->findOrder();
+        $status = app(CourierService::class)->syncStatus($order);
+
+        if ($status) {
+            $order->update(['courier_status' => $status]);
+            session()->flash('success', 'Courier status synced: ' . $status);
+        } else {
+            session()->flash('error', 'Could not fetch courier status.');
+        }
+    }
+
+    // ---------------------------------------------------------------
+    // Helpers
+    // ---------------------------------------------------------------
+
+    private function sendStatusNotification(Order $order, string $status): void
+    {
+        if (! $order->customer_email) {
+            return;
+        }
+
+        $notificationClass = match ($status) {
+            'shipped'   => OrderShippedNotification::class,
+            'delivered' => OrderDeliveredNotification::class,
+            default     => null,
+        };
+
+        if (! $notificationClass) {
+            return;
+        }
+
+        try {
+            Notification::route('mail', $order->customer_email)->notify(new $notificationClass($order));
+        } catch (\Throwable $e) {
+            Log::warning('Status notification failed (order page): ' . $e->getMessage());
+        }
+    }
+
+    private function normalizePhone(string $phone): string
+    {
+        $phone = preg_replace('/[\s\-\(\)]/', '', $phone);
+
+        if (str_starts_with($phone, '+880')) {
+            $phone = '0' . substr($phone, 4);
+        }
+
+        if (str_starts_with($phone, '880') && strlen($phone) === 13) {
+            $phone = '0' . substr($phone, 3);
+        }
+
+        return $phone;
+    }
+
+    // ---------------------------------------------------------------
+    // Render
+    // ---------------------------------------------------------------
+
+    public function render()
+    {
+        $order = Order::with(['items.product', 'statusHistory', 'shippingZone', 'purchaseConfirmedBy'])
+            ->findOrFail($this->orderId);
+
+        // Same-customer history by phone: a quick risk signal.
+        $history = null;
+        if ($order->customer_phone) {
+            $row = Order::where('customer_phone', $order->customer_phone)
+                ->where('id', '!=', $order->id)
+                ->selectRaw("count(*) as total, sum(status = 'cancelled') as cancelled, sum(status = 'delivered') as delivered")
+                ->first();
+
+            $history = [
+                'total'     => (int) ($row->total ?? 0),
+                'cancelled' => (int) ($row->cancelled ?? 0),
+                'delivered' => (int) ($row->delivered ?? 0),
+            ];
+        }
+
+        return view('livewire.admin.order-show', [
+            'order'    => $order,
+            'history'  => $history,
+            'newerId'  => Order::where('id', '>', $order->id)->orderBy('id')->value('id'),
+            'olderId'  => Order::where('id', '<', $order->id)->orderByDesc('id')->value('id'),
+            'statuses' => ['pending', 'processing', 'shipped', 'delivered', 'cancelled'],
+        ]);
+    }
+}
