@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use App\Services\IncompleteOrderService;
 use App\Services\CustomerResolverService;
+use App\Services\OrderNotificationService;
 
 class CollagenLandingController extends Controller
 {
@@ -451,6 +452,8 @@ class CollagenLandingController extends Controller
         // NOTE: Purchase CAPI event is NO LONGER auto-fired here — confirmed
         // manually by admin. See AnalyticsService::trackPurchase().
         $order->load('items');
+
+        app(OrderNotificationService::class)->afterOrderPlaced($order);
 
         app(IncompleteOrderService::class)->markRecovered($validated['phone'] ?? null);
 

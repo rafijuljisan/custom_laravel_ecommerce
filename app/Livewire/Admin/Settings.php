@@ -89,7 +89,9 @@ class Settings extends Component
     public string $fb_test_event_code          = '';
     public string $seo_default_description     = '';
     public string $seo_home_description        = '';
-    public string $seo_default_og_image        = '';
+    public $new_og_image;                        // uploaded OG image (temporary)
+    public string $current_og_image      = '';   // public URL saved in seo_default_og_image
+    public string $current_og_image_path = '';   // storage path saved in seo_og_image_path
     public string $cf_worker_url = '';
 
     // ── Helpers ────────────────────────────────────────────────────────────────
@@ -103,7 +105,7 @@ class Settings extends Component
             'facebook', 'instagram', 'whatsapp', 'twitter', 'youtube', 'tiktok',
             'ga4_measurement_id', 'ga4_enabled', 'facebook_pixel_id',
             'facebook_pixel_enabled', 'facebook_conversions_api_token', 'fb_test_event_code',
-            'seo_default_description', 'seo_home_description', 'seo_default_og_image',
+            'seo_default_description', 'seo_home_description',
             'cf_worker_url',
             'carrybee_environment', 'carrybee_client_id', 'carrybee_client_secret',
             'carrybee_client_context', 'carrybee_webhook_secret',
@@ -139,6 +141,8 @@ class Settings extends Component
         // Load existing images
         $this->current_logo = Setting::get('store_logo', '');
         $this->current_favicon = Setting::get('store_favicon', '');
+        $this->current_og_image      = (string) Setting::get('seo_default_og_image', '');
+        $this->current_og_image_path = (string) Setting::get('seo_og_image_path', '');
 
         // Load bool settings
         foreach ($this->boolKeys() as $key) {
@@ -187,7 +191,7 @@ class Settings extends Component
             'fb_test_event_code'             => 'nullable|string|max:50',
             'seo_default_description'        => 'nullable|string|max:300',
             'seo_home_description'           => 'nullable|string|max:300',
-            'seo_default_og_image'           => 'nullable|url|max:500',
+            'new_og_image'                   => 'nullable|image|mimes:jpg,jpeg,png|max:4096|dimensions:min_width=600,min_height=315',
             'cf_worker_url'                  => 'nullable|url|max:500',
 
             'carrybee_environment'    => 'required|in:sandbox,production',
@@ -223,6 +227,23 @@ class Settings extends Component
             Setting::set('store_favicon', $path);
             $this->current_favicon = $path;
             $this->new_favicon = null; // Clear input
+        }
+
+        if ($this->new_og_image) {
+            // Delete the previously uploaded OG image (only files we stored ourselves)
+            if ($this->current_og_image_path) {
+                Storage::disk('public')->delete($this->current_og_image_path);
+            }
+
+            $path = $this->new_og_image->store('settings', 'public');
+            $url  = url(Storage::disk('public')->url($path)); // always an absolute URL for crawlers
+
+            Setting::set('seo_og_image_path', $path);
+            Setting::set('seo_default_og_image', $url);
+
+            $this->current_og_image_path = $path;
+            $this->current_og_image      = $url;
+            $this->new_og_image          = null;
         }
 
         // 2. Save string settings
@@ -310,6 +331,22 @@ class Settings extends Component
         } elseif ($index < $default) {
             $this->carrybee_default_store = $default - 1;
         }
+    }
+
+    public function removeOgImage(): void
+    {
+        if ($this->current_og_image_path) {
+            Storage::disk('public')->delete($this->current_og_image_path);
+        }
+
+        Setting::set('seo_og_image_path', '');
+        Setting::set('seo_default_og_image', '');
+
+        $this->current_og_image_path = '';
+        $this->current_og_image      = '';
+        $this->new_og_image          = null;
+
+        session()->flash('success', 'Default share image removed. The store logo will be used instead.');
     }
 
     public function clearCache(): void

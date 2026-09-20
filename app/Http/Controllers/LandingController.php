@@ -9,6 +9,7 @@ use App\Models\Setting;
 use App\Services\AnalyticsService;
 use App\Services\FraudCheckService;
 use App\Services\OrderFraudGuardService;
+use App\Services\OrderNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Cache;
@@ -187,6 +188,8 @@ class LandingController extends Controller
         // optimization data. Matches Checkout.php and
         // CollagenLandingController. See AnalyticsService::trackPurchase().
         $order->load('items');
+
+        app(OrderNotificationService::class)->afterOrderPlaced($order);
 
         session()->put('guest_order_id', $order->id);
 

@@ -8,6 +8,24 @@
 <meta name="description" content="কোলাজেন ও বিটরুটের প্রাকৃতিক শক্তিতে তৈরি প্রিমিয়াম ওয়েলনেস সাপ্লিমেন্ট। ওজন নিয়ন্ত্রণ, ত্বকের উজ্জ্বলতা ও দৈনন্দিন পুষ্টির জন্য।">
 <meta property="og:title" content="কোলাজেন মিক্স বিটরুট জুস — প্রিমিয়াম ওয়েলনেস সাপ্লিমেন্ট">
 <meta property="og:description" content="ওজন নিয়ন্ত্রণ, ত্বকের উজ্জ্বলতা ও প্রতিদিনের এনার্জির জন্য কোলাজেন মিক্স বিটরুট জুস — মাত্র ৳{{ number_format($product->effective_price, 0) }}">
+@php
+    // Social share image = first gallery image of the product (absolute URL required by crawlers)
+    $ogImage = $images[0] ?? ($product->getFirstMediaUrl('images') ?: null);
+    if ($ogImage && ! \Illuminate\Support\Str::startsWith($ogImage, ['http://', 'https://'])) {
+        $ogImage = url($ogImage);
+    }
+@endphp
+<meta property="og:type" content="product">
+<meta property="og:url" content="{{ url()->current() }}">
+<meta property="og:site_name" content="{{ \App\Models\Setting::get('store_name', 'ShopBD') }}">
+@if($ogImage)
+<meta property="og:image" content="{{ $ogImage }}">
+<meta property="og:image:secure_url" content="{{ $ogImage }}">
+<meta property="og:image:alt" content="{{ $product->name }}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="কোলাজেন মিক্স বিটরুট জুস — প্রিমিয়াম ওয়েলনেস সাপ্লিমেন্ট">
+<meta name="twitter:image" content="{{ $ogImage }}">
+@endif
 <meta name="robots" content="index, follow">
 @php
     $storeFaviconPath = \App\Models\Setting::get('store_favicon');

@@ -400,11 +400,36 @@
                                     class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition resize-none"></textarea>
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Default OG Image URL</label>
-                                <input type="url" wire:model="seo_default_og_image"
-                                    placeholder="https://yourdomain.com/images/og-default.jpg"
-                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
-                                <p class="text-xs text-gray-400 mt-1">Used when sharing pages on Facebook/WhatsApp. Recommended: 1200×630px.</p>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Default Share Image (OG Image)</label>
+                                <div class="flex items-start gap-4">
+                                    <div class="w-40 h-[84px] rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden shrink-0">
+                                        @if ($new_og_image)
+                                            <img src="{{ $new_og_image->temporaryUrl() }}" class="w-full h-full object-cover">
+                                        @elseif ($current_og_image)
+                                            <img src="{{ $current_og_image }}" class="w-full h-full object-cover">
+                                        @else
+                                            <svg class="w-8 h-8 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                        @endif
+                                    </div>
+                                    <div class="flex-1">
+                                        <input type="file" wire:model="new_og_image" id="og_image_upload" class="hidden" accept=".jpg,.jpeg,.png">
+                                        <div class="flex flex-wrap items-center gap-3">
+                                            <label for="og_image_upload" class="inline-block px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer shadow-sm transition">
+                                                Choose Image
+                                            </label>
+                                            @if ($current_og_image && ! $new_og_image)
+                                                <button type="button" wire:click="removeOgImage"
+                                                        wire:confirm="Remove the default share image?"
+                                                        class="text-xs font-bold text-red-500 hover:text-red-700">
+                                                    Remove
+                                                </button>
+                                            @endif
+                                        </div>
+                                        <div wire:loading wire:target="new_og_image" class="text-xs text-primary-600 font-bold mt-2">Uploading...</div>
+                                        <p class="text-xs text-gray-400 mt-2">Used when sharing pages on Facebook/WhatsApp. Recommended: 1200×630px JPG or PNG (min 600×315, max 4MB). Click "Save All Settings" to apply.</p>
+                                        @error('new_og_image') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>

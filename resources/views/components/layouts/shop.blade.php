@@ -17,27 +17,68 @@
 
         // SEO — pages can pass a $seo array; otherwise fall back to store-wide defaults
         // (never Laravel's config('app.name'), which is why sharing links showed "Laravel").
-        $seoTitle       = $seo['title']       ?? ($title ?? ($storeName . ' - ' . $storeSlogan));
-        $seoDescription = $seo['description']
-                            ?? ($description
-                            ?? \App\Models\Setting::get('seo_default_description', $storeName . ' is ' . strtolower($storeSlogan)));
-        $seoOgImage     = $seo['og_image']
-                            ?? \App\Models\Setting::get('seo_default_og_image')
-                            ?? ($storeLogo ? Storage::url($storeLogo) : null);
+        $seoTitle       = ($seo['title'] ?? null) ?: ($title ?? ($storeName . ' - ' . $storeSlogan));
+        $seoDescription = ($seo['description'] ?? null)
+                            ?: ($description
+                            ?? (\App\Models\Setting::get('seo_default_description')
+                                ?: ($storeName . ' — ' . $storeSlogan . '. Quality products with fast delivery across Bangladesh.')));
+
+        // Ignore the non-existent placeholder image that SeoService falls back to.
+        $seoOgImage     = $seo['og_image'] ?? null;
+        if ($seoOgImage && \Illuminate\Support\Str::contains($seoOgImage, 'images/og-default.jpg')) {
+            $seoOgImage = null;
+        }
+        $seoOgImage     = $seoOgImage
+                            ?: (\App\Models\Setting::get('seo_default_og_image') ?: ($storeLogo ?: null));
         $seoOgType      = $seo['og_type']     ?? 'website';
         $seoCanonical   = $seo['og_url']      ?? url()->current();
+        $seoKeywords    = $seo['keywords']    ?? '';
+        $seoSiteName    = $seo['site_name']   ?? $storeName;
+
+        // Crawlers require an absolute image URL.
+        if ($seoOgImage && ! \Illuminate\Support\Str::startsWith($seoOgImage, ['http://', 'https://'])) {
+            $seoOgImage = \Illuminate\Support\Str::startsWith($seoOgImage, '/')
+                ? url($seoOgImage)
+                : url(Storage::url($seoOgImage));
+        }
+
+        // Clean text: no HTML, single spaces, sensible length.
+        $seoTitle       = trim(strip_tags((string) $seoTitle));
+        $seoDescription = \Illuminate\Support\Str::limit(
+            trim(preg_replace('/\s+/u', ' ', strip_tags((string) $seoDescription))),
+            200
+        );
     @endphp
 
-    <x-seo
-        :title="$seoTitle"
-        :description="$seoDescription"
-        :keywords="$seo['keywords'] ?? ''"
-        :og_image="$seoOgImage ?? ''"
-        :og_type="$seoOgType"
-        :og_url="$seoCanonical"
-        :site_name="$seo['site_name'] ?? $storeName"
-        :schemas="$seo['schemas'] ?? []"
-    />
+    {{-- ── SEO / Open Graph / Twitter (all values escaped by {{ }}) ── --}}
+    <title>{{ $seoTitle }}</title>
+    <meta name="description" content="{{ $seoDescription }}">
+    @if(!empty($seoKeywords))
+        <meta name="keywords" content="{{ is_array($seoKeywords) ? implode(', ', $seoKeywords) : $seoKeywords }}">
+    @endif
+    <link rel="canonical" href="{{ $seoCanonical }}">
+
+    <meta property="og:locale" content="{{ str_replace('-', '_', app()->getLocale()) }}">
+    <meta property="og:type" content="{{ $seoOgType }}">
+    <meta property="og:site_name" content="{{ $seoSiteName }}">
+    <meta property="og:title" content="{{ $seoTitle }}">
+    <meta property="og:description" content="{{ $seoDescription }}">
+    <meta property="og:url" content="{{ $seoCanonical }}">
+
+    <meta name="twitter:card" content="{{ $seoOgImage ? 'summary_large_image' : 'summary' }}">
+    <meta name="twitter:title" content="{{ $seoTitle }}">
+    <meta name="twitter:description" content="{{ $seoDescription }}">
+
+    @if($seoOgImage)
+        <meta property="og:image" content="{{ $seoOgImage }}">
+        <meta property="og:image:secure_url" content="{{ $seoOgImage }}">
+        <meta property="og:image:alt" content="{{ $seoTitle }}">
+        <meta name="twitter:image" content="{{ $seoOgImage }}">
+    @endif
+
+    @foreach(($seo['schemas'] ?? []) as $schema)
+        <script type="application/ld+json">{!! is_string($schema) ? $schema : json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
+    @endforeach
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/lazysizes/5.3.2/lazysizes.min.js" async></script>
     {{-- Inter Font --}}
