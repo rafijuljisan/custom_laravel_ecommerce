@@ -128,6 +128,9 @@ Route::middleware(['auth'])->group(function () {
         if (auth()->user()->is_admin) {
             return redirect()->route('admin.dashboard');
         }
+        if (auth()->user()->can('finance_dashboard.view')) {
+            return redirect()->route('admin.finance.home');
+        }
         return redirect()->route('customer.dashboard');
     })->name('dashboard');
 
@@ -180,6 +183,27 @@ Route::prefix('admin')
         Route::get('/login-attempts', \App\Livewire\Admin\LoginAttempts::class)->name('admin.login-attempts');
         Route::get('/fraud-lists', \App\Livewire\Admin\FraudLists::class)->name('admin.fraud-lists');
         Route::get('/facebook-events', \App\Livewire\Admin\FbCapiEvents::class)->name('admin.fb-capi-events');
+    });
+
+/*
+|--------------------------------------------------------------------------
+| Finance Routes (super admins + users holding finance_* permissions)
+|--------------------------------------------------------------------------
+*/
+Route::prefix('admin/finance')
+    ->middleware(['auth', \App\Http\Middleware\FinanceAccess::class])
+    ->group(function () {
+        Route::get('/',         \App\Livewire\Admin\Finance\Home::class)->name('admin.finance.home');
+        Route::get('/accounts',   \App\Livewire\Admin\Finance\Accounts::class)->name('admin.finance.accounts');
+        Route::get('/categories', \App\Livewire\Admin\Finance\Categories::class)->name('admin.finance.categories');
+        Route::get('/periods',    \App\Livewire\Admin\Finance\Periods::class)->name('admin.finance.periods');
+        Route::get('/ledger',     \App\Livewire\Admin\Finance\Ledger::class)->name('admin.finance.ledger');
+        Route::get('/settings',   \App\Livewire\Admin\Finance\Settings::class)->name('admin.finance.settings');
+        Route::get('/expenses',   \App\Livewire\Admin\Finance\Expenses::class)->name('admin.finance.expenses');
+        Route::get('/expenses/{expense}/attachment', [\App\Http\Controllers\FinanceAttachmentController::class, 'expense'])->name('admin.finance.expenses.attachment');
+        Route::get('/recurring',  \App\Livewire\Admin\Finance\Recurring::class)->name('admin.finance.recurring');
+        Route::get('/transfers',  \App\Livewire\Admin\Finance\Transfers::class)->name('admin.finance.transfers');
+        Route::get('/vendors',    \App\Livewire\Admin\Finance\Vendors::class)->name('admin.finance.vendors');
     });
 
 require __DIR__.'/auth.php';

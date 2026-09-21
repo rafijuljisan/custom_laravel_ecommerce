@@ -16,7 +16,10 @@ class SyncPermissions extends Command
         // Clear Spatie permission cache
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
-        $config  = config('permissions');
+        $config  = array_merge(
+            config('permissions', []),
+            config('finance_permissions', [])
+        );
         $synced  = 0;
         $new     = 0;
 

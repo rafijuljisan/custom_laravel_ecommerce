@@ -19,8 +19,12 @@ class Products extends Component
         'statusFilter'   => ['except' => 'all'],
         'categoryFilter' => ['except' => ''],
         'stockFilter'    => ['except' => 'all'],
-        'sortBy'         => ['except' => 'latest'],
+        'sortField'      => ['except' => 'created_at'],
+        'sortDirection'  => ['except' => 'desc'],
     ];
+
+    private const SORTABLE = ['name', 'base_price', 'stock_quantity', 'created_at', 'is_active'];
+
     public string $stockFilter = 'all';   // all | low | out | untracked
     public string $search = '';
     public array $selectedIds  = [];
@@ -30,35 +34,119 @@ class Products extends Component
     public string $categoryFilter  = '';
     public string $featuredFilter  = '';   // '' | '1' | '0'
     public string $flashSaleFilter = '';   // '' | '1'
-    public string $sortBy          = 'latest'; // latest | oldest | name_asc | price_asc | price_desc | stock_asc
+    public string $sortField       = 'created_at';
+    public string $sortDirection   = 'desc';
+
+    // ---------------------------------------------------------------
+    // Pagination reset
+    // ---------------------------------------------------------------
+
+    public function updatingSearch(): void          { $this->resetPage(); }
+    public function updatingStockFilter(): void     { $this->resetPage(); }
+    public function updatingStatusFilter(): void    { $this->resetPage(); }
+    public function updatingCategoryFilter(): void  { $this->resetPage(); }
+    public function updatingFeaturedFilter(): void  { $this->resetPage(); }
+    public function updatingFlashSaleFilter(): void { $this->resetPage(); }
+
+    // ---------------------------------------------------------------
+    // Sorting
+    // ---------------------------------------------------------------
+
+    public function sortBy(string $field): void
+    {
+        if (! in_array($field, self::SORTABLE, true)) {
+            return;
+        }
+
+        if ($this->sortField === $field) {
+            $this->sortDirection = $this->sortDirection === 'asc' ? 'desc' : 'asc';
+        } else {
+            $this->sortField     = $field;
+            $this->sortDirection = 'asc';
+        }
+
+        $this->resetPage();
+    }
+
+    /**
+     * Used by the mobile "Sort" dropdown. Value format: "field:direction".
+     */
+    public function applySort(string $value): void
+    {
+        [$field, $direction] = array_pad(explode(':', $value, 2), 2, 'desc');
+
+        if (! in_array($field, self::SORTABLE, true)) {
+            return;
+        }
+
+        $this->sortField     = $field;
+        $this->sortDirection = $direction === 'asc' ? 'asc' : 'desc';
+        $this->resetPage();
+    }
+
+    // ---------------------------------------------------------------
+    // Shared filtered query (table + select-all)
+    // ---------------------------------------------------------------
+
+    private function filteredProductsQuery()
+    {
+        $field     = in_array($this->sortField, self::SORTABLE, true) ? $this->sortField : 'created_at';
+        $direction = $this->sortDirection === 'asc' ? 'asc' : 'desc';
+
+        return Product::with(['category', 'tags', 'images', 'media'])
+            ->when($this->search, fn ($q) =>
+                $q->where(fn ($q2) => $q2
+                    ->where('name', 'like', "%{$this->search}%")
+                    ->orWhere('slug', 'like', "%{$this->search}%")
+                    ->orWhereHas('category', fn ($q3) => $q3->where('name', 'like', "%{$this->search}%"))
+                    ->orWhereHas('tags', fn ($q3) => $q3->where('name', 'like', "%{$this->search}%"))
+                )
+            )
+            ->when($this->statusFilter !== 'all', fn ($q) => $q->where('status', $this->statusFilter))
+            ->when($this->stockFilter === 'low',       fn ($q) => $q->where('track_stock', true)->whereRaw('stock_quantity > 0 AND stock_quantity <= low_stock_threshold'))
+            ->when($this->stockFilter === 'out',       fn ($q) => $q->where('track_stock', true)->where('stock_quantity', 0))
+            ->when($this->stockFilter === 'untracked', fn ($q) => $q->where('track_stock', false))
+            ->when($this->categoryFilter, fn ($q) => $q->where('category_id', $this->categoryFilter))
+            ->when($this->featuredFilter !== '', fn ($q) => $q->where('is_featured', (bool) $this->featuredFilter))
+            ->when($this->flashSaleFilter, fn ($q) => $q->where('is_flash_sale', true))
+            ->orderBy($field, $direction);
+    }
+
+    // ---------------------------------------------------------------
+    // Actions
+    // ---------------------------------------------------------------
 
     public function delete(int $id): void
     {
         Product::findOrFail($id)->delete();
+        $this->selectedIds = array_values(array_diff($this->selectedIds, [(string) $id]));
         session()->flash('success', 'Product deleted successfully!');
     }
-    public function updatingSearch(): void
+
+    public function toggleActive(int $id): void
     {
-        $this->resetPage();
+        $product = Product::findOrFail($id);
+        $product->update(['is_active' => ! $product->is_active]);
+
+        session()->flash('success', '"' . $product->name . '" is now ' . ($product->is_active ? 'active.' : 'inactive.'));
     }
 
-    public function updatingStockFilter(): void
+    public function toggleFeatured(int $id): void
     {
-        $this->resetPage();
+        $product = Product::findOrFail($id);
+        $product->update(['is_featured' => ! $product->is_featured]);
+
+        session()->flash('success', '"' . $product->name . '" ' . ($product->is_featured ? 'marked as featured.' : 'removed from featured.'));
     }
+
     public function updatedSelectAll(bool $val): void
     {
-        // Only select IDs on the current page
+        // Only the IDs on the current page, with the same filters as the table
         $this->selectedIds = $val
-            ? Product::query()
-                ->with('media')
-                ->when($this->search, fn($q) => $q->where('name', 'like', "%{$this->search}%"))
-                ->when($this->stockFilter === 'low',       fn($q) => $q->where('track_stock', true)->whereRaw('stock_quantity > 0 AND stock_quantity <= low_stock_threshold'))
-                ->when($this->stockFilter === 'out',       fn($q) => $q->where('track_stock', true)->where('stock_quantity', 0))
-                ->when($this->stockFilter === 'untracked', fn($q) => $q->where('track_stock', false))
-                ->latest()->paginate(20)->pluck('id')->map(fn($id) => (string) $id)->toArray()
+            ? $this->filteredProductsQuery()->paginate(20)->pluck('id')->map(fn ($id) => (string) $id)->toArray()
             : [];
     }
+
     public function applyBulkAction(): void
     {
         if (empty($this->selectedIds)) return;
@@ -78,12 +166,14 @@ class Products extends Component
         $this->bulkAction  = '';
         session()->flash('success', 'Bulk action applied.');
     }
+
     public function resetFilters(): void
     {
         $this->reset(['search', 'stockFilter', 'statusFilter', 'categoryFilter',
-                    'featuredFilter', 'flashSaleFilter', 'sortBy']);
+                      'featuredFilter', 'flashSaleFilter', 'sortField', 'sortDirection']);
         $this->resetPage();
     }
+
     public function duplicate(int $id): void
     {
         $original = Product::with(['tags', 'attributes', 'variants', 'images', 'categories', 'faqs'])->findOrFail($id);
@@ -134,45 +224,23 @@ class Products extends Component
         redirect()->route('admin.products.edit', $copy->id);
     }
 
+    // ---------------------------------------------------------------
+    // Render
+    // ---------------------------------------------------------------
+
     public function render()
     {
-        $query = Product::with(['category', 'tags', 'images', 'media']); // ← remove ->latest() here
-
-        $query->when($this->search, fn($q) =>
-            $q->where(fn($q2) => $q2
-                ->where('name', 'like', "%{$this->search}%")
-                ->orWhere('slug', 'like', "%{$this->search}%")
-                ->orWhereHas('category', fn($q3) => $q3->where('name', 'like', "%{$this->search}%"))
-                ->orWhereHas('tags', fn($q3) => $q3->where('name', 'like', "%{$this->search}%"))
-            )
-        );
-        $query->when($this->statusFilter !== 'all', fn($q) => $q->where('status', $this->statusFilter));
-        $query->when($this->stockFilter === 'low',       fn($q) => $q->where('track_stock', true)->whereRaw('stock_quantity > 0 AND stock_quantity <= low_stock_threshold'));
-        $query->when($this->stockFilter === 'out',       fn($q) => $q->where('track_stock', true)->where('stock_quantity', 0));
-        $query->when($this->stockFilter === 'untracked', fn($q) => $q->where('track_stock', false));
-        $query->when($this->categoryFilter, fn($q) => $q->where('category_id', $this->categoryFilter));
-        $query->when($this->featuredFilter !== '', fn($q) => $q->where('is_featured', (bool) $this->featuredFilter));
-        $query->when($this->flashSaleFilter, fn($q) => $q->where('is_flash_sale', true));
-
-        // ← use if/else so $query is actually mutated
-        match ($this->sortBy) {
-            'oldest'     => $query->oldest(),
-            'name_asc'   => $query->orderBy('name'),
-            'price_asc'  => $query->orderBy('base_price'),
-            'price_desc' => $query->orderByDesc('base_price'),
-            'stock_asc'  => $query->orderBy('stock_quantity'),
-            default      => $query->latest(),
-        };
-
-        $lowStockCount    = Product::where('track_stock', true)->whereRaw('stock_quantity > 0 AND stock_quantity <= low_stock_threshold')->count();
-        $outOfStockCount  = Product::where('track_stock', true)->where('stock_quantity', 0)->count();
-        $untrackedCount   = Product::where('track_stock', false)->count();
+        $lowStockCount   = Product::where('track_stock', true)->whereRaw('stock_quantity > 0 AND stock_quantity <= low_stock_threshold')->count();
+        $outOfStockCount = Product::where('track_stock', true)->where('stock_quantity', 0)->count();
+        $untrackedCount  = Product::where('track_stock', false)->count();
 
         return view('livewire.admin.products', [
-            'products'        => $query->paginate(20),
+            'products'        => $this->filteredProductsQuery()->paginate(20),
             'lowStockCount'   => $lowStockCount,
             'outOfStockCount' => $outOfStockCount,
             'untrackedCount'  => $untrackedCount,
+            'totalCount'      => Product::count(),
+            'publishedCount'  => Product::where('status', 'published')->count(),
             'categories'      => \App\Models\Category::where('is_active', true)->orderBy('name')->get(),
         ]);
     }

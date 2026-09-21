@@ -142,6 +142,18 @@
                             ['route' => 'admin.banners', 'label' => 'Sliders', 'icon' => 'M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z'],
                             ['route' => 'admin.fb-capi-events', 'label' => 'Facebook Events', 'icon' => 'M13.5 4.06c0-1.336-1.616-2.005-2.56-1.06l-4.5 4.5H4.508c-1.141 0-2.318.664-2.66 1.905A9.76 9.76 0 001.5 12c0 .898.121 1.768.35 2.595.341 1.24 1.518 1.905 2.659 1.905h1.93l4.5 4.5c.945.945 2.561.276 2.561-1.06V4.06zM18.584 5.106a.75.75 0 011.06 0c3.808 3.807 3.808 9.98 0 13.788a.75.75 0 11-1.06-1.06 8.25 8.25 0 000-11.668.75.75 0 010-1.06z'],
                         ],
+                        'Finance' => [
+                            ['route' => 'admin.finance.home', 'label' => 'Finance Overview', 'can' => 'finance_dashboard.view', 'icon' => 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z'],
+                            ['route' => 'admin.finance.expenses', 'label' => 'Expenses', 'can' => 'finance_expenses.view', 'icon' => 'M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z'],
+                            ['route' => 'admin.finance.recurring', 'label' => 'Recurring', 'can' => 'finance_recurring.view', 'icon' => 'M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15'],
+                            ['route' => 'admin.finance.transfers', 'label' => 'Transfers', 'can' => 'finance_transfers.view', 'icon' => 'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4'],
+                            ['route' => 'admin.finance.vendors', 'label' => 'Vendors', 'can' => 'finance_vendors.view', 'icon' => 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4'],
+                            ['route' => 'admin.finance.accounts', 'label' => 'Accounts', 'can' => 'finance_accounts.view', 'icon' => 'M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z'],
+                            ['route' => 'admin.finance.ledger', 'label' => 'Ledger', 'can' => 'finance_ledger.view', 'icon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 8h6m-6 4h6'],
+                            ['route' => 'admin.finance.categories', 'label' => 'Expense Categories', 'can' => 'finance_categories.view', 'icon' => 'M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z'],
+                            ['route' => 'admin.finance.periods', 'label' => 'Periods', 'can' => 'finance_periods.view', 'icon' => 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'],
+                            ['route' => 'admin.finance.settings', 'label' => 'Finance Settings', 'can' => 'finance_settings.view', 'icon' => 'M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4'],
+                        ],
                         'Security' => [
                             ['route' => 'admin.fraud-lists', 'label' => 'Fraud Lists', 'icon' => 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z'],
                             ['route' => 'admin.login-attempts', 'label' => 'Login Attempts', 'icon' => 'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z'],
@@ -156,13 +168,19 @@
                 @endphp
 
                 @foreach ($navSections as $sectionTitle => $items)
+                    @php
+                        $visibleItems = collect($items)->filter(
+                            fn ($i) => ! isset($i['can']) || auth()->user()->can($i['can'])
+                        );
+                    @endphp
+                    @continue($visibleItems->isEmpty())
                     <div class="{{ $loop->first ? '' : 'mt-5' }}">
                         <p class="px-3 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-400">
                             {{ $sectionTitle }}
                         </p>
 
                         <div class="space-y-0.5">
-                            @foreach ($items as $item)
+                            @foreach ($visibleItems as $item)
                                 <a href="{{ route($item['route']) }}"
                                    @click="sidebarOpen = false"
                                    class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all
