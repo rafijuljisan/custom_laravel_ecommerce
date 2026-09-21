@@ -68,47 +68,84 @@
             <table class="min-w-full divide-y divide-gray-200 text-sm">
                 <thead class="bg-gray-50">
                     <tr>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Date</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Timestamp</th>
                         <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">User</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Module</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Event</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Description</th>
-                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Subject</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Action &amp; Item</th>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Changes (Old vs. New)</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
                     @forelse ($activities as $activity)
-                        <tr class="hover:bg-gray-50" x-data="{ open: false }">
-                            <td class="px-4 py-3 whitespace-nowrap text-gray-600">
-                                {{ $activity->created_at->format('M d, Y h:i A') }}
+                        @php
+                            $eventClass = match ($activity->event) {
+                                'created' => 'text-green-600',
+                                'updated' => 'text-blue-600',
+                                'deleted' => 'text-red-600',
+                                default   => 'text-gray-600',
+                            };
+
+                            $subjectType = \App\Support\ActivityPresenter::subjectType($activity);
+                            $subjectName = \App\Support\ActivityPresenter::subjectName($activity);
+                            $note        = \App\Support\ActivityPresenter::note($activity);
+                            $ip          = \App\Support\ActivityPresenter::ip($activity);
+                            $changes     = \App\Support\ActivityPresenter::changes($activity);
+                        @endphp
+
+                        <tr class="hover:bg-gray-50/60 align-top">
+                            {{-- Timestamp --}}
+                            <td class="px-4 py-4 whitespace-nowrap">
+                                <p class="font-medium text-gray-700">{{ $activity->created_at->format('d M, Y') }}</p>
+                                <p class="text-xs text-gray-400 mt-0.5">{{ $activity->created_at->format('H:i:s') }}</p>
                             </td>
-                            <td class="px-4 py-3 whitespace-nowrap">
+
+                            {{-- User --}}
+                            <td class="px-4 py-4 whitespace-nowrap">
                                 @if ($activity->causer)
-                                    <span class="font-medium text-gray-900">{{ $activity->causer->name }}</span>
+                                    <p class="font-semibold text-gray-900">{{ $activity->causer->name }}</p>
                                 @else
-                                    <span class="text-gray-400 italic">System</span>
+                                    <p class="text-gray-400 italic">System</p>
+                                @endif
+
+                                @if ($ip)
+                                    <p class="text-xs text-gray-400 mt-0.5">{{ $ip }}</p>
                                 @endif
                             </td>
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary-50 text-primary-700">
+
+                            {{-- Action & Item --}}
+                            <td class="px-4 py-4">
+                                <p class="text-xs font-black tracking-wide {{ $eventClass }}">
+                                    {{ \App\Support\ActivityPresenter::event($activity) }}
+                                </p>
+
+                                @if ($subjectType)
+                                    <p class="mt-1 text-sm font-semibold text-primary-600 break-words">
+                                        {{ $subjectType }}
+                                        <span class="font-medium text-gray-700">{{ $subjectName }}</span>
+                                    </p>
+                                @endif
+
+                                @if ($note)
+                                    <p class="mt-1 text-xs text-gray-500 break-words">{{ $note }}</p>
+                                @endif
+
+                                <p class="mt-1 text-[11px] text-gray-400">
                                     {{ ucfirst(str_replace('_', ' ', $activity->log_name ?? 'default')) }}
-                                </span>
+                                </p>
                             </td>
-                            <td class="px-4 py-3 whitespace-nowrap text-gray-600 capitalize">
-                                {{ $activity->event ?? '-' }}
-                            </td>
-                            <td class="px-4 py-3 text-gray-800">
-                                {{ $activity->description }}
-                            </td>
-                            <td class="px-4 py-3">
-                                @if ($activity->properties->isNotEmpty())
-                                    <button @click="open = !open" class="text-xs font-medium text-primary-600 hover:text-primary-700">
-                                        <span x-show="!open">View details</span>
-                                        <span x-show="open" style="display:none;">Hide details</span>
-                                    </button>
-                                    <div x-show="open" style="display:none;" class="mt-2 bg-gray-50 rounded-lg p-3 text-xs text-gray-600 max-w-md overflow-x-auto">
-                                        <pre class="whitespace-pre-wrap">{{ json_encode($activity->properties, JSON_PRETTY_PRINT) }}</pre>
+
+                            {{-- Changes --}}
+                            <td class="px-4 py-4 min-w-[22rem]">
+                                @if ($changes['old'] && $changes['new'])
+                                    <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
+                                        <x-activity-changes tone="old" title="Old values" :rows="$changes['old']" />
+                                        <x-activity-changes tone="new" title="New values" :rows="$changes['new']" />
                                     </div>
+                                @elseif ($changes['new'])
+                                    <x-activity-changes tone="new" :rows="$changes['new']" />
+                                @elseif ($changes['old'])
+                                    <x-activity-changes tone="old" :rows="$changes['old']" />
+                                @elseif ($changes['details'])
+                                    <x-activity-changes :rows="$changes['details']" />
                                 @else
                                     <span class="text-gray-400">-</span>
                                 @endif
@@ -116,7 +153,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-4 py-10 text-center text-gray-400">
+                            <td colspan="4" class="px-4 py-10 text-center text-gray-400">
                                 No activity found for the selected filters.
                             </td>
                         </tr>

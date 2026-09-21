@@ -782,7 +782,7 @@ button[type=submit]:disabled { opacity: .6; }
       {{-- PLACEHOLDER — replace the ID below (the part after "v=" or "youtu.be/"
            in your real product video's YouTube URL) once it's ready. --}}
       <iframe
-        src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+        src="https://www.youtube.com/embed/wuzbRQJa0wU?si=c-b3zTJeuSHk40aW"
         title="Zero Body Mist Combo"
         loading="lazy"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
