@@ -1,108 +1,122 @@
 <div class="space-y-5">
 
     {{-- ============================================================
-         Flash messages
+         Flash messages (floating toast, top-right)
     ============================================================ --}}
-    @if (session()->has('success'))
-        <div class="flex items-center gap-3 px-4 py-3 bg-green-50 border border-green-200 text-green-700 rounded-xl text-sm"
-             x-data x-init="setTimeout(() => $el.remove(), 4000)">
-            <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-            </svg>
-            <span class="font-bold">{{ session('success') }}</span>
-        </div>
-    @endif
-    @if (session()->has('error'))
-        <div class="flex items-center gap-3 px-4 py-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm"
-             x-data x-init="setTimeout(() => $el.remove(), 6000)">
-            <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
-            </svg>
-            <span class="font-bold">{{ session('error') }}</span>
-        </div>
-    @endif
+    <x-admin.flash-toast />
 
     {{-- ============================================================
-         Header
+         Breadcrumb
     ============================================================ --}}
-    <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div class="flex items-start gap-3 min-w-0">
-            <a href="{{ route('admin.orders') }}"
-               class="p-2 rounded-xl bg-white border border-gray-200 text-gray-500 hover:text-primary-600 hover:border-primary-200 hover:bg-primary-50 transition shadow-sm shrink-0">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                </svg>
-            </a>
+    <nav class="flex items-center gap-2 text-xs text-gray-500 font-medium">
+        <a href="{{ route('admin.orders') }}" class="hover:text-gray-900 transition-colors flex items-center gap-1">
+            <span class="material-symbols-outlined text-[15px]">home</span>
+            Orders
+        </a>
+        <span class="text-gray-300">/</span>
+        <span class="text-gray-900 font-mono font-semibold">
+            #{{ $order->order_number ?? str_pad($order->id, 6, '0', STR_PAD_LEFT) }}
+        </span>
+    </nav>
 
-            <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                    <h1 class="text-xl sm:text-2xl font-black text-gray-900 truncate">
-                        #{{ $order->order_number ?? str_pad($order->id, 6, '0', STR_PAD_LEFT) }}
-                    </h1>
-                    <x-admin.status-pill :status="$order->status" />
-                    <x-admin.status-pill :status="$order->payment_status" :map="['paid' => 'bg-green-100 text-green-800', 'unpaid' => 'bg-red-100 text-red-800', 'refunded' => 'bg-gray-200 text-gray-700']" />
-                    @if ($order->is_flagged)
-                        <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-red-50 text-red-600 border border-red-200">🚩 Flagged</span>
-                    @endif
-                    @if ($order->courier)
-                        <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-indigo-100 text-indigo-700 uppercase">{{ $order->courier }}</span>
-                    @endif
-                </div>
+    {{-- ============================================================
+         Order Header Banner
+    ============================================================ --}}
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-1.5 min-w-0">
+            <div class="flex items-center gap-2.5 flex-wrap">
+                <a href="{{ route('admin.orders') }}"
+                   class="p-1.5 rounded-lg border border-gray-200 hover:bg-gray-100 text-gray-600 transition-colors shrink-0" title="Back to orders">
+                    <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+                </a>
+                <h1 class="text-xl font-black font-mono text-gray-900 tracking-tight truncate">
+                    #{{ $order->order_number ?? str_pad($order->id, 6, '0', STR_PAD_LEFT) }}
+                </h1>
 
-                <p class="text-xs text-gray-500 mt-1">
-                    {{ $order->created_at->format('d M Y · h:i A') }} · {{ $order->created_at->diffForHumans() }}
-                </p>
+                <x-admin.status-pill :status="$order->status" />
+                <x-admin.status-pill :status="$order->payment_status" :map="['paid' => 'bg-green-100 text-green-800', 'unpaid' => 'bg-red-100 text-red-800', 'refunded' => 'bg-gray-200 text-gray-700']" />
 
-                <p class="text-sm mt-1 flex flex-wrap items-center gap-x-2">
-                    <span class="font-bold text-gray-800">{{ $order->customer_name }}</span>
-                    @if ($order->customer_phone)
-                        <a href="tel:{{ $order->customer_phone }}" class="font-mono font-bold text-primary-600 hover:underline">
-                            📞 {{ $order->customer_phone }}
-                        </a>
-                    @endif
-                </p>
+                @if ($order->is_flagged)
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-red-50 text-red-600 border border-red-200">
+                        🚩 Flagged
+                    </span>
+                @endif
+
+                @if ($order->courier)
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80">
+                        <span class="material-symbols-outlined text-[13px]">local_shipping</span>
+                        {{ ucfirst($order->courier) }} Booked
+                    </span>
+                @endif
             </div>
+
+            <div class="flex items-center gap-2 text-xs text-gray-500 flex-wrap pt-0.5">
+                <span class="flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[15px] text-gray-400">calendar_today</span>
+                    {{ $order->created_at->format('d M Y, h:i A') }}
+                    <span class="text-gray-400">({{ $order->created_at->diffForHumans() }})</span>
+                </span>
+                <span class="text-gray-300">·</span>
+                <span class="flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[15px] text-gray-400">storefront</span>
+                    {{ $order->sales_channel_label ?? 'Storefront' }}
+                </span>
+            </div>
+
+            <p class="text-sm mt-1 flex flex-wrap items-center gap-x-2">
+                <span class="font-bold text-gray-800">{{ $order->customer_name }}</span>
+                @if ($order->customer_phone)
+                    <a href="tel:{{ $order->customer_phone }}" class="font-mono font-bold text-primary-600 hover:underline">
+                        📞 {{ $order->customer_phone }}
+                    </a>
+                @endif
+            </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-            <div class="flex items-center gap-1">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <div class="inline-flex rounded-lg border border-gray-200 shadow-sm overflow-hidden bg-white">
                 @if ($newerId)
                     <a href="{{ route('admin.orders.show', $newerId) }}"
-                       class="px-3 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-50 transition">‹ Newer</a>
+                       class="px-3 py-2 text-xs font-bold text-gray-600 hover:bg-gray-50 border-r border-gray-200 flex items-center gap-1 transition-colors">
+                        <span class="material-symbols-outlined text-[14px]">chevron_left</span> Newer
+                    </a>
                 @endif
                 @if ($olderId)
                     <a href="{{ route('admin.orders.show', $olderId) }}"
-                       class="px-3 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-50 transition">Older ›</a>
+                       class="px-3 py-2 text-xs font-bold text-gray-600 hover:bg-gray-50 flex items-center gap-1 transition-colors">
+                        Older <span class="material-symbols-outlined text-[14px]">chevron_right</span>
+                    </a>
                 @endif
             </div>
 
             <select wire:change="updateStatus($event.target.value)"
-                class="text-xs font-bold rounded-xl px-3 py-2.5 border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 cursor-pointer">
+                class="text-xs font-bold rounded-lg px-3 py-2.5 border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 cursor-pointer">
                 @foreach ($statuses as $status)
                     <option value="{{ $status }}" @selected($order->status === $status)>{{ ucfirst($status) }}</option>
                 @endforeach
             </select>
 
             <a href="{{ route('orders.invoice', $order->id) }}" target="_blank"
-               class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold transition shadow-sm">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a1 1 0 001-1v-4a1 1 0 00-1-1H9a1 1 0 00-1 1v4a1 1 0 001 1zM7 9V4a1 1 0 011-1h8a1 1 0 011 1v5"/></svg>
+               class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold transition-colors shadow-sm">
+                <span class="material-symbols-outlined text-[16px]">print</span>
                 Invoice
             </a>
         </div>
     </div>
 
     {{-- ============================================================
-         Body: main column + side column
+         Main Layout: 2-column grid (8/4 on lg+)
     ============================================================ --}}
-    <div class="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
-        {{-- ══════════════ MAIN COLUMN ══════════════ --}}
-        <div class="xl:col-span-2 space-y-5">
+        {{-- ══════════════ LEFT COLUMN ══════════════ --}}
+        <div class="lg:col-span-8 space-y-5">
 
-            {{-- ── Items ─────────────────────────────────────────── --}}
+            {{-- ── A. Order Items & Financial Breakdown ─────────────────────── --}}
             <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                 <div class="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between">
-                    <h2 class="text-sm font-black text-gray-900">
+                    <h2 class="text-sm font-black text-gray-900 flex items-center gap-2">
+                        <span class="material-symbols-outlined text-gray-500 text-[20px]">shopping_cart</span>
                         Items <span class="text-gray-400 font-bold">({{ $order->items->count() }})</span>
                     </h2>
                     <span class="text-xs font-bold text-gray-400 uppercase">{{ $order->payment_method ?: '—' }}</span>
@@ -111,67 +125,97 @@
                 <div class="divide-y divide-gray-100">
                     @foreach ($order->items as $item)
                         @php $thumb = $item->product?->primary_image_url; @endphp
-                        <div class="flex items-center gap-3 px-5 py-3.5">
-                            <div class="w-12 h-12 rounded-xl bg-gray-50 border border-gray-100 overflow-hidden shrink-0 flex items-center justify-center">
-                                @if ($thumb)
-                                    <img src="{{ $thumb }}" alt="" class="w-full h-full object-cover">
-                                @else
-                                    <span class="text-lg text-gray-300">📦</span>
-                                @endif
-                            </div>
-                            <div class="min-w-0 flex-1">
-                                <p class="text-sm font-bold text-gray-800 truncate">{{ $item->product_name }}</p>
-                                @if ($item->variant_name)
-                                    <p class="text-[11px] font-bold text-primary-600 uppercase tracking-wide">{{ $item->variant_name }}</p>
-                                @endif
-                                <p class="text-xs text-gray-500 mt-0.5">
-                                    Qty {{ $item->quantity }} × ৳{{ number_format($item->unit_price, 2) }}
-                                    @if ($item->product?->weight_grams)
-                                        · {{ number_format($item->product->weight_grams) }} g
+                        <div class="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-gray-50/40 transition-colors">
+                            <div class="flex items-start sm:items-center gap-4 min-w-0">
+                                <div class="w-14 h-14 rounded-xl bg-gray-50 border border-gray-100 overflow-hidden shrink-0 flex items-center justify-center relative">
+                                    @if ($thumb)
+                                        <img src="{{ $thumb }}" alt="" class="w-full h-full object-cover">
+                                    @else
+                                        <span class="material-symbols-outlined text-[24px] text-gray-300">inventory_2</span>
                                     @endif
-                                </p>
+                                    <span class="absolute bottom-0.5 right-0.5 bg-gray-900/80 text-[9px] text-white font-mono px-1 rounded">{{ $item->quantity }}x</span>
+                                </div>
+                                <div class="min-w-0 space-y-1">
+                                    <h3 class="text-sm font-bold text-gray-900 leading-snug truncate">{{ $item->product_name }}</h3>
+                                    <div class="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                                        @if ($item->variant_name)
+                                            <span class="text-[11px] font-bold text-primary-600 uppercase tracking-wide">{{ $item->variant_name }}</span>
+                                            <span>·</span>
+                                        @endif
+                                        <span>Qty {{ $item->quantity }} × ৳{{ number_format($item->unit_price, 2) }}</span>
+                                        @if ($item->product?->weight_grams)
+                                            <span>·</span>
+                                            <span>{{ number_format($item->product->weight_grams) }} g</span>
+                                        @endif
+                                    </div>
+                                </div>
                             </div>
-                            <span class="text-sm font-black text-gray-900 shrink-0">৳{{ number_format($item->subtotal, 2) }}</span>
+                            <span class="text-base font-black text-gray-900 font-mono shrink-0">৳{{ number_format($item->subtotal, 2) }}</span>
                         </div>
                     @endforeach
                 </div>
 
                 @php $discount = max(0, (float) $order->subtotal + (float) $order->shipping_cost - (float) $order->total); @endphp
-                <div class="bg-gray-50 border-t border-gray-100 px-5 py-4 space-y-1.5">
-                    <div class="flex justify-between text-sm text-gray-500 font-medium">
-                        <span>Subtotal</span><span class="text-gray-800">৳{{ number_format($order->subtotal, 2) }}</span>
+                <div class="bg-gray-50 border-t border-gray-100 p-5 space-y-2 text-xs">
+                    <div class="flex justify-between items-center text-gray-600">
+                        <span>Subtotal</span>
+                        <span class="font-mono font-bold text-gray-800">৳{{ number_format($order->subtotal, 2) }}</span>
                     </div>
-                    <div class="flex justify-between text-sm text-gray-500 font-medium">
+                    <div class="flex justify-between items-center text-gray-600">
                         <span>Shipping @if ($order->shippingZone) <span class="text-gray-400">({{ $order->shippingZone->name }})</span> @endif</span>
-                        <span class="text-gray-800">৳{{ number_format($order->shipping_cost, 2) }}</span>
+                        <span class="font-mono font-bold text-gray-800">৳{{ number_format($order->shipping_cost, 2) }}</span>
                     </div>
                     @if ($discount > 0)
-                        <div class="flex justify-between text-sm text-green-600 font-medium">
-                            <span>Discount</span><span>−৳{{ number_format($discount, 2) }}</span>
+                        <div class="flex justify-between items-center text-green-600">
+                            <span>Discount</span>
+                            <span class="font-mono font-bold">−৳{{ number_format($discount, 2) }}</span>
                         </div>
                     @endif
-                    <div class="flex justify-between items-end border-t border-gray-200 pt-2.5 mt-1">
-                        <span class="text-xs font-bold uppercase tracking-wider text-gray-500">Total</span>
-                        <span class="text-xl font-black text-primary-600">৳{{ number_format($order->total, 2) }}</span>
+                    <div class="pt-2.5 border-t border-gray-200 flex justify-between items-end">
+                        <div>
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-800">Total</span>
+                            @if ($order->payment_method === 'cod')
+                                <p class="text-[10px] text-amber-600 font-semibold">Collectable on delivery</p>
+                            @endif
+                        </div>
+                        <span class="text-xl font-black font-mono text-primary-600">৳{{ number_format($order->total, 2) }}</span>
                     </div>
                 </div>
             </div>
 
-            {{-- ── Shipping & Courier ────────────────────────────── --}}
-            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
-                <h2 class="text-sm font-black text-gray-900">Shipping &amp; Courier</h2>
+            {{-- ── B. Shipping & Courier Hub ─────────────────────────────────── --}}
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-5">
+                <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+                    <div class="flex items-center gap-2">
+                        <span class="material-symbols-outlined text-indigo-600 text-[22px]">local_shipping</span>
+                        <div>
+                            <h2 class="text-sm font-black text-gray-900">Courier Dispatch &amp; Tracking</h2>
+                            <p class="text-xs text-gray-500">Book, track, and manage the shipment for this order</p>
+                        </div>
+                    </div>
+                    @if ($order->courier)
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                            Booked
+                        </span>
+                    @else
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                            Unbooked
+                        </span>
+                    @endif
+                </div>
 
-                {{-- Delivery summary: exactly what the courier will receive --}}
+                {{-- Delivery destination --}}
                 @php
                     $courierAddress = collect([$order->shipping_address, $order->city, $order->postal_code])->filter()->implode(', ');
                 @endphp
                 <div class="bg-gray-50 border border-gray-100 rounded-xl px-4 py-3.5">
                     <div class="flex items-center justify-between mb-2">
-                        <h4 class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Delivery To</h4>
+                        <h4 class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Delivery Destination</h4>
                         <button type="button" wire:click="startEditingCustomer"
                             x-on:click="document.getElementById('customer-card').scrollIntoView({ behavior: 'smooth', block: 'center' })"
-                            class="text-[11px] font-bold text-primary-600 hover:text-primary-700 transition">
-                            Edit
+                            class="text-[11px] font-bold text-primary-600 hover:text-primary-700 transition flex items-center gap-1">
+                            <span class="material-symbols-outlined text-[14px]">edit_location_alt</span> Edit
                         </button>
                     </div>
                     <p class="text-sm font-bold text-gray-900">{{ $order->customer_name }}</p>
@@ -190,41 +234,63 @@
 
                 @if ($order->courier)
                     {{-- Already booked --}}
-                    <div class="bg-indigo-50 border border-indigo-100 rounded-xl px-4 py-3.5">
-                        <p class="text-xs font-bold text-indigo-500 uppercase mb-1">Booked via {{ ucfirst($order->courier) }}</p>
-                        <p class="text-sm font-mono font-bold text-indigo-900">{{ $order->consignment_id }}</p>
-                        @if ($order->courier_status)
-                            <p class="text-xs text-gray-500 mt-1">Status: <span class="font-bold">{{ $order->courier_status }}</span></p>
-                        @endif
-                    </div>
-
-                    <button wire:click="syncCourierStatus"
-                        class="w-full py-2.5 text-xs font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition">
-                        <span wire:loading.remove wire:target="syncCourierStatus">↻ Sync Status</span>
-                        <span wire:loading wire:target="syncCourierStatus">Syncing…</span>
-                    </button>
-                @else
-                    {{-- Choose a courier --}}
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        @foreach ([
-                            ['steadfast', 'steadfast.png', 'Steadfast'],
-                            ['redx',      'redx.png',      'RedX'],
-                            ['pathao',    'pathao.png',    'Pathao'],
-                            ['carrybee',  'carrybee.png',  'Carrybee'],
-                        ] as [$val, $logo, $label])
-                            <label class="cursor-pointer" title="{{ $label }}">
-                                <input type="radio" wire:model.live="selectedCourier" value="{{ $val }}" class="sr-only">
-                                <div class="flex items-center justify-center border-2 rounded-xl py-4 px-2 transition
-                                    {{ $selectedCourier === $val ? 'border-indigo-500 bg-indigo-50' : 'border-gray-100 hover:border-indigo-200' }}">
-                                    <img src="{{ asset($logo) }}" alt="{{ $label }}" class="h-9 max-w-full object-contain">
+                    <div class="bg-gradient-to-r from-indigo-50/70 via-gray-50 to-transparent rounded-xl p-4 border border-indigo-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div class="w-11 h-11 rounded-xl bg-white border border-indigo-200 flex items-center justify-center text-indigo-600 shadow-sm shrink-0">
+                                <span class="material-symbols-outlined text-[24px]">airport_shuttle</span>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-xs font-black uppercase tracking-wider text-indigo-900">{{ ucfirst($order->courier) }}</span>
+                                    <span class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-white text-gray-700 border border-gray-200">
+                                        {{ $order->consignment_id }}
+                                    </span>
                                 </div>
-                            </label>
-                        @endforeach
+                                @if ($order->courier_status)
+                                    <p class="text-xs text-gray-600 mt-1">
+                                        Status: <span class="font-bold text-emerald-700">{{ $order->courier_status }}</span>
+                                    </p>
+                                @endif
+                            </div>
+                        </div>
+
+                        <button wire:click="syncCourierStatus"
+                            class="shrink-0 px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-indigo-600 text-xs font-bold rounded-lg shadow-sm transition-colors flex items-center gap-1.5">
+                            <span wire:loading.remove wire:target="syncCourierStatus" class="material-symbols-outlined text-[16px]">sync</span>
+                            <span wire:loading wire:target="syncCourierStatus" class="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+                            <span wire:loading.remove wire:target="syncCourierStatus">Sync Status</span>
+                            <span wire:loading wire:target="syncCourierStatus">Syncing…</span>
+                        </button>
+                    </div>
+                @else
+                    {{-- Courier selector --}}
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Select Logistics Partner</p>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            @foreach ([
+                                ['steadfast', 'steadfast.png', 'Steadfast'],
+                                ['redx',      'redx.png',      'RedX'],
+                                ['pathao',    'pathao.png',    'Pathao'],
+                                ['carrybee',  'carrybee.png',  'Carrybee'],
+                            ] as [$val, $logo, $label])
+                                <label class="cursor-pointer" title="{{ $label }}">
+                                    <input type="radio" wire:model.live="selectedCourier" value="{{ $val }}" class="sr-only">
+                                    <div class="flex items-center justify-center border-2 rounded-xl py-4 px-2 transition relative
+                                        {{ $selectedCourier === $val ? 'border-indigo-500 bg-indigo-50' : 'border-gray-100 hover:border-indigo-200' }}">
+                                        @if ($selectedCourier === $val)
+                                            <span class="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px]">✓</span>
+                                        @endif
+                                        <img src="{{ asset($logo) }}" alt="{{ $label }}" class="h-8 max-w-full object-contain">
+                                    </div>
+                                </label>
+                            @endforeach
+                        </div>
                     </div>
 
                     @if ($selectedCourier === 'pathao')
-                        <p class="text-[11px] text-amber-600 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
-                            ⚠️ Pathao requires pre-configured store/city/zone IDs in <code>.env</code>.
+                        <p class="text-[11px] text-amber-600 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 flex items-start gap-1.5">
+                            <span class="material-symbols-outlined text-[15px] shrink-0">warning</span>
+                            Pathao requires pre-configured store/city/zone IDs in <code>.env</code>.
                         </p>
                     @endif
 
@@ -382,16 +448,21 @@
 
                     <button wire:click="bookShipment"
                         wire:loading.attr="disabled" wire:target="bookShipment"
-                        class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl transition shadow-sm disabled:opacity-50">
+                        class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl transition shadow-sm disabled:opacity-50 flex items-center justify-center gap-2">
                         <span wire:loading.remove wire:target="bookShipment">Book with {{ ucfirst($selectedCourier) }}</span>
-                        <span wire:loading wire:target="bookShipment">Booking…</span>
+                        <span wire:loading wire:target="bookShipment" class="flex items-center gap-2">
+                            <span class="material-symbols-outlined text-[16px] animate-spin">progress_activity</span> Booking…
+                        </span>
                     </button>
                 @endif
             </div>
 
-            {{-- ── Tracking ──────────────────────────────────────── --}}
+            {{-- ── C. Shipment Tracking ──────────────────────────────────────── --}}
             <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-3">
-                <h2 class="text-sm font-black text-gray-900">Shipment Tracking</h2>
+                <h2 class="text-sm font-black text-gray-900 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-gray-500 text-[20px]">pin_drop</span>
+                    Shipment Tracking
+                </h2>
 
                 @if ($order->tracking_number)
                     <div class="flex items-center gap-3 bg-blue-50 border border-blue-100 rounded-xl px-4 py-3">
@@ -400,7 +471,9 @@
                             <p class="text-sm font-mono font-bold text-blue-900 mt-0.5 truncate">{{ $order->tracking_number }}</p>
                         </div>
                         @if ($order->tracking_url)
-                            <a href="{{ $order->tracking_url }}" target="_blank" class="shrink-0 text-xs font-bold text-blue-600 underline">Track →</a>
+                            <a href="{{ $order->tracking_url }}" target="_blank" class="shrink-0 text-xs font-bold text-blue-600 underline flex items-center gap-1">
+                                Track <span class="material-symbols-outlined text-[13px]">open_in_new</span>
+                            </a>
                         @endif
                     </div>
                 @endif
@@ -419,15 +492,45 @@
                 </button>
                 <p class="text-xs text-gray-400">Saving a tracking number marks this order <strong>Shipped</strong> automatically.</p>
             </div>
+
+            {{-- ── D. Status History (visual timeline) ──────────────────────── --}}
+            @if ($order->statusHistory->isNotEmpty())
+                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
+                    <h2 class="text-sm font-black text-gray-900 flex items-center gap-2">
+                        <span class="material-symbols-outlined text-gray-500 text-[20px]">timeline</span>
+                        Order Journey
+                    </h2>
+                    <div class="space-y-4">
+                        @foreach ($order->statusHistory->sortByDesc('created_at') as $entry)
+                            <div class="flex items-start gap-3 text-sm">
+                                <div class="w-7 h-7 rounded-full bg-primary-100 text-primary-700 flex items-center justify-center shrink-0 mt-0.5">
+                                    <span class="material-symbols-outlined text-[16px]">check</span>
+                                </div>
+                                <div class="min-w-0">
+                                    <span class="font-bold text-gray-800 capitalize">{{ $entry->status }}</span>
+                                    @if ($entry->note)
+                                        <span class="text-gray-400 text-xs ml-1">— {{ $entry->note }}</span>
+                                    @endif
+                                    <p class="text-xs text-gray-400 mt-0.5">{{ $entry->created_at->format('d M Y, h:i A') }}</p>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
         </div>
 
-        {{-- ══════════════ SIDE COLUMN ══════════════ --}}
-        <div class="space-y-5">
+        {{-- ══════════════ RIGHT COLUMN ══════════════ --}}
+        <div class="lg:col-span-4 space-y-5">
 
-            {{-- ── Customer ──────────────────────────────────────── --}}
-            <div id="customer-card" class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                <div class="flex items-center justify-between mb-3">
-                    <h2 class="text-sm font-black text-gray-900">Customer</h2>
+            {{-- ── A. Customer Profile ───────────────────────────────────────── --}}
+            <div id="customer-card" class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-black text-gray-900 flex items-center gap-1.5">
+                        <span class="material-symbols-outlined text-gray-500 text-[18px]">person</span>
+                        Customer
+                    </h2>
                     @if (! $editingCustomer)
                         <button type="button" wire:click="startEditingCustomer" class="text-xs font-bold text-primary-600 hover:text-primary-700">Edit</button>
                     @endif
@@ -478,53 +581,125 @@
                         </div>
                     </form>
                 @else
-                    <div class="space-y-2 text-sm">
-                        <p class="font-bold text-gray-900">{{ $order->customer_name }}</p>
-                        @if ($order->customer_phone)
-                            <a href="tel:{{ $order->customer_phone }}" class="inline-flex items-center gap-1.5 font-mono font-bold text-primary-600 hover:underline">
-                                📞 {{ $order->customer_phone }}
-                            </a>
-                        @endif
-                        @if ($order->customer_email)
-                            <p class="text-gray-500 break-all">{{ $order->customer_email }}</p>
-                        @endif
-                        <p class="text-gray-600 leading-snug break-words">
-                            {{ collect([$order->shipping_address, $order->city, $order->postal_code])->filter()->implode(', ') ?: 'No address.' }}
-                        </p>
+                    <div class="flex items-start gap-3">
+                        <div class="w-12 h-12 rounded-full bg-gradient-to-tr from-primary-600 to-primary-400 text-white font-bold flex items-center justify-center text-sm shadow-sm shrink-0">
+                            {{ strtoupper(substr($order->customer_name, 0, 1)) }}{{ strtoupper(substr(strrchr($order->customer_name, ' ') ?: '', 1, 1)) }}
+                        </div>
+                        <div class="min-w-0 space-y-1 text-sm">
+                            <p class="font-bold text-gray-900 leading-snug">{{ $order->customer_name }}</p>
+                            @if ($order->customer_phone)
+                                <a href="tel:{{ $order->customer_phone }}" class="inline-flex items-center gap-1.5 font-mono font-bold text-primary-600 hover:underline">
+                                    📞 {{ $order->customer_phone }}
+                                </a>
+                            @endif
+                            @if ($order->customer_email)
+                                <p class="text-gray-500 break-all">{{ $order->customer_email }}</p>
+                            @endif
+                            <p class="text-gray-600 leading-snug break-words">
+                                {{ collect([$order->shipping_address, $order->city, $order->postal_code])->filter()->implode(', ') ?: 'No address.' }}
+                            </p>
+                        </div>
                     </div>
 
+                    @if ($order->customer_phone)
+                        <div class="grid grid-cols-2 gap-2">
+                            <a class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-xs font-bold text-gray-700 transition-colors" href="tel:{{ $order->customer_phone }}">
+                                <span class="material-symbols-outlined text-[15px] text-emerald-600">call</span> Call
+                            </a>
+                            <a class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white transition-colors" href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $order->customer_phone) }}" target="_blank">
+                                <span class="material-symbols-outlined text-[15px]">chat</span> WhatsApp
+                            </a>
+                        </div>
+                    @endif
+
                     @if ($history && $history['total'] > 0)
-                        <div class="mt-3 flex flex-wrap gap-1.5">
+                        <div class="pt-2 border-t border-gray-100 flex flex-wrap gap-1.5">
                             <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-gray-100 text-gray-600">{{ $history['total'] }} previous order(s)</span>
                             @if ($history['delivered'] > 0)
                                 <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-green-100 text-green-700">{{ $history['delivered'] }} delivered</span>
+                            @endif
+                            @if ($history['returned'] > 0)
+                                <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-orange-100 text-orange-700">{{ $history['returned'] }} returned</span>
                             @endif
                             @if ($history['cancelled'] > 0)
                                 <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-red-100 text-red-700">{{ $history['cancelled'] }} cancelled</span>
                             @endif
                         </div>
                     @elseif ($history)
-                        <p class="text-[11px] text-gray-400 mt-3">First order from this phone number.</p>
+                        <p class="text-[11px] text-gray-400 pt-2 border-t border-gray-100">First order from this phone number.</p>
                     @endif
 
                     @if ($order->user_id)
-                        <a href="{{ route('admin.customers.show', $order->user_id) }}" class="inline-block mt-3 text-xs font-bold text-primary-600 hover:underline">
-                            View customer profile →
+                        <a href="{{ route('admin.customers.show', $order->user_id) }}" class="block text-center py-1.5 text-xs font-bold text-primary-600 hover:text-primary-700 hover:bg-primary-50/50 rounded-lg transition-colors">
+                            View Full Customer Profile →
                         </a>
                     @endif
                 @endif
 
                 @if ($order->notes)
-                    <div class="mt-4 bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-sm text-amber-900">
+                    <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-sm text-amber-900">
                         <span class="font-bold block mb-1 text-xs uppercase tracking-wide">Customer Note</span>
                         {{ $order->notes }}
                     </div>
                 @endif
             </div>
 
-            {{-- ── Payment ───────────────────────────────────────── --}}
+            {{-- ── B. Internal Dispatch Notes / Team Chat ────────────────────── --}}
+            @if ($canViewNotes)
+                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-black text-gray-900 flex items-center gap-2">
+                            <span class="material-symbols-outlined text-gray-500 text-[20px]">sticky_note_2</span>
+                            Internal Notes
+                        </h2>
+                        <span class="text-[11px] text-gray-400 font-semibold">Staff only</span>
+                    </div>
+
+                    {{-- Notes thread — newest first --}}
+                    <div class="space-y-3 max-h-80 overflow-y-auto pr-1">
+                        @forelse ($order->internalNotes as $note)
+                            <div wire:key="order-note-{{ $note->id }}"
+                                 class="p-3 rounded-xl bg-gray-50 border border-gray-100 text-xs space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-bold text-gray-900 flex items-center gap-1.5 min-w-0">
+                                        <span class="w-5 h-5 rounded-full bg-primary-100 text-primary-700 font-bold flex items-center justify-center text-[10px] shrink-0">
+                                            {{ strtoupper(substr($note->user->name ?? '?', 0, 1)) }}{{ strtoupper(substr(strrchr($note->user->name ?? '', ' ') ?: '', 1, 1)) }}
+                                        </span>
+                                        <span class="truncate">{{ $note->user->name ?? 'Deleted user' }}</span>
+                                    </span>
+                                    <span class="text-[10px] text-gray-400 shrink-0">{{ $note->created_at->format('d M, h:i A') }}</span>
+                                </div>
+                                <p class="text-gray-700 pl-6.5 whitespace-pre-line break-words">{{ $note->body }}</p>
+                            </div>
+                        @empty
+                            <p class="text-xs text-gray-400 text-center py-4">No internal notes yet.</p>
+                        @endforelse
+                    </div>
+
+                    {{-- Add new note --}}
+                    @if ($canAddNotes)
+                        <form wire:submit="addNote" class="pt-2 border-t border-gray-100 space-y-2">
+                            <textarea wire:model="newNote" rows="2" placeholder="Leave a note for dispatchers or support…"
+                                class="w-full px-3.5 py-2.5 text-xs bg-gray-50 border border-gray-200 rounded-lg placeholder:text-gray-400 resize-none focus:outline-none focus:bg-white focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition"></textarea>
+                            @error('newNote') <p class="text-red-500 text-xs font-bold">{{ $message }}</p> @enderror
+                            <div class="flex justify-end">
+                                <button type="submit" wire:loading.attr="disabled" wire:target="addNote"
+                                    class="px-4 py-2 bg-gray-900 hover:bg-gray-800 disabled:opacity-60 text-white rounded-lg text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+                                    <span wire:loading.remove wire:target="addNote">Add Note</span>
+                                    <span wire:loading wire:target="addNote">Posting…</span>
+                                </button>
+                            </div>
+                        </form>
+                    @endif
+                </div>
+            @endif
+
+            {{-- ── C. Payment ────────────────────────────────────────────────── --}}
             <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-3">
-                <h2 class="text-sm font-black text-gray-900">Payment</h2>
+                <h2 class="text-sm font-black text-gray-900 flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-gray-500 text-[18px]">account_balance</span>
+                    Payment
+                </h2>
                 <div class="flex items-center justify-between text-sm">
                     <span class="text-gray-500 font-medium">Method</span>
                     <span class="font-bold text-gray-800 uppercase">{{ $order->payment_method ?: '—' }}</span>
@@ -540,10 +715,13 @@
                 </div>
             </div>
 
-            {{-- ── Fraud & Risk ──────────────────────────────────── --}}
+            {{-- ── C. Fraud & Risk ───────────────────────────────────────────── --}}
             <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
                 <div class="flex items-center justify-between">
-                    <h2 class="text-sm font-black text-gray-900">Fraud &amp; Risk</h2>
+                    <h2 class="text-sm font-black text-gray-900 flex items-center gap-1.5">
+                        <span class="material-symbols-outlined text-[18px] {{ $order->fraud_status === 'fraud' ? 'text-red-600' : ($order->fraud_status === 'suspicious' ? 'text-amber-600' : 'text-emerald-600') }}">verified_user</span>
+                        Fraud &amp; Risk
+                    </h2>
                     <button wire:click="runFraudCheck" class="text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg transition">
                         <span wire:loading.remove wire:target="runFraudCheck">{{ $order->fraud_status ? 'Re-check' : 'Run Check' }}</span>
                         <span wire:loading wire:target="runFraudCheck">Checking…</span>
@@ -570,27 +748,32 @@
                     @php
                         $fs = $order->fraud_status;
                         $badgeClass = match ($fs) {
-                            'fraud'      => 'bg-red-100 text-red-700 border-red-200',
-                            'suspicious' => 'bg-amber-100 text-amber-700 border-amber-200',
-                            'safe'       => 'bg-green-100 text-green-700 border-green-200',
-                            default      => 'bg-gray-100 text-gray-500 border-gray-200',
+                            'fraud'      => 'bg-red-50 text-red-900 border-red-200',
+                            'suspicious' => 'bg-amber-50 text-amber-900 border-amber-200',
+                            'safe'       => 'bg-emerald-50 text-emerald-900 border-emerald-200',
+                            default      => 'bg-gray-50 text-gray-500 border-gray-200',
                         };
-                        $icon = match ($fs) { 'fraud' => '🚨', 'suspicious' => '⚠️', 'safe' => '✅', default => '❓' };
+                        $dotClass = match ($fs) {
+                            'fraud' => 'bg-red-600', 'suspicious' => 'bg-amber-600', 'safe' => 'bg-emerald-600', default => 'bg-gray-400',
+                        };
+                        $icon = match ($fs) { 'fraud' => 'gpp_bad', 'suspicious' => 'warning', 'safe' => 'shield', default => 'help' };
                     @endphp
-                    <div class="flex items-center justify-between rounded-xl px-4 py-3 border {{ $badgeClass }}">
-                        <div class="flex items-center gap-2">
-                            <span class="text-xl">{{ $icon }}</span>
+                    <div class="rounded-xl p-3.5 border {{ $badgeClass }} flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-lg {{ $dotClass }} text-white flex items-center justify-center shrink-0">
+                                <span class="material-symbols-outlined text-[18px]">{{ $icon }}</span>
+                            </div>
                             <div>
-                                <p class="text-sm font-black capitalize">{{ ucfirst($fs) }}</p>
+                                <p class="text-xs font-black capitalize">{{ ucfirst($fs) }}</p>
                                 @if ($order->fraud_checked_at)
-                                    <p class="text-[11px] opacity-70">{{ $order->fraud_checked_at->diffForHumans() }}</p>
+                                    <p class="text-[11px] opacity-70 mt-0.5">{{ $order->fraud_checked_at->diffForHumans() }}</p>
                                 @endif
                             </div>
                         </div>
                         @if ($order->fraud_score !== null)
-                            <div class="text-right">
-                                <p class="text-xs font-bold opacity-60 uppercase">Cancel Rate</p>
-                                <p class="text-lg font-black">{{ number_format($order->fraud_score, 1) }}%</p>
+                            <div class="text-right shrink-0">
+                                <p class="text-[10px] font-bold opacity-60 uppercase">Cancel Rate</p>
+                                <p class="text-base font-black">{{ number_format($order->fraud_score, 1) }}%</p>
                             </div>
                         @endif
                     </div>
@@ -619,69 +802,51 @@
                     @if ($order->fraud_status !== 'fraud')
                         <button wire:click="markAsFraud"
                             wire:confirm="Mark this order as fraud? This will also blacklist the phone number."
-                            class="flex-1 text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 px-3 py-2 rounded-lg transition">
-                            🚫 Mark Fraud
+                            class="flex-1 text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 px-3 py-2 rounded-lg transition flex items-center justify-center gap-1">
+                            <span class="material-symbols-outlined text-[15px]">block</span> Mark Fraud
                         </button>
                     @endif
                     @if ($order->fraud_status !== 'safe')
                         <button wire:click="markAsSafe"
-                            class="flex-1 text-xs font-bold text-green-600 bg-green-50 hover:bg-green-100 px-3 py-2 rounded-lg transition">
-                            ✅ Mark Safe
+                            class="flex-1 text-xs font-bold text-green-600 bg-green-50 hover:bg-green-100 px-3 py-2 rounded-lg transition flex items-center justify-center gap-1">
+                            <span class="material-symbols-outlined text-[15px]">check_circle</span> Mark Safe
                         </button>
                     @endif
                 </div>
             </div>
 
-            {{-- ── Meta Purchase ─────────────────────────────────── --}}
-            <div class="rounded-2xl border p-5 {{ $order->fb_purchase_sent_at ? 'bg-green-50 border-green-200' : 'bg-amber-50 border-amber-200' }}">
-                <h2 class="text-xs font-bold uppercase tracking-wider {{ $order->fb_purchase_sent_at ? 'text-green-700' : 'text-amber-700' }}">
+            {{-- ── D. Meta CAPI ──────────────────────────────────────────────── --}}
+            <div class="rounded-2xl border p-5 space-y-3 {{ $order->fb_purchase_sent_at ? 'bg-green-50 border-green-200' : 'bg-amber-50 border-amber-200' }}">
+                <h2 class="text-xs font-black uppercase tracking-wider flex items-center gap-1.5 {{ $order->fb_purchase_sent_at ? 'text-green-700' : 'text-amber-700' }}">
+                    <span class="material-symbols-outlined text-[18px]">query_stats</span>
                     Meta Purchase Event
                 </h2>
 
                 @if ($order->fb_purchase_sent_at)
-                    <p class="text-xs text-green-700 mt-1">
+                    <p class="text-xs text-green-700">
                         ✅ Sent {{ $order->fb_purchase_sent_at->diffForHumans() }}
                         @if ($order->purchaseConfirmedBy) by {{ $order->purchaseConfirmedBy->name }} @endif
                     </p>
                     <button wire:click="resendPurchase"
                         wire:confirm="Re-send the Purchase event for this order to Meta?"
                         wire:loading.attr="disabled" wire:target="resendPurchase"
-                        class="mt-3 w-full py-2.5 bg-white border border-green-300 text-green-700 hover:bg-green-100 disabled:opacity-60 text-xs font-bold rounded-xl transition">
-                        <span wire:loading.remove wire:target="resendPurchase">↻ Resend Purchase Event</span>
+                        class="w-full py-2.5 bg-white border border-green-300 text-green-700 hover:bg-green-100 disabled:opacity-60 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5">
+                        <span wire:loading.remove wire:target="resendPurchase" class="material-symbols-outlined text-[15px]">refresh</span>
+                        <span wire:loading.remove wire:target="resendPurchase">Resend Purchase Event</span>
                         <span wire:loading wire:target="resendPurchase">Sending…</span>
                     </button>
                 @else
-                    <p class="text-xs text-amber-700 mt-1">⚠️ Not sent yet. Confirm this is a genuine order first.</p>
+                    <p class="text-xs text-amber-700">⚠️ Not sent yet. Confirm this is a genuine order first.</p>
                     <button wire:click="confirmPurchase"
                         wire:confirm="Confirm this is a genuine order and send the Purchase event to Meta?"
                         wire:loading.attr="disabled" wire:target="confirmPurchase"
-                        class="mt-3 w-full py-2.5 bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-xs font-bold rounded-xl transition shadow-sm">
-                        <span wire:loading.remove wire:target="confirmPurchase">✓ Confirm Purchase</span>
+                        class="w-full py-2.5 bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-xs font-bold rounded-xl transition shadow-sm flex items-center justify-center gap-1.5">
+                        <span wire:loading.remove wire:target="confirmPurchase" class="material-symbols-outlined text-[15px]">check_circle</span>
+                        <span wire:loading.remove wire:target="confirmPurchase">Confirm Purchase</span>
                         <span wire:loading wire:target="confirmPurchase">Sending…</span>
                     </button>
                 @endif
             </div>
-
-            {{-- ── Status history ────────────────────────────────── --}}
-            @if ($order->statusHistory->isNotEmpty())
-                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                    <h2 class="text-sm font-black text-gray-900 mb-3">Status History</h2>
-                    <div class="space-y-3">
-                        @foreach ($order->statusHistory->sortByDesc('created_at') as $entry)
-                            <div class="flex items-start gap-3 text-sm">
-                                <div class="w-1.5 h-1.5 rounded-full bg-primary-400 mt-1.5 shrink-0"></div>
-                                <div class="min-w-0">
-                                    <span class="font-bold text-gray-800 capitalize">{{ $entry->status }}</span>
-                                    @if ($entry->note)
-                                        <span class="text-gray-400 text-xs ml-1">— {{ $entry->note }}</span>
-                                    @endif
-                                    <p class="text-xs text-gray-400">{{ $entry->created_at->format('d M Y, h:i A') }}</p>
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-            @endif
         </div>
     </div>
 </div>

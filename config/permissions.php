@@ -5,7 +5,7 @@ return [
     'dashboard'  => ['view'],
     'products'   => ['view', 'create', 'edit', 'delete'],
     'categories' => ['view', 'create', 'edit', 'delete'],
-    'orders'     => ['view', 'edit', 'delete'],
+    'orders'     => ['view', 'edit', 'delete', 'notes'],
     'customers'  => ['view', 'edit', 'delete'],
     'coupons'    => ['view', 'create', 'edit', 'delete'],
     'banners'    => ['view', 'create', 'edit', 'delete'],

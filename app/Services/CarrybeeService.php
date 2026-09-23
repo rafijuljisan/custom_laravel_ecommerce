@@ -135,6 +135,17 @@ class CarrybeeService
         return $this->request('post', '/api/v2/orders', $payload)['data']['order'] ?? [];
     }
 
+    /**
+     * Carrybee's customer-facing tracking page. Unlike Steadfast, Carrybee's
+     * createOrder() response does not include a ready-made tracking URL —
+     * only the tracking number/consignment ID — so we build it ourselves
+     * from their known public tracking URL pattern.
+     */
+    public function trackingUrl(string $trackingNumber): string
+    {
+        return 'https://merchant.carrybee.com/order-track/' . $trackingNumber;
+    }
+
     public function orderDetails(string $consignmentId): array
     {
         return $this->request('get', "/api/v2/orders/{$consignmentId}/details")['data'] ?? [];

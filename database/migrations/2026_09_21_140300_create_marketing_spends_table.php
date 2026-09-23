@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->string('idempotency_key', 64)->nullable()->unique();
             $table->foreignId('marketing_campaign_id')->constrained('marketing_campaigns')->restrictOnDelete();
-            $table->foreignId('allocation_version_id')->constrained('marketing_campaign_allocation_versions')->restrictOnDelete();
+            $table->foreignId('allocation_version_id')->constrained('mkt_campaign_allocations')->restrictOnDelete();
             $table->date('spend_date')->index();
             $table->decimal('amount', 14, 2);
             $table->decimal('amount_usd', 14, 2)->nullable(); // reference only, never posted

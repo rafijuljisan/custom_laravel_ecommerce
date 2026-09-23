@@ -19,6 +19,7 @@ class ShippingZone extends Model
         'free_above',
         'is_active',
         'sort_order',
+        'default_courier',
     ];
 
     protected $casts = [
@@ -27,6 +28,8 @@ class ShippingZone extends Model
         'free_above'     => 'float',
         'is_active'      => 'boolean',
     ];
+
+    public const COURIERS = ['steadfast', 'pathao', 'redx', 'carrybee'];
 
     // ---------------------------------------------------------------
     // Relationships
@@ -71,6 +74,14 @@ class ShippingZone extends Model
     public function scopeActive($query)
     {
         return $query->where('is_active', true)->orderBy('sort_order');
+    }
+
+    /**
+     * Human label for the "Suggested: X" hint on unbooked orders in this zone.
+     */
+    public function getDefaultCourierLabelAttribute(): ?string
+    {
+        return $this->default_courier ? ucfirst($this->default_courier) : null;
     }
 
     public function getActivitylogOptions(): LogOptions

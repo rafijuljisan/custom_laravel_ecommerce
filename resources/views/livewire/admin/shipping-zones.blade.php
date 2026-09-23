@@ -34,6 +34,7 @@
                     <th class="px-6 py-4 font-semibold">Base Charge</th>
                     <th class="px-6 py-4 font-semibold">Per KG</th>
                     <th class="px-6 py-4 font-semibold">Free Above</th>
+                    <th class="px-6 py-4 font-semibold">Default Courier</th>
                     <th class="px-6 py-4 font-semibold">Status</th>
                     <th class="px-6 py-4 font-semibold text-right">Actions</th>
                 </tr>
@@ -55,6 +56,15 @@
                             @endif
                         </td>
                         <td class="px-6 py-4">
+                            @if ($zone->default_courier)
+                                <span class="px-2 py-1 text-[10px] font-bold uppercase rounded-full tracking-wide bg-indigo-100 text-indigo-700">
+                                    {{ $zone->default_courier_label }}
+                                </span>
+                            @else
+                                <span class="text-gray-400 text-xs">Not set</span>
+                            @endif
+                        </td>
+                        <td class="px-6 py-4">
                             <button wire:click="toggleActive({{ $zone->id }})"
                                     class="px-2.5 py-1 text-[10px] font-bold uppercase rounded-full tracking-wide transition
                                         {{ $zone->is_active ? 'bg-green-100 text-green-700 hover:bg-green-200' : 'bg-gray-100 text-gray-500 hover:bg-gray-200' }}">
@@ -73,7 +83,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="px-6 py-12 text-center text-gray-400 text-sm">
+                        <td colspan="7" class="px-6 py-12 text-center text-gray-400 text-sm">
                             No shipping zones yet. Click "Add Zone" to create one.
                         </td>
                     </tr>
@@ -148,6 +158,22 @@
                         <label class="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1.5">Sort Order</label>
                         <input type="number" wire:model="sort_order" min="0"
                                class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                    </div>
+
+                    {{-- Default Courier (suggested courier for unbooked orders in this zone) --}}
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1.5">
+                            Default Courier
+                            <span class="text-gray-400 normal-case font-normal ml-1">— shown as a suggestion on unbooked orders</span>
+                        </label>
+                        <select wire:model="default_courier"
+                                class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                            <option value="">No suggestion</option>
+                            @foreach (\App\Models\ShippingZone::COURIERS as $courier)
+                                <option value="{{ $courier }}">{{ ucfirst($courier) }}</option>
+                            @endforeach
+                        </select>
+                        @error('default_courier') <p class="text-red-500 text-xs mt-1 font-medium">{{ $message }}</p> @enderror
                     </div>
 
                     {{-- Active toggle --}}

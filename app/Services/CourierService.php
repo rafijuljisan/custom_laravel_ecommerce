@@ -195,7 +195,7 @@ class CourierService
             'courier'         => 'carrybee',
             'consignment_id'  => (string) $result['consignment_id'],
             'tracking_number' => (string) $result['consignment_id'],
-            'tracking_url'    => null,
+            'tracking_url'    => $this->carrybee->trackingUrl((string) $result['consignment_id']),
             'courier_status'  => 'pending',
         ];
     }

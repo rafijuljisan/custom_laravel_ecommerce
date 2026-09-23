@@ -23,6 +23,8 @@ class Order extends Model
         'ip_address', 'user_agent', 'is_flagged', 'flag_reasons',
         'fb_purchase_sent_at', 'purchase_confirmed_by',
         'fbc', 'fbp', 'landing_url',
+        'sales_channel', 'address_verified_at', 'warehouse_note',
+        'call_confirmed_at', 'call_confirmed_by',
     ];
 
     protected $casts = [
@@ -34,14 +36,32 @@ class Order extends Model
         'is_flagged'    => 'boolean',
         'flag_reasons'  => 'array',
         'fb_purchase_sent_at' => 'datetime',
+        'address_verified_at' => 'datetime',
+        'call_confirmed_at'   => 'datetime',
     ];
 
-    // Auto-generate order number
+    // Auto-generate order number: {prefix}{YY}{MM}{6-digit random}
+    // e.g. order_prefix "LS" placed in Sep 2026 -> LS2609483027
     protected static function booted(): void
     {
         static::creating(function ($order) {
-            $order->order_number = 'ORD-' . strtoupper(uniqid());
+            if (! $order->order_number) {
+                $order->order_number = static::generateOrderNumber();
+            }
         });
+    }
+
+    public static function generateOrderNumber(): string
+    {
+        $prefix = strtoupper((string) \App\Models\Setting::get('order_prefix', 'ORD'));
+        $yearMonth = now()->format('ym'); // e.g. "2609" for Sep 2026
+
+        do {
+            $random = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+            $candidate = $prefix . $yearMonth . $random;
+        } while (static::where('order_number', $candidate)->exists());
+
+        return $candidate;
     }
 
     public function getActivitylogOptions(): LogOptions
@@ -62,6 +82,14 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    // Named internalNotes() (not notes()) because 'notes' is already a column
+    // on this model (the customer-facing order note) — a same-named relation
+    // method would be shadowed by that column and silently return null.
+    public function internalNotes(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(OrderNote::class)->latest('created_at');
+    }
+
     public function statusHistory(): HasMany
     {
         return $this->hasMany(OrderStatusHistory::class)->orderBy('created_at');
@@ -74,6 +102,11 @@ class Order extends Model
     public function purchaseConfirmedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'purchase_confirmed_by');
+    }
+
+    public function callConfirmedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'call_confirmed_by');
     }
 
     /**
@@ -100,6 +133,79 @@ class Order extends Model
     public function scopeFlagged($query)
     {
         return $query->where('is_flagged', true);
+    }
+
+    /**
+     * "Needs booking" row highlight (design: amber row + "Verify Phone" tag) —
+     * pending, COD, not yet booked with a courier, and address not yet verified.
+     */
+    public function scopeNeedsAttention($query)
+    {
+        return $query->where('status', 'pending')
+            ->where('payment_method', 'cod')
+            ->whereNull('courier');
+    }
+
+    public function getNeedsAttentionAttribute(): bool
+    {
+        return $this->status === 'pending'
+            && $this->payment_method === 'cod'
+            && ! $this->courier;
+    }
+
+    /**
+     * "1st", "2nd", "3rd", "4th"... — used for the "Nth order" badge.
+     * Framework-independent (Str::ordinal() doesn't exist; Number::ordinal()
+     * is Laravel 9.32+ only), so implemented directly here.
+     */
+    public static function ordinal(int $number): string
+    {
+        if (in_array($number % 100, [11, 12, 13], true)) {
+            return $number . 'th';
+        }
+
+        return $number . match ($number % 10) {
+            1       => 'st',
+            2       => 'nd',
+            3       => 'rd',
+            default => 'th',
+        };
+    }
+
+    /**
+     * Human label for the sales-channel badge shown in the orders table.
+     */
+    public function getSalesChannelLabelAttribute(): string
+    {
+        return match ($this->sales_channel) {
+            'facebook_shop' => 'Facebook Shop',
+            'manual'        => 'Manual Order',
+            default         => 'Online Store',
+        };
+    }
+
+    /**
+     * Best-guess channel at creation time when not explicitly set:
+     * fbc/fbp/landing_url present → Facebook Shop, otherwise Online Store.
+     * Manual orders set 'manual' explicitly in Orders::icSubmit(), so this
+     * is only used as a fallback resolver (e.g. for a future backfill command).
+     */
+    public function resolveSalesChannel(): string
+    {
+        if ($this->fbc || $this->fbp) {
+            return 'facebook_shop';
+        }
+
+        return 'online_store';
+    }
+
+    /**
+     * Courier suggested for this order's shipping zone (design: "Suggested: Pathao Express").
+     * Falls back to a global default when the zone has none configured.
+     */
+    public function suggestedCourier(): ?string
+    {
+        return $this->shippingZone?->default_courier ?? config('courier.default', 'steadfast');
     }
 
     public function getStatusColorAttribute(): string

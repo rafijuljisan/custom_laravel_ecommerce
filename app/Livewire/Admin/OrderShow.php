@@ -9,6 +9,7 @@ use App\Models\BdDistrict;
 use App\Models\BdUpazila;
 use App\Models\FraudList;
 use App\Models\Order;
+use App\Models\OrderNote;
 use App\Models\OrderStatusHistory;
 use App\Notifications\OrderDeliveredNotification;
 use App\Notifications\OrderShippedNotification;
@@ -38,6 +39,9 @@ class OrderShow extends Component
     // ── Tracking ───────────────────────────────────────────────────────────────
     public string $edit_tracking_number = '';
     public string $edit_tracking_url    = '';
+
+    // ── Internal notes / dispatch chat ───────────────────────────────────────────
+    public string $newNote = '';
 
     // ── Courier booking ────────────────────────────────────────────────────────
     public string  $selectedCourier = 'steadfast';
@@ -112,9 +116,9 @@ class OrderShow extends Component
     // Status & payment
     // ---------------------------------------------------------------
 
-    public function updateStatus(string $status): void
+    public function updateStatus(string $status, string $note = 'Status updated by admin'): void
     {
-        if (! in_array($status, ['pending', 'processing', 'shipped', 'delivered', 'cancelled'], true)) {
+        if (! in_array($status, ['pending', 'processing', 'shipped', 'delivered', 'returned', 'cancelled'], true)) {
             session()->flash('error', 'Invalid status.');
             return;
         }
@@ -130,7 +134,7 @@ class OrderShow extends Component
         OrderStatusHistory::create([
             'order_id'   => $order->id,
             'status'     => $status,
-            'note'       => 'Status updated by admin',
+            'note'       => $note,
             'created_at' => now(),
         ]);
 
@@ -197,6 +201,32 @@ class OrderShow extends Component
     // ---------------------------------------------------------------
     // Tracking
     // ---------------------------------------------------------------
+
+    // ---------------------------------------------------------------
+    // Internal notes (dynamic-permission gated)
+    // ---------------------------------------------------------------
+
+    public function addNote(): void
+    {
+        // Posting a note requires order-edit rights (Spatie config: config/permissions.php).
+        abort_unless(auth()->user()->can('orders.edit'), 403);
+
+        $this->validate([
+            'newNote' => 'required|string|max:2000',
+        ], [], [
+            'newNote' => 'note',
+        ]);
+
+        OrderNote::create([
+            'order_id' => $this->orderId,
+            'user_id'  => auth()->id(),
+            'body'     => trim($this->newNote),
+        ]);
+
+        $this->reset('newNote');
+
+        session()->flash('success', 'Note added.');
+    }
 
     public function updateTracking(): void
     {
@@ -643,6 +673,12 @@ class OrderShow extends Component
         if ($status) {
             $order->update(['courier_status' => $status]);
             session()->flash('success', 'Courier status synced: ' . $status);
+
+            if (preg_match('/delivered|success/i', $status) && $order->status !== 'delivered') {
+                $this->updateStatus('delivered', 'Auto-updated from courier sync');
+            } elseif (preg_match('/returned/i', $status) && $order->status !== 'returned') {
+                $this->updateStatus('returned', 'Auto-updated from courier sync');
+            }
         } else {
             session()->flash('error', 'Could not fetch courier status.');
         }
@@ -704,22 +740,28 @@ class OrderShow extends Component
         if ($order->customer_phone) {
             $row = Order::where('customer_phone', $order->customer_phone)
                 ->where('id', '!=', $order->id)
-                ->selectRaw("count(*) as total, sum(status = 'cancelled') as cancelled, sum(status = 'delivered') as delivered")
+                ->selectRaw("count(*) as total, sum(status = 'cancelled') as cancelled, sum(status = 'returned') as returned, sum(status = 'delivered') as delivered")
                 ->first();
 
             $history = [
                 'total'     => (int) ($row->total ?? 0),
                 'cancelled' => (int) ($row->cancelled ?? 0),
+                'returned'  => (int) ($row->returned ?? 0),
                 'delivered' => (int) ($row->delivered ?? 0),
             ];
         }
 
+        // Spatie permission names, synced from config/permissions.php as 'orders.notes' / 'orders.edit'.
+        $canViewNotes = auth()->user()->can('orders.notes');
+
         return view('livewire.admin.order-show', [
-            'order'    => $order,
-            'history'  => $history,
+            'order'        => $order,
+            'history'      => $history,
+            'canViewNotes' => $canViewNotes,
+            'canAddNotes'  => $canViewNotes && auth()->user()->can('orders.edit'),
             'newerId'  => Order::where('id', '>', $order->id)->orderBy('id')->value('id'),
             'olderId'  => Order::where('id', '<', $order->id)->orderByDesc('id')->value('id'),
-            'statuses' => ['pending', 'processing', 'shipped', 'delivered', 'cancelled'],
+            'statuses' => ['pending', 'processing', 'shipped', 'delivered', 'returned', 'cancelled'],
         ]);
     }
 }

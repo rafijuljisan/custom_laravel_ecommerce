@@ -167,6 +167,7 @@ Route::prefix('admin')
         Route::get('/products/{product}/edit',    ProductForm::class)->name('admin.products.edit');
         Route::get('/faq-library',                 FaqLibraryManager::class)->name('admin.faq-library');
         Route::get('/orders',                     Orders::class)->name('admin.orders');
+        Route::get('/orders/thermal-labels',      [InvoiceController::class, 'thermalLabels'])->name('admin.orders.thermal-labels');
         Route::get('/orders/{order}',             \App\Livewire\Admin\OrderShow::class)->name('admin.orders.show');
         Route::get('/customers/{user}',           Customers::class)->name('admin.customers.show');
         Route::get('/customers',                  Customers::class)->name('admin.customers');

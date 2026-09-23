@@ -22,6 +22,7 @@ class ShippingZones extends Component
     public string $free_above   = '';   // string so the field can be blank
     public bool   $is_active    = true;
     public int    $sort_order   = 0;
+    public string $default_courier = ''; // '' = no suggestion
 
     // ---------------------------------------------------------------
     // Form open / close
@@ -46,6 +47,7 @@ class ShippingZones extends Component
         $this->free_above     = $zone->free_above ?? '';
         $this->is_active      = $zone->is_active;
         $this->sort_order     = $zone->sort_order;
+        $this->default_courier = $zone->default_courier ?? '';
         $this->showForm       = true;
     }
 
@@ -79,6 +81,7 @@ class ShippingZones extends Component
             'per_kg_charge' => 'required|numeric|min:0',
             'free_above'    => 'nullable|numeric|min:0',
             'sort_order'    => 'required|integer|min:0',
+            'default_courier' => 'nullable|in:' . implode(',', ShippingZone::COURIERS),
         ]);
 
         $data = [
@@ -89,6 +92,7 @@ class ShippingZones extends Component
             'free_above'    => $this->free_above !== '' ? (float) $this->free_above : null,
             'is_active'     => $this->is_active,
             'sort_order'    => $this->sort_order,
+            'default_courier' => $this->default_courier !== '' ? $this->default_courier : null,
         ];
 
         if ($this->editingId) {
@@ -129,7 +133,7 @@ class ShippingZones extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['name', 'slug', 'base_charge', 'per_kg_charge', 'free_above', 'is_active', 'sort_order', 'editingId']);
+        $this->reset(['name', 'slug', 'base_charge', 'per_kg_charge', 'free_above', 'is_active', 'sort_order', 'default_courier', 'editingId']);
         $this->is_active  = true;
         $this->sort_order = 0;
     }

@@ -34,17 +34,37 @@ class Orders extends Component
 {
     use WithPagination;
 
-   public string $mainTab       = 'orders'; // 'orders' | 'incomplete'
+    public string $mainTab       = 'orders'; // 'orders' | 'incomplete'
+
+    /**
+     * Structured call outcomes for the Incomplete Orders tab. Key = stored value,
+     * label/color used by the view for the badge + dropdown.
+     */
+    public const CALL_STATUSES = [
+        'not_called'      => ['label' => 'Not Called',       'color' => 'gray'],
+        'answered'        => ['label' => 'Answered',         'color' => 'green'],
+        'no_answer'       => ['label' => 'No Answer',        'color' => 'amber'],
+        'busy'            => ['label' => 'Busy',              'color' => 'amber'],
+        'switched_off'    => ['label' => 'Switched Off',      'color' => 'red'],
+        'wrong_number'    => ['label' => 'Wrong Number',      'color' => 'red'],
+        'call_back_later' => ['label' => 'Call Back Later',   'color' => 'blue'],
+    ];
     public string $search        = '';
     public string $statusFilter  = '';
     public bool   $flaggedOnly   = false;
     public ?int   $viewingOrder  = null;
+
+    // Quick-view drawer (separate from the full Details modal above — see viewOrder())
+    public ?int   $quickViewOrderId = null;
+    public string $quickViewWarehouseNote = '';
 
     // Table filters (new)
     public string $dateStart        = '';
     public string $dateEnd          = '';
     public string $orderLimitFilter = ''; // '', 'lt500', '500-1000', '1000-5000', 'gt5000'
     public string $methodFilter     = '';
+    public string $courierFilter    = ''; // '', 'steadfast', 'pathao', 'redx', 'carrybee'
+    public string $channelFilter    = ''; // '', 'online_store', 'facebook_shop', 'manual'
 
     // Table sorting (new)
     public string $sortField     = 'created_at';
@@ -70,6 +90,16 @@ class Orders extends Component
     public bool   $selectAll      = false;
     public string $bulkStatus     = '';
     public string $selectedCourier = 'steadfast';
+
+    // Bulk dispatch (design: sticky bar "Dispatch to Steadfast").
+    // Carrybee/Pathao need per-order city/zone/area/store data that can't
+    // be safely guessed for a whole batch, so bulk dispatch only supports
+    // Steadfast and RedX (no extra location picker needed for RedX/Pathao —
+    // matches the single-order bookShipment() logic already in this file).
+    public string $bulkDispatchCourier = 'steadfast';
+
+    // Thermal label print size: '2x3' or '3x3' (inches)
+    public string $labelSize = '2x3';
 
     // Carrybee city/zone/area picker (only relevant when selectedCourier = 'carrybee')
     public array   $carrybeeCities  = [];
@@ -132,6 +162,8 @@ class Orders extends Component
     public function updatingDateEnd(): void            { $this->resetPage(); }
     public function updatingOrderLimitFilter(): void   { $this->resetPage(); }
     public function updatingMethodFilter(): void       { $this->resetPage(); }
+    public function updatingCourierFilter(): void      { $this->resetPage(); }
+    public function updatingChannelFilter(): void      { $this->resetPage(); }
     public function updatingIncompleteSearch(): void   { $this->resetPage('incompletePage'); }
 
     // ---------------------------------------------------------------
@@ -155,6 +187,7 @@ class Orders extends Component
         $this->reset([
             'search', 'statusFilter', 'flaggedOnly',
             'dateStart', 'dateEnd', 'orderLimitFilter', 'methodFilter',
+            'courierFilter', 'channelFilter',
         ]);
         $this->resetPage();
     }
@@ -177,6 +210,8 @@ class Orders extends Component
             ->when($this->statusFilter, fn ($q) => $q->where('status', $this->statusFilter))
             ->when($this->flaggedOnly, fn ($q) => $q->where('is_flagged', true))
             ->when($this->methodFilter, fn ($q) => $q->where('payment_method', $this->methodFilter))
+            ->when($this->courierFilter, fn ($q) => $q->where('courier', $this->courierFilter))
+            ->when($this->channelFilter, fn ($q) => $q->where('sales_channel', $this->channelFilter))
             ->when($this->dateStart, fn ($q) => $q->whereDate('created_at', '>=', $this->dateStart))
             ->when($this->dateEnd, fn ($q) => $q->whereDate('created_at', '<=', $this->dateEnd))
             ->when($this->orderLimitFilter, function ($q) {
@@ -194,6 +229,26 @@ class Orders extends Component
     {
         \App\Models\IncompleteOrder::findOrFail($id)->delete();
         session()->flash('success', 'Incomplete order removed.');
+    }
+
+    public function updateIncompleteCallStatus(int $id, string $status): void
+    {
+        if (! array_key_exists($status, self::CALL_STATUSES)) {
+            session()->flash('error', 'Invalid call status.');
+            return;
+        }
+
+        $io = IncompleteOrder::findOrFail($id);
+
+        $io->update([
+            'call_status'             => $status,
+            'call_status_updated_at'  => now(),
+            'call_status_updated_by'  => auth()->id(),
+            // A real call attempt happened for any outcome except reverting to "not called".
+            'attempts'                => $status === 'not_called' ? $io->attempts : $io->attempts + 1,
+        ]);
+
+        session()->flash('success', 'Call status updated: ' . self::CALL_STATUSES[$status]['label']);
     }
 
     // ---------------------------------------------------------------
@@ -891,6 +946,220 @@ class Orders extends Component
         session()->flash('success', "{$count} orders updated to {$status}.");
     }
 
+    /**
+     * Bulk dispatch — Steadfast/RedX/Pathao only (see property doc above).
+     * For Steadfast, the SAME district/thana (bound via $steadfastDistrictName
+     * / $steadfastThanaName, already used by the single-order picker) is
+     * applied to every selected order — i.e. the admin should only select
+     * orders going to the same district/thana before running this, exactly
+     * like a real courier pickup batch for one area.
+     */
+    public function applyBulkDispatch(): void
+    {
+        if (empty($this->selectedOrders)) {
+            session()->flash('error', 'Select at least one order to dispatch.');
+            return;
+        }
+
+        if ($this->bulkDispatchCourier === 'carrybee') {
+            session()->flash('error', 'Carrybee needs per-order city/zone/area — book those individually from the order page.');
+            return;
+        }
+
+        $options = [];
+
+        if ($this->bulkDispatchCourier === 'steadfast') {
+            if (! $this->steadfastDistrictName || ! $this->steadfastThanaName) {
+                session()->flash('error', 'Select a District and Thana for the batch before dispatching with Steadfast.');
+                return;
+            }
+
+            $thanas = $this->steadfastGrouped()[$this->steadfastDistrictName] ?? [];
+
+            if (! in_array($this->steadfastThanaName, $thanas, true)) {
+                session()->flash('error', 'That Thana is no longer valid for the selected District — please reselect.');
+                return;
+            }
+
+            $options = [
+                'district_name' => $this->steadfastDistrictName,
+                'upazila_name'  => $this->steadfastThanaName,
+            ];
+        }
+
+        $orders  = Order::with('items')->whereIn('id', $this->selectedOrders)->get();
+        $booked  = [];
+        $skipped = [];
+
+        foreach ($orders as $order) {
+            if ($order->courier) {
+                $skipped[] = ($order->order_number ?? $order->id) . ' (already booked)';
+                continue;
+            }
+
+            try {
+                $result = app(CourierService::class)->book($order, $this->bulkDispatchCourier, $options);
+
+                $order->update([
+                    'courier'         => $result['courier'],
+                    'consignment_id'  => $result['consignment_id'],
+                    'tracking_number' => $result['tracking_number'],
+                    'tracking_url'    => $result['tracking_url'] ?? null,
+                    'courier_status'  => $result['courier_status'] ?? null,
+                    'status'          => 'processing',
+                ]);
+
+                OrderStatusHistory::create([
+                    'order_id'   => $order->id,
+                    'status'     => 'processing',
+                    'note'       => ucfirst($result['courier']) . ' shipment booked (bulk dispatch). Consignment: ' . $result['consignment_id'],
+                    'created_at' => now(),
+                ]);
+
+                $booked[] = $order->order_number ?? $order->id;
+            } catch (\Throwable $e) {
+                Log::error('Bulk dispatch failed for order', ['order' => $order->id, 'error' => $e->getMessage()]);
+                $skipped[] = ($order->order_number ?? $order->id) . ' (failed: ' . $e->getMessage() . ')';
+            }
+        }
+
+        $this->selectedOrders = [];
+        $this->selectAll      = false;
+        $this->reset(['steadfastDistrictName', 'steadfastThanaName']);
+        $this->steadfastGroupedCache = null;
+
+        if (! empty($booked)) {
+            session()->flash('success', count($booked) . ' order(s) booked with ' . ucfirst($this->bulkDispatchCourier) . ': ' . implode(', ', $booked));
+        }
+
+        if (! empty($skipped)) {
+            session()->flash('error', count($skipped) . ' order(s) skipped — ' . implode('; ', $skipped));
+        }
+    }
+
+    /**
+     * Bulk "Mark Paid" — dynamic COD rule (Q11): non-COD orders are marked
+     * paid immediately; COD orders are only marked paid if their synced
+     * courier_status looks like a completed/settled delivery, since COD cash
+     * is only actually collected on delivery. Orders that don't qualify are
+     * skipped and reported rather than silently marked paid.
+     */
+    public function applyBulkMarkPaid(): void
+    {
+        if (empty($this->selectedOrders)) {
+            session()->flash('error', 'Select at least one order first.');
+            return;
+        }
+
+        $orders  = Order::whereIn('id', $this->selectedOrders)->get();
+        $paid    = [];
+        $skipped = [];
+
+        foreach ($orders as $order) {
+            if ($order->payment_status === 'paid') {
+                continue;
+            }
+
+            $qualifies = $order->payment_method !== 'cod'
+                || $this->courierStatusLooksSettled($order->courier_status);
+
+            if (! $qualifies) {
+                $skipped[] = ($order->order_number ?? $order->id) . ' (COD not yet delivered/settled)';
+                continue;
+            }
+
+            $order->update(['payment_status' => 'paid']);
+            $paid[] = $order->order_number ?? $order->id;
+        }
+
+        $this->selectedOrders = [];
+        $this->selectAll      = false;
+
+        if (! empty($paid)) {
+            session()->flash('success', count($paid) . ' order(s) marked paid: ' . implode(', ', $paid));
+        }
+
+        if (! empty($skipped)) {
+            session()->flash('error', count($skipped) . ' COD order(s) skipped (not yet delivered/settled): ' . implode(', ', $skipped));
+        }
+    }
+
+    public function applyBulkSync(): void
+    {
+        if (empty($this->selectedOrders)) {
+            session()->flash('error', 'Select at least one order to sync.');
+            return;
+        }
+
+        $orders = Order::whereIn('id', $this->selectedOrders)->whereNotNull('courier')->get();
+
+        if ($orders->isEmpty()) {
+            session()->flash('error', 'None of the selected orders have a courier booked.');
+            return;
+        }
+
+        $synced = 0;
+        $skipped = 0;
+
+        foreach ($orders as $order) {
+            try {
+                $status = app(CourierService::class)->syncStatus($order);
+                if ($status) {
+                    $order->update(['courier_status' => $status]);
+                    $synced++;
+
+                    if (preg_match('/delivered|success/i', $status) && $order->status !== 'delivered') {
+                        $this->updateStatus($order->id, 'delivered', 'Auto-updated from courier bulk sync');
+                    } elseif (preg_match('/returned/i', $status) && $order->status !== 'returned') {
+                        $this->updateStatus($order->id, 'returned', 'Auto-updated from courier bulk sync');
+                    }
+                } else {
+                    $skipped++;
+                }
+            } catch (\Throwable $e) {
+                Log::error('Bulk sync failed for order', ['order' => $order->id, 'error' => $e->getMessage()]);
+                $skipped++;
+            }
+        }
+
+        $this->selectedOrders = [];
+        $this->selectAll      = false;
+
+        if ($synced > 0) {
+            session()->flash('success', "{$synced} order(s) successfully synced.");
+        }
+        if ($skipped > 0) {
+            session()->flash('error', "{$skipped} order(s) skipped or failed to sync.");
+        }
+    }
+
+    private function courierStatusLooksSettled(?string $status): bool
+    {
+        if (! $status) {
+            return false;
+        }
+
+        return (bool) preg_match('/delivered|settled|complete/i', $status);
+    }
+
+    /**
+     * Opens a print-friendly thermal-label page for the selected orders in a
+     * new tab (browser event → JS window.open, see orders.blade.php). The
+     * route/controller/view are added in Change 3, Part 4.
+     */
+    public function printThermalLabels(): void
+    {
+        if (empty($this->selectedOrders)) {
+            session()->flash('error', 'Select at least one order to print.');
+            return;
+        }
+
+        $this->dispatch('open-new-tab', url: route('admin.orders.thermal-labels', [
+            'ids'  => implode(',', $this->selectedOrders),
+            'size' => $this->labelSize,
+        ]));
+    }
+
     public function bulkDelete(): void
     {
         if (empty($this->selectedOrders)) {
@@ -960,7 +1229,7 @@ class Orders extends Component
     // Individual status update
     // ---------------------------------------------------------------
 
-    public function updateStatus(int $orderId, string $status): void
+    public function updateStatus(int $orderId, string $status, string $note = 'Status updated by admin'): void
     {
         $order = Order::findOrFail($orderId);
         $order->update(['status' => $status]);
@@ -968,7 +1237,7 @@ class Orders extends Component
         OrderStatusHistory::create([
             'order_id'   => $orderId,
             'status'     => $status,
-            'note'       => 'Status updated by admin',
+            'note'       => $note,
             'created_at' => now(),
         ]);
 
@@ -1084,6 +1353,100 @@ class Orders extends Component
             'edit_address', 'edit_city', 'edit_postal',
             'edit_tracking_number', 'edit_tracking_url',
         ]);
+    }
+
+    // ---------------------------------------------------------------
+    // Quick-view drawer (design: right-side panel, separate from the
+    // full Details modal above — opened by a different row button)
+    // ---------------------------------------------------------------
+
+    public function openQuickView(int $orderId): void
+    {
+        $order = Order::findOrFail($orderId);
+
+        $this->quickViewOrderId       = $orderId;
+        $this->quickViewWarehouseNote = (string) $order->warehouse_note;
+
+        // Reuse the same courier-picker state the booking form needs,
+        // exactly like viewOrder() does for the Details modal's courier tab.
+        $this->resetValidation('courierWeightGrams');
+        $this->courierWeightGrams = $order->calculateParcelWeightGrams();
+
+        $this->reset([
+            'carrybeeCityId', 'carrybeeZoneId', 'carrybeeAreaId', 'carrybeeZones', 'carrybeeAreas',
+            'carrybeeCityName', 'carrybeeZoneName', 'carrybeeAreaName',
+            'steadfastDistrictName', 'steadfastThanaName',
+        ]);
+        $this->steadfastGroupedCache = null;
+    }
+
+    public function closeQuickView(): void
+    {
+        $this->quickViewOrderId       = null;
+        $this->quickViewWarehouseNote = '';
+    }
+
+    /**
+     * "Call to Confirm" button in the drawer. Just logs who/when — there's no
+     * telephony integration, the actual call happens via the tel: link in the view.
+     */
+    public function confirmCall(int $orderId): void
+    {
+        Order::findOrFail($orderId)->update([
+            'call_confirmed_at' => now(),
+            'call_confirmed_by' => auth()->id(),
+        ]);
+
+        session()->flash('success', 'Marked as called and confirmed.');
+    }
+
+    public function toggleAddressVerified(int $orderId): void
+    {
+        $order = Order::findOrFail($orderId);
+
+        $order->update([
+            'address_verified_at' => $order->address_verified_at ? null : now(),
+        ]);
+
+        session()->flash('success', $order->address_verified_at ? 'Address marked verified.' : 'Address verification cleared.');
+    }
+
+    public function saveWarehouseNote(int $orderId): void
+    {
+        $this->validate([
+            'quickViewWarehouseNote' => 'nullable|string|max:255',
+        ]);
+
+        Order::findOrFail($orderId)->update([
+            'warehouse_note' => $this->quickViewWarehouseNote ?: null,
+        ]);
+
+        session()->flash('success', 'Warehouse note saved.');
+    }
+
+    /**
+     * Combined "Cancel Order / Flag Fraud" danger-zone action (design merges
+     * both into one button). Cancels the order AND runs the existing fraud
+     * flag + blacklist logic from markAsFraud(), so nothing duplicates it.
+     */
+    public function cancelAndFlagOrder(int $orderId): void
+    {
+        $order = Order::findOrFail($orderId);
+
+        $order->update(['status' => 'cancelled']);
+
+        OrderStatusHistory::create([
+            'order_id'   => $order->id,
+            'status'     => 'cancelled',
+            'note'       => 'Cancelled and flagged as fraud by admin (quick-view drawer)',
+            'created_at' => now(),
+        ]);
+
+        $this->markAsFraud($orderId, blacklistPhone: true);
+
+        $this->closeQuickView();
+
+        session()->flash('success', 'Order cancelled and flagged as fraud.');
     }
     // ---------------------------------------------------------------
     // Fraud Check (on-demand from admin panel)
@@ -1327,6 +1690,12 @@ class Orders extends Component
         if ($status) {
             $order->update(['courier_status' => $status]);
             session()->flash('success', 'Courier status synced: ' . $status);
+
+            if (preg_match('/delivered|success/i', $status) && $order->status !== 'delivered') {
+                $this->updateStatus($order->id, 'delivered', 'Auto-updated from courier sync');
+            } elseif (preg_match('/returned/i', $status) && $order->status !== 'returned') {
+                $this->updateStatus($order->id, 'returned', 'Auto-updated from courier sync');
+            }
         } else {
             session()->flash('error', 'Could not fetch courier status.');
         }
@@ -1356,14 +1725,61 @@ class Orders extends Component
     // Render
     // ---------------------------------------------------------------
 
+    /**
+     * Per-customer order count by phone, for the current page of orders only
+     * (batched into one query so the "Nth order" / VIP badge never causes N+1).
+     * VIP threshold: more than 5 total orders on that phone number.
+     */
+    private function customerOrderCountsFor($orders): array
+    {
+        $phones = $orders->pluck('customer_phone')->filter()->unique()->values();
+
+        if ($phones->isEmpty()) {
+            return [];
+        }
+
+        return Order::whereIn('customer_phone', $phones)
+            ->selectRaw('customer_phone, count(*) as total')
+            ->groupBy('customer_phone')
+            ->pluck('total', 'customer_phone')
+            ->all();
+    }
+
+    /**
+     * Percentage change in GMV (delivered + processing + shipped totals, i.e.
+     * non-cancelled revenue) over the last 30 days vs the 30 days before that.
+     */
+    private function gmvTrendPercent(): float
+    {
+        $current = Order::where('status', '!=', 'cancelled')
+            ->where('created_at', '>=', now()->subDays(30))
+            ->sum('total');
+
+        $previous = Order::where('status', '!=', 'cancelled')
+            ->whereBetween('created_at', [now()->subDays(60), now()->subDays(30)])
+            ->sum('total');
+
+        if ((float) $previous <= 0) {
+            return $current > 0 ? 100.0 : 0.0;
+        }
+
+        return round((($current - $previous) / $previous) * 100, 1);
+    }
+
     public function render()
     {
         $orders = $this->filteredOrdersQuery()
             ->orderBy($this->sortField, $this->sortDirection)
             ->paginate(10);
 
+        $customerOrderCounts = $this->customerOrderCountsFor($orders);
+
         $selectedOrder = $this->viewingOrder
             ? Order::with('items.product', 'statusHistory', 'shippingZone')->find($this->viewingOrder)
+            : null;
+
+        $quickViewOrder = $this->quickViewOrderId
+            ? Order::with('items.product', 'shippingZone')->find($this->quickViewOrderId)
             : null;
 
         $incompleteOrders = \App\Models\IncompleteOrder::with('shippingZone')
@@ -1386,20 +1802,40 @@ class Orders extends Component
         $icZones     = $icModalOpen ? ShippingZone::active()->get(['id', 'name']) : collect();
         $icProducts  = $icModalOpen ? Product::where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
 
+        $processingCount = Order::where('status', 'processing')->count();
+        $processingBookedCount = Order::where('status', 'processing')->whereNotNull('courier')->count();
+
+        $deliveredCount  = Order::where('status', 'delivered')->count();
+        $cancelledCount  = Order::where('status', 'cancelled')->count();
+        $deliveredBase   = $deliveredCount + $cancelledCount;
+
         return view('livewire.admin.orders', [
             'icZones'          => $icZones,
             'icProducts'       => $icProducts,
             'orders'           => $orders,
+            'customerOrderCounts' => $customerOrderCounts,
             'selectedOrder'    => $selectedOrder,
+            'quickViewOrder'   => $quickViewOrder,
             'incompleteOrders' => $incompleteOrders,
             'paymentMethods'   => $paymentMethods,
+            'couriers'         => ['steadfast', 'pathao', 'redx', 'carrybee'],
             'stats' => [
                 'total'      => Order::count(),
                 'pending'    => Order::where('status', 'pending')->count(),
-                'processing' => Order::where('status', 'processing')->count(),
-                'delivered'  => Order::where('status', 'delivered')->count(),
+                'processing' => $processingCount,
+                'delivered'  => $deliveredCount,
                 'flagged'    => Order::where('is_flagged', true)->count(),
                 'incomplete' => \App\Models\IncompleteOrder::notRecovered()->count(),
+
+                // New KPI data points (design: GMV, trend %, progress bar, success %)
+                'gmv'                => Order::where('status', '!=', 'cancelled')->sum('total'),
+                'gmv_trend_pct'      => $this->gmvTrendPercent(),
+                'processing_pct'     => $processingCount > 0
+                    ? round(($processingBookedCount / $processingCount) * 100)
+                    : 0,
+                'delivered_success_pct' => $deliveredBase > 0
+                    ? round(($deliveredCount / $deliveredBase) * 100, 1)
+                    : 0,
             ],
         ]);
     }
