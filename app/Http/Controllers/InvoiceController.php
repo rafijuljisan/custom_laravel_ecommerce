@@ -12,6 +12,58 @@ use Mpdf\Config\FontVariables;
 class InvoiceController extends Controller
 {
     /**
+     * Font config shared by every mPDF instance in this controller.
+     *
+     * dejavusans (the previous default) has no Bengali glyphs at all, so
+     * Bangla text AND the ৳ taka sign (which sits inside the Bengali
+     * Unicode block, U+09F3) both rendered as blank boxes. Noto Sans
+     * Bengali covers Bengali script and also includes standard Latin/
+     * punctuation, so one font now handles English + Bangla + ৳ together.
+     *
+     * Requires NotoSansBengali-Regular.ttf and NotoSansBengali-Bold.ttf in
+     * resources/fonts/notosansbengali/ (download from
+     * https://fonts.google.com/noto/specimen/Noto+Sans+Bengali).
+     */
+    private function pdfFontConfig(): array
+    {
+        $defaultConfig = (new ConfigVariables())->getDefaults();
+        $fontDirs      = $defaultConfig['fontDir'];
+
+        $defaultFontConfig = (new FontVariables())->getDefaults();
+        $fontData          = $defaultFontConfig['fontdata'];
+
+        $banglaFontDir = resource_path('fonts/notosansbengali');
+
+        // Fallback to defaults if the Bengali font files haven't been downloaded yet
+        if (!file_exists($banglaFontDir . '/NotoSansBengali-Regular.ttf')) {
+            return [
+                'fontDir' => $fontDirs,
+                'fontdata' => $fontData,
+            ];
+        }
+
+        return [
+            'fontDir' => array_merge($fontDirs, [$banglaFontDir]),
+            'fontdata' => array_merge($fontData, [
+                'notosansbengali' => [
+                    'R' => 'NotoSansBengali-Regular.ttf',
+                    'B' => 'NotoSansBengali-Bold.ttf',
+                ],
+            ]),
+        ];
+    }
+
+    /**
+     * Determines which font to use based on physical file availability.
+     */
+    private function getDefaultFont(): string
+    {
+        return file_exists(resource_path('fonts/notosansbengali/NotoSansBengali-Regular.ttf'))
+            ? 'notosansbengali'
+            : 'dejavusans'; // mPDF standard default
+    }
+
+    /**
      * Download order invoice as PDF.
      * Route: GET /orders/{order}/invoice
      * Name: orders.invoice
@@ -37,13 +89,7 @@ class InvoiceController extends Controller
         $html = view('pdf.invoice', compact('order'))->render();
 
         // ── Configure mPDF ────────────────────────────────────────────────────
-        $defaultConfig = (new ConfigVariables())->getDefaults();
-        $fontDirs      = $defaultConfig['fontDir'];
-
-        $defaultFontConfig = (new FontVariables())->getDefaults();
-        $fontData          = $defaultFontConfig['fontdata'];
-
-        $mpdf = new Mpdf([
+        $mpdf = new Mpdf(array_merge([
             'mode'              => 'utf-8',
             'format'            => 'A4',
             'margin_top'        => 10,
@@ -51,10 +97,8 @@ class InvoiceController extends Controller
             'margin_left'       => 12,
             'margin_right'      => 12,
             'default_font_size' => 10,
-            'default_font'      => 'dejavusans',  // UTF-8, covers ৳ taka sign
-            'fontDir'           => array_merge($fontDirs, []),
-            'fontdata'          => $fontData,
-        ]);
+            'default_font'      => $this->getDefaultFont(),
+        ], $this->pdfFontConfig()));
 
         $mpdf->SetTitle("Invoice #{$order->invoice_number}");
         $mpdf->SetAuthor(config('app.name'));
@@ -151,13 +195,7 @@ class InvoiceController extends Controller
 
         $html = view('pdf.thermal-label', compact('orders', 'shop', 'qrCodes', 'size'))->render();
 
-        $defaultConfig = (new ConfigVariables())->getDefaults();
-        $fontDirs      = $defaultConfig['fontDir'];
-
-        $defaultFontConfig = (new FontVariables())->getDefaults();
-        $fontData          = $defaultFontConfig['fontdata'];
-
-        $mpdf = new Mpdf([
+        $mpdf = new Mpdf(array_merge([
             'mode'              => 'utf-8',
             'format'            => $format,
             'margin_top'        => 2.5,
@@ -165,10 +203,8 @@ class InvoiceController extends Controller
             'margin_left'       => 2.5,
             'margin_right'      => 2.5,
             'default_font_size' => 7.5,
-            'default_font'      => 'dejavusans', // UTF-8, covers ৳ taka sign
-            'fontDir'           => array_merge($fontDirs, []),
-            'fontdata'          => $fontData,
-        ]);
+            'default_font'      => $this->getDefaultFont(),
+        ], $this->pdfFontConfig()));
 
         $mpdf->SetTitle('Shipping Labels');
         $mpdf->SetAuthor(config('app.name'));

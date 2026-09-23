@@ -8,7 +8,7 @@
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
     body {
-        font-family: 'dejavusans', 'DejaVu Sans', sans-serif;
+        font-family: 'notosansbengali', sans-serif;
         font-size: 9.5pt;
         color: #33453a;
         background: #ffffff;

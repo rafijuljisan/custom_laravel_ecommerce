@@ -120,7 +120,7 @@
                     <span class="text-[11px] font-bold text-emerald-600">{{ $stats['delivered_success_pct'] }}% success</span>
                 @endif
             </div>
-            <p class="text-[11px] text-gray-400 mt-1">vs. cancelled orders</p>
+            <p class="text-[11px] text-gray-400 mt-1">vs. cancelled &amp; returned</p>
         </button>
 
         {{-- Flagged Risk --}}

@@ -123,14 +123,26 @@ Route::get('/robots.txt', function () {
 */
 Route::middleware(['auth'])->group(function () {
 
-    // Smart Dashboard Redirect: Sends Admins to Admin Panel, Customers to Customer Panel
+    // Smart Dashboard Redirect: fully permission-driven, no static is_admin-only branching.
     Route::get('/dashboard', function () {
-        if (auth()->user()->is_admin) {
+        $user = auth()->user();
+
+        if ($user->can('dashboard.view')) {
             return redirect()->route('admin.dashboard');
         }
-        if (auth()->user()->can('finance_dashboard.view')) {
+
+        if ($user->can('finance_dashboard.view')) {
             return redirect()->route('admin.finance.home');
         }
+
+        // Holds some other admin permission (e.g. orders.view) but not
+        // dashboard.view itself — still send them into the panel rather
+        // than the customer area. See Notes below re: assigning a
+        // baseline 'dashboard.view' permission to every staff role.
+        if ($user->getAllPermissions()->isNotEmpty() || $user->is_admin) {
+            return redirect()->route('admin.dashboard');
+        }
+
         return redirect()->route('customer.dashboard');
     })->name('dashboard');
 
@@ -160,30 +172,30 @@ Route::middleware(['auth'])->group(function () {
 Route::prefix('admin')
     ->middleware(['auth', 'is_admin'])
     ->group(function () {
-        Route::get('/dashboard',                  Dashboard::class)->name('admin.dashboard');
-        Route::get('/categories',                 Categories::class)->name('admin.categories');
-        Route::get('/products',                   Products::class)->name('admin.products');
-        Route::get('/products/create',            ProductForm::class)->name('admin.products.create');
-        Route::get('/products/{product}/edit',    ProductForm::class)->name('admin.products.edit');
-        Route::get('/faq-library',                 FaqLibraryManager::class)->name('admin.faq-library');
-        Route::get('/orders',                     Orders::class)->name('admin.orders');
-        Route::get('/orders/thermal-labels',      [InvoiceController::class, 'thermalLabels'])->name('admin.orders.thermal-labels');
-        Route::get('/orders/{order}',             \App\Livewire\Admin\OrderShow::class)->name('admin.orders.show');
-        Route::get('/customers/{user}',           Customers::class)->name('admin.customers.show');
-        Route::get('/customers',                  Customers::class)->name('admin.customers');
-        Route::get('/staff',                      \App\Livewire\Admin\Staff::class)->name('admin.staff');
-        Route::get('/settings',                   Settings::class)->name('admin.settings');
-        Route::get('/coupons',                    Coupons::class)->name('admin.coupons');
-        Route::get('/banners',                    Banners::class)->name('admin.banners');
-        Route::get('/roles', Roles::class)->name('admin.roles');
-        Route::get('/reviews', ProductReviews::class)->name('admin.reviews');
-        Route::get('/shipping-zones', ShippingZones::class)->name('admin.shipping-zones');
-        Route::get('/analytics', Analytics::class)->name('admin.analytics');
-        Route::get('/analytics/pdf', [AnalyticsReportController::class, 'pdf'])->name('admin.analytics.pdf');
-        Route::get('/activity-log', \App\Livewire\Admin\ActivityLog::class)->name('admin.activity-log');
-        Route::get('/login-attempts', \App\Livewire\Admin\LoginAttempts::class)->name('admin.login-attempts');
-        Route::get('/fraud-lists', \App\Livewire\Admin\FraudLists::class)->name('admin.fraud-lists');
-        Route::get('/facebook-events', \App\Livewire\Admin\FbCapiEvents::class)->name('admin.fb-capi-events');
+        Route::get('/dashboard',                  Dashboard::class)->name('admin.dashboard')->middleware('can:dashboard.view');
+        Route::get('/categories',                 Categories::class)->name('admin.categories')->middleware('can:categories.view');
+        Route::get('/products',                   Products::class)->name('admin.products')->middleware('can:products.view');
+        Route::get('/products/create',            ProductForm::class)->name('admin.products.create')->middleware('can:products.create');
+        Route::get('/products/{product}/edit',    ProductForm::class)->name('admin.products.edit')->middleware('can:products.edit');
+        Route::get('/faq-library',                 FaqLibraryManager::class)->name('admin.faq-library')->middleware('can:dashboard.view');
+        Route::get('/orders',                     Orders::class)->name('admin.orders')->middleware('can:orders.view');
+        Route::get('/orders/thermal-labels',      [InvoiceController::class, 'thermalLabels'])->name('admin.orders.thermal-labels')->middleware('can:orders.view');
+        Route::get('/orders/{order}',             \App\Livewire\Admin\OrderShow::class)->name('admin.orders.show')->middleware('can:orders.view');
+        Route::get('/customers/{user}',           Customers::class)->name('admin.customers.show')->middleware('can:customers.view');
+        Route::get('/customers',                  Customers::class)->name('admin.customers')->middleware('can:customers.view');
+        Route::get('/staff',                      \App\Livewire\Admin\Staff::class)->name('admin.staff')->middleware('can:settings.view');
+        Route::get('/settings',                   Settings::class)->name('admin.settings')->middleware('can:settings.view');
+        Route::get('/coupons',                    Coupons::class)->name('admin.coupons')->middleware('can:coupons.view');
+        Route::get('/banners',                    Banners::class)->name('admin.banners')->middleware('can:banners.view');
+        Route::get('/roles', Roles::class)->name('admin.roles')->middleware('can:roles.view');
+        Route::get('/reviews', ProductReviews::class)->name('admin.reviews')->middleware('can:product-reviews.view');
+        Route::get('/shipping-zones', ShippingZones::class)->name('admin.shipping-zones')->middleware('can:shipping-zone.view');
+        Route::get('/analytics', Analytics::class)->name('admin.analytics')->middleware('can:dashboard.view');
+        Route::get('/analytics/pdf', [AnalyticsReportController::class, 'pdf'])->name('admin.analytics.pdf')->middleware('can:dashboard.view');
+        Route::get('/activity-log', \App\Livewire\Admin\ActivityLog::class)->name('admin.activity-log')->middleware('can:settings.view');
+        Route::get('/login-attempts', \App\Livewire\Admin\LoginAttempts::class)->name('admin.login-attempts')->middleware('can:settings.view');
+        Route::get('/fraud-lists', \App\Livewire\Admin\FraudLists::class)->name('admin.fraud-lists')->middleware('can:settings.view');
+        Route::get('/facebook-events', \App\Livewire\Admin\FbCapiEvents::class)->name('admin.fb-capi-events')->middleware('can:dashboard.view');
     });
 
 /*
@@ -194,34 +206,34 @@ Route::prefix('admin')
 Route::prefix('admin/finance')
     ->middleware(['auth', \App\Http\Middleware\FinanceAccess::class])
     ->group(function () {
-        Route::get('/',         \App\Livewire\Admin\Finance\Home::class)->name('admin.finance.home');
-        Route::get('/accounts',   \App\Livewire\Admin\Finance\Accounts::class)->name('admin.finance.accounts');
-        Route::get('/categories', \App\Livewire\Admin\Finance\Categories::class)->name('admin.finance.categories');
-        Route::get('/periods',    \App\Livewire\Admin\Finance\Periods::class)->name('admin.finance.periods');
-        Route::get('/ledger',     \App\Livewire\Admin\Finance\Ledger::class)->name('admin.finance.ledger');
-        Route::get('/settings',   \App\Livewire\Admin\Finance\Settings::class)->name('admin.finance.settings');
-        Route::get('/expenses',   \App\Livewire\Admin\Finance\Expenses::class)->name('admin.finance.expenses');
-        Route::get('/expenses/{expense}/attachment', [\App\Http\Controllers\FinanceAttachmentController::class, 'expense'])->name('admin.finance.expenses.attachment');
-        Route::get('/recurring',  \App\Livewire\Admin\Finance\Recurring::class)->name('admin.finance.recurring');
-        Route::get('/transfers',  \App\Livewire\Admin\Finance\Transfers::class)->name('admin.finance.transfers');
-        Route::get('/vendors',    \App\Livewire\Admin\Finance\Vendors::class)->name('admin.finance.vendors');
-        Route::get('/purchases',  \App\Livewire\Admin\Finance\Purchases::class)->name('admin.finance.purchases');
-        Route::get('/inventory',  \App\Livewire\Admin\Finance\Inventory::class)->name('admin.finance.inventory');
-        Route::get('/stock-movements', \App\Livewire\Admin\Finance\StockMovements::class)->name('admin.finance.movements');
-        Route::get('/settlements', \App\Livewire\Admin\Finance\Settlements::class)->name('admin.finance.settlements');
-        Route::get('/returns',     \App\Livewire\Admin\Finance\Returns::class)->name('admin.finance.returns');
-        Route::get('/campaigns', \App\Livewire\Admin\Finance\Campaigns::class)->name('admin.finance.campaigns');
-        Route::get('/ad-spend',  \App\Livewire\Admin\Finance\AdSpend::class)->name('admin.finance.ad-spend');
-        Route::get('/reports/business-pl', \App\Livewire\Admin\Finance\Reports\BusinessPl::class)->name('admin.finance.reports.business-pl');
-        Route::get('/reports/product-pl',  \App\Livewire\Admin\Finance\Reports\ProductPl::class)->name('admin.finance.reports.product-pl');
-        Route::get('/owners',        \App\Livewire\Admin\Finance\Owners::class)->name('admin.finance.owners');
-        Route::get('/profit-rules',  \App\Livewire\Admin\Finance\ProfitRules::class)->name('admin.finance.profit-rules');
-        Route::get('/distributions', \App\Livewire\Admin\Finance\Distributions::class)->name('admin.finance.distributions');
-        Route::get('/withdrawals',   \App\Livewire\Admin\Finance\Withdrawals::class)->name('admin.finance.withdrawals');
-        Route::get('/investors',              \App\Livewire\Admin\Finance\Investors::class)->name('admin.finance.investors');
-        Route::get('/product-investments',    \App\Livewire\Admin\Finance\ProductInvestments::class)->name('admin.finance.product-investments');
-        Route::get('/investor-distributions', \App\Livewire\Admin\Finance\InvestorDistributions::class)->name('admin.finance.investor-distributions');
-        Route::get('/investor-withdrawals',   \App\Livewire\Admin\Finance\InvestorWithdrawals::class)->name('admin.finance.investor-withdrawals');
+        Route::get('/',         \App\Livewire\Admin\Finance\Home::class)->name('admin.finance.home')->middleware('can:finance_dashboard.view');
+        Route::get('/accounts',   \App\Livewire\Admin\Finance\Accounts::class)->name('admin.finance.accounts')->middleware('can:finance_accounts.view');
+        Route::get('/categories', \App\Livewire\Admin\Finance\Categories::class)->name('admin.finance.categories')->middleware('can:finance_categories.view');
+        Route::get('/periods',    \App\Livewire\Admin\Finance\Periods::class)->name('admin.finance.periods')->middleware('can:finance_periods.view');
+        Route::get('/ledger',     \App\Livewire\Admin\Finance\Ledger::class)->name('admin.finance.ledger')->middleware('can:finance_ledger.view');
+        Route::get('/settings',   \App\Livewire\Admin\Finance\Settings::class)->name('admin.finance.settings')->middleware('can:finance_settings.view');
+        Route::get('/expenses',   \App\Livewire\Admin\Finance\Expenses::class)->name('admin.finance.expenses')->middleware('can:finance_expenses.view');
+        Route::get('/expenses/{expense}/attachment', [\App\Http\Controllers\FinanceAttachmentController::class, 'expense'])->name('admin.finance.expenses.attachment')->middleware('can:finance_expenses.view');
+        Route::get('/recurring',  \App\Livewire\Admin\Finance\Recurring::class)->name('admin.finance.recurring')->middleware('can:finance_recurring.view');
+        Route::get('/transfers',  \App\Livewire\Admin\Finance\Transfers::class)->name('admin.finance.transfers')->middleware('can:finance_transfers.view');
+        Route::get('/vendors',    \App\Livewire\Admin\Finance\Vendors::class)->name('admin.finance.vendors')->middleware('can:finance_vendors.view');
+        Route::get('/purchases',  \App\Livewire\Admin\Finance\Purchases::class)->name('admin.finance.purchases')->middleware('can:finance_purchases.view');
+        Route::get('/inventory',  \App\Livewire\Admin\Finance\Inventory::class)->name('admin.finance.inventory')->middleware('can:finance_inventory.view');
+        Route::get('/stock-movements', \App\Livewire\Admin\Finance\StockMovements::class)->name('admin.finance.movements')->middleware('can:finance_inventory.view');
+        Route::get('/settlements', \App\Livewire\Admin\Finance\Settlements::class)->name('admin.finance.settlements')->middleware('can:finance_settlements.view');
+        Route::get('/returns',     \App\Livewire\Admin\Finance\Returns::class)->name('admin.finance.returns')->middleware('can:finance_returns.view');
+        Route::get('/campaigns', \App\Livewire\Admin\Finance\Campaigns::class)->name('admin.finance.campaigns')->middleware('can:finance_marketing.view');
+        Route::get('/ad-spend',  \App\Livewire\Admin\Finance\AdSpend::class)->name('admin.finance.ad-spend')->middleware('can:finance_marketing.view');
+        Route::get('/reports/business-pl', \App\Livewire\Admin\Finance\Reports\BusinessPl::class)->name('admin.finance.reports.business-pl')->middleware('can:finance_dashboard.view');
+        Route::get('/reports/product-pl',  \App\Livewire\Admin\Finance\Reports\ProductPl::class)->name('admin.finance.reports.product-pl')->middleware('can:finance_dashboard.view');
+        Route::get('/owners',        \App\Livewire\Admin\Finance\Owners::class)->name('admin.finance.owners')->middleware('can:finance_owners.view');
+        Route::get('/profit-rules',  \App\Livewire\Admin\Finance\ProfitRules::class)->name('admin.finance.profit-rules')->middleware('can:finance_profit_rules.view');
+        Route::get('/distributions', \App\Livewire\Admin\Finance\Distributions::class)->name('admin.finance.distributions')->middleware('can:finance_distributions.view');
+        Route::get('/withdrawals',   \App\Livewire\Admin\Finance\Withdrawals::class)->name('admin.finance.withdrawals')->middleware('can:finance_withdrawals.view');
+        Route::get('/investors',              \App\Livewire\Admin\Finance\Investors::class)->name('admin.finance.investors')->middleware('can:finance_investors.view');
+        Route::get('/product-investments',    \App\Livewire\Admin\Finance\ProductInvestments::class)->name('admin.finance.product-investments')->middleware('can:finance_investments.view');
+        Route::get('/investor-distributions', \App\Livewire\Admin\Finance\InvestorDistributions::class)->name('admin.finance.investor-distributions')->middleware('can:finance_investor_distributions.view');
+        Route::get('/investor-withdrawals',   \App\Livewire\Admin\Finance\InvestorWithdrawals::class)->name('admin.finance.investor-withdrawals')->middleware('can:finance_investor_withdrawals.view');
     });
 
 require __DIR__.'/auth.php';

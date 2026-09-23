@@ -37,14 +37,15 @@ class AppServiceProvider extends ServiceProvider
                 ->withoutOverlapping();
         });
 
-        // Finance: users flagged is_admin (super admin) pass every finance_* check.
-        // Scoped to finance abilities so existing gates are unaffected.
+        // Super admins (is_admin) bypass every permission check app-wide — this
+        // covers Gate::authorize(), route `can:` middleware, Blade @can, and
+        // policies. Previously scoped to finance_* only, which left the new
+        // per-route `can:dashboard.view` / `can:orders.view` etc. middleware
+        // unable to recognize super admins who hold no explicit Spatie
+        // permissions. Returning null (not false) for non-admins lets Spatie's
+        // own permission check proceed normally instead of denying everyone.
         Gate::before(function ($user, string $ability) {
-            if (str_starts_with($ability, 'finance_') && $user->is_admin) {
-                return true;
-            }
-
-            return null;
+            return $user->is_admin ? true : null;
         });
     }
 }

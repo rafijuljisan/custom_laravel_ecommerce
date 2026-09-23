@@ -165,11 +165,12 @@
             <div class="space-y-4">
                 @php
                     $statuses = [
-                        ['label' => 'Pending', 'count' => $orderReport['pending'], 'color' => 'bg-amber-500'],
-                        ['label' => 'Processing', 'count' => $orderReport['processing'], 'color' => 'bg-primary-500'],
-                        ['label' => 'Shipped', 'count' => $orderReport['shipped'], 'color' => 'bg-purple-500'],
-                        ['label' => 'Delivered', 'count' => $orderReport['delivered'], 'color' => 'bg-emerald-500'],
-                        ['label' => 'Cancelled', 'count' => $orderReport['cancelled'], 'color' => 'bg-red-500'],
+                        ['label' => 'Pending', 'count' => $orderReport['pending'] ?? 0, 'color' => 'bg-amber-500'],
+                        ['label' => 'Processing', 'count' => $orderReport['processing'] ?? 0, 'color' => 'bg-primary-500'],
+                        ['label' => 'Shipped', 'count' => $orderReport['shipped'] ?? 0, 'color' => 'bg-purple-500'],
+                        ['label' => 'Delivered', 'count' => $orderReport['delivered'] ?? 0, 'color' => 'bg-emerald-500'],
+                        ['label' => 'Returned', 'count' => $orderReport['returned'] ?? 0, 'color' => 'bg-orange-500'],
+                        ['label' => 'Cancelled', 'count' => $orderReport['cancelled'] ?? 0, 'color' => 'bg-red-500'],
                     ];
                 @endphp
                 @foreach($statuses as $status)

@@ -1806,8 +1806,9 @@ class Orders extends Component
         $processingBookedCount = Order::where('status', 'processing')->whereNotNull('courier')->count();
 
         $deliveredCount  = Order::where('status', 'delivered')->count();
+        $returnedCount   = Order::where('status', 'returned')->count();
         $cancelledCount  = Order::where('status', 'cancelled')->count();
-        $deliveredBase   = $deliveredCount + $cancelledCount;
+        $deliveredBase   = $deliveredCount + $cancelledCount + $returnedCount;
 
         return view('livewire.admin.orders', [
             'icZones'          => $icZones,
@@ -1824,6 +1825,7 @@ class Orders extends Component
                 'pending'    => Order::where('status', 'pending')->count(),
                 'processing' => $processingCount,
                 'delivered'  => $deliveredCount,
+                'returned'   => $returnedCount,
                 'flagged'    => Order::where('is_flagged', true)->count(),
                 'incomplete' => \App\Models\IncompleteOrder::notRecovered()->count(),
 

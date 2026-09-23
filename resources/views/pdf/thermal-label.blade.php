@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: dejavusans, sans-serif; font-size: 7pt; color: #111; }
+    body { font-family: notosansbengali, sans-serif; font-size: 7pt; color: #111; }
 
     .label {
         width: 100%;

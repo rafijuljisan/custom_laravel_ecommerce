@@ -77,6 +77,7 @@ class Dashboard extends Component
             'processing' => Order::where('status', 'processing')->count(),
             'shipped'    => Order::where('status', 'shipped')->count(),
             'delivered'  => Order::where('status', 'delivered')->count(),
+            'returned'   => Order::where('status', 'returned')->count(),
             'cancelled'  => Order::where('status', 'cancelled')->count(),
             'total'      => Order::count(),
         ];
