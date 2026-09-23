@@ -5,12 +5,15 @@
             <h1 class="text-2xl font-bold text-gray-900 tracking-tight">Ledger</h1>
             <p class="text-sm text-gray-500 mt-1">Every money movement, permanently recorded. Mistakes are fixed by reversal or adjustment, never by editing.</p>
         </div>
-        @can('finance_ledger.adjust')
-            <button type="button" wire:click="openAdjust"
-                    class="px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold rounded-xl transition shadow-sm">
-                Post Adjustment
-            </button>
-        @endcan
+        <div class="flex items-center gap-3">
+            <button type="button" wire:click="exportCsv" class="px-4 py-2.5 bg-white border border-gray-200 text-gray-700 text-sm font-bold rounded-xl hover:bg-gray-50 transition shadow-sm">Export CSV</button>
+            @can('finance_ledger.adjust')
+                <button type="button" wire:click="openAdjust"
+                        class="px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold rounded-xl transition shadow-sm">
+                    Post Adjustment
+                </button>
+            @endcan
+        </div>
     </div>
 
     @if (session('success'))
@@ -232,7 +235,7 @@
                             </td>
                             <td class="px-6 py-3 text-right whitespace-nowrap">
                                 @can('finance_ledger.reverse')
-                                    @if (! $entry->isReversal() && ! $entry->reversedBy && $entry->entry_type !== 'opening_balance')
+                                    @if (! $entry->isReversal() && ! $entry->reversedBy && $entry->entry_type !== 'opening_balance' && ! in_array($entry->reference_type, ['expense', 'finance_transfer', 'purchase_payment', 'courier_settlement', 'inventory_movement', 'order_return'], true))
                                         <button type="button" wire:click="startReverse({{ $entry->id }})"
                                                 class="text-xs font-bold text-amber-600 hover:text-amber-800">Reverse</button>
                                     @endif

@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\DB;
 
 class PeriodService
 {
+    public function __construct(protected \App\Services\Finance\ProfitCalculator $profit)
+    {
+    }
     /**
      * Find the period covering $date. Optionally create the calendar-month
      * period when none exists.
@@ -103,6 +106,22 @@ class PeriodService
                 throw new DomainException('A period cannot be closed before its end date.');
             }
 
+            $result = $this->profit->forPeriod($period);
+
+            \App\Models\Finance\ProfitSnapshot::updateOrCreate(
+                ['financial_period_id' => $period->id],
+                [
+                    'revenue'          => $result['revenue'],
+                    'cogs'             => $result['cogs'],
+                    'direct_expense'   => $result['direct_expense'],
+                    'indirect_expense' => $result['indirect_expense'],
+                    'gross_profit'     => $result['gross_profit'],
+                    'net_profit'       => $result['net_profit'],
+                    'by_product'       => $result['by_product']->all(),
+                    'created_by'       => $by?->id ?? auth()->id(),
+                ]
+            );
+
             $period->update([
                 'status'    => FinancialPeriod::STATUS_CLOSED,
                 'closed_at' => now(),
@@ -127,6 +146,8 @@ class PeriodService
             if (! $period->isClosed()) {
                 throw new DomainException('Only closed periods can be reopened.');
             }
+
+            \App\Models\Finance\ProfitSnapshot::where('financial_period_id', $period->id)->delete();
 
             $period->update([
                 'status'    => FinancialPeriod::STATUS_OPEN,

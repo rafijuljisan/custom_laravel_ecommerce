@@ -45,6 +45,23 @@ class FinanceRoleSeeder extends Seeder
                 $p('finance_vendors', ['view', 'create', 'edit', 'archive']),
                 $p('finance_transfers', ['view', 'create', 'reverse']),
                 $p('finance_recurring', ['view', 'create', 'edit']),
+                $p('finance_purchases', ['view', 'create', 'pay']),
+                $p('finance_inventory', ['view', 'adjust', 'manage_bundles']),
+                $p('finance_settlements', ['view', 'create', 'reverse']),
+                $p('finance_marketing', ['view', 'create', 'allocate', 'reverse', 'manage_platforms']),
+                $p('finance_owners', ['view']),
+                $p('finance_ownership', ['view']),
+                $p('finance_profit_rules', ['view']),
+                $p('finance_distributions', ['view']),
+                $p('finance_withdrawals', ['view', 'create', 'reverse']),
+                $p('finance_investors', ['view']),
+                $p('finance_investments', ['view']),
+                $p('finance_investment_rules', ['view']),
+                $p('finance_investor_distributions', ['view']),
+                $p('finance_investor_withdrawals', ['view', 'create', 'reverse']),
+                $p('finance_returns', ['view', 'process']),
+                $p('finance_investors', ['view']),
+                $p('finance_investments', ['view']),
             ),
 
             'manager' => array_merge(
@@ -55,6 +72,9 @@ class FinanceRoleSeeder extends Seeder
                 $p('finance_ledger', ['view']),
                 $p('finance_expenses', ['view', 'create']),
                 $p('finance_vendors', ['view']),
+                $p('finance_inventory', ['view']),
+                $p('finance_marketing', ['view']),
+                $p('finance_returns', ['view', 'process']),
             ),
         ];
 

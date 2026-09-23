@@ -207,17 +207,16 @@
                     {{-- Choose a courier --}}
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         @foreach ([
-                            ['steadfast', '⚡', 'Steadfast'],
-                            ['redx',      '📦', 'RedX'],
-                            ['pathao',    '🛵', 'Pathao'],
-                            ['carrybee',  '🐝', 'Carrybee'],
-                        ] as [$val, $icon, $label])
-                            <label class="cursor-pointer">
+                            ['steadfast', 'steadfast.png', 'Steadfast'],
+                            ['redx',      'redx.png',      'RedX'],
+                            ['pathao',    'pathao.png',    'Pathao'],
+                            ['carrybee',  'carrybee.png',  'Carrybee'],
+                        ] as [$val, $logo, $label])
+                            <label class="cursor-pointer" title="{{ $label }}">
                                 <input type="radio" wire:model.live="selectedCourier" value="{{ $val }}" class="sr-only">
-                                <div class="text-center border-2 rounded-xl py-2.5 px-1 transition
+                                <div class="flex items-center justify-center border-2 rounded-xl py-4 px-2 transition
                                     {{ $selectedCourier === $val ? 'border-indigo-500 bg-indigo-50' : 'border-gray-100 hover:border-indigo-200' }}">
-                                    <span class="text-lg block">{{ $icon }}</span>
-                                    <span class="text-[10px] font-bold {{ $selectedCourier === $val ? 'text-indigo-700' : 'text-gray-500' }}">{{ $label }}</span>
+                                    <img src="{{ asset($logo) }}" alt="{{ $label }}" class="h-9 max-w-full object-contain">
                                 </div>
                             </label>
                         @endforeach
@@ -233,28 +232,41 @@
                     @if ($selectedCourier === 'steadfast')
                         <div class="space-y-3 bg-gray-50 border border-gray-100 rounded-xl p-3.5">
                             <p class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Delivery Location</p>
-                            <p class="text-[11px] text-gray-400">Steadfast has no location API. This just builds a cleaner address for the parcel label.</p>
+
+                            @if ($steadfastUsingFallback)
+                                <p class="text-[11px] text-amber-600 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
+                                    ⚠️ Couldn't reach Steadfast's live district/thana list — showing local reference
+                                    data instead, which may not exactly match Steadfast's coverage. Check your
+                                    Steadfast API credentials in Settings if this persists.
+                                </p>
+                            @else
+                                <p class="text-[11px] text-gray-400">
+                                    District/thana list is pulled live from Steadfast so it matches their actual coverage.
+                                </p>
+                            @endif
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <div>
                                     <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">District</label>
-                                    <select wire:model.live="steadfastDistrictId"
+                                    <input type="text" list="sf-districts-list-show" wire:model.live.debounce.300ms="steadfastDistrictName"
+                                        placeholder="Type to search…" autocomplete="off"
                                         class="w-full text-xs rounded-lg border border-gray-200 px-2 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
-                                        <option value="">Select</option>
-                                        @foreach ($this->steadfastDistricts as $district)
-                                            <option value="{{ $district->id }}">{{ $district->name }}</option>
+                                    <datalist id="sf-districts-list-show">
+                                        @foreach ($this->steadfastDistricts as $districtName)
+                                            <option value="{{ $districtName }}">
                                         @endforeach
-                                    </select>
+                                    </datalist>
                                 </div>
                                 <div>
-                                    <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Upazila / Thana</label>
-                                    <select wire:model.live="steadfastUpazilaId" @disabled(! $steadfastDistrictId)
+                                    <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Thana</label>
+                                    <input type="text" list="sf-thanas-list-show" wire:model.live.debounce.300ms="steadfastThanaName"
+                                        @disabled(! $steadfastDistrictName) placeholder="Type to search…" autocomplete="off"
                                         class="w-full text-xs rounded-lg border border-gray-200 px-2 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white disabled:bg-gray-100 disabled:text-gray-400">
-                                        <option value="">Select</option>
-                                        @foreach ($this->steadfastUpazilas as $upazila)
-                                            <option value="{{ $upazila->id }}">{{ $upazila->name }}</option>
+                                    <datalist id="sf-thanas-list-show">
+                                        @foreach ($this->steadfastThanas as $thanaName)
+                                            <option value="{{ $thanaName }}">
                                         @endforeach
-                                    </select>
+                                    </datalist>
                                 </div>
                             </div>
                         </div>
@@ -288,33 +300,36 @@
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                 <div>
                                     <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">City</label>
-                                    <select wire:model.live="carrybeeCityId"
+                                    <input type="text" list="cb-cities-list-show" wire:model.live.debounce.300ms="carrybeeCityName"
+                                        placeholder="Type to search…" autocomplete="off"
                                         class="w-full text-xs rounded-lg border border-gray-200 px-2 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
-                                        <option value="">Select</option>
+                                    <datalist id="cb-cities-list-show">
                                         @foreach ($carrybeeCities as $city)
-                                            <option value="{{ $city['id'] }}">{{ $city['name'] }}</option>
+                                            <option value="{{ $city['name'] }}">
                                         @endforeach
-                                    </select>
+                                    </datalist>
                                 </div>
                                 <div>
                                     <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Zone</label>
-                                    <select wire:model.live="carrybeeZoneId" @disabled(empty($carrybeeZones))
+                                    <input type="text" list="cb-zones-list-show" wire:model.live.debounce.300ms="carrybeeZoneName"
+                                        @disabled(empty($carrybeeZones)) placeholder="Type to search…" autocomplete="off"
                                         class="w-full text-xs rounded-lg border border-gray-200 px-2 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white disabled:bg-gray-100 disabled:text-gray-400">
-                                        <option value="">Select</option>
+                                    <datalist id="cb-zones-list-show">
                                         @foreach ($carrybeeZones as $zone)
-                                            <option value="{{ $zone['id'] }}">{{ $zone['name'] }}</option>
+                                            <option value="{{ $zone['name'] }}">
                                         @endforeach
-                                    </select>
+                                    </datalist>
                                 </div>
                                 <div>
                                     <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Area</label>
-                                    <select wire:model.live="carrybeeAreaId" @disabled(empty($carrybeeAreas))
+                                    <input type="text" list="cb-areas-list-show" wire:model.live.debounce.300ms="carrybeeAreaName"
+                                        @disabled(empty($carrybeeAreas)) placeholder="Optional — type to search…" autocomplete="off"
                                         class="w-full text-xs rounded-lg border border-gray-200 px-2 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white disabled:bg-gray-100 disabled:text-gray-400">
-                                        <option value="">Optional</option>
+                                    <datalist id="cb-areas-list-show">
                                         @foreach ($carrybeeAreas as $area)
-                                            <option value="{{ $area['id'] }}">{{ $area['name'] }}</option>
+                                            <option value="{{ $area['name'] }}">
                                         @endforeach
-                                    </select>
+                                    </datalist>
                                 </div>
                             </div>
 

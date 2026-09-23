@@ -204,6 +204,10 @@ class Ledger extends Component
             return 'A reversal cannot be reversed. Post a new adjustment instead.';
         }
 
+        if (in_array($entry->reference_type, ['expense', 'finance_transfer', 'purchase_payment', 'courier_settlement', 'inventory_movement', 'order_return'], true)) {
+            return 'This entry belongs to another record. Reverse it from its own screen (Expenses, Transfers, Purchases, Settlements or Returns) so everything stays in sync.';
+        }
+
         if ($entry->entry_type === 'opening_balance') {
             return 'Opening balances cannot be reversed. Post an adjustment instead.';
         }
@@ -238,6 +242,35 @@ class Ledger extends Component
                 $term = str_replace(['%', '_'], ['\%', '\_'], $this->search);
                 $q->where('description', 'like', "%{$term}%");
             });
+    }
+
+    public function exportCsv(): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $this->authorizeFinance('finance_ledger.view');
+
+        $entries  = $this->filteredQuery()->with(['account', 'category'])->orderBy('entry_date')->orderBy('id')->get();
+        $filename = 'ledger-' . now()->format('Y-m-d-His') . '.csv';
+
+        return response()->streamDownload(function () use ($entries) {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, ['Date', 'Type', 'Direction', 'Amount', 'Account', 'Category', 'Description', 'Reference']);
+
+            foreach ($entries as $e) {
+                fputcsv($handle, [
+                    $e->entry_date->format('Y-m-d'),
+                    $e->entry_type_label,
+                    $e->direction,
+                    number_format((float) $e->amount, 2, '.', ''),
+                    $e->account?->name,
+                    $e->category?->name,
+                    $e->description,
+                    $e->reference_type ? "{$e->reference_type}#{$e->reference_id}" : '',
+                ]);
+            }
+
+            fclose($handle);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function render()

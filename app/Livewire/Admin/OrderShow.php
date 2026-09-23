@@ -49,13 +49,28 @@ class OrderShow extends Component
     public ?int    $carrybeeCityId        = null;
     public ?int    $carrybeeZoneId        = null;
     public ?int    $carrybeeAreaId        = null;
+
+    // Free-typed search text for the searchable City/Zone/Area inputs.
+    // Resolved back to the numeric IDs above via the updated*Name() hooks.
+    public ?string $carrybeeCityName = null;
+    public ?string $carrybeeZoneName = null;
+    public ?string $carrybeeAreaName = null;
+
     public int     $carrybeeDeliveryType  = 1; // 1 = Normal, 2 = Express
     public ?string $carrybeeStoreId       = null;
     public $courierWeightGrams            = null;
 
-    // Steadfast (local BD reference data only — builds a cleaner address string)
-    public ?int $steadfastDistrictId = null;
-    public ?int $steadfastUpazilaId  = null;
+    // Steadfast district/thana picker. Steadfast has no city/zone/area
+    // hierarchy — its ONLY location reference data is /police_stations
+    // (district + thana). We pull that list live (cached in the service) so
+    // it matches what Steadfast actually delivers to. Falls back to the
+    // local BdDistrict/BdUpazila tables if the API/cache is unavailable.
+    public ?string $steadfastDistrictName  = null;
+    public ?string $steadfastThanaName     = null;
+    public bool    $steadfastUsingFallback = false;
+
+    /** @var array<string, array<int, string>>|null Cached per-request; district => [thanas] */
+    private ?array $steadfastGroupedCache = null;
 
     // ---------------------------------------------------------------
     // Lifecycle
@@ -346,25 +361,61 @@ class OrderShow extends Component
         }
     }
 
-    public function updatedSteadfastDistrictId(): void
+    public function updatedSteadfastDistrictName(): void
     {
-        $this->steadfastUpazilaId = null;
+        $this->steadfastThanaName = null;
     }
 
-    public function getSteadfastDistrictsProperty()
+    /**
+     * Loads Steadfast's real district/thana list (cached daily inside the
+     * service). Falls back to ALL local BdDistrict/BdUpazila rows if the API
+     * is unreachable, and sets $steadfastUsingFallback so the view can warn
+     * the admin the list may not exactly match Steadfast's coverage.
+     *
+     * @return array<string, array<int, string>>
+     */
+    private function steadfastGrouped(): array
     {
-        return BdDistrict::orderBy('name')->get(['id', 'name']);
-    }
-
-    public function getSteadfastUpazilasProperty()
-    {
-        if (! $this->steadfastDistrictId) {
-            return collect();
+        if ($this->steadfastGroupedCache !== null) {
+            return $this->steadfastGroupedCache;
         }
 
-        return BdUpazila::where('district_id', $this->steadfastDistrictId)
-            ->orderBy('name')
-            ->get(['id', 'name']);
+        try {
+            $this->steadfastUsingFallback = false;
+
+            return $this->steadfastGroupedCache = app(CourierService::class)
+                ->steadfast()
+                ->policeStations();
+        } catch (\Throwable $e) {
+            Log::warning('Steadfast police_stations unavailable, using local fallback: ' . $e->getMessage());
+
+            $this->steadfastUsingFallback = true;
+
+            $grouped = [];
+
+            foreach (BdDistrict::orderBy('name')->get(['id', 'name']) as $district) {
+                $grouped[$district->name] = BdUpazila::where('district_id', $district->id)
+                    ->orderBy('name')
+                    ->pluck('name')
+                    ->all();
+            }
+
+            return $this->steadfastGroupedCache = $grouped;
+        }
+    }
+
+    public function getSteadfastDistrictsProperty(): array
+    {
+        return array_keys($this->steadfastGrouped());
+    }
+
+    public function getSteadfastThanasProperty(): array
+    {
+        if (! $this->steadfastDistrictName) {
+            return [];
+        }
+
+        return $this->steadfastGrouped()[$this->steadfastDistrictName] ?? [];
     }
 
     public function getCarrybeeStoreOptionsProperty(): array
@@ -441,6 +492,44 @@ class OrderShow extends Component
     }
 
     // ---------------------------------------------------------------
+    // Carrybee: searchable text inputs resolve to IDs on each keystroke
+    // ---------------------------------------------------------------
+
+    public function updatedCarrybeeCityName($value): void
+    {
+        $match = collect($this->carrybeeCities)->first(
+            fn ($c) => strcasecmp($c['name'], (string) $value) === 0
+        );
+
+        $this->carrybeeCityId   = $match['id'] ?? null;
+        $this->carrybeeZoneName = '';
+        $this->carrybeeAreaName = '';
+
+        $this->updatedCarrybeeCityId($this->carrybeeCityId);
+    }
+
+    public function updatedCarrybeeZoneName($value): void
+    {
+        $match = collect($this->carrybeeZones)->first(
+            fn ($z) => strcasecmp($z['name'], (string) $value) === 0
+        );
+
+        $this->carrybeeZoneId  = $match['id'] ?? null;
+        $this->carrybeeAreaName = '';
+
+        $this->updatedCarrybeeZoneId($this->carrybeeZoneId);
+    }
+
+    public function updatedCarrybeeAreaName($value): void
+    {
+        $match = collect($this->carrybeeAreas)->first(
+            fn ($a) => strcasecmp($a['name'], (string) $value) === 0
+        );
+
+        $this->carrybeeAreaId = $match['id'] ?? null;
+    }
+
+    // ---------------------------------------------------------------
     // Courier: booking & sync
     // ---------------------------------------------------------------
 
@@ -490,14 +579,22 @@ class OrderShow extends Component
         }
 
         if ($this->selectedCourier === 'steadfast') {
-            if (! $this->steadfastDistrictId || ! $this->steadfastUpazilaId) {
-                session()->flash('error', 'Please select a District and Upazila for Steadfast before booking.');
+            if (! $this->steadfastDistrictName || ! $this->steadfastThanaName) {
+                session()->flash('error', 'Please select a District and Thana for Steadfast before booking.');
+                return;
+            }
+
+            // Guard against stale client state — re-validate against the current list.
+            $thanas = $this->steadfastGrouped()[$this->steadfastDistrictName] ?? [];
+
+            if (! in_array($this->steadfastThanaName, $thanas, true)) {
+                session()->flash('error', 'That Thana is no longer valid for the selected District — please reselect.');
                 return;
             }
 
             $options = [
-                'district_name' => optional(BdDistrict::find($this->steadfastDistrictId))->name,
-                'upazila_name'  => optional(BdUpazila::find($this->steadfastUpazilaId))->name,
+                'district_name' => $this->steadfastDistrictName,
+                'upazila_name'  => $this->steadfastThanaName,
             ];
         }
 
@@ -532,8 +629,10 @@ class OrderShow extends Component
 
         $this->reset([
             'carrybeeCityId', 'carrybeeZoneId', 'carrybeeAreaId', 'carrybeeZones', 'carrybeeAreas',
-            'steadfastDistrictId', 'steadfastUpazilaId',
+            'carrybeeCityName', 'carrybeeZoneName', 'carrybeeAreaName',
+            'steadfastDistrictName', 'steadfastThanaName',
         ]);
+        $this->steadfastGroupedCache = null;
     }
 
     public function syncCourierStatus(): void

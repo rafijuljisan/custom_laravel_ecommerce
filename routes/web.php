@@ -204,6 +204,23 @@ Route::prefix('admin/finance')
         Route::get('/recurring',  \App\Livewire\Admin\Finance\Recurring::class)->name('admin.finance.recurring');
         Route::get('/transfers',  \App\Livewire\Admin\Finance\Transfers::class)->name('admin.finance.transfers');
         Route::get('/vendors',    \App\Livewire\Admin\Finance\Vendors::class)->name('admin.finance.vendors');
+        Route::get('/purchases',  \App\Livewire\Admin\Finance\Purchases::class)->name('admin.finance.purchases');
+        Route::get('/inventory',  \App\Livewire\Admin\Finance\Inventory::class)->name('admin.finance.inventory');
+        Route::get('/stock-movements', \App\Livewire\Admin\Finance\StockMovements::class)->name('admin.finance.movements');
+        Route::get('/settlements', \App\Livewire\Admin\Finance\Settlements::class)->name('admin.finance.settlements');
+        Route::get('/returns',     \App\Livewire\Admin\Finance\Returns::class)->name('admin.finance.returns');
+        Route::get('/campaigns', \App\Livewire\Admin\Finance\Campaigns::class)->name('admin.finance.campaigns');
+        Route::get('/ad-spend',  \App\Livewire\Admin\Finance\AdSpend::class)->name('admin.finance.ad-spend');
+        Route::get('/reports/business-pl', \App\Livewire\Admin\Finance\Reports\BusinessPl::class)->name('admin.finance.reports.business-pl');
+        Route::get('/reports/product-pl',  \App\Livewire\Admin\Finance\Reports\ProductPl::class)->name('admin.finance.reports.product-pl');
+        Route::get('/owners',        \App\Livewire\Admin\Finance\Owners::class)->name('admin.finance.owners');
+        Route::get('/profit-rules',  \App\Livewire\Admin\Finance\ProfitRules::class)->name('admin.finance.profit-rules');
+        Route::get('/distributions', \App\Livewire\Admin\Finance\Distributions::class)->name('admin.finance.distributions');
+        Route::get('/withdrawals',   \App\Livewire\Admin\Finance\Withdrawals::class)->name('admin.finance.withdrawals');
+        Route::get('/investors',              \App\Livewire\Admin\Finance\Investors::class)->name('admin.finance.investors');
+        Route::get('/product-investments',    \App\Livewire\Admin\Finance\ProductInvestments::class)->name('admin.finance.product-investments');
+        Route::get('/investor-distributions', \App\Livewire\Admin\Finance\InvestorDistributions::class)->name('admin.finance.investor-distributions');
+        Route::get('/investor-withdrawals',   \App\Livewire\Admin\Finance\InvestorWithdrawals::class)->name('admin.finance.investor-withdrawals');
     });
 
 require __DIR__.'/auth.php';

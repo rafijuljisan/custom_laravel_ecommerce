@@ -8,6 +8,8 @@ use App\Models\Product;
 use App\Models\Category;
 use App\Observers\SitemapObserver;
 use Illuminate\Support\Facades\Gate;
+use App\Models\Order;
+use App\Observers\OrderFinanceObserver;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -23,6 +25,9 @@ class AppServiceProvider extends ServiceProvider
 
             Product::observe(SitemapObserver::class);
             Category::observe(SitemapObserver::class);
+
+        // Finance: capture stock cost when a parcel leaves; block deleting costed orders.
+        Order::observe(OrderFinanceObserver::class);
 
         // Finance: every morning, turn due recurring templates into PENDING expenses.
         $this->app->booted(function () {

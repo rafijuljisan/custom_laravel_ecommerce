@@ -20,6 +20,8 @@ class Settings extends Component
     public bool   $allow_negative_balance     = true;
     public bool   $allow_self_approval        = false;
 
+    public ?string $orders_start_date = null;
+
     public function mount(): void
     {
         $this->authorizeFinance('finance_settings.view');
@@ -29,6 +31,7 @@ class Settings extends Component
         $this->auto_create_periods        = (bool) FinanceSetting::get('auto_create_periods', true);
         $this->allow_negative_balance     = (bool) FinanceSetting::get('allow_negative_balance', true);
         $this->allow_self_approval        = (bool) FinanceSetting::get('allow_self_approval', false);
+        $this->orders_start_date          = FinanceSetting::get('orders_start_date') ?: null;
     }
 
     public function save(): void
@@ -36,6 +39,7 @@ class Settings extends Component
         $this->authorizeFinance('finance_settings.edit');
 
         $this->validate([
+            'orders_start_date'          => ['nullable', 'date'],
             'currency_symbol'            => ['required', 'string', 'max:5'],
             'expense_approval_threshold' => ['required', 'numeric', 'min:0', 'max:999999999'],
             'auto_create_periods'        => ['boolean'],
@@ -48,6 +52,7 @@ class Settings extends Component
         FinanceSetting::put('auto_create_periods', $this->auto_create_periods);
         FinanceSetting::put('allow_negative_balance', $this->allow_negative_balance);
         FinanceSetting::put('allow_self_approval', $this->allow_self_approval);
+        FinanceSetting::put('orders_start_date', $this->orders_start_date ?: null);
 
         session()->flash('success', 'Finance settings saved.');
     }

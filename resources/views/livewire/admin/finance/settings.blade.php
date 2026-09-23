@@ -54,6 +54,14 @@
             </span>
         </label>
 
+        <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">Track orders from</label>
+            <input type="date" wire:model="orders_start_date" @disabled(! $canEdit)
+                   class="w-48 rounded-xl border-gray-200 text-sm focus:border-primary-500 focus:ring-primary-500 disabled:bg-gray-50">
+            <p class="text-[11px] text-gray-400 mt-1">Set this to the day you started using Finance. Delivered orders created before it are left out of "awaiting payout", so old, already-paid orders don't show up as money the couriers owe you.</p>
+            @error('orders_start_date') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+        </div>
+
         @if ($canEdit)
             <div class="pt-2">
                 <button type="button" wire:click="save" wire:loading.attr="disabled"

@@ -18,6 +18,7 @@ return [
         'payment_gateway'    => 'Payment Gateway',
         'courier_receivable' => 'Courier Receivable',
         'other'              => 'Other',
+        'ad_wallet'          => 'Ad Platform Wallet',
     ],
 
     'recurring_frequencies' => [
@@ -46,6 +47,65 @@ return [
     // Category used for the optional fee on transfers (matched by slug).
     'transfer_fee_category_slug' => 'finance-transaction-fee',
 
+    // Couriers you receive payouts from. Add a key here and it appears everywhere.
+    // "direct" is for prepaid orders (bKash / Nagad / card) that no courier collected.
+    'couriers' => [
+        'steadfast' => 'Steadfast',
+        'carrybee'  => 'Carrybee',
+        'pathao'    => 'Pathao',
+        'redx'      => 'RedX',
+        'direct'    => 'Direct / prepaid (no courier)',
+    ],
+
+    'settlement_outcomes' => [
+        'delivered' => 'Delivered',
+        'partial'   => 'Partly delivered',
+        'returned'  => 'Returned',
+    ],
+
+    // Expense categories (matched by slug) used for charges deducted from courier payouts.
+    'courier_categories' => [
+        'delivery_fee'  => 'operations-courier-fee',
+        'cod_fee'       => 'operations-cod-charge',
+        'return_charge' => 'operations-return-shipping-loss',
+    ],
+
+    'movement_types' => [
+        'opening'        => 'Opening Stock',
+        'purchase'       => 'Purchase',
+        'purchase_void'  => 'Purchase Voided',
+        'sale'           => 'Sale',
+        'sale_reversal'  => 'Sale Reversed',
+        'return_restock' => 'Return (Restocked)',
+        'adjustment'     => 'Adjustment',
+    ],
+
+    'inventory' => [
+        // Mirror purchases and voids on products.stock_quantity so the shop shows the new stock.
+        'sync_storefront_stock'   => true,
+        'write_off_category_slug' => 'operations-inventory-write-off',
+
+        // sign: out = must be a negative quantity, in = must be positive, any = either
+        'adjustment_reasons' => [
+            'damaged'          => ['label' => 'Damaged',                'sign' => 'out'],
+            'lost'             => ['label' => 'Lost / stolen',          'sign' => 'out'],
+            'expired'          => ['label' => 'Expired',                'sign' => 'out'],
+            'count_correction' => ['label' => 'Stock count correction', 'sign' => 'any'],
+            'found'            => ['label' => 'Found / other gain',     'sign' => 'in'],
+        ],
+    ],
+
+    'purchase_statuses' => [
+        'received' => 'Received',
+        'voided'   => 'Voided',
+    ],
+
+    'payment_statuses' => [
+        'unpaid'  => 'Unpaid',
+        'partial' => 'Partly paid',
+        'paid'    => 'Paid',
+    ],
+
     'expense_types' => [
         'direct'   => 'Direct',
         'indirect' => 'Indirect',
@@ -61,6 +121,7 @@ return [
     | P&L rule: revenue net = IN - OUT ; cogs / expense net = OUT - IN
     */
     'entry_types' => [
+        'courier_settlement' => ['label' => 'Courier Payout', 'pl_class' => 'none', 'requires_account' => true],
         'opening_balance'  => ['label' => 'Opening Balance',      'pl_class' => 'none',     'requires_account' => true],
         'revenue'          => ['label' => 'Revenue',              'pl_class' => 'revenue',  'requires_account' => false],
         'refund'           => ['label' => 'Refund / Return',      'pl_class' => 'revenue',  'requires_account' => false],
@@ -73,6 +134,8 @@ return [
         'capital_out'      => ['label' => 'Capital Withdrawal',   'pl_class' => 'none',     'requires_account' => true],
         'distribution'     => ['label' => 'Profit Distribution',  'pl_class' => 'none',     'requires_account' => true],
         'reinvestment'     => ['label' => 'Reinvestment',         'pl_class' => 'none',     'requires_account' => false],
+        'reserve'          => ['label' => 'Reserve',               'pl_class' => 'none',     'requires_account' => false],
+        'investor_distribution' => ['label' => 'Investor Profit Share', 'pl_class' => 'none', 'requires_account' => false],
         'adjustment'       => ['label' => 'Adjustment',           'pl_class' => 'variable', 'requires_account' => false],
     ],
 
@@ -80,6 +143,7 @@ return [
     | Default values for settings stored in the finance_settings table.
     */
     'defaults' => [
+        'orders_start_date' => null, // delivered orders created before this date are ignored by "awaiting payout"
         'currency_symbol'                => '৳',
         'expense_approval_threshold'     => 5000,  // 0 = every expense needs approval
         'auto_create_periods'            => true,  // create the calendar-month period on demand
@@ -91,7 +155,40 @@ return [
     | Finance Home widgets. Each widget is its own Livewire component and is only
     | rendered for users who hold the permission. span: normal | wide | full
     */
+    'investment_basis' => [
+        'gross_margin'         => 'Gross Margin (Revenue − COGS)',
+        'contribution_margin'  => 'Contribution Margin (Revenue − COGS − Direct Expenses)',
+    ],
+
+    'investment_models' => [
+        'investor_first' => 'Investor share first, remainder to business',
+    ],
+
+    'investment_txn_types' => [
+        'investment' => 'Investment',
+        'withdrawal' => 'Withdrawal',
+    ],
+
+    'investment_withdrawal_reasons' => [
+        'capital_return' => 'Capital Return',
+        'other'          => 'Other',
+    ],
+
+    'capital_return_modes' => [
+        'none'       => 'Not specified / ongoing equity',
+        'on_exit'    => 'Returned when the investor exits',
+        'fixed_term' => 'Returned after a fixed term',
+    ],
+
     'widgets' => [
+        ['key' => 'investor_summary', 'component' => 'admin.finance.widgets.investor-summary', 'permission' => 'finance_investors.view', 'order' => 7, 'span' => 'full'],
+        ['key' => 'owner_summary', 'component' => 'admin.finance.widgets.owner-summary', 'permission' => 'finance_owners.view', 'order' => 6, 'span' => 'full'],
+        ['key' => 'net_profit', 'component' => 'admin.finance.widgets.net-profit', 'permission' => 'finance_sensitive.view_profit', 'order' => 5, 'span' => 'normal'],
+        ['key' => 'marketing_spend', 'component' => 'admin.finance.widgets.marketing-spend-summary', 'permission' => 'finance_marketing.view', 'order' => 24, 'span' => 'normal'],
+        ['key' => 'courier_receivable', 'component' => 'admin.finance.widgets.courier-receivable', 'permission' => 'finance_settlements.view', 'order' => 22, 'span' => 'normal'],
+        ['key' => 'pending_returns',    'component' => 'admin.finance.widgets.pending-returns',    'permission' => 'finance_returns.view',     'order' => 23, 'span' => 'normal'],
+        ['key' => 'payables',        'component' => 'admin.finance.widgets.payables',        'permission' => 'finance_purchases.view',    'order' => 27, 'span' => 'normal'],
+        ['key' => 'inventory_value', 'component' => 'admin.finance.widgets.inventory-value', 'permission' => 'finance_sensitive.view_cost', 'order' => 28, 'span' => 'normal'],
         ['key' => 'pending_approvals',  'component' => 'admin.finance.widgets.pending-approvals',  'permission' => 'finance_expenses.approve', 'order' => 25, 'span' => 'wide'],
         ['key' => 'upcoming_recurring', 'component' => 'admin.finance.widgets.upcoming-recurring', 'permission' => 'finance_recurring.view',   'order' => 26, 'span' => 'normal'],
         ['key' => 'cash_balances', 'component' => 'admin.finance.widgets.cash-balances', 'permission' => 'finance_accounts.view', 'order' => 10, 'span' => 'wide'],

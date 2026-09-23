@@ -16,7 +16,7 @@ class FinanceCategorySeeder extends Seeder
             'Employee'       => ['indirect', ['Salary', 'Bonus', 'Commission']],
             'Technology'     => ['indirect', ['Hosting', 'Domain', 'Software', 'SaaS']],
             'Marketing'      => ['direct',   ['Meta Ads', 'TikTok Ads', 'Google Ads', 'Influencer']],
-            'Operations'     => ['direct',   ['Packaging', 'Courier Fee', 'Return Shipping Loss', 'Warehouse', 'Transportation']],
+            'Operations'     => ['direct',   ['Packaging', 'Courier Fee', 'COD Charge', 'Return Shipping Loss', 'Inventory Write-off', 'Warehouse', 'Transportation']],
             'Finance'        => ['indirect', ['Bank Charge', 'Payment Gateway Fee', 'Transaction Fee']],
             'Administrative' => ['indirect', ['Printing', 'Stationery', 'Miscellaneous']],
         ];
