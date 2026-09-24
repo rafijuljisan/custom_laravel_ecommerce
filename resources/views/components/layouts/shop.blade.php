@@ -373,6 +373,7 @@
                     <a href="{{ route('home') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('home') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Home</a>
                     <a href="{{ route('flash-sale') }}" class="text-[14px] font-bold text-orange-500 hover:opacity-80 transition">Flash Sale</a>
                     <a href="{{ route('shop') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('shop') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Shop</a>
+                    <a href="{{ route('orders.track') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('orders.track') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Track Order</a>
                     <button @click="sidebarOpen = true" class="text-[14px] font-semibold text-gray-600 hover:text-primary-600 transition flex items-center gap-1">
                         All Categories <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                     </button>
@@ -385,16 +386,12 @@
                         <svg class="w-5 h-5 lg:w-6 lg:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                     </button>
 
-                    {{-- Auth Links (Desktop) --}}
-                    <div class="hidden lg:flex items-center gap-1.5 text-sm text-gray-600">
-                        @auth
-                            <a href="{{ auth()->user()->is_admin ? route('admin.dashboard') : route('customer.dashboard') }}" class="hover:text-primary-600 font-medium transition">Dashboard</a>
-                        @else
-                            <a href="{{ route('login') }}" class="hover:text-primary-600 font-medium transition">Login</a>
-                            <span class="text-gray-300">|</span>
-                            <a href="{{ route('register') }}" class="hover:text-primary-600 font-medium transition">Registration</a>
-                        @endauth
-                    </div>
+                   {{-- Account Icon (Desktop) --}}
+                    <a href="{{ auth()->check() ? (auth()->user()->is_admin ? route('admin.dashboard') : route('customer.dashboard')) : route('login') }}"
+                       class="hidden lg:flex items-center justify-center w-10 h-10 rounded-full text-gray-600 hover:text-primary-600 hover:bg-primary-50 transition"
+                       title="{{ auth()->check() ? 'My Dashboard' : 'Login' }}">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                    </a>
 
                     {{-- Cart Button --}}
                     <div class="relative inline-block">
@@ -472,8 +469,22 @@
             <div class="flex-1 overflow-y-auto sidebar-scroll pb-6">
                 {{-- Auth Buttons --}}
                 <div class="p-5 grid grid-cols-2 gap-3 border-b border-gray-100">
-                    <a href="{{ route('login') }}" class="bg-primary-600 text-white text-center py-2.5 rounded-md font-semibold text-sm hover:bg-primary-700 shadow-sm transition">Login</a>
-                    <a href="{{ route('register') }}" class="bg-white border border-primary-600 text-primary-600 text-center py-2.5 rounded-md font-semibold text-sm hover:bg-primary-50 transition">Register</a>
+                    @auth
+                        <a href="{{ auth()->user()->is_admin ? route('admin.dashboard') : route('customer.dashboard') }}"
+                           class="col-span-2 flex items-center justify-center gap-2 bg-primary-600 text-white text-center py-2.5 rounded-md font-semibold text-sm hover:bg-primary-700 shadow-sm transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                            Dashboard
+                        </a>
+                    @else
+                        <a href="{{ route('login') }}" class="flex items-center justify-center gap-1.5 bg-primary-600 text-white text-center py-2.5 rounded-md font-semibold text-sm hover:bg-primary-700 shadow-sm transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/></svg>
+                            Login
+                        </a>
+                        <a href="{{ route('register') }}" class="flex items-center justify-center gap-1.5 bg-white border border-primary-600 text-primary-600 text-center py-2.5 rounded-md font-semibold text-sm hover:bg-primary-50 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
+                            Register
+                        </a>
+                    @endauth
                 </div>
 
                 {{-- Quick Links --}}
@@ -622,7 +633,7 @@
     </div>
 
     {{-- Page Content --}}
-    <main class="min-h-[60vh]">
+    <main>
         {{ $slot }}
     </main>
 

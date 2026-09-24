@@ -30,7 +30,7 @@ class OrderCostingService
     public const DISPATCH_STATUSES = ['processing', 'shipped', 'delivered'];
 
     /** Order statuses that mean dispatched goods are not going to be delivered. */
-    protected const RETURN_STATUSES = ['cancelled', 'pending'];
+    protected const RETURN_STATUSES = ['cancelled', 'pending', 'returned'];
 
     public function __construct(
         protected InventoryService $inventory,

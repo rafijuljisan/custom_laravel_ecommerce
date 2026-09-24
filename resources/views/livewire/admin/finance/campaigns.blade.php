@@ -15,12 +15,8 @@
         </div>
     </div>
 
-    @if (session('success'))
-        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-100 text-sm font-semibold text-emerald-700">{{ session('success') }}</div>
-    @endif
-    @if (session('error'))
-        <div class="p-3 rounded-xl bg-red-50 border border-red-100 text-sm font-semibold text-red-700">{{ session('error') }}</div>
-    @endif
+    {{-- Flash Messages (floating toast, top-right) --}}
+    <x-admin.flash-toast />
 
     {{-- Platforms strip --}}
     <div class="flex flex-wrap items-center gap-2">

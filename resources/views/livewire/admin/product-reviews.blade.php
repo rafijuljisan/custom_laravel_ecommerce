@@ -20,16 +20,8 @@
         </div>
     </div>
 
-    {{-- Flash --}}
-    @if (session()->has('success'))
-        <div class="flex items-center gap-3 px-4 py-3 bg-green-50 border border-green-200 text-green-700 rounded-xl text-sm shadow-sm"
-             x-data x-init="setTimeout(() => $el.remove(), 3500)">
-            <svg class="w-5 h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-            </svg>
-            <span class="font-bold">{{ session('success') }}</span>
-        </div>
-    @endif
+    {{-- Flash Messages (floating toast, top-right) --}}
+    <x-admin.flash-toast />
 
     {{-- Filters & Bulk Actions row --}}
     <div class="flex flex-col lg:flex-row items-center gap-4 bg-white p-4 rounded-3xl border border-gray-100 shadow-sm">

@@ -14,13 +14,8 @@
         </button>
     </div>
 
-    {{-- Flash --}}
-    @if (session()->has('success'))
-        <div class="mb-5 flex items-center gap-3 px-4 py-3 bg-green-50 border border-green-200 text-green-700 rounded-xl text-sm font-medium shadow-sm"
-             x-data x-init="setTimeout(() => $el.remove(), 4000)">
-            ✓ {{ session('success') }}
-        </div>
-    @endif
+    {{-- Flash Messages (floating toast, top-right) --}}
+    <x-admin.flash-toast />
 
     {{-- Search --}}
     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 mb-5">

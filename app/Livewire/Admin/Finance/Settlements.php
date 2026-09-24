@@ -317,7 +317,7 @@ class Settlements extends Component
             return "{$order->order_number} has no units left to settle.";
         }
 
-        $outcome = $order->status === 'cancelled' ? 'returned' : 'delivered';
+        $outcome = in_array($order->status, ['cancelled', 'returned'], true) ? 'returned' : 'delivered';
 
         $this->lines[] = [
             'order_id'         => $order->id,

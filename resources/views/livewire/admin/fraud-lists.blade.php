@@ -5,11 +5,8 @@
         <p class="text-sm text-gray-500 mt-1">Manage phone numbers or addresses that should always be flagged (blacklist) or always be trusted (whitelist).</p>
     </div>
 
-    @if (session('success'))
-        <div class="mb-4 bg-green-50 text-green-700 border border-green-100 px-4 py-3 rounded-xl text-sm font-medium">
-            {{ session('success') }}
-        </div>
-    @endif
+    {{-- Flash Messages (floating toast, top-right) --}}
+    <x-admin.flash-toast />
 
     {{-- Add entry form --}}
     <div class="bg-white rounded-2xl border border-gray-200 p-4 mb-6">

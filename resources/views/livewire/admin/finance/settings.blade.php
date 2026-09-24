@@ -5,9 +5,8 @@
         <p class="text-sm text-gray-500 mt-1">Rules that control how the finance module behaves. Changes are recorded in the activity log.</p>
     </div>
 
-    @if (session('success'))
-        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-100 text-sm font-semibold text-emerald-700">{{ session('success') }}</div>
-    @endif
+    {{-- Flash Messages (floating toast, top-right) --}}
+    <x-admin.flash-toast />
 
     <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 space-y-6">
 

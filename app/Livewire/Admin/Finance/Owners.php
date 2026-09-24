@@ -60,6 +60,12 @@ class Owners extends Component
         $this->resetForm();
     }
 
+    private function resetForm(): void
+    {
+        $this->reset(['showForm', 'editingId', 'name', 'phone', 'email', 'notes']);
+        $this->resetValidation();
+    }
+
     public function save(): void
     {
         $this->authorizeFinance($this->editingId ? 'finance_owners.edit' : 'finance_owners.create');

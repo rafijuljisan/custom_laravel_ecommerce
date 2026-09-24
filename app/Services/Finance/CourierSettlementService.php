@@ -118,10 +118,6 @@ class CourierSettlementService
                         throw new DomainException("Order {$order->order_number}: amounts cannot be negative.");
                     }
 
-                    if ($outcome === 'returned' && $collected > 0) {
-                        throw new DomainException("Order {$order->order_number}: a returned parcel cannot have collected cash.");
-                    }
-
                     if ($outcome !== 'returned' && $collected <= 0) {
                         throw new DomainException("Order {$order->order_number}: enter the amount the courier collected.");
                     }
@@ -192,15 +188,32 @@ class CourierSettlementService
 
                     $label = "Order {$order->order_number}";
 
-                    foreach ($this->allocateRevenue($order, $finance, $p['delivered'], $p['collected']) as $part) {
-                        $post([
-                            'entry_type'  => 'revenue',
-                            'direction'   => LedgerEntry::IN,
-                            'amount'      => $part['amount'],
-                            'product_id'  => $part['product_id'],
-                            'source_key'  => "settlement:{$settlement->id}:line:{$row->id}:rev:{$part['key']}",
-                            'description' => "{$label}: {$part['label']}",
-                        ]);
+                    if ($p['outcome'] === 'returned') {
+                        // A returned parcel earns no product revenue. If the customer still
+                        // paid something toward the return (and the courier forwarded it),
+                        // that cash offsets the return-shipping cost — it is not a sale.
+                        if ($p['collected'] >= 0.005) {
+                            $post([
+                                'entry_type'          => 'expense',
+                                'direction'           => LedgerEntry::IN,
+                                'amount'              => $p['collected'],
+                                'expense_category_id' => $this->categoryId(config('finance.courier_categories.return_charge')),
+                                'expense_type'        => 'direct',
+                                'source_key'          => "settlement:{$settlement->id}:line:{$row->id}:return_reimbursement",
+                                'description'         => "{$label}: customer paid toward the return",
+                            ]);
+                        }
+                    } else {
+                        foreach ($this->allocateRevenue($order, $finance, $p['delivered'], $p['collected']) as $part) {
+                            $post([
+                                'entry_type'  => 'revenue',
+                                'direction'   => LedgerEntry::IN,
+                                'amount'      => $part['amount'],
+                                'product_id'  => $part['product_id'],
+                                'source_key'  => "settlement:{$settlement->id}:line:{$row->id}:rev:{$part['key']}",
+                                'description' => "{$label}: {$part['label']}",
+                            ]);
+                        }
                     }
 
                     foreach ($finance->items as $item) {

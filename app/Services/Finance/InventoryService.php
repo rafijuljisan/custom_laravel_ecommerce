@@ -268,7 +268,11 @@ class InventoryService
             $movement = $this->record($data);
             $value    = abs((float) $movement->total_cost);
 
-            if ($value >= 0.005) {
+            // A stock count correction fixes a bookkeeping/counting error — it is not
+            // a real economic gain or loss, so it must never touch COGS or Expense
+            // (which would distort reported profit). Only the balance-sheet side
+            // (inventory qty/value, already updated by record() above) is affected.
+            if ($value >= 0.005 && $reason !== 'count_correction') {
                 $productName = Product::whereKey($productId)->value('name') ?? "Product #{$productId}";
 
                 if ($delta < 0) {

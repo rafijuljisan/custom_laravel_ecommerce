@@ -11,79 +11,88 @@ use App\Models\Order;
 #[Title('Track Your Order')]
 class OrderTracking extends Component
 {
-    public string  $searchType    = 'order_number'; // 'order_number' | 'phone'
-    public string  $orderNumber   = '';
-    public string  $phone         = '';
+    public string $query = ''; // single input — order number OR phone number, auto-detected
 
-    public ?Order  $order         = null;           // single order (order_number search, or phone search narrowed to one)
-    public $orders                = null;            // collection of orders (phone search, multiple results)
+    public ?Order $order        = null; // single order result
+    public $orders              = null; // collection (phone search, multiple results)
 
-    public ?string $errorMessage  = null;
+    public ?string $errorMessage = null;
 
     public function mount(?string $orderNumber = null): void
     {
         if ($orderNumber) {
-            $this->orderNumber = $orderNumber;
-            $this->searchType  = 'order_number';
+            $this->query = $orderNumber;
             $this->track();
         }
     }
 
-    public function updatedSearchType(): void
+    public function track(): void
     {
-        // Reset state when switching tabs so stale results don't linger
         $this->order        = null;
         $this->orders       = null;
         $this->errorMessage = null;
-        $this->resetValidation();
+
+        $this->validate([
+            'query' => 'required|string|min:3',
+        ], [], [
+            'query' => 'order number or phone number',
+        ]);
+
+        $input = trim($this->query);
+
+        if ($this->looksLikePhone($input)) {
+            $this->trackByPhone($input);
+        } else {
+            $this->trackByOrderNumber($input);
+        }
     }
 
-    public function track(): void
+    /**
+     * Heuristic: strip spaces/dashes/plus signs. If what remains is
+     * 10–14 digits and nothing else, treat the input as a phone number.
+     * Order numbers in this app always contain letters (e.g. "ORD-ABC123",
+     * "LS2609723714"), so a pure-digit run of typical BD phone length is
+     * an unambiguous signal.
+     */
+    private function looksLikePhone(string $input): bool
     {
-        $this->order  = null;
-        $this->orders = null;
-        $this->errorMessage = null;
+        $stripped = preg_replace('/[\s\-\+]/', '', $input);
 
-        if ($this->searchType === 'phone') {
-            $this->validate([
-                'phone' => 'required|string|min:6|max:20',
-            ]);
+        return (bool) preg_match('/^[0-9]{10,14}$/', $stripped);
+    }
 
-            $normalized = $this->normalizePhone($this->phone);
+    private function trackByPhone(string $rawPhone): void
+    {
+        $normalized = $this->normalizePhone($rawPhone);
 
-            $orders = Order::with(['items.product', 'statusHistory', 'shippingZone'])
-                ->whereRaw(
-                    "REPLACE(REPLACE(REPLACE(customer_phone, ' ', ''), '-', ''), '+', '') LIKE ?",
-                    ['%' . $normalized . '%']
-                )
-                ->latest()
-                ->get();
+        $orders = Order::with(['items.product', 'statusHistory', 'shippingZone'])
+            ->whereRaw(
+                "REPLACE(REPLACE(REPLACE(customer_phone, ' ', ''), '-', ''), '+', '') LIKE ?",
+                ['%' . $normalized . '%']
+            )
+            ->latest()
+            ->get();
 
-            if ($orders->isEmpty()) {
-                $this->errorMessage = 'No orders found with that phone number.';
-                return;
-            }
-
-            if ($orders->count() === 1) {
-                $this->order = $orders->first();
-            } else {
-                $this->orders = $orders;
-            }
-
+        if ($orders->isEmpty()) {
+            $this->errorMessage = 'No orders found with that phone number.';
             return;
         }
 
-        // Default: search by order number
-        $this->validate([
-            'orderNumber' => 'required|string',
-        ]);
+        if ($orders->count() === 1) {
+            $this->order = $orders->first();
+        } else {
+            $this->orders = $orders;
+        }
+    }
 
+    private function trackByOrderNumber(string $orderNumber): void
+    {
         $order = Order::with(['items.product', 'statusHistory', 'shippingZone'])
-            ->where('order_number', $this->orderNumber)
+            ->where('order_number', $orderNumber)
             ->first();
 
         if (! $order) {
-            $this->errorMessage = 'No order found with that order number.';
+            $this->errorMessage = 'No order found. Please check your order number or phone number and try again.';
             return;
         }
 

@@ -108,7 +108,7 @@ class MarketingService
                     throw new DomainException("No product allocation is set for \"{$campaign->name}\" on or before {$date->toFormattedDateString()}. Set one first.");
                 }
 
-                $version->load('products' , function () {})->loadMissing('allocations.product');
+                $version->loadMissing('allocations.product');
 
                 $spend = MarketingSpend::create([
                     'idempotency_key'       => $key,
@@ -125,21 +125,9 @@ class MarketingService
                 ]);
 
                 $allocations = $version->allocations;
-                $assigned    = 0.0;
                 $largest     = $allocations->sortByDesc('percentage')->first();
+                $assigned    = 0.0;
 
-                foreach ($allocations as $allocation) {
-                    $share = $allocation->id === $largest->id
-                        ? round($amount - $assigned - round($amount * (float) $allocation->percentage / 100, 2) * 0, 2) // placeholder, corrected below
-                        : round($amount * (float) $allocation->percentage / 100, 2);
-
-                    if ($allocation->id !== $largest->id) {
-                        $assigned += $share;
-                    }
-                }
-
-                // Compute cleanly (the loop above only reserves the rounding remainder for the largest share).
-                $assigned = 0.0;
                 foreach ($allocations as $allocation) {
                     if ($allocation->id === $largest->id) {
                         continue;

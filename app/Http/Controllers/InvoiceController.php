@@ -104,6 +104,18 @@ class InvoiceController extends Controller
         $mpdf->SetAuthor(config('app.name'));
         $mpdf->SetCreator(config('app.name'));
 
+        // Native mPDF watermark. This replaces the old CSS-based
+        // position:fixed + rgba() watermark, which mPDF does not render with
+        // real transparency (it showed up as a solid red block). mPDF's
+        // watermark engine handles alpha/rotation correctly at the PDF level.
+        if (!in_array($order->payment_status ?? '', ['paid', 'completed'])) {
+            $mpdf->SetWatermarkText('UNPAID');
+            $mpdf->showWatermarkText   = true;
+            $mpdf->watermark_font      = $this->getDefaultFont();
+            $mpdf->watermarkTextAlpha  = 0.08;
+            $mpdf->watermarkAngle      = 45;
+        }
+
         $mpdf->WriteHTML($html);
 
         $filename = 'invoice-' . $order->invoice_number . '.pdf';

@@ -15,12 +15,8 @@
         @endcan
     </div>
 
-    @if (session('success'))
-        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-100 text-sm font-semibold text-emerald-700">{{ session('success') }}</div>
-    @endif
-    @if (session('error'))
-        <div class="p-3 rounded-xl bg-red-50 border border-red-100 text-sm font-semibold text-red-700">{{ session('error') }}</div>
-    @endif
+    {{-- Flash Messages (floating toast, top-right) --}}
+    <x-admin.flash-toast />
 
     @if ($pendingCount > 0)
         <div class="p-3 rounded-xl bg-amber-50 border border-amber-100 text-sm font-semibold text-amber-700 flex items-center justify-between gap-3">
