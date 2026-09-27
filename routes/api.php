@@ -1,0 +1,77 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\Admin\AuthController;
+use App\Http\Controllers\Api\Admin\DashboardController;
+use App\Http\Controllers\Api\Admin\OrderController;
+use App\Http\Controllers\Api\Admin\IncompleteOrderController;
+use App\Http\Controllers\Api\Admin\DeviceTokenController;
+
+/*
+|--------------------------------------------------------------------------
+| API Routes — Admin Mobile App (Flutter)
+|--------------------------------------------------------------------------
+| Versioned under /api/v1, Sanctum bearer-token auth. Permission gates
+| reuse the exact same 'can:' ability names as routes/web.php so access
+| control never drifts between the web panel and the mobile app.
+*/
+
+Route::prefix('v1')->group(function () {
+
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/login/google', [AuthController::class, 'googleLogin']);
+
+    Route::middleware(['auth:sanctum', 'is_admin'])->group(function () {
+
+        Route::post('/logout', [AuthController::class, 'logout']);
+        Route::get('/me', [AuthController::class, 'me']);
+
+        Route::get('/dashboard', [DashboardController::class, 'index'])
+            ->middleware('can:dashboard.view');
+
+        Route::prefix('orders')->middleware('can:orders.view')->group(function () {
+            Route::get('/', [OrderController::class, 'index']);
+            Route::get('/{order}', [OrderController::class, 'show']);
+            Route::patch('/{order}/status', [OrderController::class, 'updateStatus'])
+                ->middleware('can:orders.edit');
+            Route::patch('/{order}/payment-status', [OrderController::class, 'updatePaymentStatus'])
+                ->middleware('can:orders.edit');
+            Route::patch('/{order}/tracking', [OrderController::class, 'updateTracking'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/confirm-purchase', [OrderController::class, 'confirmPurchase'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/resend-purchase', [OrderController::class, 'resendPurchase'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/cancel-and-flag-fraud', [OrderController::class, 'cancelAndFlagFraud'])
+                ->middleware('can:orders.edit');
+            Route::patch('/{order}/customer', [OrderController::class, 'updateCustomer'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/notes', [OrderController::class, 'addNote'])
+                ->middleware('can:orders.notes');
+            Route::post('/{order}/schedule', [OrderController::class, 'scheduleOrder'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/release-schedule', [OrderController::class, 'releaseScheduledOrder'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/hold', [OrderController::class, 'putOnHold'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/release-hold', [OrderController::class, 'releaseHold'])
+                ->middleware('can:orders.edit');
+        });
+
+        Route::prefix('incomplete-orders')->middleware('can:orders.view')->group(function () {
+            Route::get('/', [IncompleteOrderController::class, 'index']);
+            Route::patch('/{incompleteOrder}/call-status', [IncompleteOrderController::class, 'updateCallStatus'])
+                ->middleware('can:orders.edit');
+            Route::post('/{incompleteOrder}/abandon', [IncompleteOrderController::class, 'markAbandoned'])
+                ->middleware('can:orders.edit');
+            Route::delete('/{incompleteOrder}', [IncompleteOrderController::class, 'destroy'])
+                ->middleware('can:orders.edit');
+        });
+
+        // Push notifications: safe to enable registration now. Nothing is
+        // actually SENT until Firebase is configured — see
+        // App\Services\PushNotificationService.
+        Route::post('/device-tokens', [DeviceTokenController::class, 'store']);
+        Route::delete('/device-tokens', [DeviceTokenController::class, 'destroy']);
+    });
+});

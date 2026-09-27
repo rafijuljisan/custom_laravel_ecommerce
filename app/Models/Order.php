@@ -25,6 +25,7 @@ class Order extends Model
         'fbc', 'fbp', 'landing_url',
         'sales_channel', 'address_verified_at', 'warehouse_note',
         'call_confirmed_at', 'call_confirmed_by',
+        'ship_after', 'hold_reason', 'previous_status',
     ];
 
     protected $casts = [
@@ -38,7 +39,83 @@ class Order extends Model
         'fb_purchase_sent_at' => 'datetime',
         'address_verified_at' => 'datetime',
         'call_confirmed_at'   => 'datetime',
+        'ship_after'          => 'datetime',
     ];
+
+    /**
+     * Canonical status list in pipeline order — single source of truth for
+     * every dropdown/filter in the admin. 'courier_auto' marks which
+     * statuses courier sync is allowed to set automatically. 'pending' is
+     * excluded on purpose: Steadfast (and possibly others) reports
+     * "pending" to mean "not yet delivered", which is not our internal
+     * "not yet booked" pending, and must never be overwritten by sync.
+     */
+    public const STATUS_META = [
+        'pending'               => ['label' => 'Pending',               'color' => 'amber',  'courier_auto' => false],
+        'scheduled'             => ['label' => 'Scheduled',              'color' => 'sky',    'courier_auto' => false],
+        'on_hold'               => ['label' => 'On Hold',                'color' => 'slate',  'courier_auto' => true],
+        'processing'            => ['label' => 'Processing',             'color' => 'blue',   'courier_auto' => false],
+        'shipped'               => ['label' => 'Shipped',                'color' => 'indigo', 'courier_auto' => true],
+        'assigned_for_delivery' => ['label' => 'Assigned for Delivery',  'color' => 'purple', 'courier_auto' => true],
+        'delivered'             => ['label' => 'Delivered',              'color' => 'green',  'courier_auto' => true],
+        'returning'             => ['label' => 'Returning',              'color' => 'orange', 'courier_auto' => true],
+        'returned'              => ['label' => 'Returned',               'color' => 'rose',   'courier_auto' => true],
+        'cancelled'             => ['label' => 'Cancelled',              'color' => 'red',    'courier_auto' => false],
+    ];
+
+    /** @var string[] Same keys as STATUS_META — for places that just need the ordered list. */
+    public const STATUS_FLOW = [
+        'pending', 'scheduled', 'on_hold', 'processing', 'shipped',
+        'assigned_for_delivery', 'delivered', 'returning', 'returned', 'cancelled',
+    ];
+
+    /**
+     * Maps a raw courier_status string to one of our internal statuses using
+     * config('courier_status_map'). Returns null — meaning "leave the
+     * current status alone" — when nothing matches confidently, so an
+     * unrecognized or ambiguous courier string never wrongly moves an
+     * order. This method can never return 'pending' (see STATUS_META doc).
+     */
+    public static function resolveCourierStatus(?string $rawStatus): ?string
+    {
+        if (! $rawStatus) {
+            return null;
+        }
+
+        $map = config('courier_status_map', []);
+
+        // Priority matters: final/specific states are checked before
+        // general/in-progress ones, so text matching both "returned" and
+        // "returning" resolves to the final "returned" state.
+        $priority = ['returned', 'returning', 'delivered', 'assigned_for_delivery', 'on_hold', 'cancelled'];
+
+        foreach ($priority as $status) {
+            foreach (($map[$status] ?? []) as $pattern) {
+                if ($pattern !== '' && @preg_match('/' . $pattern . '/i', $rawStatus)) {
+                    return $status;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    public function scopeScheduled($query)
+    {
+        return $query->where('status', 'scheduled');
+    }
+
+    public function scopeReadyToRelease($query)
+    {
+        return $query->where('status', 'scheduled')
+            ->whereNotNull('ship_after')
+            ->where('ship_after', '<=', now());
+    }
+
+    public function scopeOnHold($query)
+    {
+        return $query->where('status', 'on_hold');
+    }
 
     // Auto-generate order number: {prefix}{YY}{MM}{6-digit random}
     // e.g. order_prefix "LS" placed in Sep 2026 -> LS2609483027
@@ -136,6 +213,43 @@ class Order extends Model
     }
 
     /**
+     * Shared list-filtering logic for the admin order list — used by the
+     * mobile API (Api\Admin\OrderController::index()) and available for
+     * the web Livewire component to adopt later, so filter behavior can
+     * never drift between surfaces. Filters map 1:1 to Orders::$search,
+     * $statusFilter, $flaggedOnly, $methodFilter, $courierFilter,
+     * $channelFilter, $dateStart, $dateEnd, $orderLimitFilter.
+     */
+    public function scopeAdminFilter($query, array $filters = [])
+    {
+        return $query
+            ->when($filters['search'] ?? null, fn ($q, $search) =>
+                $q->where(fn ($q2) =>
+                    $q2->where('order_number', 'like', "%{$search}%")
+                       ->orWhere('customer_name', 'like', "%{$search}%")
+                       ->orWhere('customer_email', 'like', "%{$search}%")
+                       ->orWhere('customer_phone', 'like', "%{$search}%")
+                )
+            )
+            ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+            ->when($filters['flagged'] ?? null, fn ($q) => $q->where('is_flagged', true))
+            ->when($filters['method'] ?? null, fn ($q, $method) => $q->where('payment_method', $method))
+            ->when($filters['courier'] ?? null, fn ($q, $courier) => $q->where('courier', $courier))
+            ->when($filters['channel'] ?? null, fn ($q, $channel) => $q->where('sales_channel', $channel))
+            ->when($filters['date_start'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '>=', $date))
+            ->when($filters['date_end'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '<=', $date))
+            ->when($filters['order_limit'] ?? null, function ($q) use ($filters) {
+                match ($filters['order_limit']) {
+                    'lt500'     => $q->where('total', '<', 500),
+                    '500-1000'  => $q->whereBetween('total', [500, 1000]),
+                    '1000-5000' => $q->whereBetween('total', [1000, 5000]),
+                    'gt5000'    => $q->where('total', '>', 5000),
+                    default     => null,
+                };
+            });
+    }
+
+    /**
      * "Needs booking" row highlight (design: amber row + "Verify Phone" tag) —
      * pending, COD, not yet booked with a courier, and address not yet verified.
      */
@@ -210,14 +324,12 @@ class Order extends Model
 
     public function getStatusColorAttribute(): string
     {
-        return match($this->status) {
-            'pending'    => 'yellow',
-            'processing' => 'blue',
-            'shipped'    => 'purple',
-            'delivered'  => 'green',
-            'cancelled'  => 'red',
-            default      => 'gray',
-        };
+        return self::STATUS_META[$this->status]['color'] ?? 'gray';
+    }
+
+    public function getStatusLabelAttribute(): string
+    {
+        return self::STATUS_META[$this->status]['label'] ?? ucfirst(str_replace('_', ' ', (string) $this->status));
     }
 
     public function getPaymentColorAttribute(): string

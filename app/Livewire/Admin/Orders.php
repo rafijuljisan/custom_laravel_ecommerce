@@ -1108,10 +1108,11 @@ class Orders extends Component
                     $order->update(['courier_status' => $status]);
                     $synced++;
 
-                    if (preg_match('/delivered|success/i', $status) && $order->status !== 'delivered') {
-                        $this->updateStatus($order->id, 'delivered', 'Auto-updated from courier bulk sync');
-                    } elseif (preg_match('/returned/i', $status) && $order->status !== 'returned') {
-                        $this->updateStatus($order->id, 'returned', 'Auto-updated from courier bulk sync');
+                    $resolved = Order::resolveCourierStatus($status);
+
+                    // 'pending' is never auto-applied — see Order::resolveCourierStatus() doc.
+                    if ($resolved && $resolved !== 'pending' && $order->status !== $resolved) {
+                        $this->updateStatus($order->id, $resolved, 'Auto-updated from courier bulk sync (' . $status . ')');
                     }
                 } else {
                     $skipped++;
@@ -1223,6 +1224,113 @@ class Orders extends Component
 
             fclose($handle);
         }, $fileName, ['Content-Type' => 'text/csv']);
+    }
+
+    // ---------------------------------------------------------------
+    // Scheduling & Hold
+    // ---------------------------------------------------------------
+
+    public function scheduleOrder(int $orderId, string $shipAfter, string $note = ''): void
+    {
+        try {
+            $shipAfterDate = \Illuminate\Support\Carbon::parse($shipAfter);
+        } catch (\Throwable $e) {
+            session()->flash('error', 'Invalid date/time.');
+            return;
+        }
+
+        if ($shipAfterDate->isPast()) {
+            session()->flash('error', 'Ship date must be in the future.');
+            return;
+        }
+
+        $order = Order::findOrFail($orderId);
+
+        $order->update(['status' => 'scheduled', 'ship_after' => $shipAfterDate]);
+
+        OrderStatusHistory::create([
+            'order_id'   => $order->id,
+            'status'     => 'scheduled',
+            'note'       => 'Scheduled to ship on ' . $shipAfterDate->format('d M Y, h:i A') . ($note ? " — {$note}" : ''),
+            'created_at' => now(),
+        ]);
+
+        session()->flash('success', 'Order scheduled for ' . $shipAfterDate->format('d M Y, h:i A') . '.');
+    }
+
+    public function releaseScheduledOrder(int $orderId): void
+    {
+        $order = Order::findOrFail($orderId);
+
+        if ($order->status !== 'scheduled') {
+            return;
+        }
+
+        $order->update(['status' => 'pending', 'ship_after' => null]);
+
+        OrderStatusHistory::create([
+            'order_id'   => $order->id,
+            'status'     => 'pending',
+            'note'       => 'Released from schedule manually by admin',
+            'created_at' => now(),
+        ]);
+
+        session()->flash('success', 'Order released back to pending.');
+    }
+
+    public function putOnHold(int $orderId, string $reason): void
+    {
+        if (trim($reason) === '') {
+            session()->flash('error', 'Please provide a reason for the hold.');
+            return;
+        }
+
+        $order = Order::findOrFail($orderId);
+
+        if ($order->status === 'on_hold') {
+            return;
+        }
+
+        $order->update([
+            'previous_status' => $order->status,
+            'status'          => 'on_hold',
+            'hold_reason'     => $reason,
+        ]);
+
+        OrderStatusHistory::create([
+            'order_id'   => $order->id,
+            'status'     => 'on_hold',
+            'note'       => 'Put on hold: ' . $reason,
+            'created_at' => now(),
+        ]);
+
+        session()->flash('success', 'Order put on hold.');
+    }
+
+    public function releaseHold(int $orderId): void
+    {
+        $order = Order::findOrFail($orderId);
+
+        if ($order->status !== 'on_hold') {
+            return;
+        }
+
+        $restoreTo = $order->previous_status ?: 'pending';
+
+        $order->update([
+            'status'          => $restoreTo,
+            'previous_status' => null,
+            'hold_reason'     => null,
+        ]);
+
+        OrderStatusHistory::create([
+            'order_id'   => $order->id,
+            'status'     => $restoreTo,
+            'note'       => 'Released from hold, restored to ' . $restoreTo,
+            'created_at' => now(),
+        ]);
+
+        session()->flash('success', 'Order released from hold.');
     }
 
     // ---------------------------------------------------------------
@@ -1691,10 +1799,11 @@ class Orders extends Component
             $order->update(['courier_status' => $status]);
             session()->flash('success', 'Courier status synced: ' . $status);
 
-            if (preg_match('/delivered|success/i', $status) && $order->status !== 'delivered') {
-                $this->updateStatus($order->id, 'delivered', 'Auto-updated from courier sync');
-            } elseif (preg_match('/returned/i', $status) && $order->status !== 'returned') {
-                $this->updateStatus($order->id, 'returned', 'Auto-updated from courier sync');
+            $resolved = Order::resolveCourierStatus($status);
+
+            // 'pending' is never auto-applied — see Order::resolveCourierStatus() doc.
+            if ($resolved && $resolved !== 'pending' && $order->status !== $resolved) {
+                $this->updateStatus($order->id, $resolved, 'Auto-updated from courier sync (' . $status . ')');
             }
         } else {
             session()->flash('error', 'Could not fetch courier status.');
@@ -1763,7 +1872,7 @@ class Orders extends Component
             return $current > 0 ? 100.0 : 0.0;
         }
 
-        return round((($current - $previous) / $previous) * 100, 1);
+        return round((($current - $previous) / $previous) * 100);
     }
 
     public function render()
@@ -1802,15 +1911,38 @@ class Orders extends Component
         $icZones     = $icModalOpen ? ShippingZone::active()->get(['id', 'name']) : collect();
         $icProducts  = $icModalOpen ? Product::where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
 
-        $processingCount = Order::where('status', 'processing')->count();
+        $statusCounts = Order::select('status', DB::raw('count(*) as total'))
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $processingCount = $statusCounts['processing'] ?? 0;
         $processingBookedCount = Order::where('status', 'processing')->whereNotNull('courier')->count();
 
-        $deliveredCount  = Order::where('status', 'delivered')->count();
-        $returnedCount   = Order::where('status', 'returned')->count();
-        $cancelledCount  = Order::where('status', 'cancelled')->count();
+        $deliveredCount  = $statusCounts['delivered'] ?? 0;
+        $returnedCount   = $statusCounts['returned'] ?? 0;
+        $cancelledCount  = $statusCounts['cancelled'] ?? 0;
         $deliveredBase   = $deliveredCount + $cancelledCount + $returnedCount;
 
+        $stats = [
+            'total'      => Order::count(),
+            'flagged'    => Order::where('is_flagged', true)->count(),
+            'incomplete' => \App\Models\IncompleteOrder::notRecovered()->count(),
+            'gmv'        => Order::where('status', '!=', 'cancelled')->sum('total'),
+            'gmv_trend_pct' => $this->gmvTrendPercent(),
+            'processing_pct' => $processingCount > 0
+                ? round(($processingBookedCount / $processingCount) * 100)
+                : 0,
+            'delivered_success_pct' => $deliveredBase > 0
+                ? round(($deliveredCount / $deliveredBase) * 100)
+                : 0,
+        ];
+
+        foreach (Order::STATUS_META as $status => $meta) {
+            $stats[$status] = $statusCounts[$status] ?? 0;
+        }
+
         return view('livewire.admin.orders', [
+            'orderStatuses'    => Order::STATUS_META,
             'icZones'          => $icZones,
             'icProducts'       => $icProducts,
             'orders'           => $orders,
@@ -1820,25 +1952,7 @@ class Orders extends Component
             'incompleteOrders' => $incompleteOrders,
             'paymentMethods'   => $paymentMethods,
             'couriers'         => ['steadfast', 'pathao', 'redx', 'carrybee'],
-            'stats' => [
-                'total'      => Order::count(),
-                'pending'    => Order::where('status', 'pending')->count(),
-                'processing' => $processingCount,
-                'delivered'  => $deliveredCount,
-                'returned'   => $returnedCount,
-                'flagged'    => Order::where('is_flagged', true)->count(),
-                'incomplete' => \App\Models\IncompleteOrder::notRecovered()->count(),
-
-                // New KPI data points (design: GMV, trend %, progress bar, success %)
-                'gmv'                => Order::where('status', '!=', 'cancelled')->sum('total'),
-                'gmv_trend_pct'      => $this->gmvTrendPercent(),
-                'processing_pct'     => $processingCount > 0
-                    ? round(($processingBookedCount / $processingCount) * 100)
-                    : 0,
-                'delivered_success_pct' => $deliveredBase > 0
-                    ? round(($deliveredCount / $deliveredBase) * 100, 1)
-                    : 0,
-            ],
+            'stats'            => $stats,
         ]);
     }
 }

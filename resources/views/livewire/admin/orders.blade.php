@@ -43,98 +43,91 @@
     @if ($mainTab === 'orders')
 
     {{-- ============================================================
-         Stats — horizontal scroll-snap strip on mobile, grid on desktop
+         KPI Cards — Dense Grid for All Statuses
     ============================================================ --}}
-    {{-- ============================================================
-         KPI Cards — redesigned: GMV+trend, unfulfilled, processing
-         progress, delivered success rate, flagged risk
-    ============================================================ --}}
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2.5">
 
         {{-- Total Volume --}}
         <button type="button" wire:click="$set('statusFilter', ''); $set('flaggedOnly', false)"
-            class="bg-white rounded-xl p-4 border shadow-sm text-left transition
+            class="bg-white rounded-xl p-3 border shadow-sm text-left transition
                    {{ $statusFilter === '' && ! $flaggedOnly ? 'border-transparent ring-2 ring-gray-200' : 'border-gray-100 hover:border-gray-300' }}">
-            <div class="flex items-center justify-between text-slate-500 mb-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Total Volume</span>
-                <div class="w-2 h-2 rounded-full bg-gray-900"></div>
+            <div class="flex items-center justify-between text-slate-500 mb-1.5">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 truncate">Total Volume</span>
+                <div class="w-1.5 h-1.5 rounded-full bg-gray-900 shrink-0"></div>
             </div>
-            <div class="flex items-baseline gap-2">
-                <span class="text-xl font-black text-gray-900">{{ number_format($stats['total']) }}</span>
+            <div class="flex items-baseline gap-1.5">
+                <span class="text-lg font-black text-gray-900">{{ number_format($stats['total']) }}</span>
                 @if ($stats['gmv_trend_pct'] != 0)
-                    <span class="text-[11px] font-bold flex items-center {{ $stats['gmv_trend_pct'] > 0 ? 'text-green-600' : 'text-red-500' }}">
-                        {{ $stats['gmv_trend_pct'] > 0 ? '↑' : '↓' }} {{ number_format(abs($stats['gmv_trend_pct']), 1) }}%
+                    <span class="text-[10px] font-bold flex items-center shrink-0 {{ $stats['gmv_trend_pct'] > 0 ? 'text-green-600' : 'text-red-500' }}">
+                        {{ $stats['gmv_trend_pct'] > 0 ? '↑' : '↓' }} {{ number_format(abs($stats['gmv_trend_pct']), 0) }}%
                     </span>
                 @endif
             </div>
-            <p class="text-[11px] text-gray-400 mt-1">৳{{ number_format($stats['gmv'], 0) }} total GMV</p>
+            <p class="text-[10px] text-gray-400 mt-0.5 truncate">৳{{ number_format($stats['gmv'], 0) }} GMV</p>
         </button>
 
-        {{-- Pending / Unfulfilled --}}
-        <button type="button" wire:click="$set('statusFilter', '{{ $statusFilter === 'pending' ? '' : 'pending' }}'); $set('flaggedOnly', false)"
-            class="rounded-xl p-4 border shadow-sm text-left transition relative overflow-hidden
-                   {{ $statusFilter === 'pending' ? 'border-transparent ring-2 ring-amber-200 bg-amber-50/40' : 'bg-amber-50/20 border-amber-200 hover:border-amber-300' }}">
-            <div class="flex items-center justify-between text-amber-800 mb-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Pending / Unfulfilled</span>
-                <span class="relative flex h-2.5 w-2.5">
-                    @if ($stats['pending'] > 0)
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+        {{-- Dynamic Statuses --}}
+        @foreach ($orderStatuses as $val => $meta)
+            @php
+                $dotColor = match($val) {
+                    'pending' => 'bg-amber-500',
+                    'scheduled' => 'bg-sky-500',
+                    'on_hold' => 'bg-orange-500',
+                    'processing' => 'bg-blue-500',
+                    'shipped', 'assigned_for_delivery' => 'bg-indigo-500',
+                    'delivered' => 'bg-emerald-500',
+                    'returning', 'returned', 'cancelled' => 'bg-rose-500',
+                    default => 'bg-gray-400'
+                };
+            @endphp
+            <button type="button" wire:click="$set('statusFilter', '{{ $statusFilter === $val ? '' : $val }}'); $set('flaggedOnly', false)"
+                class="bg-white rounded-xl p-3 border shadow-sm text-left transition relative
+                       {{ $statusFilter === $val ? 'border-transparent ring-2 ring-primary-200 bg-primary-50/40' : 'border-gray-100 hover:border-gray-300' }}">
+                <div class="flex items-center justify-between text-slate-500 mb-1.5">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500 truncate pr-2">{{ $meta['label'] }}</span>
+                    @if($val === 'pending' && ($stats[$val] ?? 0) > 0)
+                        <span class="relative flex h-1.5 w-1.5 shrink-0">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-500"></span>
+                        </span>
+                    @else
+                        <div class="w-1.5 h-1.5 rounded-full {{ $dotColor }} shrink-0"></div>
                     @endif
-                    <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500"></span>
-                </span>
-            </div>
-            <div class="flex items-baseline gap-2">
-                <span class="text-xl font-black text-amber-950">{{ $stats['pending'] }}</span>
-            </div>
-            <p class="text-[11px] text-amber-800/80 mt-1">Needs booking / verification</p>
-        </button>
-
-        {{-- Processing --}}
-        <button type="button" wire:click="$set('statusFilter', '{{ $statusFilter === 'processing' ? '' : 'processing' }}'); $set('flaggedOnly', false)"
-            class="bg-white rounded-xl p-4 border shadow-sm text-left transition
-                   {{ $statusFilter === 'processing' ? 'border-transparent ring-2 ring-primary-200' : 'border-gray-100 hover:border-gray-300' }}">
-            <div class="flex items-center justify-between text-slate-500 mb-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Processing</span>
-                <div class="w-2 h-2 rounded-full bg-blue-500"></div>
-            </div>
-            <div class="flex items-baseline gap-2">
-                <span class="text-xl font-black text-gray-900">{{ $stats['processing'] }}</span>
-                <span class="text-[11px] text-gray-400">booked {{ $stats['processing_pct'] }}%</span>
-            </div>
-            <div class="w-full bg-gray-100 rounded-full h-1.5 mt-2 overflow-hidden">
-                <div class="bg-blue-500 h-1.5 rounded-full" style="width: {{ $stats['processing_pct'] }}%"></div>
-            </div>
-        </button>
-
-        {{-- Delivered --}}
-        <button type="button" wire:click="$set('statusFilter', '{{ $statusFilter === 'delivered' ? '' : 'delivered' }}'); $set('flaggedOnly', false)"
-            class="bg-white rounded-xl p-4 border shadow-sm text-left transition
-                   {{ $statusFilter === 'delivered' ? 'border-transparent ring-2 ring-green-200' : 'border-gray-100 hover:border-gray-300' }}">
-            <div class="flex items-center justify-between text-slate-500 mb-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Delivered</span>
-                <div class="w-2 h-2 rounded-full bg-emerald-500"></div>
-            </div>
-            <div class="flex items-baseline gap-2">
-                <span class="text-xl font-black text-gray-900">{{ $stats['delivered'] }}</span>
-                @if ($stats['delivered_success_pct'] > 0)
-                    <span class="text-[11px] font-bold text-emerald-600">{{ $stats['delivered_success_pct'] }}% success</span>
+                </div>
+                <div class="flex items-baseline gap-1.5">
+                    <span class="text-lg font-black text-gray-900">{{ number_format((int) ($stats[$val] ?? 0)) }}</span>
+                    @if($val === 'delivered' && $stats['delivered_success_pct'] > 0)
+                        <span class="text-[10px] font-bold text-emerald-600 shrink-0">{{ $stats['delivered_success_pct'] }}%</span>
+                    @endif
+                    @if($val === 'processing' && $stats['processing_pct'] > 0)
+                        <span class="text-[10px] font-bold text-blue-600 shrink-0">{{ $stats['processing_pct'] }}%</span>
+                    @endif
+                </div>
+                
+                @if($val === 'processing' && $stats['processing_pct'] > 0)
+                    <div class="w-full bg-gray-100 rounded-full h-1 mt-1.5 overflow-hidden">
+                        <div class="bg-blue-500 h-1 rounded-full" style="width: {{ $stats['processing_pct'] }}%"></div>
+                    </div>
+                @elseif($val === 'delivered' && $stats['delivered_success_pct'] > 0)
+                    <div class="w-full bg-gray-100 rounded-full h-1 mt-1.5 overflow-hidden">
+                        <div class="bg-emerald-500 h-1 rounded-full" style="width: {{ $stats['delivered_success_pct'] }}%"></div>
+                    </div>
                 @endif
-            </div>
-            <p class="text-[11px] text-gray-400 mt-1">vs. cancelled &amp; returned</p>
-        </button>
+            </button>
+        @endforeach
 
         {{-- Flagged Risk --}}
         <button type="button" wire:click="$set('flaggedOnly', {{ $flaggedOnly ? 'false' : 'true' }}); $set('statusFilter', '')"
-            class="bg-white rounded-xl p-4 border shadow-sm text-left transition
-                   {{ $flaggedOnly ? 'border-transparent ring-2 ring-red-200' : 'border-gray-100 hover:border-gray-300' }}">
-            <div class="flex items-center justify-between text-slate-500 mb-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Flagged Risk</span>
-                <div class="w-2 h-2 rounded-full bg-rose-500"></div>
+            class="bg-white rounded-xl p-3 border shadow-sm text-left transition
+                   {{ $flaggedOnly ? 'border-transparent ring-2 ring-rose-200 bg-rose-50/40' : 'border-gray-100 hover:border-gray-300' }}">
+            <div class="flex items-center justify-between text-slate-500 mb-1.5">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-rose-500 truncate pr-2">Flagged</span>
+                <div class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></div>
             </div>
-            <div class="flex items-baseline gap-2">
-                <span class="text-xl font-black text-rose-600">{{ $stats['flagged'] }}</span>
+            <div class="flex items-baseline gap-1.5">
+                <span class="text-lg font-black text-rose-600">{{ $stats['flagged'] }}</span>
             </div>
-            <p class="text-[11px] text-gray-400 mt-1">Manually flagged or fraud-checked</p>
+            <p class="text-[10px] text-gray-400 mt-0.5 truncate">Fraud / Review</p>
         </button>
     </div>
 
@@ -217,12 +210,9 @@
             <select wire:model="bulkStatus"
                 class="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white">
                 <option value="">Set status…</option>
-                <option value="pending">Pending</option>
-                <option value="processing">Processing</option>
-                <option value="shipped">Shipped</option>
-                <option value="delivered">Delivered</option>
-                <option value="returned">Returned</option>
-                <option value="cancelled">Cancelled</option>
+                @foreach ($orderStatuses as $val => $meta)
+                    <option value="{{ $val }}">{{ $meta['label'] }}</option>
+                @endforeach
             </select>
 
             @if ($bulkStatus)
@@ -277,10 +267,14 @@
 
             <x-admin.filter-dropdown label="Status" :active="$statusFilter !== ''">
                 <div class="space-y-1">
-                    @foreach (['' => 'All', 'pending' => 'Pending', 'processing' => 'Processing', 'shipped' => 'Shipped', 'delivered' => 'Delivered', 'returned' => 'Returned', 'cancelled' => 'Cancelled'] as $val => $label)
+                    <button type="button" wire:click="$set('statusFilter', '')"
+                        class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $statusFilter === '' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                        All
+                    </button>
+                    @foreach ($orderStatuses as $val => $meta)
                         <button type="button" wire:click="$set('statusFilter', '{{ $val }}')"
                             class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $statusFilter === $val ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                            {{ $label }}
+                            {{ $meta['label'] }}
                         </button>
                     @endforeach
                 </div>
@@ -527,12 +521,9 @@
                             <td class="px-5 py-3.5">
                                 <select wire:change="updateStatus({{ $order->id }}, $event.target.value)"
                                     class="text-xs font-bold rounded-lg px-2 py-1.5 border border-gray-200 focus:ring-2 focus:ring-primary-500 cursor-pointer">
-                                    <option value="pending"    @selected($order->status === 'pending')>Pending</option>
-                                    <option value="processing" @selected($order->status === 'processing')>Processing</option>
-                                    <option value="shipped"    @selected($order->status === 'shipped')>Shipped</option>
-                                    <option value="delivered"  @selected($order->status === 'delivered')>Delivered</option>
-                                    <option value="returned"   @selected($order->status === 'returned')>Returned</option>
-                                    <option value="cancelled"  @selected($order->status === 'cancelled')>Cancelled</option>
+                                    @foreach ($orderStatuses as $key => $meta)
+                                        <option value="{{ $key }}" @selected($order->status === $key)>{{ $meta['label'] }}</option>
+                                    @endforeach
                                 </select>
                             </td>
                             <td class="px-5 py-3.5 text-right whitespace-nowrap">
@@ -1080,8 +1071,8 @@
                                 <label class="block text-[10px] font-semibold text-gray-600 mb-1">Order Status</label>
                                 <select wire:change="updateStatus({{ $qv->id }}, $event.target.value)"
                                     class="w-full text-xs bg-white border border-gray-200 rounded-lg p-2 font-medium">
-                                    @foreach (['pending', 'processing', 'shipped', 'delivered', 'returned', 'cancelled'] as $s)
-                                        <option value="{{ $s }}" @selected($qv->status === $s)>{{ ucfirst($s) }}</option>
+                                    @foreach ($orderStatuses as $s => $meta)
+                                        <option value="{{ $s }}" @selected($qv->status === $s)>{{ $meta['label'] }}</option>
                                     @endforeach
                                 </select>
                             </div>

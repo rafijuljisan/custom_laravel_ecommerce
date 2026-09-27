@@ -118,7 +118,7 @@ class OrderShow extends Component
 
     public function updateStatus(string $status, string $note = 'Status updated by admin'): void
     {
-        if (! in_array($status, ['pending', 'processing', 'shipped', 'delivered', 'returned', 'cancelled'], true)) {
+        if (! array_key_exists($status, Order::STATUS_META)) {
             session()->flash('error', 'Invalid status.');
             return;
         }
@@ -153,6 +153,113 @@ class OrderShow extends Component
         $this->findOrder()->update(['payment_status' => $status]);
 
         session()->flash('success', 'Payment status updated.');
+    }
+
+    // ---------------------------------------------------------------
+    // Scheduling & Hold
+    // ---------------------------------------------------------------
+
+    public function scheduleOrder(string $shipAfter, string $note = ''): void
+    {
+        try {
+            $shipAfterDate = \Illuminate\Support\Carbon::parse($shipAfter);
+        } catch (\Throwable $e) {
+            session()->flash('error', 'Invalid date/time.');
+            return;
+        }
+
+        if ($shipAfterDate->isPast()) {
+            session()->flash('error', 'Ship date must be in the future.');
+            return;
+        }
+
+        $order = $this->findOrder();
+
+        $order->update(['status' => 'scheduled', 'ship_after' => $shipAfterDate]);
+
+        OrderStatusHistory::create([
+            'order_id'   => $order->id,
+            'status'     => 'scheduled',
+            'note'       => 'Scheduled to ship on ' . $shipAfterDate->format('d M Y, h:i A') . ($note ? " — {$note}" : ''),
+            'created_at' => now(),
+        ]);
+
+        session()->flash('success', 'Order scheduled for ' . $shipAfterDate->format('d M Y, h:i A') . '.');
+    }
+
+    public function releaseScheduledOrder(): void
+    {
+        $order = $this->findOrder();
+
+        if ($order->status !== 'scheduled') {
+            return;
+        }
+
+        $order->update(['status' => 'pending', 'ship_after' => null]);
+
+        OrderStatusHistory::create([
+            'order_id'   => $order->id,
+            'status'     => 'pending',
+            'note'       => 'Released from schedule manually by admin',
+            'created_at' => now(),
+        ]);
+
+        session()->flash('success', 'Order released back to pending.');
+    }
+
+    public function putOnHold(string $reason): void
+    {
+        if (trim($reason) === '') {
+            session()->flash('error', 'Please provide a reason for the hold.');
+            return;
+        }
+
+        $order = $this->findOrder();
+
+        if ($order->status === 'on_hold') {
+            return;
+        }
+
+        $order->update([
+            'previous_status' => $order->status,
+            'status'          => 'on_hold',
+            'hold_reason'     => $reason,
+        ]);
+
+        OrderStatusHistory::create([
+            'order_id'   => $order->id,
+            'status'     => 'on_hold',
+            'note'       => 'Put on hold: ' . $reason,
+            'created_at' => now(),
+        ]);
+
+        session()->flash('success', 'Order put on hold.');
+    }
+
+    public function releaseHold(): void
+    {
+        $order = $this->findOrder();
+
+        if ($order->status !== 'on_hold') {
+            return;
+        }
+
+        $restoreTo = $order->previous_status ?: 'pending';
+
+        $order->update([
+            'status'          => $restoreTo,
+            'previous_status' => null,
+            'hold_reason'     => null,
+        ]);
+
+        OrderStatusHistory::create([
+            'order_id'   => $order->id,
+            'status'     => $restoreTo,
+            'note'       => 'Released from hold, restored to ' . $restoreTo,
+            'created_at' => now(),
+        ]);
+
+        session()->flash('success', 'Order released from hold.');
     }
 
     // ---------------------------------------------------------------
@@ -674,10 +781,11 @@ class OrderShow extends Component
             $order->update(['courier_status' => $status]);
             session()->flash('success', 'Courier status synced: ' . $status);
 
-            if (preg_match('/delivered|success/i', $status) && $order->status !== 'delivered') {
-                $this->updateStatus('delivered', 'Auto-updated from courier sync');
-            } elseif (preg_match('/returned/i', $status) && $order->status !== 'returned') {
-                $this->updateStatus('returned', 'Auto-updated from courier sync');
+            $resolved = Order::resolveCourierStatus($status);
+
+            // 'pending' is never auto-applied — see Order::resolveCourierStatus() doc.
+            if ($resolved && $resolved !== 'pending' && $order->status !== $resolved) {
+                $this->updateStatus($resolved, 'Auto-updated from courier sync (' . $status . ')');
             }
         } else {
             session()->flash('error', 'Could not fetch courier status.');
@@ -759,9 +867,10 @@ class OrderShow extends Component
             'history'      => $history,
             'canViewNotes' => $canViewNotes,
             'canAddNotes'  => $canViewNotes && auth()->user()->can('orders.edit'),
-            'newerId'  => Order::where('id', '>', $order->id)->orderBy('id')->value('id'),
-            'olderId'  => Order::where('id', '<', $order->id)->orderByDesc('id')->value('id'),
-            'statuses' => ['pending', 'processing', 'shipped', 'delivered', 'returned', 'cancelled'],
+            'newerId'       => Order::where('id', '>', $order->id)->orderBy('id')->value('id'),
+            'olderId'       => Order::where('id', '<', $order->id)->orderByDesc('id')->value('id'),
+            'statuses'      => Order::STATUS_FLOW,
+            'orderStatuses' => Order::STATUS_META,
         ]);
     }
 }

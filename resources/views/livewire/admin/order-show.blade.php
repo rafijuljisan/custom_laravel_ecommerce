@@ -91,8 +91,8 @@
 
             <select wire:change="updateStatus($event.target.value)"
                 class="text-xs font-bold rounded-lg px-3 py-2.5 border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 cursor-pointer">
-                @foreach ($statuses as $status)
-                    <option value="{{ $status }}" @selected($order->status === $status)>{{ ucfirst($status) }}</option>
+                @foreach ($orderStatuses as $status => $meta)
+                    <option value="{{ $status }}" @selected($order->status === $status)>{{ $meta['label'] }}</option>
                 @endforeach
             </select>
 
@@ -713,6 +713,73 @@
                         @endforeach
                     </select>
                 </div>
+            </div>
+
+            {{-- ── C.5 Schedule & Hold ───────────────────────────────────────── --}}
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-3" x-data="{ showSchedule: false, showHold: false }">
+                <h2 class="text-sm font-black text-gray-900 flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-gray-500 text-[18px]">event_upcoming</span>
+                    Schedule &amp; Hold
+                </h2>
+
+                @if ($order->status === 'scheduled')
+                    <div class="bg-sky-50 border border-sky-200 rounded-xl p-3.5 space-y-2">
+                        <p class="text-xs font-bold text-sky-700">
+                            📅 Scheduled to ship {{ $order->ship_after?->format('d M Y, h:i A') }}
+                            <span class="text-sky-500 font-medium">({{ $order->ship_after?->diffForHumans() }})</span>
+                        </p>
+                        <button wire:click="releaseScheduledOrder"
+                            wire:confirm="Release this order back to Pending now?"
+                            class="w-full py-2 bg-white border border-sky-300 text-sky-700 hover:bg-sky-100 text-xs font-bold rounded-lg transition">
+                            Release Now
+                        </button>
+                    </div>
+                @elseif ($order->status === 'on_hold')
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+                        <p class="text-xs font-bold text-slate-700">⏸ On Hold</p>
+                        @if ($order->hold_reason)
+                            <p class="text-xs text-slate-600">{{ $order->hold_reason }}</p>
+                        @endif
+                        <button wire:click="releaseHold"
+                            wire:confirm="Release this order from hold and restore its previous status?"
+                            class="w-full py-2 bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-bold rounded-lg transition">
+                            Release Hold
+                        </button>
+                    </div>
+                @else
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" @click="showSchedule = ! showSchedule; showHold = false"
+                            class="py-2 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-lg border border-sky-200 transition">
+                            📅 Schedule
+                        </button>
+                        <button type="button" @click="showHold = ! showHold; showSchedule = false"
+                            class="py-2 text-xs font-bold text-slate-700 bg-slate-50 hover:bg-slate-100 rounded-lg border border-slate-200 transition">
+                            ⏸ Put on Hold
+                        </button>
+                    </div>
+
+                    <div x-show="showSchedule" x-cloak class="space-y-2 pt-1">
+                        <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider">Ship After</label>
+                        <input type="datetime-local" x-ref="shipAfterInput"
+                            class="w-full text-xs rounded-lg border border-gray-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        <button type="button"
+                            x-on:click="$wire.scheduleOrder($refs.shipAfterInput.value); showSchedule = false"
+                            class="w-full py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-lg transition">
+                            Confirm Schedule
+                        </button>
+                    </div>
+
+                    <div x-show="showHold" x-cloak class="space-y-2 pt-1">
+                        <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider">Reason</label>
+                        <input type="text" x-ref="holdReasonInput" placeholder="e.g. Waiting for stock"
+                            class="w-full text-xs rounded-lg border border-gray-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500">
+                        <button type="button"
+                            x-on:click="$wire.putOnHold($refs.holdReasonInput.value); showHold = false"
+                            class="w-full py-2 bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition">
+                            Confirm Hold
+                        </button>
+                    </div>
+                @endif
             </div>
 
             {{-- ── C. Fraud & Risk ───────────────────────────────────────────── --}}
