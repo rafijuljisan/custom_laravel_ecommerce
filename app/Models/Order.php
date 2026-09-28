@@ -213,6 +213,28 @@ class Order extends Model
     }
 
     /**
+     * Converts inclusive Dhaka calendar dates (Y-m-d) into exact start/end-of-day
+     * bounds expressed in the app timezone, so range filters follow Dhaka days
+     * regardless of config('app.timezone'). Either bound may be null (open-ended).
+     *
+     * @return array{0: ?\Illuminate\Support\Carbon, 1: ?\Illuminate\Support\Carbon}
+     */
+    public static function dhakaBounds(?string $start, ?string $end): array
+    {
+        $tz = config('app.timezone');
+
+        $from = $start
+            ? \Illuminate\Support\Carbon::parse($start, 'Asia/Dhaka')->startOfDay()->setTimezone($tz)
+            : null;
+
+        $to = $end
+            ? \Illuminate\Support\Carbon::parse($end, 'Asia/Dhaka')->endOfDay()->setTimezone($tz)
+            : null;
+
+        return [$from, $to];
+    }
+
+    /**
      * Shared list-filtering logic for the admin order list — used by the
      * mobile API (Api\Admin\OrderController::index()) and available for
      * the web Livewire component to adopt later, so filter behavior can
@@ -238,6 +260,8 @@ class Order extends Model
             ->when($filters['channel'] ?? null, fn ($q, $channel) => $q->where('sales_channel', $channel))
             ->when($filters['date_start'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '>=', $date))
             ->when($filters['date_end'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '<=', $date))
+            ->when($filters['created_from'] ?? null, fn ($q, $from) => $q->where('created_at', '>=', $from))
+            ->when($filters['created_to'] ?? null, fn ($q, $to) => $q->where('created_at', '<=', $to))
             ->when($filters['order_limit'] ?? null, function ($q) use ($filters) {
                 match ($filters['order_limit']) {
                     'lt500'     => $q->where('total', '<', 500),

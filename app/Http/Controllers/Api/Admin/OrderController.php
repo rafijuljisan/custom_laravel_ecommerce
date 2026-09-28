@@ -30,15 +30,26 @@ class OrderController extends Controller
             'courier'        => 'nullable|string|max:50',
             'channel'        => 'nullable|string|max:50',
             'date_start'     => 'nullable|date',
-            'date_end'       => 'nullable|date',
+            'date_end'       => 'nullable|date|after_or_equal:date_start',
             'order_limit'    => ['nullable', Rule::in(['lt500', '500-1000', '1000-5000', 'gt5000'])],
             'sort_field'     => ['nullable', Rule::in(['created_at', 'total', 'status', 'customer_name', 'order_number', 'payment_method'])],
             'sort_direction' => ['nullable', Rule::in(['asc', 'desc'])],
             'per_page'       => 'nullable|integer|min:1|max:50',
         ]);
 
+        $filters = $validated;
+
+        // Follow Dhaka calendar days for the mobile app's date filter.
+        if (! empty($validated['date_start']) || ! empty($validated['date_end'])) {
+            [$from, $to] = Order::dhakaBounds($validated['date_start'] ?? null, $validated['date_end'] ?? null);
+
+            unset($filters['date_start'], $filters['date_end']);
+            $filters['created_from'] = $from;
+            $filters['created_to']   = $to;
+        }
+
         $orders = Order::with(['items', 'shippingZone'])
-            ->adminFilter($validated)
+            ->adminFilter($filters)
             ->orderBy($validated['sort_field'] ?? 'created_at', $validated['sort_direction'] ?? 'desc')
             ->paginate($validated['per_page'] ?? 15);
 
