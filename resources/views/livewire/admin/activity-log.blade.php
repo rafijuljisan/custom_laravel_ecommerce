@@ -171,7 +171,7 @@
 
         @if ($activities->hasPages())
             <div class="px-4 py-3 border-t border-gray-100">
-                {{ $activities->links() }}
+                {{ $activities->links('livewire.admin.partials.pagination') }}
             </div>
         @endif
     </div>

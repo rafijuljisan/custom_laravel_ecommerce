@@ -245,7 +245,7 @@
 
     @if ($events->hasPages())
         <div class="bg-white rounded-2xl border border-gray-100 px-4 py-3">
-            {{ $events->links() }}
+            {{ $events->links('livewire.admin.partials.pagination') }}
         </div>
     @endif
 

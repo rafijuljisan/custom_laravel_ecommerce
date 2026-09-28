@@ -60,7 +60,7 @@
 
     @if ($faqs->hasPages())
         <div class="mt-5">
-            {{ $faqs->links() }}
+            {{ $faqs->links('livewire.admin.partials.pagination') }}
         </div>
     @endif
 

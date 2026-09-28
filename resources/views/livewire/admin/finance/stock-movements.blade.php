@@ -98,7 +98,7 @@
         </div>
 
         @if ($movements->hasPages())
-            <div class="px-6 py-4 border-t border-gray-100">{{ $movements->links() }}</div>
+            <div class="px-6 py-4 border-t border-gray-100">{{ $movements->links('livewire.admin.partials.pagination') }}</div>
         @endif
     </div>
 </div>

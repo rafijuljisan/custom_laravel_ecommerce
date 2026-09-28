@@ -180,7 +180,7 @@
         </div>
 
         @if ($transfers->hasPages())
-            <div class="px-6 py-4 border-t border-gray-100">{{ $transfers->links() }}</div>
+            <div class="px-6 py-4 border-t border-gray-100">{{ $transfers->links('livewire.admin.partials.pagination') }}</div>
         @endif
     </div>
 

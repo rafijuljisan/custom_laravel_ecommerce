@@ -248,7 +248,7 @@
         </div>
 
         @if ($entries->hasPages())
-            <div class="px-6 py-4 border-t border-gray-100">{{ $entries->links() }}</div>
+            <div class="px-6 py-4 border-t border-gray-100">{{ $entries->links('livewire.admin.partials.pagination') }}</div>
         @endif
     </div>
 

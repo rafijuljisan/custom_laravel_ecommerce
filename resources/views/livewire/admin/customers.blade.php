@@ -98,7 +98,7 @@
 
         @if ($customers->hasPages())
             <div class="px-6 py-4 border-t border-gray-100 bg-gray-50/50">
-                {{ $customers->links() }}
+                {{ $customers->links('livewire.admin.partials.pagination') }}
             </div>
         @endif
     </div>

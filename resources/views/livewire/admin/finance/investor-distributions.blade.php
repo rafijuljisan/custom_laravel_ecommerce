@@ -67,7 +67,7 @@
             </tbody>
         </table>
         @if ($distributions->hasPages())
-            <div class="px-6 py-4 border-t border-gray-100">{{ $distributions->links() }}</div>
+            <div class="px-6 py-4 border-t border-gray-100">{{ $distributions->links('livewire.admin.partials.pagination') }}</div>
         @endif
     </div>
 

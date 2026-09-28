@@ -94,7 +94,7 @@
         </div>
 
         @if ($pending->hasPages())
-            <div class="px-6 py-4 border-t border-gray-100">{{ $pending->links() }}</div>
+            <div class="px-6 py-4 border-t border-gray-100">{{ $pending->links('livewire.admin.partials.pagination') }}</div>
         @endif
     </div>
 

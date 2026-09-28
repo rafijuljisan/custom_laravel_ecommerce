@@ -413,7 +413,7 @@
 
     @if ($products->hasPages())
         <div class="bg-white rounded-2xl border border-gray-100 px-4 py-3">
-            {{ $products->links() }}
+            {{ $products->links('livewire.admin.partials.pagination') }}
         </div>
     @endif
 </div>

@@ -106,7 +106,7 @@
             </tbody>
         </table>
         @if ($withdrawals->hasPages())
-            <div class="px-6 py-4 border-t border-gray-100">{{ $withdrawals->links() }}</div>
+            <div class="px-6 py-4 border-t border-gray-100">{{ $withdrawals->links('livewire.admin.partials.pagination') }}</div>
         @endif
     </div>
 

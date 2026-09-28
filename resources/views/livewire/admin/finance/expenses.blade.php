@@ -333,7 +333,7 @@
         </div>
 
         @if ($expenses->hasPages())
-            <div class="px-6 py-4 border-t border-gray-100">{{ $expenses->links() }}</div>
+            <div class="px-6 py-4 border-t border-gray-100">{{ $expenses->links('livewire.admin.partials.pagination') }}</div>
         @endif
     </div>
 

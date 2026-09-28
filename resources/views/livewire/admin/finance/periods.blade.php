@@ -141,7 +141,7 @@
         </div>
 
         @if ($periods->hasPages())
-            <div class="px-6 py-4 border-t border-gray-100">{{ $periods->links() }}</div>
+            <div class="px-6 py-4 border-t border-gray-100">{{ $periods->links('livewire.admin.partials.pagination') }}</div>
         @endif
     </div>
 

@@ -557,7 +557,7 @@
 
     @if ($orders->hasPages())
         <div class="bg-white rounded-2xl border border-gray-100 px-4 py-3">
-            {{ $orders->links() }}
+            {{ $orders->links('livewire.admin.partials.pagination') }}
         </div>
     @endif
 
@@ -671,7 +671,7 @@
 
         @if ($incompleteOrders->hasPages())
             <div class="bg-white rounded-2xl border border-gray-100 px-4 py-3">
-                {{ $incompleteOrders->links() }}
+                {{ $incompleteOrders->links('livewire.admin.partials.pagination') }}
             </div>
         @endif
     @endif
