@@ -18,6 +18,7 @@ use Livewire\WithPagination;
 class Returns extends Component
 {
     use AuthorizesFinance, WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     public ?int  $processingId = null;
     public array $decisions    = [];
@@ -127,7 +128,7 @@ class Returns extends Component
             ->where('status', OrderFinance::STATUS_RETURN_PENDING)
             ->with(['order', 'items'])
             ->orderBy('updated_at')
-            ->paginate(15);
+            ->paginate($this->perPage);
 
         $issues = OrderFinance::query()
             ->where(fn ($q) => $q->where('status', OrderFinance::STATUS_ERROR)->orWhereNotNull('attention_note'))

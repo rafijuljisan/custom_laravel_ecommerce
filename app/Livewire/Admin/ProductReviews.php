@@ -15,6 +15,7 @@ use Livewire\Attributes\Title;
 class ProductReviews extends Component
 {
     use WithPagination, WithFileUploads;
+    use \App\Livewire\Concerns\WithPerPage;
 
     public string $filterStatus = 'pending';   // pending | approved | all
     public string $search = '';
@@ -83,7 +84,7 @@ class ProductReviews extends Component
                     $q->where('reviewer_name', 'like', "%{$this->search}%")
                       ->orWhereHas('product', fn($q2) => $q2->where('name', 'like', "%{$this->search}%"))
                 )
-                ->latest()->paginate(20)->pluck('id')->map(fn($id) => (string) $id)->toArray()
+                ->latest()->paginate($this->perPage)->pluck('id')->map(fn($id) => (string) $id)->toArray()
             : [];
     }
 
@@ -215,7 +216,7 @@ class ProductReviews extends Component
         }
 
         return view('livewire.admin.product-reviews', [
-            'reviews'      => $query->paginate(20),
+            'reviews'      => $query->paginate($this->perPage),
             'pendingCount' => ProductReview::where('is_approved', false)->count(),
             'products'     => Product::select('id', 'name')->where('is_active', true)->orderBy('name')->get(),
         ]);

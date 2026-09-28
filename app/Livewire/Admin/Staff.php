@@ -17,6 +17,7 @@ use Spatie\Permission\PermissionRegistrar;
 class Staff extends Component
 {
     use WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     protected $queryString = [
         'search' => ['except' => ''],
@@ -192,7 +193,7 @@ class Staff extends Component
                 });
             })
             ->latest()
-            ->paginate(10);
+            ->paginate($this->perPage);
 
         $roles = Role::all();
 

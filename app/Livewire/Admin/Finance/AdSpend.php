@@ -22,6 +22,7 @@ use Livewire\WithPagination;
 class AdSpend extends Component
 {
     use AuthorizesFinance, WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     // Filters
     public string  $campaignFilter = '';
@@ -228,7 +229,7 @@ class AdSpend extends Component
             ->when($this->dateTo, fn ($q, $v) => $q->whereDate('spend_date', '<=', $v))
             ->orderByDesc('spend_date')
             ->orderByDesc('id')
-            ->paginate(20);
+            ->paginate($this->perPage);
 
         $total = MarketingSpend::query()
             ->where('status', MarketingSpend::STATUS_POSTED)

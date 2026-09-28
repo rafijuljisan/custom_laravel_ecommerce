@@ -13,6 +13,7 @@ use App\Models\User;
 class ActivityLog extends Component
 {
     use WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     #[Url(as: 'q', history: true)]
     public string $search = '';
@@ -29,7 +30,6 @@ class ActivityLog extends Component
     #[Url(as: 'to', history: true)]
     public string $dateTo = '';
 
-    public int $perPage = 25;
 
     public function updatingSearch(): void
     {

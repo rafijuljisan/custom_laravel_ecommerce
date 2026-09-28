@@ -17,6 +17,9 @@ use Livewire\Component;
 #[Title('Investor Distributions')]
 class InvestorDistributions extends Component
 {
+    use \Livewire\WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
+
     use AuthorizesFinance;
 
     public string $runProductId = '';
@@ -102,7 +105,7 @@ class InvestorDistributions extends Component
         return view('livewire.admin.finance.investor-distributions', [
             'products' => Product::orderBy('name')->get(['id', 'name']),
             'periods'  => FinancialPeriod::closed()->orderByDesc('starts_on')->get(),
-            'distributions' => InvestorDistribution::with(['product', 'period', 'items.investor'])->orderByDesc('id')->paginate(15),
+            'distributions' => InvestorDistribution::with(['product', 'period', 'items.investor'])->orderByDesc('id')->paginate($this->perPage),
             'viewing'  => $this->viewId ? InvestorDistribution::with(['product', 'period', 'items.investor'])->find($this->viewId) : null,
             'symbol'   => FinanceSetting::get('currency_symbol', '৳'),
         ]);

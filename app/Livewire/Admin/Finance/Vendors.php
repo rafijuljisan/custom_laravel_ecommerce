@@ -15,6 +15,7 @@ use Livewire\WithPagination;
 class Vendors extends Component
 {
     use AuthorizesFinance, WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     public string $search       = '';
     public bool   $showArchived = false;
@@ -140,7 +141,7 @@ class Vendors extends Component
             })
             ->orderByDesc('is_active')
             ->orderBy('name')
-            ->paginate(15);
+            ->paginate($this->perPage);
 
         return view('livewire.admin.finance.vendors', compact('vendors'));
     }

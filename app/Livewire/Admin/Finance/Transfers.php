@@ -21,6 +21,7 @@ use Livewire\WithPagination;
 class Transfers extends Component
 {
     use AuthorizesFinance, WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     // Filters
     public ?string $dateFrom  = null;
@@ -176,7 +177,7 @@ class Transfers extends Component
                 ->orWhere('to_account_id', (int) $this->accountId)))
             ->orderByDesc('transfer_date')
             ->orderByDesc('id')
-            ->paginate(15);
+            ->paginate($this->perPage);
 
         return view('livewire.admin.finance.transfers', [
             'transfers'       => $transfers,

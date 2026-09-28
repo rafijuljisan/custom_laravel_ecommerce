@@ -21,6 +21,7 @@ use Livewire\WithPagination;
 class Inventory extends Component
 {
     use AuthorizesFinance, WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     public string $search = '';
     public string $filter = '';
@@ -252,7 +253,7 @@ class Inventory extends Component
                 ->whereNotIn('id', ProductBundleItem::select('bundle_product_id'))
                 ->whereNotIn('id', ProductInventory::where(fn ($w) => $w->where('avg_cost', '>', 0)->orWhere('fallback_cost', '>', 0))->select('product_id')))
             ->orderBy('name')
-            ->paginate(20, ['id', 'name', 'stock_quantity', 'track_stock', 'status']);
+            ->paginate($this->perPage, ['id', 'name', 'stock_quantity', 'track_stock', 'status']);
 
         $ids         = $products->getCollection()->pluck('id');
         $inv         = ProductInventory::whereIn('product_id', $ids)->get()->keyBy('product_id');

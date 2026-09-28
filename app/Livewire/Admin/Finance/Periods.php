@@ -17,6 +17,7 @@ use Livewire\WithPagination;
 class Periods extends Component
 {
     use AuthorizesFinance, WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     public bool    $showForm = false;
     public string  $name      = '';
@@ -137,7 +138,7 @@ class Periods extends Component
         $periods = FinancialPeriod::query()
             ->with('closedBy')
             ->orderByDesc('starts_on')
-            ->paginate(12);
+            ->paginate($this->perPage);
 
         $stats = LedgerEntry::query()
             ->whereIn('financial_period_id', $periods->getCollection()->pluck('id'))

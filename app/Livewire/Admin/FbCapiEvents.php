@@ -14,6 +14,7 @@ use App\Jobs\SendFacebookConversionEvent;
 class FbCapiEvents extends Component
 {
     use WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     public string $search       = '';
     public string $statusFilter = '';
@@ -148,7 +149,7 @@ class FbCapiEvents extends Component
 
     public function render()
     {
-        $events = $this->baseQuery()->with('order')->paginate(15);
+        $events = $this->baseQuery()->with('order')->paginate($this->perPage);
 
         $selectedEvent = $this->viewingEvent
             ? FbCapiEvent::with('order')->find($this->viewingEvent)

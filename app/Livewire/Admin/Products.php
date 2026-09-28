@@ -13,6 +13,7 @@ use Livewire\WithPagination;
 class Products extends Component
 {
     use WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     protected $queryString = [
         'search'         => ['except' => ''],
@@ -143,7 +144,7 @@ class Products extends Component
     {
         // Only the IDs on the current page, with the same filters as the table
         $this->selectedIds = $val
-            ? $this->filteredProductsQuery()->paginate(20)->pluck('id')->map(fn ($id) => (string) $id)->toArray()
+            ? $this->filteredProductsQuery()->paginate($this->perPage)->pluck('id')->map(fn ($id) => (string) $id)->toArray()
             : [];
     }
 
@@ -235,7 +236,7 @@ class Products extends Component
         $untrackedCount  = Product::where('track_stock', false)->count();
 
         return view('livewire.admin.products', [
-            'products'        => $this->filteredProductsQuery()->paginate(20),
+            'products'        => $this->filteredProductsQuery()->paginate($this->perPage),
             'lowStockCount'   => $lowStockCount,
             'outOfStockCount' => $outOfStockCount,
             'untrackedCount'  => $untrackedCount,

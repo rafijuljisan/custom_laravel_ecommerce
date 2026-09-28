@@ -14,6 +14,7 @@ use App\Models\Order;
 class Customers extends Component
 {
     use WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
     protected $queryString = [
         'search' => ['except' => ''],
     ];
@@ -79,7 +80,7 @@ class Customers extends Component
                 });
             })
             ->latest()
-            ->paginate(10);
+            ->paginate($this->perPage);
 
         $selectedCustomer = null;
         $customerOrders   = collect();

@@ -16,6 +16,9 @@ use Livewire\Component;
 #[Title('Profit Distributions')]
 class Distributions extends Component
 {
+    use \Livewire\WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
+
     use AuthorizesFinance;
 
     public string $runPeriodId = '';
@@ -98,7 +101,7 @@ class Distributions extends Component
         $distributed = ProfitDistribution::pluck('financial_period_id')->all();
 
         return view('livewire.admin.finance.distributions', [
-            'distributions' => ProfitDistribution::with(['period', 'items.owner'])->orderByDesc('id')->paginate(15),
+            'distributions' => ProfitDistribution::with(['period', 'items.owner'])->orderByDesc('id')->paginate($this->perPage),
             'closedUndistributed' => FinancialPeriod::closed()->whereNotIn('id', $distributed)->orderByDesc('starts_on')->get(),
             'viewing'   => $this->viewId ? ProfitDistribution::with(['period', 'items.owner', 'ruleVersion'])->find($this->viewId) : null,
             'symbol'    => FinanceSetting::get('currency_symbol', '৳'),

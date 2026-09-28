@@ -20,6 +20,7 @@ use Livewire\WithPagination;
 class Withdrawals extends Component
 {
     use AuthorizesFinance, WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     public bool    $showForm     = false;
     public string  $business_owner_id = '';
@@ -134,7 +135,7 @@ class Withdrawals extends Component
             ->pluck('total', 'business_owner_id');
 
         return view('livewire.admin.finance.withdrawals', [
-            'withdrawals'   => OwnerWithdrawal::with(['owner', 'account'])->orderByDesc('withdrawal_date')->orderByDesc('id')->paginate(20),
+            'withdrawals'   => OwnerWithdrawal::with(['owner', 'account'])->orderByDesc('withdrawal_date')->orderByDesc('id')->paginate($this->perPage),
             'owners'        => BusinessOwner::active()->orderBy('name')->get(),
             'accounts'      => FinancialAccount::active()->orderBy('name')->get(),
             'totalsByOwner' => $totalsByOwner,

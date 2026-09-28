@@ -26,6 +26,7 @@ use Livewire\WithPagination;
 class Purchases extends Component
 {
     use AuthorizesFinance, WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     // ── Filters ───────────────────────────────────────────────
     #[Url(as: 'payment')]
@@ -355,7 +356,7 @@ class Purchases extends Component
             ->when($this->search !== '', fn ($q) => $q->where('reference_no', 'like', '%' . str_replace(['%', '_'], ['\%', '\_'], $this->search) . '%'))
             ->orderByDesc('purchase_date')
             ->orderByDesc('id')
-            ->paginate(15);
+            ->paginate($this->perPage);
 
         $due = Purchase::where('status', Purchase::STATUS_RECEIVED)
             ->selectRaw('COALESCE(SUM(total - paid_amount), 0) AS due, COUNT(CASE WHEN total - paid_amount > 0.004 THEN 1 END) AS open_count')

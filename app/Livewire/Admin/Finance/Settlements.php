@@ -24,6 +24,7 @@ use Livewire\WithPagination;
 class Settlements extends Component
 {
     use AuthorizesFinance, WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     // ── Filters ───────────────────────────────────────────────
     public string  $courierFilter = '';
@@ -378,7 +379,7 @@ class Settlements extends Component
             ->when($this->dateTo, fn ($q, $v) => $q->whereDate('settlement_date', '<=', $v))
             ->orderByDesc('settlement_date')
             ->orderByDesc('id')
-            ->paginate(15);
+            ->paginate($this->perPage);
 
         $owed = $service->unsettledDeliveredQuery()
             ->selectRaw('COUNT(*) AS parcels, COALESCE(SUM(total), 0) AS amount')

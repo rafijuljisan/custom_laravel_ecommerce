@@ -27,6 +27,7 @@ use Livewire\WithPagination;
 class Expenses extends Component
 {
     use AuthorizesFinance, LoadsFinanceOptions, WithFileUploads, WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     // ── Filters ───────────────────────────────────────────────
     #[Url(as: 'status')]
@@ -333,7 +334,7 @@ class Expenses extends Component
             ->with(['category.parent', 'account', 'vendor', 'product', 'creator', 'decider'])
             ->orderByDesc('expense_date')
             ->orderByDesc('id')
-            ->paginate(20);
+            ->paginate($this->perPage);
 
         $pending = Expense::pending();
 

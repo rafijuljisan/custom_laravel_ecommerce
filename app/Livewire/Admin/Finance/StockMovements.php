@@ -18,6 +18,7 @@ use Livewire\WithPagination;
 class StockMovements extends Component
 {
     use AuthorizesFinance, WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     #[Url(as: 'product')]
     public string  $productId = '';
@@ -51,7 +52,7 @@ class StockMovements extends Component
             ->when($this->dateFrom, fn ($q, $v) => $q->whereDate('movement_date', '>=', $v))
             ->when($this->dateTo, fn ($q, $v) => $q->whereDate('movement_date', '<=', $v))
             ->orderByDesc('id')
-            ->paginate(30);
+            ->paginate($this->perPage);
 
         return view('livewire.admin.finance.stock-movements', [
             'movements'  => $movements,

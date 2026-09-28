@@ -13,6 +13,7 @@ use App\Models\FaqLibrary;
 class FaqLibraryManager extends Component
 {
     use WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     protected $queryString = [
         'search' => ['except' => ''],
@@ -91,7 +92,7 @@ class FaqLibraryManager extends Component
                 ->orWhere('answer', 'like', "%{$this->search}%")
             )
             ->orderBy('question')
-            ->paginate(20);
+            ->paginate($this->perPage);
 
         return view('livewire.admin.faq-library-manager', [
             'faqs' => $faqs,

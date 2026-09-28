@@ -24,6 +24,7 @@ use Livewire\WithPagination;
 class Ledger extends Component
 {
     use AuthorizesFinance, WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     // ── Filters ───────────────────────────────────────────────
     public ?string $dateFrom  = null;
@@ -284,7 +285,7 @@ class Ledger extends Component
             ->with(['account', 'category', 'reversedBy', 'reverses'])
             ->orderByDesc('entry_date')
             ->orderByDesc('id')
-            ->paginate(25);
+            ->paginate($this->perPage);
 
         $categoryOptions = ExpenseCategory::active()
             ->with('parent')

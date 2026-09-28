@@ -33,6 +33,16 @@ use Illuminate\Support\Str;
 class Orders extends Component
 {
     use WithPagination;
+    use \App\Livewire\Concerns\WithPerPage {
+        updatedPerPage as protected traitUpdatedPerPage;
+    }
+
+    public function updatedPerPage($value): void
+    {
+        $this->perPage = in_array((int) $value, $this->perPageOptions(), true) ? (int) $value : 15;
+        $this->resetPage();
+        $this->resetPage('incompletePage');
+    }
 
     public string $mainTab       = 'orders'; // 'orders' | 'incomplete'
 
@@ -910,7 +920,7 @@ class Orders extends Component
     {
         return $this->filteredOrdersQuery()
             ->orderBy($this->sortField, $this->sortDirection)
-            ->paginate(10)
+            ->paginate($this->perPage)
             ->pluck('id')
             ->toArray();
     }
@@ -1879,7 +1889,7 @@ class Orders extends Component
     {
         $orders = $this->filteredOrdersQuery()
             ->orderBy($this->sortField, $this->sortDirection)
-            ->paginate(10);
+            ->paginate($this->perPage);
 
         $customerOrderCounts = $this->customerOrderCountsFor($orders);
 
@@ -1900,7 +1910,7 @@ class Orders extends Component
                 )
             )
             ->latest('last_activity_at')
-            ->paginate(10, ['*'], 'incompletePage');
+            ->paginate($this->perPage, ['*'], 'incompletePage');
 
         $paymentMethods = Order::whereNotNull('payment_method')
             ->distinct()

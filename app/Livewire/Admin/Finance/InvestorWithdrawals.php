@@ -20,6 +20,7 @@ use Livewire\WithPagination;
 class InvestorWithdrawals extends Component
 {
     use AuthorizesFinance, WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     public bool    $showForm  = false;
     public string  $investor_id = '';
@@ -128,7 +129,7 @@ class InvestorWithdrawals extends Component
         $totals = InvestorWithdrawal::where('status', 'posted')->selectRaw('investor_id, SUM(amount) AS total')->groupBy('investor_id')->pluck('total', 'investor_id');
 
         return view('livewire.admin.finance.investor-withdrawals', [
-            'withdrawals' => InvestorWithdrawal::with(['investor', 'account'])->orderByDesc('withdrawal_date')->orderByDesc('id')->paginate(20),
+            'withdrawals' => InvestorWithdrawal::with(['investor', 'account'])->orderByDesc('withdrawal_date')->orderByDesc('id')->paginate($this->perPage),
             'investors'   => Investor::active()->orderBy('name')->get(),
             'accounts'    => FinancialAccount::active()->orderBy('name')->get(),
             'totals'      => $totals,

@@ -12,6 +12,7 @@ use Livewire\WithPagination;
 class FraudLists extends Component
 {
     use WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     #[Url(as: 'q', history: true)]
     public string $search = '';
@@ -19,7 +20,6 @@ class FraudLists extends Component
     #[Url(as: 'list', history: true)]
     public string $listType = '';
 
-    public int $perPage = 25;
 
     public string $newType     = 'phone';
     public string $newValue    = '';

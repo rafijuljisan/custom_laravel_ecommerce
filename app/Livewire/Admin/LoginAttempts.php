@@ -12,6 +12,7 @@ use Livewire\WithPagination;
 class LoginAttempts extends Component
 {
     use WithPagination;
+    use \App\Livewire\Concerns\WithPerPage;
 
     #[Url(as: 'q', history: true)]
     public string $search = '';
@@ -25,7 +26,6 @@ class LoginAttempts extends Component
     #[Url(as: 'to', history: true)]
     public string $dateTo = '';
 
-    public int $perPage = 25;
 
     public function updatingSearch(): void
     {
