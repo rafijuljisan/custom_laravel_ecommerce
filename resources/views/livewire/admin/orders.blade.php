@@ -1,135 +1,194 @@
 <div class="space-y-5" x-data x-on:open-new-tab.window="window.open($event.detail.url, '_blank')">
 
     {{-- ============================================================
-         Page Header
+         Page Header & Global Actions
     ============================================================ --}}
-    <div class="flex items-center justify-between gap-3">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
         <div>
-            <h1 class="text-xl sm:text-2xl font-bold text-gray-900">Orders</h1>
-            <p class="text-sm text-gray-500 mt-0.5">Manage and track all customer orders</p>
+            <div class="flex items-center gap-3">
+                <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Orders Management</h1>
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Realtime Sync
+                </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Monitor incoming multi-channel orders, dispatch logistics, and manage fulfillment health.</p>
         </div>
 
-        <x-admin.toolbar-button variant="primary" wire:click="openManualOrder">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-            Create Order
-        </x-admin.toolbar-button>
-    </div>
+        <div class="flex items-center gap-2 w-full md:w-auto">
+            {{-- Main Tabs (Orders vs Incomplete) --}}
+            <div class="flex flex-1 md:flex-none gap-1 bg-white rounded-xl border border-slate-200 shadow-sm p-1 md:mr-2 min-w-0">
+                <button type="button" wire:click="$set('mainTab', 'orders')"
+                    class="flex-1 md:flex-none px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg transition {{ $mainTab === 'orders' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50' }}">
+                    Orders
+                </button>
+                <button type="button" wire:click="$set('mainTab', 'incomplete')"
+                    class="flex-1 md:flex-none justify-center px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg transition flex items-center gap-1.5 {{ $mainTab === 'incomplete' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50' }}">
+                    Incomplete
+                    @if ($stats['incomplete'] > 0)
+                        <span class="text-[9px] font-black px-1.5 py-0.5 rounded-full {{ $mainTab === 'incomplete' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700' }}">
+                            {{ $stats['incomplete'] }}
+                        </span>
+                    @endif
+                </button>
+            </div>
 
-    {{-- Flash Message (floating toast, top-right) --}}
-    <x-admin.flash-toast />
-
-    {{-- ============================================================
-         Main Tabs
-    ============================================================ --}}
-    <div class="flex gap-1 bg-white rounded-2xl border border-gray-100 shadow-sm p-1.5 w-fit">
-        <button type="button" wire:click="$set('mainTab', 'orders')"
-            class="px-4 py-2 text-sm font-bold rounded-xl transition
-                   {{ $mainTab === 'orders' ? 'bg-primary-600 text-white' : 'text-gray-500 hover:bg-gray-50' }}">
-            Orders
-        </button>
-        <button type="button" wire:click="$set('mainTab', 'incomplete')"
-            class="px-4 py-2 text-sm font-bold rounded-xl transition flex items-center gap-1.5
-                   {{ $mainTab === 'incomplete' ? 'bg-primary-600 text-white' : 'text-gray-500 hover:bg-gray-50' }}">
-            Incomplete Orders
-            @if ($stats['incomplete'] > 0)
-                <span class="text-[10px] font-black px-1.5 py-0.5 rounded-full
-                             {{ $mainTab === 'incomplete' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700' }}">
-                    {{ $stats['incomplete'] }}
-                </span>
+            @if ($mainTab === 'orders')
+                <x-admin.toolbar-button variant="primary" wire:click="downloadAllOrders"
+                    wire:loading.attr="disabled" wire:target="downloadAllOrders" title="Download all orders (CSV)">
+                    <svg class="w-4 h-4 sm:mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+                    <span class="hidden sm:inline">Download All</span>
+                </x-admin.toolbar-button>
             @endif
-        </button>
+
+            <x-admin.toolbar-button variant="primary" wire:click="openManualOrder" class="shrink-0 whitespace-nowrap">
+                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                <span class="sm:hidden">New</span>
+                <span class="hidden sm:inline">Create Order</span>
+            </x-admin.toolbar-button>
+        </div>
     </div>
+
+    <x-admin.flash-toast />
 
     @if ($mainTab === 'orders')
 
     {{-- ============================================================
-         KPI Cards — Dense Grid for All Statuses
+         Macro Status Tabs (All, Pending, Transit, Exceptions, Delivered)
     ============================================================ --}}
-    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2.5">
-
-        {{-- Total Volume --}}
-        <button type="button" wire:click="$set('statusFilter', ''); $set('flaggedOnly', false)"
-            class="bg-white rounded-xl p-3 border shadow-sm text-left transition
-                   {{ $statusFilter === '' && ! $flaggedOnly ? 'border-transparent ring-2 ring-gray-200' : 'border-gray-100 hover:border-gray-300' }}">
-            <div class="flex items-center justify-between text-slate-500 mb-1.5">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 truncate">Total Volume</span>
-                <div class="w-1.5 h-1.5 rounded-full bg-gray-900 shrink-0"></div>
-            </div>
-            <div class="flex items-baseline gap-1.5">
-                <span class="text-lg font-black text-gray-900">{{ number_format($stats['total']) }}</span>
-                @if ($stats['gmv_trend_pct'] != 0)
-                    <span class="text-[10px] font-bold flex items-center shrink-0 {{ $stats['gmv_trend_pct'] > 0 ? 'text-green-600' : 'text-red-500' }}">
-                        {{ $stats['gmv_trend_pct'] > 0 ? '↑' : '↓' }} {{ number_format(abs($stats['gmv_trend_pct']), 0) }}%
-                    </span>
-                @endif
-            </div>
-            <p class="text-[10px] text-gray-400 mt-0.5 truncate">৳{{ number_format($stats['gmv'], 0) }} GMV</p>
-        </button>
-
-        {{-- Dynamic Statuses --}}
-        @foreach ($orderStatuses as $val => $meta)
-            @php
-                $dotColor = match($val) {
-                    'pending' => 'bg-amber-500',
-                    'scheduled' => 'bg-sky-500',
-                    'on_hold' => 'bg-orange-500',
-                    'processing' => 'bg-blue-500',
-                    'shipped', 'assigned_for_delivery' => 'bg-indigo-500',
-                    'delivered' => 'bg-emerald-500',
-                    'returning', 'returned', 'cancelled' => 'bg-rose-500',
-                    default => 'bg-gray-400'
-                };
-            @endphp
-            <button type="button" wire:click="$set('statusFilter', '{{ $statusFilter === $val ? '' : $val }}'); $set('flaggedOnly', false)"
-                class="bg-white rounded-xl p-3 border shadow-sm text-left transition relative
-                       {{ $statusFilter === $val ? 'border-transparent ring-2 ring-primary-200 bg-primary-50/40' : 'border-gray-100 hover:border-gray-300' }}">
-                <div class="flex items-center justify-between text-slate-500 mb-1.5">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500 truncate pr-2">{{ $meta['label'] }}</span>
-                    @if($val === 'pending' && ($stats[$val] ?? 0) > 0)
-                        <span class="relative flex h-1.5 w-1.5 shrink-0">
-                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                            <span class="relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-500"></span>
-                        </span>
-                    @else
-                        <div class="w-1.5 h-1.5 rounded-full {{ $dotColor }} shrink-0"></div>
-                    @endif
-                </div>
-                <div class="flex items-baseline gap-1.5">
-                    <span class="text-lg font-black text-gray-900">{{ number_format((int) ($stats[$val] ?? 0)) }}</span>
-                    @if($val === 'delivered' && $stats['delivered_success_pct'] > 0)
-                        <span class="text-[10px] font-bold text-emerald-600 shrink-0">{{ $stats['delivered_success_pct'] }}%</span>
-                    @endif
-                    @if($val === 'processing' && $stats['processing_pct'] > 0)
-                        <span class="text-[10px] font-bold text-blue-600 shrink-0">{{ $stats['processing_pct'] }}%</span>
-                    @endif
-                </div>
-                
-                @if($val === 'processing' && $stats['processing_pct'] > 0)
-                    <div class="w-full bg-gray-100 rounded-full h-1 mt-1.5 overflow-hidden">
-                        <div class="bg-blue-500 h-1 rounded-full" style="width: {{ $stats['processing_pct'] }}%"></div>
-                    </div>
-                @elseif($val === 'delivered' && $stats['delivered_success_pct'] > 0)
-                    <div class="w-full bg-gray-100 rounded-full h-1 mt-1.5 overflow-hidden">
-                        <div class="bg-emerald-500 h-1 rounded-full" style="width: {{ $stats['delivered_success_pct'] }}%"></div>
-                    </div>
-                @endif
+    @php
+        // key => [label, active-tab classes, active-badge classes, idle-badge classes]
+        $macroTabs = [
+            'pending'       => ['Pending Action',   'border-amber-500 text-amber-700',     'bg-amber-500 text-white',   'bg-amber-100 text-amber-700'],
+            'processing'    => ['Processing',       'border-indigo-500 text-indigo-700',   'bg-indigo-500 text-white',  'bg-indigo-100 text-indigo-700'],
+            'schedule_hold' => ['Schedule & Hold',  'border-purple-500 text-purple-700',   'bg-purple-500 text-white',  'bg-purple-100 text-purple-700'],
+            'transit'       => ['In Transit',       'border-blue-500 text-blue-700',       'bg-blue-500 text-white',    'bg-blue-100 text-blue-700'],
+            'exceptions'    => ['Exceptions & RTO', 'border-rose-500 text-rose-700',       'bg-rose-500 text-white',    'bg-rose-100 text-rose-700'],
+            'delivered'     => ['Delivered',        'border-emerald-500 text-emerald-700', 'bg-emerald-500 text-white', 'bg-emerald-100 text-emerald-700'],
+        ];
+    @endphp
+    <div class="flex items-center justify-between border-b border-slate-200 overflow-x-auto mb-4 hide-scrollbar">
+        <div class="flex items-center gap-2 min-w-max">
+            <button type="button" wire:click="toggleMacro('all')"
+                class="flex items-center gap-2 px-4 py-3 border-b-2 font-bold text-xs transition {{ empty($macroFilters) ? 'border-slate-800 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300' }}">
+                <span>All Orders</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {{ empty($macroFilters) ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600' }}">{{ number_format($macroCounts['all']) }}</span>
             </button>
-        @endforeach
 
-        {{-- Flagged Risk --}}
-        <button type="button" wire:click="$set('flaggedOnly', {{ $flaggedOnly ? 'false' : 'true' }}); $set('statusFilter', '')"
-            class="bg-white rounded-xl p-3 border shadow-sm text-left transition
-                   {{ $flaggedOnly ? 'border-transparent ring-2 ring-rose-200 bg-rose-50/40' : 'border-gray-100 hover:border-gray-300' }}">
-            <div class="flex items-center justify-between text-slate-500 mb-1.5">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-rose-500 truncate pr-2">Flagged</span>
-                <div class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></div>
-            </div>
-            <div class="flex items-baseline gap-1.5">
-                <span class="text-lg font-black text-rose-600">{{ $stats['flagged'] }}</span>
-            </div>
-            <p class="text-[10px] text-gray-400 mt-0.5 truncate">Fraud / Review</p>
-        </button>
+            @foreach ($macroTabs as $key => [$label, $onClass, $badgeOn, $badgeOff])
+                @php $isOn = in_array($key, $macroFilters, true); @endphp
+                <button type="button" wire:key="macro-tab-{{ $key }}" wire:click="toggleMacro('{{ $key }}')"
+                    class="flex items-center gap-2 px-4 py-3 border-b-2 font-bold text-xs transition {{ $isOn ? $onClass : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300' }}">
+                    <span>{{ $label }}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black {{ $isOn ? $badgeOn : $badgeOff }}">{{ number_format($macroCounts[$key]) }}</span>
+                </button>
+            @endforeach
+        </div>
+        <div class="hidden md:flex items-center gap-2 text-xs text-slate-400 pb-2 pr-2">
+            <span>Updated {{ now()->format('h:i A') }}</span>
+            <button wire:click="$refresh" class="p-1 hover:text-slate-700 transition" title="Refresh data">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            </button>
+        </div>
     </div>
+
+    {{-- ============================================================
+         4 Spacious, Balanced KPI Cards (Optimized Vertical Space)
+    ============================================================ --}}
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mb-4">
+        {{-- Card 1: Gross Volume & GMV --}}
+        <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-300 flex flex-col justify-between cursor-pointer" wire:click="resetFilters">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Volume</span>
+                @if ($stats['gmv_trend_pct'] != 0)
+                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold {{ $stats['gmv_trend_pct'] > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700' }}">
+                    {{ $stats['gmv_trend_pct'] > 0 ? '↑' : '↓' }} {{ abs($stats['gmv_trend_pct']) }}%
+                </span>
+                @endif
+            </div>
+            <div>
+                <div class="text-2xl font-extrabold text-slate-900 tracking-tight">{{ number_format($stats['total']) }} <span class="text-xs font-semibold text-slate-400">Orders</span></div>
+                <div class="text-sm font-extrabold text-primary-700 mt-0.5">৳ {{ number_format($stats['gmv'], 0) }} <span class="text-[10px] font-normal text-slate-500">Gross GMV</span></div>
+            </div>
+            <div class="pt-2 mt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                <span>Avg Order Value</span>
+                <span class="font-bold text-slate-700">৳ {{ number_format($stats['aov'], 2) }}</span>
+            </div>
+        </div>
+
+        {{-- Card 2: Active Pipeline --}}
+        <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 flex flex-col justify-between cursor-pointer" wire:click="applyKpiFilter('active')">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Active Pipeline</span>
+                <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">{{ $stats['active_count'] }} Active</span>
+            </div>
+            <div>
+                <div class="text-2xl font-extrabold text-slate-900 tracking-tight">{{ $stats['active_count'] }} <span class="text-xs font-semibold text-slate-400">in queue</span></div>
+                <div class="w-full bg-slate-100 rounded-full h-1.5 flex overflow-hidden mt-2 gap-px">
+                    <div class="bg-amber-400 h-full" style="width: {{ $stats['active_count'] > 0 ? ($stats['active_pending'] / $stats['active_count'] * 100) : 0 }}%"></div>
+                    <div class="bg-indigo-400 h-full" style="width: {{ $stats['active_count'] > 0 ? ($stats['active_process'] / $stats['active_count'] * 100) : 0 }}%"></div>
+                    <div class="bg-slate-400 h-full" style="width: {{ $stats['active_count'] > 0 ? ($stats['active_hold'] / $stats['active_count'] * 100) : 0 }}%"></div>
+                    <div class="bg-blue-500 h-full" style="width: {{ $stats['active_count'] > 0 ? ($stats['active_transit'] / $stats['active_count'] * 100) : 0 }}%"></div>
+                    <div class="bg-purple-500 h-full" style="width: {{ $stats['active_count'] > 0 ? ($stats['active_out'] / $stats['active_count'] * 100) : 0 }}%"></div>
+                </div>
+            </div>
+            <div class="pt-2 mt-2 border-t border-slate-100 grid grid-cols-5 gap-1 text-[10px] text-center">
+                <div><span class="text-slate-400 block">Pend</span><strong class="text-amber-700">{{ $stats['active_pending'] }}</strong></div>
+                <div><span class="text-slate-400 block">Proc</span><strong class="text-indigo-700">{{ $stats['active_process'] }}</strong></div>
+                <div><span class="text-slate-400 block">Hold</span><strong class="text-slate-600">{{ $stats['active_hold'] }}</strong></div>
+                <div><span class="text-slate-400 block">Trns</span><strong class="text-blue-700">{{ $stats['active_transit'] }}</strong></div>
+                <div><span class="text-slate-400 block">Out</span><strong class="text-purple-700">{{ $stats['active_out'] }}</strong></div>
+            </div>
+        </div>
+
+        {{-- Card 3: Delivery Settlement --}}
+        <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 flex flex-col justify-between cursor-pointer" wire:click="applyKpiFilter('delivered')">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Delivery Success</span>
+                <span class="px-1.5 py-0.5 rounded {{ $stats['delivered_success_pct'] >= 70 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }} text-[10px] font-bold">
+                    {{ $stats['delivered_success_pct'] >= 70 ? 'Healthy' : 'Needs Focus' }}
+                </span>
+            </div>
+            <div>
+                <div class="flex items-baseline justify-between">
+                    <div class="text-2xl font-extrabold text-slate-900 tracking-tight">{{ $stats['delivered_success_pct'] }}%</div>
+                    <div class="text-[10px] font-semibold text-slate-400">{{ $stats['delivered'] }} / {{ $stats['completed_base'] }} Completed</div>
+                </div>
+                <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden mt-2">
+                    <div class="bg-emerald-500 h-full rounded-full" style="width: {{ $stats['delivered_success_pct'] }}%"></div>
+                </div>
+            </div>
+            <div class="pt-2 mt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                <span>Completed Orders</span>
+                <span class="font-bold text-slate-700">{{ $stats['delivered'] }}</span>
+            </div>
+        </div>
+
+        {{-- Card 4: Action Needed (flagged orders; opens the Flagged filter) --}}
+        <div class="bg-white rounded-xl p-3.5 border border-rose-200 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-rose-300 flex flex-col justify-between cursor-pointer" wire:click="applyKpiFilter('flagged')">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold text-rose-700 uppercase tracking-wider">Action Needed</span>
+                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 text-[10px] font-bold">
+                    ⚠️ {{ $stats['fraud'] }} Fraud
+                </span>
+            </div>
+            <div>
+                <div class="text-2xl font-extrabold text-slate-900 tracking-tight">{{ $stats['flagged'] }} <span class="text-xs font-semibold text-slate-400">Flagged</span></div>
+                <div class="text-[10px] text-slate-500 mt-0.5 flex items-center gap-1.5">
+                    <span>RTO Rate: <strong class="text-rose-600">{{ $stats['rto_rate'] }}%</strong></span>
+                    <span class="text-slate-300">•</span>
+                    <span>৳ {{ number_format($stats['at_risk_gmv'], 0) }} at risk</span>
+                </div>
+            </div>
+            <div class="pt-2 mt-2 border-t border-slate-100 flex items-center justify-between text-[10px]">
+                <div class="flex items-center gap-1.5 text-slate-500">
+                    <span class="font-bold text-amber-600">{{ $stats['returning'] }} Returning</span>
+                    <span>•</span>
+                    <span class="font-bold text-rose-600">{{ $stats['returned'] }} Returned</span>
+                </div>
+                <span class="text-rose-600 font-bold hover:underline">Review →</span>
+            </div>
+        </div>
+    </section>
 
     {{-- ============================================================
          Toolbar — Bulk Action / Delete / Download (replaces old bar)
@@ -233,38 +292,53 @@
         </div>
     @endif
 
-    <div class="flex justify-end">
-        <x-admin.toolbar-button variant="primary" wire:click="downloadAllOrders">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
-            Download All Orders
-        </x-admin.toolbar-button>
-    </div>
-
     {{-- ============================================================
          Filters
     ============================================================ --}}
-    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 sm:p-4">
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 sm:p-4" x-data="{ filtersOpen: false }">
+        @php
+            $activeFilterCount = collect([$dateStart, $dateEnd, $statusFilter, $orderLimitFilter, $methodFilter, $courierFilter, $channelFilter])->filter()->count()
+                + ($flaggedOnly ? 1 : 0)
+                + (! empty($macroFilters) ? 1 : 0);
+        @endphp
         <div class="flex flex-col lg:flex-row gap-3 lg:items-end">
 
-            <div>
-                <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Start Date</label>
-                <input type="date" wire:model.live="dateStart"
-                    class="px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
-            </div>
-            <div>
-                <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">End Date</label>
-                <input type="date" wire:model.live="dateEnd"
-                    class="px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
-            </div>
-
-            <div class="relative flex-1 min-w-[200px]">
-                <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                </svg>
-                <input type="text" wire:model.live.debounce.300ms="search" placeholder="Search order #, name, or email"
-                    class="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 focus:bg-white transition">
+            {{-- Dates: collapsed on mobile, inline on desktop --}}
+            <div class="grid-cols-2 gap-2 lg:contents" :class="filtersOpen ? 'grid' : 'hidden'">
+                <div>
+                    <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Start Date</label>
+                    <input type="date" wire:model.live="dateStart"
+                        class="w-full lg:w-auto px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">End Date</label>
+                    <input type="date" wire:model.live="dateEnd"
+                        class="w-full lg:w-auto px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                </div>
             </div>
 
+            {{-- Search (always visible) + Filters toggle (mobile only) --}}
+            <div class="order-first lg:order-none flex items-center gap-2 lg:flex-1 lg:min-w-[200px]">
+                <div class="relative flex-1 min-w-0">
+                    <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    <input type="text" wire:model.live.debounce.300ms="search" placeholder="Search order #, name, or email"
+                        class="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 focus:bg-white transition">
+                </div>
+                <button type="button" @click="filtersOpen = !filtersOpen"
+                    class="lg:hidden shrink-0 inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-sm font-bold transition"
+                    :class="filtersOpen ? 'border-primary-300 bg-primary-50 text-primary-700' : 'border-gray-200 bg-white text-gray-700'">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h18M6 12h12M10 20h4"/></svg>
+                    Filters
+                    @if ($activeFilterCount > 0)
+                        <span class="min-w-[18px] h-[18px] px-1 rounded-full bg-primary-600 text-white text-[10px] font-black inline-flex items-center justify-center">{{ $activeFilterCount }}</span>
+                    @endif
+                </button>
+            </div>
+
+            {{-- Dropdown filters: 2-column grid on mobile, inline on desktop --}}
+            <div class="grid-cols-2 gap-2 lg:contents" :class="filtersOpen ? 'grid' : 'hidden'">
             <x-admin.filter-dropdown label="Status" :active="$statusFilter !== ''">
                 <div class="space-y-1">
                     <button type="button" wire:click="$set('statusFilter', '')"
@@ -335,16 +409,16 @@
             <label class="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-gray-200 bg-gray-50 cursor-pointer whitespace-nowrap">
                 <input type="checkbox" wire:model.live="flaggedOnly"
                        class="w-4 h-4 rounded border-gray-300 text-red-600 focus:ring-red-500">
-                <span class="text-sm font-semibold text-gray-700 hidden sm:inline">Flagged</span>
-                <span class="text-sm font-semibold text-gray-700 sm:hidden">🚩</span>
+                <span class="text-sm font-semibold text-gray-700">🚩 Flagged</span>
             </label>
 
-            @if ($dateStart || $dateEnd || $statusFilter || $orderLimitFilter || $methodFilter || $courierFilter || $channelFilter || $flaggedOnly || $search)
+            @if ($dateStart || $dateEnd || $statusFilter || $orderLimitFilter || $methodFilter || $courierFilter || $channelFilter || $flaggedOnly || $search || ! empty($macroFilters))
                 <button type="button" wire:click="resetFilters"
-                    class="px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-bold text-gray-500 hover:bg-gray-50 transition whitespace-nowrap">
+                    class="col-span-2 lg:col-span-1 px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-bold text-gray-500 hover:bg-gray-50 transition whitespace-nowrap">
                     Clear filters
                 </button>
             @endif
+            </div>
         </div>
     </div>
 
@@ -359,7 +433,7 @@
 
                 <div class="flex items-start gap-3">
                     <input type="checkbox" wire:model.live="selectedOrders" value="{{ $order->id }}"
-                        class="w-4 h-4 mt-1 rounded border-gray-300 text-primary-600 focus:ring-primary-500 shrink-0">
+                        class="w-5 h-5 mt-0.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500 shrink-0">
 
                     <div class="min-w-0 flex-1">
                         <div class="flex items-start justify-between gap-2">
@@ -402,22 +476,26 @@
                             <span>{{ $order->items->count() }} item(s) · {{ $order->created_at->format('d M, h:i A') }}</span>
                         </div>
 
-                        <div class="flex gap-2 mt-3">
+                        <div class="grid grid-cols-4 gap-1.5 mt-3">
                             <button type="button" wire:click="openQuickView({{ $order->id }})"
-                                class="flex-1 text-center text-gray-700 text-xs font-bold bg-gray-100 active:bg-gray-200 px-3 py-2.5 rounded-xl transition">
-                                Quick View
+                                class="flex flex-col items-center justify-center gap-1 py-2 rounded-xl text-[11px] font-bold whitespace-nowrap text-gray-700 bg-gray-100 active:bg-gray-200 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                Quick
                             </button>
                             <a href="{{ route('admin.orders.show', $order->id) }}"
-                                class="flex-1 text-center text-primary-600 text-xs font-bold bg-primary-50 active:bg-primary-100 px-3 py-2.5 rounded-xl transition">
+                                class="flex flex-col items-center justify-center gap-1 py-2 rounded-xl text-[11px] font-bold whitespace-nowrap text-primary-700 bg-primary-50 active:bg-primary-100 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 9l3 3m0 0l-3 3m3-3H8m13 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                 Details
                             </a>
                             <a href="{{ route('orders.invoice', $order->id) }}" target="_blank"
-                                class="flex-1 text-center text-indigo-600 text-xs font-bold bg-indigo-50 active:bg-indigo-100 px-3 py-2.5 rounded-xl transition">
+                                class="flex flex-col items-center justify-center gap-1 py-2 rounded-xl text-[11px] font-bold whitespace-nowrap text-indigo-700 bg-indigo-50 active:bg-indigo-100 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
                                 Invoice
                             </a>
                             <a href="{{ route('admin.orders.thermal-labels', ['ids' => $order->id, 'size' => '2x3']) }}" target="_blank"
-                                class="flex-1 text-center text-gray-700 text-xs font-bold bg-gray-100 active:bg-gray-200 px-3 py-2.5 rounded-xl transition">
-                                🏷️ Label
+                                class="flex flex-col items-center justify-center gap-1 py-2 rounded-xl text-[11px] font-bold whitespace-nowrap text-gray-700 bg-gray-100 active:bg-gray-200 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                                Label
                             </a>
                         </div>
                     </div>
@@ -583,11 +661,15 @@
                     $csKey   = $io->call_status ?? 'not_called';
                     $csInfo  = \App\Livewire\Admin\Orders::CALL_STATUSES[$csKey] ?? \App\Livewire\Admin\Orders::CALL_STATUSES['not_called'];
                     $csColor = match ($csInfo['color']) {
-                        'green' => 'bg-green-50 text-green-700 border-green-200',
-                        'amber' => 'bg-amber-50 text-amber-700 border-amber-200',
-                        'red'   => 'bg-red-50 text-red-700 border-red-200',
-                        'blue'  => 'bg-blue-50 text-blue-700 border-blue-200',
-                        default => 'bg-gray-100 text-gray-600 border-gray-200',
+                        'green'  => 'bg-green-50 text-green-700 border-green-200',
+                        'amber'  => 'bg-amber-50 text-amber-700 border-amber-200',
+                        'red'    => 'bg-red-50 text-red-700 border-red-200',
+                        'blue'   => 'bg-blue-50 text-blue-700 border-blue-200',
+                        'sky'    => 'bg-sky-50 text-sky-700 border-sky-200',
+                        'teal'   => 'bg-teal-50 text-teal-700 border-teal-200',
+                        'purple' => 'bg-purple-50 text-purple-700 border-purple-200',
+                        'rose'   => 'bg-rose-50 text-rose-700 border-rose-200',
+                        default  => 'bg-gray-100 text-gray-600 border-gray-200',
                     };
                 @endphp
                 <div wire:key="io-card-{{ $io->id }}"
@@ -624,15 +706,20 @@
                     {{-- Call outcome — single control, badge lives inside the select's context via color ring --}}
                     <div class="mt-3">
                         <div class="flex items-center justify-between mb-1">
-                            <label class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Call Outcome</label>
+                            <label class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Contact Status</label>
                             @if ($io->call_status_updated_at)
                                 <span class="text-[10px] text-gray-400">{{ $io->call_status_updated_at->diffForHumans() }}</span>
                             @endif
                         </div>
-                        <select wire:change="updateIncompleteCallStatus({{ $io->id }}, $event.target.value)"
+                        <select wire:key="io-status-{{ $io->id }}-{{ $csKey }}"
+                            wire:change="updateIncompleteCallStatus({{ $io->id }}, $event.target.value)"
                             class="w-full text-xs font-bold rounded-lg px-2.5 py-2 border focus:outline-none focus:ring-2 focus:ring-primary-500 cursor-pointer transition {{ $csColor }}">
-                            @foreach (\App\Livewire\Admin\Orders::CALL_STATUSES as $key => $info)
-                                <option value="{{ $key }}" @selected($csKey === $key)>{{ $info['label'] }}</option>
+                            @foreach (collect(\App\Livewire\Admin\Orders::CALL_STATUSES)->groupBy('group') as $groupName => $groupItems)
+                                <optgroup label="{{ $groupName }}">
+                                    @foreach ($groupItems as $key => $info)
+                                        <option value="{{ $key }}" @selected($csKey === $key)>{{ $info['label'] }}</option>
+                                    @endforeach
+                                </optgroup>
                             @endforeach
                         </select>
                     </div>
@@ -1452,10 +1539,10 @@
 
                             @php
                                 $rawData = $selectedOrder->fraud_data ?? [];
-                                $couriers = ['steadfast','pathao','redx','paperfly','carrybee'];
+                                $fraudCouriers = ['steadfast','pathao','redx','paperfly','carrybee'];
                             @endphp
                             <div class="space-y-2">
-                                @foreach ($couriers as $courier)
+                                @foreach ($fraudCouriers as $courier)
                                     @if (isset($rawData[$courier]) && !isset($rawData[$courier]['error']))
                                         @php $cd = $rawData[$courier]; @endphp
                                         <div class="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2 border border-gray-100">

@@ -10,7 +10,9 @@ use App\Models\BdUpazila;
 use App\Models\FraudList;
 use App\Models\Order;
 use App\Models\OrderNote;
+use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
+use App\Models\Product;
 use App\Notifications\OrderDeliveredNotification;
 use App\Notifications\OrderShippedNotification;
 use App\Services\AnalyticsService;
@@ -42,6 +44,18 @@ class OrderShow extends Component
 
     // ── Internal notes / dispatch chat ───────────────────────────────────────────
     public string $newNote = '';
+
+    // ── Order item editing (quantity / manual unit price) ──────────────────────
+    /** Statuses in which items may still be edited (and only while no courier is booked). */
+    private const EDITABLE_ITEM_STATUSES = ['pending', 'scheduled', 'on_hold', 'processing'];
+
+    /** Column on the products table holding available stock. Change here if yours differs. */
+    private const STOCK_COLUMN = 'stock_quantity';
+
+    public bool  $editingItems = false;
+
+    /** @var array<int, array{quantity: int|string, unit_price: float|string}> keyed by order_items.id */
+    public array $itemEdits = [];
 
     // ── Courier booking ────────────────────────────────────────────────────────
     public string  $selectedCourier = 'steadfast';
@@ -333,6 +347,223 @@ class OrderShow extends Component
         $this->reset('newNote');
 
         session()->flash('success', 'Note added.');
+    }
+
+    // ---------------------------------------------------------------
+    // Order items: quantity & manual price (discount)
+    // ---------------------------------------------------------------
+
+    private function canEditItems(Order $order): bool
+    {
+        return auth()->user()->can('orders.edit')
+            && empty($order->courier)
+            && in_array($order->status, self::EDITABLE_ITEM_STATUSES, true);
+    }
+
+    private function fillItemEdits(Order $order): void
+    {
+        $this->itemEdits = $order->items->mapWithKeys(fn ($item) => [
+            $item->id => [
+                'quantity'   => (int) $item->quantity,
+                'unit_price' => (string) $item->unit_price,
+            ],
+        ])->all();
+    }
+
+    public function startEditingItems(): void
+    {
+        $order = Order::with('items')->findOrFail($this->orderId);
+
+        if (! $this->canEditItems($order)) {
+            session()->flash('error', 'Items can no longer be edited for this order.');
+            return;
+        }
+
+        $this->fillItemEdits($order);
+        $this->resetValidation();
+        $this->editingItems = true;
+    }
+
+    public function cancelEditingItems(): void
+    {
+        $this->itemEdits    = [];
+        $this->editingItems = false;
+        $this->resetValidation();
+    }
+
+    /**
+     * Applies stock change for one item. $diff > 0 means more units are now
+     * needed (deduct stock); $diff < 0 means units are returned to stock.
+     * Must be called inside a DB transaction.
+     */
+    private function adjustStock(OrderItem $item, int $diff): void
+    {
+        if ($diff === 0 || ! $item->product_id) {
+            return;
+        }
+
+        $product = Product::lockForUpdate()->find($item->product_id);
+
+        if (! $product) {
+            return;
+        }
+
+        $column = self::STOCK_COLUMN;
+        $stock  = $product->{$column};
+
+        // Stock not tracked for this product — nothing to adjust.
+        if ($stock === null) {
+            return;
+        }
+
+        if ($diff > 0 && (int) $stock < $diff) {
+            throw new \DomainException(
+                "Not enough stock for \"{$item->product_name}\" (available: {$stock}, need {$diff} more)."
+            );
+        }
+
+        $product->{$column} = (int) $stock - $diff;
+        $product->save();
+    }
+
+    public function updateOrderItems(): void
+    {
+        abort_unless(auth()->user()->can('orders.edit'), 403);
+
+        $this->validate([
+            'itemEdits'              => 'required|array|min:1',
+            'itemEdits.*.quantity'   => 'required|integer|min:1|max:9999',
+            'itemEdits.*.unit_price' => 'required|numeric|min:0|max:9999999',
+        ], [], [
+            'itemEdits.*.quantity'   => 'quantity',
+            'itemEdits.*.unit_price' => 'price',
+        ]);
+
+        try {
+            $changes = DB::transaction(function () {
+                // Row lock: blocks a concurrent edit / courier booking until we commit.
+                $order = Order::with('items')->lockForUpdate()->findOrFail($this->orderId);
+
+                if (! $this->canEditItems($order)) {
+                    throw new \DomainException('Items can no longer be edited for this order.');
+                }
+
+                // Keep any pre-existing discount (e.g. coupon) intact.
+                $existingDiscount = max(
+                    0.0,
+                    (float) $order->subtotal + (float) $order->shipping_cost - (float) $order->total
+                );
+
+                $changes     = [];
+                $noteLines   = [];
+                $newSubtotal = 0.0;
+
+                foreach ($order->items as $item) {
+                    $edit     = $this->itemEdits[$item->id] ?? null;
+                    $oldQty   = (int) $item->quantity;
+                    $oldPrice = (float) $item->unit_price;
+                    $newQty   = $edit ? (int) $edit['quantity'] : $oldQty;
+                    $newPrice = $edit ? round((float) $edit['unit_price'], 2) : $oldPrice;
+
+                    $qtyChanged   = $newQty !== $oldQty;
+                    $priceChanged = abs($newPrice - $oldPrice) > 0.004;
+                    $lineSubtotal = round($newQty * $newPrice, 2);
+
+                    if ($qtyChanged) {
+                        $this->adjustStock($item, $newQty - $oldQty);
+                    }
+
+                    if ($qtyChanged || $priceChanged) {
+                        $item->update([
+                            'quantity'   => $newQty,
+                            'unit_price' => $newPrice,
+                            'subtotal'   => $lineSubtotal,
+                        ]);
+
+                        $parts = [];
+                        if ($qtyChanged) {
+                            $parts[] = "qty {$oldQty}→{$newQty}";
+                        }
+                        if ($priceChanged) {
+                            $parts[] = 'price ৳' . number_format($oldPrice, 2) . '→৳' . number_format($newPrice, 2);
+                        }
+                        $changes[] = $item->product_name . ' (' . implode(', ', $parts) . ')';
+
+                        $label  = $item->product_name . ($item->variant_name ? " ({$item->variant_name})" : '');
+                        $detail = [];
+
+                        if ($qtyChanged) {
+                            $detail[] = "Quantity: {$oldQty} → {$newQty}";
+                        }
+                        if ($priceChanged) {
+                            $detail[] = 'Unit price: ৳' . number_format($oldPrice, 2) . ' → ৳' . number_format($newPrice, 2);
+                        }
+
+                        $noteLines[] = "• {$label} — " . implode(' | ', $detail);
+                    }
+
+                    $newSubtotal += $lineSubtotal;
+                }
+
+                if (empty($changes)) {
+                    return [];
+                }
+
+                $newSubtotal = round($newSubtotal, 2);
+                $newTotal    = max(0.0, round($newSubtotal + (float) $order->shipping_cost - $existingDiscount, 2));
+
+                $oldTotal = (float) $order->total;
+
+                $order->update([
+                    'subtotal' => $newSubtotal,
+                    'total'    => $newTotal,
+                ]);
+
+                OrderNote::create([
+                    'order_id' => $order->id,
+                    'user_id'  => auth()->id(),
+                    'body'     => \Illuminate\Support\Str::limit(
+                        'Items edited by ' . (auth()->user()->name ?? 'Admin') . ":\n"
+                        . implode("\n", $noteLines)
+                        . "\nOrder total: ৳" . number_format($oldTotal, 2) . ' → ৳' . number_format($newTotal, 2),
+                        2000,
+                        '…'
+                    ),
+                ]);
+
+                OrderStatusHistory::create([
+                    'order_id'   => $order->id,
+                    'status'     => $order->status,
+                    'note'       => \Illuminate\Support\Str::limit(
+                        'Items edited by admin: ' . implode('; ', $changes),
+                        250
+                    ),
+                    'created_at' => now(),
+                ]);
+
+                return $changes;
+            });
+        } catch (\DomainException $e) {
+            session()->flash('error', $e->getMessage());
+            return;
+        } catch (\Throwable $e) {
+            Log::error('Order item edit failed', ['order' => $this->orderId, 'error' => $e->getMessage()]);
+            session()->flash('error', 'Could not update items: ' . $e->getMessage());
+            return;
+        }
+
+        $this->editingItems = false;
+        $this->itemEdits    = [];
+
+        if (empty($changes)) {
+            session()->flash('success', 'No changes to save.');
+            return;
+        }
+
+        // Parcel weight depends on quantities — refresh the courier form default.
+        $this->courierWeightGrams = $this->findOrder()->calculateParcelWeightGrams();
+
+        session()->flash('success', 'Order items updated. Totals and stock adjusted.');
     }
 
     public function updateTracking(): void
@@ -871,6 +1102,7 @@ class OrderShow extends Component
             'olderId'       => Order::where('id', '<', $order->id)->orderByDesc('id')->value('id'),
             'statuses'      => Order::STATUS_FLOW,
             'orderStatuses' => Order::STATUS_META,
+            'canEditItems'  => $this->canEditItems($order),
         ]);
     }
 }

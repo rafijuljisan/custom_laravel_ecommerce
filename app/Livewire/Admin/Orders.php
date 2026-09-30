@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use Livewire\Component;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\WithPagination;
 use App\Models\Order;
@@ -44,20 +45,55 @@ class Orders extends Component
         $this->resetPage('incompletePage');
     }
 
-    public string $mainTab       = 'orders'; // 'orders' | 'incomplete'
+    public string $mainTab = 'orders';
+
+    /**
+     * Single source of truth for the group tabs. Every order status appears in
+     * exactly one group, so the tab counts always add up to the "All" total.
+     * Flagged orders are NOT a group; they use the separate $flaggedOnly filter.
+     */
+    public const MACRO_GROUPS = [
+        'pending'       => ['pending'],
+        'processing'    => ['processing'],
+        'schedule_hold' => ['scheduled', 'on_hold'],
+        'transit'       => ['shipped', 'assigned_for_delivery'],
+        'exceptions'    => ['returning', 'returned', 'cancelled'],
+        'delivered'     => ['delivered'],
+    ];
+
+    public const SORTABLE_FIELDS = ['order_number', 'created_at', 'customer_name', 'payment_method', 'total', 'status'];
+
+    /** Multi-select group tabs. Empty array = "All Orders". */
+    public array $macroFilters = [];
 
     /**
      * Structured call outcomes for the Incomplete Orders tab. Key = stored value,
      * label/color used by the view for the badge + dropdown.
      */
     public const CALL_STATUSES = [
-        'not_called'      => ['label' => 'Not Called',       'color' => 'gray'],
-        'answered'        => ['label' => 'Answered',         'color' => 'green'],
-        'no_answer'       => ['label' => 'No Answer',        'color' => 'amber'],
-        'busy'            => ['label' => 'Busy',              'color' => 'amber'],
-        'switched_off'    => ['label' => 'Switched Off',      'color' => 'red'],
-        'wrong_number'    => ['label' => 'Wrong Number',      'color' => 'red'],
-        'call_back_later' => ['label' => 'Call Back Later',   'color' => 'blue'],
+        // ── Start ─────────────────────────────────────────────────────────
+        'not_called'       => ['label' => 'Not Contacted',     'color' => 'gray',   'group' => 'Start',    'attempt' => false],
+
+        // ── Calls ─────────────────────────────────────────────────────────
+        'answered'         => ['label' => 'Call Answered',     'color' => 'green',  'group' => 'Calls',    'attempt' => true],
+        'no_answer'        => ['label' => 'No Answer',         'color' => 'amber',  'group' => 'Calls',    'attempt' => true],
+        'busy'             => ['label' => 'Busy',              'color' => 'amber',  'group' => 'Calls',    'attempt' => true],
+        'switched_off'     => ['label' => 'Switched Off',      'color' => 'red',    'group' => 'Calls',    'attempt' => true],
+        'wrong_number'     => ['label' => 'Wrong Number',      'color' => 'red',    'group' => 'Calls',    'attempt' => true],
+        'call_back_later'  => ['label' => 'Call Back Later',   'color' => 'blue',   'group' => 'Calls',    'attempt' => true],
+
+        // ── Messages ──────────────────────────────────────────────────────
+        'sms_sent'         => ['label' => 'SMS Sent',          'color' => 'sky',    'group' => 'Messages', 'attempt' => true],
+        'whatsapp_sent'    => ['label' => 'WhatsApp Sent',     'color' => 'teal',   'group' => 'Messages', 'attempt' => true],
+        'messenger_sent'   => ['label' => 'Messenger Sent',    'color' => 'purple', 'group' => 'Messages', 'attempt' => true],
+        'msg_seen'         => ['label' => 'Message Seen',      'color' => 'sky',    'group' => 'Messages', 'attempt' => false],
+        'msg_replied'      => ['label' => 'Replied',           'color' => 'green',  'group' => 'Messages', 'attempt' => false],
+        'msg_no_reply'     => ['label' => 'No Reply',          'color' => 'amber',  'group' => 'Messages', 'attempt' => false],
+
+        // ── Result ────────────────────────────────────────────────────────
+        'will_order_later' => ['label' => 'Will Order Later',  'color' => 'blue',   'group' => 'Result',   'attempt' => false],
+        'not_interested'   => ['label' => 'Not Interested',    'color' => 'rose',   'group' => 'Result',   'attempt' => false],
+        'already_ordered'  => ['label' => 'Already Ordered',   'color' => 'teal',   'group' => 'Result',   'attempt' => false],
     ];
     public string $search        = '';
     public string $statusFilter  = '';
@@ -77,7 +113,9 @@ class Orders extends Component
     public string $channelFilter    = ''; // '', 'online_store', 'facebook_shop', 'manual'
 
     // Table sorting (new)
+    #[Locked]
     public string $sortField     = 'created_at';
+    #[Locked]
     public string $sortDirection = 'desc';
 
     // Incomplete Orders tab
@@ -174,6 +212,43 @@ class Orders extends Component
     public function updatingMethodFilter(): void       { $this->resetPage(); }
     public function updatingCourierFilter(): void      { $this->resetPage(); }
     public function updatingChannelFilter(): void      { $this->resetPage(); }
+    /**
+     * Any filter change invalidates the current selection, otherwise bulk
+     * actions could affect orders that are no longer visible.
+     */
+    public function updated($name): void
+    {
+        if (in_array($name, [
+            'search', 'statusFilter', 'flaggedOnly', 'dateStart', 'dateEnd',
+            'orderLimitFilter', 'methodFilter', 'courierFilter', 'channelFilter',
+        ], true)) {
+            $this->clearSelection();
+        }
+    }
+
+    private function clearSelection(): void
+    {
+        $this->selectedOrders = [];
+        $this->selectAll      = false;
+    }
+
+    /**
+     * Multi-select group tabs. 'all' clears every group.
+     */
+    public function toggleMacro(string $group): void
+    {
+        if ($group === 'all') {
+            $this->macroFilters = [];
+        } elseif (array_key_exists($group, self::MACRO_GROUPS)) {
+            // Single select: clicking the only active tab again returns to "All".
+            $this->macroFilters = ($this->macroFilters === [$group]) ? [] : [$group];
+        } else {
+            return;
+        }
+
+        $this->clearSelection();
+        $this->resetPage();
+    }
     public function updatingIncompleteSearch(): void   { $this->resetPage('incompletePage'); }
 
     // ---------------------------------------------------------------
@@ -182,6 +257,12 @@ class Orders extends Component
 
     public function sortBy(string $field): void
     {
+        if (! in_array($field, self::SORTABLE_FIELDS, true)) {
+            return;
+        }
+
+        $this->clearSelection();
+
         if ($this->sortField === $field) {
             $this->sortDirection = $this->sortDirection === 'asc' ? 'desc' : 'asc';
         } else {
@@ -195,11 +276,26 @@ class Orders extends Component
     public function resetFilters(): void
     {
         $this->reset([
-            'search', 'statusFilter', 'flaggedOnly',
+            'search', 'statusFilter', 'flaggedOnly', 'macroFilters',
             'dateStart', 'dateEnd', 'orderLimitFilter', 'methodFilter',
             'courierFilter', 'channelFilter',
         ]);
+        $this->clearSelection();
         $this->resetPage();
+    }
+
+    public function applyKpiFilter(string $filter): void
+    {
+        $this->resetFilters(); // Clears search, dates, and other dropdowns first
+
+        if ($filter === 'active') {
+            // Same groups the "Active Pipeline" card counts.
+            $this->macroFilters = ['pending', 'processing', 'schedule_hold', 'transit'];
+        } elseif ($filter === 'delivered') {
+            $this->macroFilters = ['delivered'];
+        } elseif ($filter === 'flagged') {
+            $this->flaggedOnly = true;
+        }
     }
 
     // ---------------------------------------------------------------
@@ -209,6 +305,17 @@ class Orders extends Component
     private function filteredOrdersQuery()
     {
         return Order::with(['items', 'shippingZone'])
+            ->when(! empty($this->macroFilters), function ($q) {
+                // Client state is never trusted: only known group keys are used.
+                $statuses = collect($this->macroFilters)
+                    ->filter(fn ($g) => isset(self::MACRO_GROUPS[$g]))
+                    ->flatMap(fn ($g) => self::MACRO_GROUPS[$g])
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                $q->whereIn('status', $statuses);
+            })
             ->when($this->search, fn ($q) =>
                 $q->where(fn ($q2) =>
                     $q2->where('order_number', 'like', "%{$this->search}%")
@@ -244,21 +351,35 @@ class Orders extends Component
     public function updateIncompleteCallStatus(int $id, string $status): void
     {
         if (! array_key_exists($status, self::CALL_STATUSES)) {
-            session()->flash('error', 'Invalid call status.');
+            session()->flash('error', 'Invalid status.');
             return;
         }
 
-        $io = IncompleteOrder::findOrFail($id);
+        try {
+            $io = IncompleteOrder::notRecovered()->findOrFail($id);
 
-        $io->update([
-            'call_status'             => $status,
-            'call_status_updated_at'  => now(),
-            'call_status_updated_by'  => auth()->id(),
-            // A real call attempt happened for any outcome except reverting to "not called".
-            'attempts'                => $status === 'not_called' ? $io->attempts : $io->attempts + 1,
-        ]);
+            // Nothing to do if the same status is selected again.
+            if (($io->call_status ?? 'not_called') === $status) {
+                return;
+            }
 
-        session()->flash('success', 'Call status updated: ' . self::CALL_STATUSES[$status]['label']);
+            // Only real contact attempts (calls, message sends) bump the counter.
+            $isAttempt = (bool) (self::CALL_STATUSES[$status]['attempt'] ?? false);
+
+            // forceFill: does not depend on the model's $fillable list.
+            $io->forceFill([
+                'call_status'            => $status,
+                'call_status_updated_at' => now(),
+                'call_status_updated_by' => auth()->id(),
+                'attempts'               => (int) $io->attempts + ($isAttempt ? 1 : 0),
+            ])->save();
+        } catch (\Throwable $e) {
+            Log::error('Incomplete order status update failed', ['id' => $id, 'error' => $e->getMessage()]);
+            session()->flash('error', 'Could not save status: ' . $e->getMessage());
+            return;
+        }
+
+        session()->flash('success', 'Status updated: ' . self::CALL_STATUSES[$status]['label']);
     }
 
     // ---------------------------------------------------------------
@@ -920,15 +1041,20 @@ class Orders extends Component
     {
         return $this->filteredOrdersQuery()
             ->orderBy($this->sortField, $this->sortDirection)
-            ->paginate($this->perPage)
+            ->forPage($this->getPage(), $this->perPage)
             ->pluck('id')
-            ->toArray();
+            ->all();
     }
 
     public function applyBulkStatus(): void
     {
         if (! $this->bulkStatus || empty($this->selectedOrders)) {
             session()->flash('error', 'Select orders and a status first.');
+            return;
+        }
+
+        if (! array_key_exists($this->bulkStatus, Order::STATUS_META)) {
+            session()->flash('error', 'Invalid status.');
             return;
         }
 
@@ -1190,7 +1316,11 @@ class Orders extends Component
             return;
         }
 
-        Order::whereIn('id', $this->selectedOrders)->delete();
+        // Delete model-by-model, not with a bulk query: a query-builder delete()
+        // skips Eloquent events, so nothing would reach the Activity Log.
+        DB::transaction(function () {
+            Order::whereIn('id', $this->selectedOrders)->get()->each->delete();
+        });
 
         $this->selectedOrders = [];
         $this->selectAll      = false;
@@ -1349,6 +1479,11 @@ class Orders extends Component
 
     public function updateStatus(int $orderId, string $status, string $note = 'Status updated by admin'): void
     {
+        if (! array_key_exists($status, Order::STATUS_META)) {
+            session()->flash('error', 'Invalid status.');
+            return;
+        }
+
         $order = Order::findOrFail($orderId);
         $order->update(['status' => $status]);
 
@@ -1885,6 +2020,77 @@ class Orders extends Component
         return round((($current - $previous) / $previous) * 100);
     }
 
+        /**
+     * All KPI + tab counts come from ONE grouped status query, so the tabs,
+     * the Active Pipeline card and the totals can never disagree.
+     *
+     * @return array{0: array<string, mixed>, 1: array<string, int>}
+     */
+    private function buildStats(): array
+    {
+        $statusCounts = Order::select('status', DB::raw('count(*) as total'))
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $count = fn (string ...$keys): int => (int) collect($keys)
+            ->sum(fn ($k) => (int) ($statusCounts[$k] ?? 0));
+
+        $macroCounts        = collect(self::MACRO_GROUPS)
+            ->map(fn ($statuses) => $count(...$statuses))
+            ->all();
+        $macroCounts['all'] = (int) $statusCounts->sum();
+
+        $pending    = $count('pending');
+        $processing = $count('processing');
+        $transit    = $count('shipped');
+        $outForDel  = $count('assigned_for_delivery');
+        $hold       = $count('scheduled', 'on_hold');
+        $delivered  = $count('delivered');
+        $returned   = $count('returned');
+        $returning  = $count('returning');
+        $cancelled  = $count('cancelled');
+
+        $completedBase = $delivered + $cancelled + $returned;
+        $gmv           = (float) Order::where('status', '!=', 'cancelled')->sum('total');
+        $validOrders   = max(1, $macroCounts['all'] - $cancelled);
+
+        $stats = [
+            'total'          => $macroCounts['all'],
+            'flagged'        => Order::where('is_flagged', true)->count(),
+            'incomplete'     => \App\Models\IncompleteOrder::notRecovered()->count(),
+            'gmv'            => $gmv,
+            'aov'            => $gmv / $validOrders,
+            'gmv_trend_pct'  => $this->gmvTrendPercent(),
+
+            // Active pipeline = pending + processing + hold/scheduled + in transit + out for delivery
+            'active_count'   => $pending + $processing + $hold + $transit + $outForDel,
+            'active_pending' => $pending,
+            'active_process' => $processing,
+            'active_hold'    => $hold,
+            'active_transit' => $transit,
+            'active_out'     => $outForDel,
+
+            'delivered'             => $delivered,
+            'completed_base'        => max(1, $completedBase),
+            'delivered_success_pct' => $completedBase > 0 ? round(($delivered / $completedBase) * 100, 1) : 0,
+            'rto_rate'              => $completedBase > 0 ? round((($returned + $returning) / $completedBase) * 100, 1) : 0,
+
+            'fraud'          => Order::where('fraud_status', 'fraud')->count(),
+            'returning'      => $returning,
+            'returned'       => $returned,
+            'cancelled'      => $cancelled,
+            'pending'        => $pending,
+            'on_hold'        => $count('on_hold'),
+            'scheduled'      => $count('scheduled'),
+            'at_risk_gmv'    => (float) Order::where(fn ($q) => $q
+                                    ->where('is_flagged', true)
+                                    ->orWhereIn('status', ['returning', 'returned']))
+                                    ->sum('total'),
+        ];
+
+        return [$stats, $macroCounts];
+    }
+
     public function render()
     {
         $orders = $this->filteredOrdersQuery()
@@ -1921,48 +2127,23 @@ class Orders extends Component
         $icZones     = $icModalOpen ? ShippingZone::active()->get(['id', 'name']) : collect();
         $icProducts  = $icModalOpen ? Product::where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
 
-        $statusCounts = Order::select('status', DB::raw('count(*) as total'))
-            ->groupBy('status')
-            ->pluck('total', 'status');
-
-        $processingCount = $statusCounts['processing'] ?? 0;
-        $processingBookedCount = Order::where('status', 'processing')->whereNotNull('courier')->count();
-
-        $deliveredCount  = $statusCounts['delivered'] ?? 0;
-        $returnedCount   = $statusCounts['returned'] ?? 0;
-        $cancelledCount  = $statusCounts['cancelled'] ?? 0;
-        $deliveredBase   = $deliveredCount + $cancelledCount + $returnedCount;
-
-        $stats = [
-            'total'      => Order::count(),
-            'flagged'    => Order::where('is_flagged', true)->count(),
-            'incomplete' => \App\Models\IncompleteOrder::notRecovered()->count(),
-            'gmv'        => Order::where('status', '!=', 'cancelled')->sum('total'),
-            'gmv_trend_pct' => $this->gmvTrendPercent(),
-            'processing_pct' => $processingCount > 0
-                ? round(($processingBookedCount / $processingCount) * 100)
-                : 0,
-            'delivered_success_pct' => $deliveredBase > 0
-                ? round(($deliveredCount / $deliveredBase) * 100)
-                : 0,
-        ];
-
-        foreach (Order::STATUS_META as $status => $meta) {
-            $stats[$status] = $statusCounts[$status] ?? 0;
-        }
+        [$stats, $macroCounts] = $this->buildStats();
 
         return view('livewire.admin.orders', [
-            'orderStatuses'    => Order::STATUS_META,
-            'icZones'          => $icZones,
-            'icProducts'       => $icProducts,
-            'orders'           => $orders,
+            'mainTab'             => $this->mainTab ?? 'orders',
+            'macroFilters'        => $this->macroFilters,
+            'macroCounts'         => $macroCounts,
+            'orderStatuses'       => Order::STATUS_META,
+            'icZones'             => $icZones,
+            'icProducts'          => $icProducts,
+            'orders'              => $orders,
             'customerOrderCounts' => $customerOrderCounts,
-            'selectedOrder'    => $selectedOrder,
-            'quickViewOrder'   => $quickViewOrder,
-            'incompleteOrders' => $incompleteOrders,
-            'paymentMethods'   => $paymentMethods,
-            'couriers'         => ['steadfast', 'pathao', 'redx', 'carrybee'],
-            'stats'            => $stats,
+            'selectedOrder'       => $selectedOrder,
+            'quickViewOrder'      => $quickViewOrder,
+            'incompleteOrders'    => $incompleteOrders,
+            'paymentMethods'      => $paymentMethods,
+            'couriers'            => ['steadfast', 'pathao', 'redx', 'carrybee'],
+            'stats'               => $stats,
         ]);
     }
 }

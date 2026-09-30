@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Http\Controllers\Api\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Http\Resources\Admin\OrderResource;
+use App\Models\Order;
+use App\Services\CourierBookingService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+class CourierController extends Controller
+{
+    private const ORDER_RELATIONS = [
+        'items.product', 'statusHistory', 'shippingZone', 'purchaseConfirmedBy', 'internalNotes.user',
+    ];
+
+    public function __construct(private CourierBookingService $courier)
+    {
+    }
+
+    /** One call that powers the whole booking screen. */
+    public function options(Order $order): JsonResponse
+    {
+        return response()->json(['data' => $this->courier->options($order)]);
+    }
+
+    public function book(Request $request, Order $order)
+    {
+        $validated = $request->validate([
+            'courier' => ['required', Rule::in(CourierBookingService::SUPPORTED_COURIERS)],
+
+            // Steadfast
+            'district_name' => 'required_if:courier,steadfast|nullable|string|max:100',
+            'thana_name'    => 'required_if:courier,steadfast|nullable|string|max:100',
+
+            // Carrybee
+            'city_id'       => 'required_if:courier,carrybee|nullable|integer',
+            'zone_id'       => 'required_if:courier,carrybee|nullable|integer',
+            'area_id'       => 'nullable|integer',
+            'delivery_type' => ['nullable', Rule::in([1, 2])],
+            'store_id'      => 'nullable|string|max:100',
+            'weight_grams'  => 'nullable|integer|min:' . CourierBookingService::CARRYBEE_MIN_GRAMS
+                . '|max:' . CourierBookingService::CARRYBEE_MAX_GRAMS,
+        ]);
+
+        $booked = $this->courier->book($order, $validated);
+
+        return (new OrderResource($booked->fresh(self::ORDER_RELATIONS)))
+            ->additional(['message' => ucfirst($booked->courier) . ' booked. Tracking: ' . $booked->tracking_number]);
+    }
+
+    public function sync(Order $order)
+    {
+        $result = $this->courier->sync($order);
+
+        return (new OrderResource($result['order']->fresh(self::ORDER_RELATIONS)))
+            ->additional([
+                'message' => 'Courier status synced: ' . $result['courier_status'],
+                'meta'    => ['order_status_changed_to' => $result['order_status_changed_to']],
+            ]);
+    }
+
+    // ---- Carrybee cascading pickers (lazy) ---------------------------------
+
+    public function carrybeeCities(): JsonResponse
+    {
+        return response()->json(['data' => $this->courier->carrybeeCities()]);
+    }
+
+    public function carrybeeZones(int $cityId): JsonResponse
+    {
+        return response()->json(['data' => $this->courier->carrybeeZones($cityId)]);
+    }
+
+    public function carrybeeAreas(int $cityId, int $zoneId): JsonResponse
+    {
+        return response()->json(['data' => $this->courier->carrybeeAreas($cityId, $zoneId)]);
+    }
+}

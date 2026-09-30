@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\Admin\AuthController;
 use App\Http\Controllers\Api\Admin\DashboardController;
 use App\Http\Controllers\Api\Admin\OrderController;
+use App\Http\Controllers\Api\Admin\CourierController;
 use App\Http\Controllers\Api\Admin\IncompleteOrderController;
 use App\Http\Controllers\Api\Admin\DeviceTokenController;
 
@@ -56,6 +57,23 @@ Route::prefix('v1')->group(function () {
                 ->middleware('can:orders.edit');
             Route::post('/{order}/release-hold', [OrderController::class, 'releaseHold'])
                 ->middleware('can:orders.edit');
+
+            // Courier booking (Steadfast + Carrybee)
+            Route::get('/{order}/courier/options', [CourierController::class, 'options'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/courier/book', [CourierController::class, 'book'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/courier/sync', [CourierController::class, 'sync'])
+                ->middleware('can:orders.edit');
+        });
+
+        // Carrybee cascading location pickers (city -> zone -> area)
+        Route::prefix('courier/carrybee')->middleware('can:orders.edit')->group(function () {
+            Route::get('/cities', [CourierController::class, 'carrybeeCities']);
+            Route::get('/cities/{cityId}/zones', [CourierController::class, 'carrybeeZones'])
+                ->whereNumber('cityId');
+            Route::get('/cities/{cityId}/zones/{zoneId}/areas', [CourierController::class, 'carrybeeAreas'])
+                ->whereNumber(['cityId', 'zoneId']);
         });
 
         Route::prefix('incomplete-orders')->middleware('can:orders.view')->group(function () {

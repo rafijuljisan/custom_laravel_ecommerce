@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
-    
+
     {{-- Favicon --}}
     @php $favicon = \App\Models\Setting::get('store_favicon'); @endphp
     @if($favicon)
@@ -236,6 +236,12 @@
                     ];
                 @endphp
 
+                @php
+                    $pendingOrdersCount = auth()->user()->can('orders.view')
+                        ? \App\Models\Order::where('status', 'pending')->count()
+                        : 0;
+                @endphp
+
                 @foreach ($navItems as $item)
 
                     {{-- SINGLE LINK --}}
@@ -252,6 +258,12 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $item['icon'] }}"/>
                                 </svg>
                                 {{ $item['label'] }}
+
+                                @if ($item['route'] === 'admin.orders' && $pendingOrdersCount > 0)
+                                    <span class="ml-auto inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-primary-600 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white">
+                                        {{ $pendingOrdersCount > 99 ? '99+' : $pendingOrdersCount }}
+                                    </span>
+                                @endif
                             </a>
                         @endif
 
@@ -341,6 +353,16 @@
                 </div>
 
                 <div class="flex items-center gap-2 flex-shrink-0">
+
+                    {{-- Visit public store --}}
+                    <a href="{{ route('home') }}" target="_blank" rel="noopener"
+                       title="View store"
+                       class="flex items-center gap-1.5 text-sm text-gray-600 hover:text-primary-700 bg-gray-50 hover:bg-primary-50 px-3 py-2 rounded-xl transition font-medium">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+                        </svg>
+                        <span class="hidden sm:inline">Home</span>
+                    </a>
 
                     {{-- Notifications --}}
                     @livewire('admin.notification-bell')

@@ -12,6 +12,7 @@ class IncompleteOrder extends Model
         'shipping_zone_id', 'cart_snapshot', 'subtotal', 'shipping_cost', 'total',
         'source', 'landing_slug', 'status', 'attempts', 'failed_reason',
         'ip_address', 'user_agent', 'fbc', 'fbp', 'landing_url', 'last_activity_at',
+        'call_status', 'call_status_updated_at', 'call_status_updated_by',
     ];
 
     protected $casts = [
@@ -19,7 +20,8 @@ class IncompleteOrder extends Model
         'subtotal'         => 'decimal:2',
         'shipping_cost'    => 'decimal:2',
         'total'            => 'decimal:2',
-        'last_activity_at' => 'datetime',
+        'last_activity_at'       => 'datetime',
+        'call_status_updated_at' => 'datetime',
     ];
 
     public function shippingZone(): BelongsTo

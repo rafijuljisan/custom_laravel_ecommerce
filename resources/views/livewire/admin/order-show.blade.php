@@ -74,20 +74,67 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <div class="inline-flex rounded-lg border border-gray-200 shadow-sm overflow-hidden bg-white">
-                @if ($newerId)
-                    <a href="{{ route('admin.orders.show', $newerId) }}"
-                       class="px-3 py-2 text-xs font-bold text-gray-600 hover:bg-gray-50 border-r border-gray-200 flex items-center gap-1 transition-colors">
-                        <span class="material-symbols-outlined text-[14px]">chevron_left</span> Newer
-                    </a>
-                @endif
-                @if ($olderId)
-                    <a href="{{ route('admin.orders.show', $olderId) }}"
-                       class="px-3 py-2 text-xs font-bold text-gray-600 hover:bg-gray-50 flex items-center gap-1 transition-colors">
-                        Older <span class="material-symbols-outlined text-[14px]">chevron_right</span>
-                    </a>
-                @endif
-            </div>
+            {{-- Newer --}}
+            @if ($newerId)
+                <a href="{{ route('admin.orders.show', $newerId) }}"
+                   class="inline-flex items-center gap-1 px-3 py-2.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold shadow-sm transition-colors">
+                    <span class="material-symbols-outlined text-[15px]">chevron_left</span> Newer
+                </a>
+            @else
+                <span class="inline-flex items-center gap-1 px-3 py-2.5 rounded-lg border border-gray-200 bg-gray-50 text-gray-300 text-xs font-bold cursor-not-allowed select-none">
+                    <span class="material-symbols-outlined text-[15px]">chevron_left</span> Newer
+                </span>
+            @endif
+
+            {{-- Older --}}
+            @if ($olderId)
+                <a href="{{ route('admin.orders.show', $olderId) }}"
+                   class="inline-flex items-center gap-1 px-3 py-2.5 rounded-lg border border-violet-200 bg-violet-50 hover:bg-violet-100 text-violet-700 text-xs font-bold shadow-sm transition-colors">
+                    Older <span class="material-symbols-outlined text-[15px]">chevron_right</span>
+                </a>
+            @else
+                <span class="inline-flex items-center gap-1 px-3 py-2.5 rounded-lg border border-gray-200 bg-gray-50 text-gray-300 text-xs font-bold cursor-not-allowed select-none">
+                    Older <span class="material-symbols-outlined text-[15px]">chevron_right</span>
+                </span>
+            @endif
+
+            {{-- Meta Purchase event status / action --}}
+            @if ($order->fb_purchase_sent_at)
+                @php
+                    $metaTitle = 'Sent ' . $order->fb_purchase_sent_at->format('d M Y, h:i A')
+                        . ($order->purchaseConfirmedBy ? ' by ' . $order->purchaseConfirmedBy->name : '')
+                        . ' — click to resend';
+                @endphp
+                <button type="button"
+                    wire:click="resendPurchase"
+                    wire:confirm="Re-send the Purchase event for this order to Meta?"
+                    wire:loading.attr="disabled" wire:target="resendPurchase"
+                    title="{{ $metaTitle }}"
+                    class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-60">
+                    <span wire:loading.remove wire:target="resendPurchase" class="material-symbols-outlined text-[16px]">check_circle</span>
+                    <span wire:loading wire:target="resendPurchase" class="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+                    <span wire:loading.remove wire:target="resendPurchase">
+                        Meta Sent
+                        <span class="font-medium opacity-80">· {{ $order->fb_purchase_sent_at->diffForHumans(short: true) }}</span>
+                    </span>
+                    <span wire:loading wire:target="resendPurchase">Sending…</span>
+                </button>
+            @else
+                <button type="button"
+                    wire:click="confirmPurchase"
+                    wire:confirm="Confirm this is a genuine order and send the Purchase event to Meta?"
+                    wire:loading.attr="disabled" wire:target="confirmPurchase"
+                    title="Purchase event not sent yet — click to confirm and send"
+                    class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white text-xs font-bold shadow-sm transition disabled:opacity-60">
+                    <span wire:loading.remove wire:target="confirmPurchase" class="relative flex w-2 h-2">
+                        <span class="absolute inline-flex w-full h-full rounded-full bg-white opacity-75 animate-ping"></span>
+                        <span class="relative inline-flex w-2 h-2 rounded-full bg-white"></span>
+                    </span>
+                    <span wire:loading wire:target="confirmPurchase" class="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+                    <span wire:loading.remove wire:target="confirmPurchase">Meta: Not Sent</span>
+                    <span wire:loading wire:target="confirmPurchase">Sending…</span>
+                </button>
+            @endif
 
             <select wire:change="updateStatus($event.target.value)"
                 class="text-xs font-bold rounded-lg px-3 py-2.5 border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 cursor-pointer">
@@ -119,8 +166,44 @@
                         <span class="material-symbols-outlined text-gray-500 text-[20px]">shopping_cart</span>
                         Items <span class="text-gray-400 font-bold">({{ $order->items->count() }})</span>
                     </h2>
-                    <span class="text-xs font-bold text-gray-400 uppercase">{{ $order->payment_method ?: '—' }}</span>
+                    @php $itemsEditing = $editingItems && $canEditItems; @endphp
+                    <div class="flex items-center gap-2">
+                        @if ($itemsEditing)
+                            <button type="button" wire:click="cancelEditingItems"
+                                class="px-3 py-1.5 text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition">
+                                Cancel
+                            </button>
+                            <button type="button" wire:click="updateOrderItems"
+                                wire:loading.attr="disabled" wire:target="updateOrderItems"
+                                class="px-3 py-1.5 text-xs font-bold text-white bg-gray-900 hover:bg-gray-800 disabled:opacity-60 rounded-lg shadow-sm transition">
+                                <span wire:loading.remove wire:target="updateOrderItems">Save Items</span>
+                                <span wire:loading wire:target="updateOrderItems">Saving…</span>
+                            </button>
+                        @else
+                            @if ($canEditItems)
+                                <button type="button" wire:click="startEditingItems"
+                                    class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-primary-600 bg-primary-50 hover:bg-primary-100 rounded-lg transition">
+                                    <span class="material-symbols-outlined text-[14px]">edit</span> Edit Qty / Price
+                                </button>
+                            @endif
+                            <span class="text-xs font-bold text-gray-400 uppercase">{{ $order->payment_method ?: '—' }}</span>
+                        @endif
+                    </div>
                 </div>
+
+                @if ($itemsEditing)
+                    @php
+                        $previewSubtotal = collect($itemEdits)->sum(
+                            fn ($e) => (int) ($e['quantity'] ?? 0) * (float) ($e['unit_price'] ?? 0)
+                        );
+                    @endphp
+                    <div class="px-5 py-2.5 bg-amber-50 border-b border-amber-100 text-[11px] text-amber-800 flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                            Lower the unit price to give a discount. Stock is adjusted automatically when quantity changes.
+                        </span>
+                        <span class="font-bold font-mono">New items subtotal: ৳{{ number_format($previewSubtotal, 2) }}</span>
+                    </div>
+                @endif
 
                 <div class="divide-y divide-gray-100">
                     @foreach ($order->items as $item)
@@ -142,7 +225,9 @@
                                             <span class="text-[11px] font-bold text-primary-600 uppercase tracking-wide">{{ $item->variant_name }}</span>
                                             <span>·</span>
                                         @endif
-                                        <span>Qty {{ $item->quantity }} × ৳{{ number_format($item->unit_price, 2) }}</span>
+                                        @unless ($itemsEditing)
+                                            <span>Qty {{ $item->quantity }} × ৳{{ number_format($item->unit_price, 2) }}</span>
+                                        @endunless
                                         @if ($item->product?->weight_grams)
                                             <span>·</span>
                                             <span>{{ number_format($item->product->weight_grams) }} g</span>
@@ -150,7 +235,40 @@
                                     </div>
                                 </div>
                             </div>
-                            <span class="text-base font-black text-gray-900 font-mono shrink-0">৳{{ number_format($item->subtotal, 2) }}</span>
+                            @if ($itemsEditing)
+                                @php
+                                    $editQty   = (int) ($itemEdits[$item->id]['quantity'] ?? 0);
+                                    $editPrice = (float) ($itemEdits[$item->id]['unit_price'] ?? 0);
+                                @endphp
+                                <div class="flex items-start gap-2 shrink-0" wire:key="edit-item-{{ $item->id }}">
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Qty</label>
+                                        <input type="number" min="1" max="9999" step="1"
+                                            wire:model.live.debounce.300ms="itemEdits.{{ $item->id }}.quantity"
+                                            class="w-20 text-sm font-semibold rounded-lg border border-gray-200 px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500">
+                                        @error('itemEdits.' . $item->id . '.quantity')
+                                            <p class="text-red-500 text-[11px] mt-1 font-bold">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Unit price (৳)</label>
+                                        <input type="number" min="0" step="0.01"
+                                            wire:model.live.debounce.300ms="itemEdits.{{ $item->id }}.unit_price"
+                                            class="w-28 text-sm font-semibold rounded-lg border border-gray-200 px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500">
+                                        @error('itemEdits.' . $item->id . '.unit_price')
+                                            <p class="text-red-500 text-[11px] mt-1 font-bold">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                                    <div class="text-right pt-5">
+                                        <span class="text-base font-black text-gray-900 font-mono">৳{{ number_format($editQty * $editPrice, 2) }}</span>
+                                        @if (abs($editPrice - (float) $item->unit_price) > 0.004)
+                                            <p class="text-[10px] text-gray-400 line-through font-mono">৳{{ number_format($editQty * (float) $item->unit_price, 2) }}</p>
+                                        @endif
+                                    </div>
+                                </div>
+                            @else
+                                <span class="text-base font-black text-gray-900 font-mono shrink-0">৳{{ number_format($item->subtotal, 2) }}</span>
+                            @endif
                         </div>
                     @endforeach
                 </div>
@@ -314,25 +432,18 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <div>
                                     <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">District</label>
-                                    <input type="text" list="sf-districts-list-show" wire:model.live.debounce.300ms="steadfastDistrictName"
-                                        placeholder="Type to search…" autocomplete="off"
-                                        class="w-full text-xs rounded-lg border border-gray-200 px-2 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
-                                    <datalist id="sf-districts-list-show">
-                                        @foreach ($this->steadfastDistricts as $districtName)
-                                            <option value="{{ $districtName }}">
-                                        @endforeach
-                                    </datalist>
+                                    <x-admin.searchable-select
+                                        model="steadfastDistrictName"
+                                        :options="$this->steadfastDistricts"
+                                        placeholder="Select or search district…" />
                                 </div>
                                 <div>
                                     <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Thana</label>
-                                    <input type="text" list="sf-thanas-list-show" wire:model.live.debounce.300ms="steadfastThanaName"
-                                        @disabled(! $steadfastDistrictName) placeholder="Type to search…" autocomplete="off"
-                                        class="w-full text-xs rounded-lg border border-gray-200 px-2 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white disabled:bg-gray-100 disabled:text-gray-400">
-                                    <datalist id="sf-thanas-list-show">
-                                        @foreach ($this->steadfastThanas as $thanaName)
-                                            <option value="{{ $thanaName }}">
-                                        @endforeach
-                                    </datalist>
+                                    <x-admin.searchable-select
+                                        model="steadfastThanaName"
+                                        :options="$this->steadfastThanas"
+                                        :disabled="! $steadfastDistrictName"
+                                        placeholder="Select or search thana…" />
                                 </div>
                             </div>
                         </div>
@@ -366,36 +477,26 @@
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                 <div>
                                     <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">City</label>
-                                    <input type="text" list="cb-cities-list-show" wire:model.live.debounce.300ms="carrybeeCityName"
-                                        placeholder="Type to search…" autocomplete="off"
-                                        class="w-full text-xs rounded-lg border border-gray-200 px-2 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
-                                    <datalist id="cb-cities-list-show">
-                                        @foreach ($carrybeeCities as $city)
-                                            <option value="{{ $city['name'] }}">
-                                        @endforeach
-                                    </datalist>
+                                    <x-admin.searchable-select
+                                        model="carrybeeCityName"
+                                        :options="collect($carrybeeCities)->pluck('name')->all()"
+                                        placeholder="Select or search city…" />
                                 </div>
                                 <div>
                                     <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Zone</label>
-                                    <input type="text" list="cb-zones-list-show" wire:model.live.debounce.300ms="carrybeeZoneName"
-                                        @disabled(empty($carrybeeZones)) placeholder="Type to search…" autocomplete="off"
-                                        class="w-full text-xs rounded-lg border border-gray-200 px-2 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white disabled:bg-gray-100 disabled:text-gray-400">
-                                    <datalist id="cb-zones-list-show">
-                                        @foreach ($carrybeeZones as $zone)
-                                            <option value="{{ $zone['name'] }}">
-                                        @endforeach
-                                    </datalist>
+                                    <x-admin.searchable-select
+                                        model="carrybeeZoneName"
+                                        :options="collect($carrybeeZones)->pluck('name')->all()"
+                                        :disabled="empty($carrybeeZones)"
+                                        placeholder="Select or search zone…" />
                                 </div>
                                 <div>
                                     <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Area</label>
-                                    <input type="text" list="cb-areas-list-show" wire:model.live.debounce.300ms="carrybeeAreaName"
-                                        @disabled(empty($carrybeeAreas)) placeholder="Optional — type to search…" autocomplete="off"
-                                        class="w-full text-xs rounded-lg border border-gray-200 px-2 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white disabled:bg-gray-100 disabled:text-gray-400">
-                                    <datalist id="cb-areas-list-show">
-                                        @foreach ($carrybeeAreas as $area)
-                                            <option value="{{ $area['name'] }}">
-                                        @endforeach
-                                    </datalist>
+                                    <x-admin.searchable-select
+                                        model="carrybeeAreaName"
+                                        :options="collect($carrybeeAreas)->pluck('name')->all()"
+                                        :disabled="empty($carrybeeAreas)"
+                                        placeholder="Optional — select or search…" />
                                 </div>
                             </div>
 
@@ -882,38 +983,6 @@
                 </div>
             </div>
 
-            {{-- ── D. Meta CAPI ──────────────────────────────────────────────── --}}
-            <div class="rounded-2xl border p-5 space-y-3 {{ $order->fb_purchase_sent_at ? 'bg-green-50 border-green-200' : 'bg-amber-50 border-amber-200' }}">
-                <h2 class="text-xs font-black uppercase tracking-wider flex items-center gap-1.5 {{ $order->fb_purchase_sent_at ? 'text-green-700' : 'text-amber-700' }}">
-                    <span class="material-symbols-outlined text-[18px]">query_stats</span>
-                    Meta Purchase Event
-                </h2>
-
-                @if ($order->fb_purchase_sent_at)
-                    <p class="text-xs text-green-700">
-                        ✅ Sent {{ $order->fb_purchase_sent_at->diffForHumans() }}
-                        @if ($order->purchaseConfirmedBy) by {{ $order->purchaseConfirmedBy->name }} @endif
-                    </p>
-                    <button wire:click="resendPurchase"
-                        wire:confirm="Re-send the Purchase event for this order to Meta?"
-                        wire:loading.attr="disabled" wire:target="resendPurchase"
-                        class="w-full py-2.5 bg-white border border-green-300 text-green-700 hover:bg-green-100 disabled:opacity-60 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5">
-                        <span wire:loading.remove wire:target="resendPurchase" class="material-symbols-outlined text-[15px]">refresh</span>
-                        <span wire:loading.remove wire:target="resendPurchase">Resend Purchase Event</span>
-                        <span wire:loading wire:target="resendPurchase">Sending…</span>
-                    </button>
-                @else
-                    <p class="text-xs text-amber-700">⚠️ Not sent yet. Confirm this is a genuine order first.</p>
-                    <button wire:click="confirmPurchase"
-                        wire:confirm="Confirm this is a genuine order and send the Purchase event to Meta?"
-                        wire:loading.attr="disabled" wire:target="confirmPurchase"
-                        class="w-full py-2.5 bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-xs font-bold rounded-xl transition shadow-sm flex items-center justify-center gap-1.5">
-                        <span wire:loading.remove wire:target="confirmPurchase" class="material-symbols-outlined text-[15px]">check_circle</span>
-                        <span wire:loading.remove wire:target="confirmPurchase">Confirm Purchase</span>
-                        <span wire:loading wire:target="confirmPurchase">Sending…</span>
-                    </button>
-                @endif
-            </div>
         </div>
     </div>
 </div>

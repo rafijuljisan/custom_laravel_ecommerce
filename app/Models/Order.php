@@ -144,7 +144,12 @@ class Order extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['status', 'payment_status', 'total', 'tracking_number', 'courier', 'courier_status', 'fraud_status'])
+            ->logOnly([
+                'order_number', 'customer_name', 'customer_phone',
+                'status', 'payment_status', 'payment_method', 'total',
+                'tracking_number', 'courier', 'courier_status', 'consignment_id',
+                'fraud_status', 'is_flagged', 'hold_reason',
+            ])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
             ->useLogName('order');
