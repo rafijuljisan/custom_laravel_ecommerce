@@ -1,14 +1,17 @@
-<div class="bg-gray-50 py-10 px-4">
+@php
+    $theme = \App\Models\Setting::get('store_theme', 'indigo');
+@endphp
+<div class="{{ $theme === 'ocean' ? '' : 'bg-gray-50' }} py-10 px-4">
     <div class="max-w-2xl mx-auto space-y-6">
 
         {{-- Header --}}
         <div>
-            <h1 class="text-xl font-bold text-gray-900">Track Your Order</h1>
-            <p class="text-gray-500 mt-1 text-sm">Enter your order number or phone number to see the latest status.</p>
+            <h1 class="text-xl font-bold {{ $theme === 'ocean' ? 'text-luminous text-white' : 'text-gray-900' }}">Track Your Order</h1>
+            <p class="{{ $theme === 'ocean' ? 'text-white/60' : 'text-gray-500' }} mt-1 text-sm">Enter your order number or phone number to see the latest status.</p>
         </div>
 
         {{-- Search Form --}}
-        <div class="bg-white rounded-2xl border border-gray-100 p-5 sm:p-6">
+        <div class="{{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} rounded-2xl p-5 sm:p-6">
 
             <form wire:submit="track" class="space-y-4">
                 <div>
@@ -44,9 +47,9 @@
 
         {{-- Multiple orders found (phone search) --}}
         @if ($orders)
-            <div class="bg-white rounded-2xl border border-gray-100 p-5 sm:p-6">
-                <h3 class="text-sm font-bold text-gray-900 mb-3">{{ $orders->count() }} order{{ $orders->count() !== 1 ? 's' : '' }} found</h3>
-                <div class="divide-y divide-gray-100">
+            <div class="{{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} rounded-2xl p-5 sm:p-6">
+                <h3 class="text-sm font-bold {{ $theme === 'ocean' ? 'text-white' : 'text-gray-900' }} mb-3">{{ $orders->count() }} order{{ $orders->count() !== 1 ? 's' : '' }} found</h3>
+                <div class="{{ $theme === 'ocean' ? 'divide-y divide-white/10' : 'divide-y divide-gray-100' }}">
                     @foreach ($orders as $o)
                         @php
                             $firstItem   = $o->items->first();
@@ -106,12 +109,12 @@
                 $isCancelled  = $order->status === 'cancelled';
             @endphp
 
-            <div class="bg-white rounded-2xl border border-gray-100 p-5 sm:p-6 space-y-6">
+            <div class="{{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} rounded-2xl p-5 sm:p-6 space-y-6">
 
                 {{-- Order Meta --}}
                 <div class="flex items-start justify-between gap-4">
                     <div>
-                        <h2 class="text-base font-bold text-gray-900">Order #{{ $order->order_number }}</h2>
+                        <h2 class="text-base font-bold {{ $theme === 'ocean' ? 'text-white' : 'text-gray-900' }}">Order #{{ $order->order_number }}</h2>
                         <p class="text-xs text-gray-400 mt-0.5">Placed {{ $order->created_at->format('d M Y, h:i A') }}</p>
                     </div>
                     @if ($isCancelled)
@@ -149,10 +152,10 @@
 
                 {{-- Shipment Tracking --}}
                 @if ($order->tracking_number)
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gray-50 rounded-xl px-4 py-3.5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-gray-50' }} rounded-xl px-4 py-3.5">
                         <div>
-                            <p class="text-[11px] font-semibold text-gray-400">Tracking Number</p>
-                            <p class="text-sm font-mono font-bold text-gray-900 mt-0.5">{{ $order->tracking_number }}</p>
+                            <p class="text-[11px] font-semibold {{ $theme === 'ocean' ? 'text-white/50' : 'text-gray-400' }}">Tracking Number</p>
+                            <p class="text-sm font-mono font-bold {{ $theme === 'ocean' ? 'text-white' : 'text-gray-900' }} mt-0.5">{{ $order->tracking_number }}</p>
                             @if ($order->shippingZone)
                                 <p class="text-xs text-gray-500 mt-0.5">{{ $order->shippingZone->name }}</p>
                             @endif
@@ -172,8 +175,8 @@
                 {{-- Info row --}}
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                     <div>
-                        <p class="text-[11px] font-semibold text-gray-400 mb-1">Shipping To</p>
-                        <p class="font-semibold text-gray-900">{{ $order->customer_name }}</p>
+                        <p class="text-[11px] font-semibold {{ $theme === 'ocean' ? 'text-white/50' : 'text-gray-400' }} mb-1">Shipping To</p>
+                        <p class="font-semibold {{ $theme === 'ocean' ? 'text-white' : 'text-gray-900' }}">{{ $order->customer_name }}</p>
                         <p class="text-gray-500 text-xs mt-0.5">{{ $order->shipping_address }}, {{ $order->city }}</p>
                     </div>
                     <div>
@@ -203,13 +206,13 @@
                 </div>
 
                 {{-- Items --}}
-                <div class="border-t border-gray-100 pt-5">
-                    <h3 class="text-xs font-semibold text-gray-400 mb-3">Items Ordered</h3>
-                    <div class="divide-y divide-gray-100">
+                <div class="{{ $theme === 'ocean' ? 'border-t border-white/15' : 'border-t border-gray-100' }} pt-5">
+                    <h3 class="text-xs font-semibold {{ $theme === 'ocean' ? 'text-white/50' : 'text-gray-400' }} mb-3">Items Ordered</h3>
+                    <div class="{{ $theme === 'ocean' ? 'divide-y divide-white/10' : 'divide-y divide-gray-100' }}">
                         @foreach ($order->items as $item)
                             <div class="flex items-center justify-between py-2.5">
                                 <div>
-                                    <p class="text-sm font-semibold text-gray-900">{{ $item->product_name }}</p>
+                                    <p class="text-sm font-semibold {{ $theme === 'ocean' ? 'text-white' : 'text-gray-900' }}">{{ $item->product_name }}</p>
                                     @if ($item->variant_name)
                                         <p class="text-[11px] text-primary-600 font-semibold mt-0.5">{{ $item->variant_name }}</p>
                                     @endif
@@ -220,22 +223,22 @@
                         @endforeach
                     </div>
 
-                    <div class="mt-4 flex items-center justify-between border-t border-gray-100 pt-4">
-                        <span class="text-sm font-bold text-gray-900">Total Paid</span>
+                    <div class="mt-4 flex items-center justify-between {{ $theme === 'ocean' ? 'border-t border-white/15' : 'border-t border-gray-100' }} pt-4">
+                        <span class="text-sm font-bold {{ $theme === 'ocean' ? 'text-white' : 'text-gray-900' }}">Total Paid</span>
                         <span class="text-xl font-extrabold text-primary-600">৳{{ number_format($order->total, 2) }}</span>
                     </div>
                 </div>
 
                 {{-- Status History --}}
                 @if ($order->statusHistory->isNotEmpty())
-                    <div class="border-t border-gray-100 pt-5">
-                        <h3 class="text-xs font-semibold text-gray-400 mb-3">Status History</h3>
+                    <div class="{{ $theme === 'ocean' ? 'border-t border-white/15' : 'border-t border-gray-100' }} pt-5">
+                        <h3 class="text-xs font-semibold {{ $theme === 'ocean' ? 'text-white/50' : 'text-gray-400' }} mb-3">Status History</h3>
                         <div class="space-y-3">
                             @foreach ($order->statusHistory->sortByDesc('created_at') as $history)
                                 <div class="flex items-start gap-3 text-sm">
                                     <div class="w-1.5 h-1.5 rounded-full bg-primary-500 mt-1.5 flex-shrink-0"></div>
                                     <div>
-                                        <span class="font-semibold text-gray-900 capitalize">{{ $history->status }}</span>
+                                        <span class="font-semibold {{ $theme === 'ocean' ? 'text-white' : 'text-gray-900' }} capitalize">{{ $history->status }}</span>
                                         @if ($history->note)
                                             <span class="text-gray-500 text-xs ml-1">– {{ $history->note }}</span>
                                         @endif

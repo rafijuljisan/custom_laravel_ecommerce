@@ -1,4 +1,4 @@
-<div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+<div class="ocean-page max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
 
     @if(!$cart->isEmpty())
     <script>

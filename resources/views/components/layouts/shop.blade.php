@@ -15,6 +15,12 @@
         $storeLogo    = \App\Models\Setting::get('store_logo');
         $storeFavicon = \App\Models\Setting::get('store_favicon');
 
+        // Ocean Glass theme assets (self-hosted background video + poster fallback)
+        $themeVideoPath  = \App\Models\Setting::get('theme_video_desktop');
+        $themePosterPath = \App\Models\Setting::get('theme_video_poster');
+        $themeVideoUrl   = $themeVideoPath  ? Storage::url($themeVideoPath)  : null;
+        $themePosterUrl  = $themePosterPath ? Storage::url($themePosterPath) : asset('images/theme/ocean-fallback.jpg');
+
         // SEO — pages can pass a $seo array; otherwise fall back to store-wide defaults
         // (never Laravel's config('app.name'), which is why sharing links showed "Laravel").
         $seoTitle       = ($seo['title'] ?? null) ?: ($title ?? ($storeName . ' - ' . $storeSlogan));
@@ -154,6 +160,18 @@
                 --color-primary-700: #3B621E;
                 --color-primary-800: #113A24; /* Logo Dark Green */
             }
+        @elseif($theme === 'ocean')
+            :root {
+                --color-primary-50: #E0F2FE;
+                --color-primary-100: #BAE6FD;
+                --color-primary-500: #38BDF8;
+                --color-primary-600: #0EA5E9;
+                --color-primary-700: #0284C7;
+                --color-primary-800: #075985;
+                --ocean-bg: #03203f;
+                --ocean-text: #d8e2ff;
+                --ocean-text-muted: #a9c3e8;
+            }
         @endif
 
         body { font-family: 'Inter', sans-serif; }
@@ -182,6 +200,9 @@
             background: rgba(255, 255, 255, 0.97);
             backdrop-filter: blur(4px);
             transition: opacity 0.35s ease, visibility 0.35s ease;
+        }
+        body[data-theme="ocean"] #page-loader {
+            background: rgba(3, 32, 63, 0.93);
         }
         #page-loader.is-hidden {
             opacity: 0;
@@ -289,9 +310,133 @@
             30%           { transform: translateY(-6px); }
         }
     </style>
+
+    @if($theme === 'ocean')
+    <style>
+        /* ============================================================
+           OCEAN GLASS THEME -- video background + liquid-glass chrome.
+           Everything here is scoped so it only ever applies when
+           data-theme="ocean" is on the body element. Shop/product
+           content rendered in the main slot is left untouched.
+           ============================================================ */
+        body[data-theme="ocean"] { background: var(--ocean-bg); }
+
+        .video-bg-wrap {
+            position: fixed;
+            inset: 0;
+            z-index: -50;
+            overflow: hidden;
+            pointer-events: none;
+            background: var(--ocean-bg) center center / cover no-repeat;
+        }
+        .video-bg-video {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            min-width: 100%;
+            min-height: 100%;
+            transform: translate(-50%, -50%);
+            object-fit: cover;
+            opacity: 0;
+            transition: opacity 0.8s ease;
+        }
+        .video-bg-video.is-ready { opacity: 1; }
+
+        .glass-water {
+            background: linear-gradient(135deg, rgba(196,240,255,0.22) 0%, rgba(140,220,255,0.08) 30%, rgba(8,80,130,0.30) 65%, rgba(4,40,75,0.42) 100%);
+            backdrop-filter: blur(28px) saturate(220%) brightness(1.05);
+            -webkit-backdrop-filter: blur(28px) saturate(220%) brightness(1.05);
+            border: 1px solid rgba(210,245,255,0.3);
+            box-shadow: 0 12px 34px rgba(0,20,40,0.4), inset 0 1.5px 2px rgba(255,255,255,0.4);
+        }
+        .glass-water-subtle {
+            background: linear-gradient(135deg, rgba(200,240,255,0.16) 0%, rgba(160,230,255,0.05) 45%, rgba(8,60,100,0.28) 100%);
+            backdrop-filter: blur(18px) saturate(200%);
+            -webkit-backdrop-filter: blur(18px) saturate(200%);
+            border: 1px solid rgba(210,245,255,0.22);
+        }
+        .glass-orb {
+            background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.5) 0%, rgba(150,225,255,0.25) 40%, rgba(6,60,100,0.3) 80%);
+            border: 1.5px solid rgba(220,248,255,0.45);
+            box-shadow: 0 8px 20px rgba(0,40,75,0.35), inset 0 2px 4px rgba(255,255,255,0.6);
+        }
+        .text-luminous { text-shadow: 0 2px 8px rgba(0,10,25,0.75); }
+
+        /* Readable text inside the glass chrome (header / off-canvas sidebar / footer / mobile nav) */
+        [data-theme="ocean"] header,
+        [data-theme="ocean"] footer,
+        [data-theme="ocean"] #site-sidebar,
+        [data-theme="ocean"] #mobile-bottom-nav { color: var(--ocean-text); }
+
+        [data-theme="ocean"] header .text-gray-600,
+        [data-theme="ocean"] header .text-gray-800,
+        [data-theme="ocean"] footer .text-gray-500,
+        [data-theme="ocean"] footer .text-gray-600,
+        [data-theme="ocean"] footer .text-gray-700,
+        [data-theme="ocean"] #site-sidebar .text-gray-600,
+        [data-theme="ocean"] #site-sidebar .text-gray-400,
+        [data-theme="ocean"] footer .text-primary-900 {
+            color: var(--ocean-text-muted) !important;
+        }
+
+        [data-theme="ocean"] header .border-gray-100,
+        [data-theme="ocean"] header .border-gray-200,
+        [data-theme="ocean"] footer .border-primary-100,
+        [data-theme="ocean"] footer .border-primary-200\/50,
+        [data-theme="ocean"] #site-sidebar .border-gray-100,
+        [data-theme="ocean"] #site-sidebar .border-gray-200 {
+            border-color: rgba(255,255,255,0.15) !important;
+        }
+
+        [data-theme="ocean"] .sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.25); }
+
+        /* ============================================================
+           Checkout-flow pages: cart, checkout, flash sale, order success,
+           quick checkout. Opt in by adding class "ocean-page" to the root.
+           ============================================================ */
+
+        /* Muted borders and dividers */
+        [data-theme="ocean"] .ocean-page .border-gray-100 { border-color: rgba(255,255,255,0.15); }
+        [data-theme="ocean"] .ocean-page .divide-gray-100 > :not([hidden]) ~ :not([hidden]) { border-color: rgba(255,255,255,0.15); }
+
+        /* White cards become liquid glass */
+        [data-theme="ocean"] .ocean-page .bg-white.border-gray-100 {
+            background: linear-gradient(135deg, rgba(196,240,255,0.22) 0%, rgba(140,220,255,0.08) 30%, rgba(8,80,130,0.30) 65%, rgba(4,40,75,0.42) 100%);
+            backdrop-filter: blur(28px) saturate(220%) brightness(1.05);
+            -webkit-backdrop-filter: blur(28px) saturate(220%) brightness(1.05);
+            border-color: rgba(210,245,255,0.3);
+            box-shadow: 0 12px 34px rgba(0,20,40,0.4), inset 0 1.5px 2px rgba(255,255,255,0.4);
+        }
+
+        /* Translucent tinted rows (bg-gray-50/60, bg-primary-50/50 ...) */
+        [data-theme="ocean"] .ocean-page :is(div, a, section, li)[class*="bg-gray-50/"],
+        [data-theme="ocean"] .ocean-page :is(div, a, section, li)[class*="bg-primary-50/"] {
+            background: rgba(255,255,255,0.08);
+        }
+
+        /* Light text on glass */
+        [data-theme="ocean"] .ocean-page :is(.text-gray-900, .text-gray-800, .text-gray-700, .text-gray-600) { color: var(--ocean-text); }
+        [data-theme="ocean"] .ocean-page :is(.text-gray-500, .text-gray-400) { color: var(--ocean-text-muted); }
+
+        /* Form controls stay light and readable */
+        [data-theme="ocean"] .ocean-page :is(input, textarea, select) { color: #1f2937; }
+
+        /* Light surfaces inside the page (qty steppers, modals, white buttons)
+           keep dark text */
+        [data-theme="ocean"] .ocean-page :is(.bg-gray-50, .bg-white.border-gray-200, .bg-white.shadow-2xl) :is(.text-gray-900, .text-gray-800, .text-gray-700, .text-gray-600),
+        [data-theme="ocean"] .ocean-page :is(.bg-gray-50, .bg-white.border-gray-200, .bg-white.shadow-2xl):is(.text-gray-900, .text-gray-800, .text-gray-700, .text-gray-600) {
+            color: #1f2937;
+        }
+        [data-theme="ocean"] .ocean-page :is(.bg-gray-50, .bg-white.border-gray-200, .bg-white.shadow-2xl) :is(.text-gray-500, .text-gray-400),
+        [data-theme="ocean"] .ocean-page :is(.bg-gray-50, .bg-white.border-gray-200, .bg-white.shadow-2xl):is(.text-gray-500, .text-gray-400) {
+            color: #6b7280;
+        }
+    </style>
+    @endif
+
     <x-analytics />
 </head>
-<body class="bg-white text-gray-800 antialiased pb-16 lg:pb-0" x-data="{ sidebarOpen: false, mobileSearchOpen: false, scrolled: false, quickCheckoutOpen: false }"
+<body class="bg-white text-gray-800 antialiased pb-16 lg:pb-0" data-theme="{{ $theme }}" x-data="{ sidebarOpen: false, mobileSearchOpen: false, scrolled: false, quickCheckoutOpen: false }"
       x-init="$watch('quickCheckoutOpen', (value) => { if (value && window.Livewire) { Livewire.dispatch('quick-checkout-opened'); } })"
       @scroll.window="scrolled = (window.pageYOffset > 150) ? true : (window.pageYOffset < 50 ? false : scrolled)"
       @buy-now-clicked.window="quickCheckoutOpen = true"
@@ -306,6 +451,14 @@
             }, $event.detail.eventId);
         }
       ">
+
+    @if($theme === 'ocean')
+        {{-- Ocean Glass background. Poster shows instantly; JS attaches the real
+             <video> source only on desktop, so mobile never downloads it. --}}
+        <div class="video-bg-wrap" id="theme-video-wrap" style="background-image:url('{{ $themePosterUrl }}')">
+            <video class="video-bg-video" id="theme-bg-video" muted loop playsinline preload="none" poster="{{ $themePosterUrl }}"></video>
+        </div>
+    @endif
 
     {{-- Page Loader (initial load + wire:navigate transitions) --}}
     <div id="page-loader">
@@ -344,7 +497,7 @@
     </div>
 
     {{-- Main Header --}}
-    <header class="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm">
+    <header class="{{ $theme === 'ocean' ? 'glass-water !border-x-0 !border-t-0' : 'bg-white border-b border-gray-200' }} sticky top-0 z-40 shadow-sm">
         <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
             {{-- ADD 'relative' class to this wrapper --}}
             <div class="flex items-center justify-between gap-4 lg:gap-8 relative" :class="scrolled ? 'h-16' : 'h-20'">
@@ -416,7 +569,7 @@
         </div>
 
         {{-- Desktop Secondary Menu Bar (Hidden on scroll) --}}
-        <div class="hidden lg:block border-t border-gray-100 bg-white" x-show="!scrolled">
+        <div class="hidden lg:block border-t border-gray-100 {{ $theme === 'ocean' ? '' : 'bg-white' }}" x-show="!scrolled">
             <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
                 <nav class="flex items-center gap-8 h-[46px]">
                     <button @click="sidebarOpen = true" class="flex items-center gap-2 text-[14px] font-bold text-gray-800 hover:text-primary-600 transition">
@@ -450,13 +603,14 @@
 
         {{-- Sidebar Panel --}}
         <div x-show="sidebarOpen"
+             id="site-sidebar"
              x-transition:enter="transition ease-in-out duration-300 transform"
              x-transition:enter-start="-translate-x-full"
              x-transition:enter-end="translate-x-0"
              x-transition:leave="transition ease-in-out duration-300 transform"
              x-transition:leave-start="translate-x-0"
              x-transition:leave-end="-translate-x-full"
-             class="fixed inset-y-0 left-0 w-[300px] bg-white z-50 flex flex-col shadow-2xl">
+             class="fixed inset-y-0 left-0 w-[300px] {{ $theme === 'ocean' ? 'glass-water' : 'bg-white' }} z-50 flex flex-col shadow-2xl">
 
             {{-- Sidebar Header --}}
             <div class="bg-primary-600 px-5 py-4 flex items-center justify-between text-white shrink-0">
@@ -561,7 +715,7 @@
             </div>
 
             {{-- Sidebar Footer --}}
-            <div class="p-5 border-t border-gray-200 bg-gray-50 shrink-0">
+            <div class="p-5 border-t border-gray-200 {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-gray-50' }} shrink-0">
                 <p class="text-sm font-medium text-gray-700 mb-1">Phone: <span class="font-normal text-gray-600">{{ $storePhone }}</span></p>
                 <p class="text-sm font-medium text-gray-700">Email: <span class="font-normal text-gray-600">{{ $storeEmail }}</span></p>
             </div>
@@ -592,7 +746,7 @@
              x-transition:leave="transition ease-in-out duration-300 transform"
              x-transition:leave-start="translate-x-0"
              x-transition:leave-end="translate-x-full"
-             class="fixed inset-y-0 right-0 w-full sm:w-[400px] bg-white z-[60] flex flex-col shadow-2xl">
+             class="fixed inset-y-0 right-0 w-full sm:w-[400px] {{ $theme === 'ocean' ? 'glass-water' : 'bg-white' }} z-[60] flex flex-col shadow-2xl">
             @livewire('shop.quick-checkout')
         </div>
     </div>
@@ -638,7 +792,7 @@
     </main>
 
     {{-- Redesigned Lite Primary Footer --}}
-    <footer class="bg-primary-50 text-gray-700 mt-16 font-sans rounded-t-[40px] relative border-t border-primary-100">
+    <footer class="{{ $theme === 'ocean' ? 'glass-water' : 'bg-primary-50 border-primary-100' }} text-gray-700 mt-16 font-sans rounded-t-[40px] relative border-t">
         <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-6">
 
             {{-- Main 5-Column Grid --}}
@@ -814,7 +968,7 @@
     </footer>
 
     {{-- Mobile Bottom Sticky Menu --}}
-    <nav class="lg:hidden fixed bottom-0 left-0 w-full bg-primary-500 text-white z-50 shadow-[0_-4px_10px_rgba(0,0,0,0.1)]">
+    <nav id="mobile-bottom-nav" class="lg:hidden fixed bottom-0 left-0 w-full {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-primary-500' }} text-white z-50 shadow-[0_-4px_10px_rgba(0,0,0,0.1)]">
         <div class="flex justify-between items-center px-2 py-1">
             <a href="{{ route('home') }}" class="flex flex-col items-center justify-center w-full py-2 hover:bg-white/10 rounded-lg transition">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
@@ -871,5 +1025,37 @@
             document.addEventListener('livewire:navigated', hideLoader);
         })();
     </script>
+
+    @if($theme === 'ocean')
+    <script>
+        (function () {
+            var video = document.getElementById('theme-bg-video');
+            if (!video) return;
+
+            var videoUrl   = @json($themeVideoUrl);
+            var isDesktop  = window.matchMedia('(min-width: 1024px)').matches;
+
+            // Mobile, or no video uploaded yet: keep the poster image only.
+            if (!isDesktop || !videoUrl) return;
+
+            var source = document.createElement('source');
+            source.src = videoUrl;
+            source.type = 'video/mp4';
+            video.appendChild(source);
+
+            video.addEventListener('loadeddata', function () {
+                video.classList.add('is-ready');
+            });
+            video.addEventListener('error', function () {
+                video.classList.remove('is-ready'); // silently stay on the poster
+            });
+
+            video.load();
+            video.play().catch(function () {
+                // Autoplay blocked — poster stays visible, no error surfaced to the visitor.
+            });
+        })();
+    </script>
+    @endif
 </body>
 </html>

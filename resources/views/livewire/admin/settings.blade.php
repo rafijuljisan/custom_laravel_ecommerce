@@ -170,7 +170,7 @@
                     {{-- Primary Brand Color --}}
                     <div>
                         <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-4">Primary Brand Color</label>
-                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-4">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4">
 
                             {{-- Indigo Theme --}}
                             <label class="cursor-pointer relative">
@@ -244,8 +244,80 @@
                                 </div>
                             </label>
 
+                            {{-- Ocean Glass Theme --}}
+                            <label class="cursor-pointer relative">
+                                <input type="radio" wire:model="store_theme" value="ocean" class="peer sr-only">
+                                <div class="rounded-xl border-2 p-4 text-center transition-all peer-checked:border-sky-500 peer-checked:bg-sky-50 border-gray-200 hover:bg-gray-50">
+                                    <div class="w-8 h-8 rounded-full mx-auto mb-2 shadow-sm bg-gradient-to-br from-sky-300 via-sky-600 to-blue-900"></div>
+                                    <span class="text-xs font-bold text-gray-700">Ocean Glass</span>
+                                </div>
+                                <div class="absolute top-2 right-2 opacity-0 peer-checked:opacity-100 transition-opacity text-sky-600">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                                </div>
+                            </label>
+
                         </div>
                         @error('store_theme') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                    </div>
+
+                    {{-- Ocean Glass Theme Assets (only relevant once Ocean Glass is selected) --}}
+                    <div x-show="$wire.store_theme === 'ocean'" x-cloak x-transition class="pt-8 border-t border-gray-100">
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Ocean Glass — Background Video</label>
+                        <p class="text-xs text-gray-500 mb-4">Upload a short, looping ocean/water MP4 clip. It only plays on desktop; mobile visitors always see the poster image below, so nobody burns data on a background video.</p>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            {{-- Video upload --}}
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Background Video (MP4)</label>
+                                <div class="flex items-center gap-4">
+                                    <div class="w-28 h-16 rounded-lg border border-gray-200 bg-gray-900 flex items-center justify-center overflow-hidden shrink-0">
+                                        <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                    </div>
+                                    <div class="flex-1">
+                                        <input type="file" wire:model="new_theme_video" id="theme_video_upload" class="hidden" accept="video/mp4,video/quicktime">
+                                        <label for="theme_video_upload" class="inline-block px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer shadow-sm transition">
+                                            Choose Video
+                                        </label>
+                                        <div wire:loading wire:target="new_theme_video" class="text-xs text-primary-600 font-bold mt-2">Uploading...</div>
+                                        @if($current_theme_video && !$new_theme_video)
+                                            <p class="text-xs text-emerald-600 mt-2 font-bold">✓ Video uploaded</p>
+                                        @endif
+                                        <p class="text-xs text-gray-400 mt-2">MP4, max 25MB. Keep it short (10–20s) and looping.</p>
+                                        @error('new_theme_video') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- Poster / fallback image upload --}}
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Poster / Fallback Image</label>
+                                <div class="flex items-center gap-4">
+                                    <div class="w-28 h-16 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden shrink-0">
+                                        @if ($new_theme_video_poster)
+                                            <img src="{{ $new_theme_video_poster->temporaryUrl() }}" class="w-full h-full object-cover">
+                                        @elseif ($current_theme_video_poster)
+                                            <img src="{{ Storage::url($current_theme_video_poster) }}" class="w-full h-full object-cover">
+                                        @else
+                                            <svg class="w-6 h-6 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                        @endif
+                                    </div>
+                                    <div class="flex-1">
+                                        <input type="file" wire:model="new_theme_video_poster" id="theme_poster_upload" class="hidden" accept=".jpg,.jpeg,.png,.webp">
+                                        <label for="theme_poster_upload" class="inline-block px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer shadow-sm transition">
+                                            Choose Image
+                                        </label>
+                                        <p class="text-xs text-gray-400 mt-2">Shown instantly while the video loads, and used instead of video on mobile. Recommended 1920×1080.</p>
+                                        @error('new_theme_video_poster') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        @if(!$current_theme_video_poster && !$new_theme_video_poster)
+                            <p class="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mt-4">
+                                ⚠️ No poster image yet — until you add one, mobile visitors and slow connections fall back to a plain dark background.
+                            </p>
+                        @endif
                     </div>
                 </div>
 

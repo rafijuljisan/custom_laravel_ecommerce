@@ -1,4 +1,4 @@
-<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+<div class="ocean-page max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
 
     {{-- Success Header --}}
     <div class="text-center mb-10">

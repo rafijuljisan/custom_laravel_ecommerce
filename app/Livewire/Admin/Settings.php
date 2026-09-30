@@ -33,6 +33,12 @@ class Settings extends Component
     public $new_favicon;            // NEW: Holds the uploaded favicon file
     public string $current_favicon = ''; // NEW: Holds the existing favicon path
 
+    // Ocean Glass theme assets
+    public $new_theme_video;                    // Uploaded MP4 (temporary)
+    public string $current_theme_video = '';    // Stored path
+    public $new_theme_video_poster;              // Uploaded poster image (temporary)
+    public string $current_theme_video_poster = ''; // Stored path
+
     // ── Order Settings ─────────────────────────────────────────────────────────
     public string $shipping_cost       = '0';
     public string $free_shipping_above = '0';
@@ -141,6 +147,8 @@ class Settings extends Component
         // Load existing images
         $this->current_logo = Setting::get('store_logo', '');
         $this->current_favicon = Setting::get('store_favicon', '');
+        $this->current_theme_video        = Setting::get('theme_video_desktop', '');
+        $this->current_theme_video_poster = Setting::get('theme_video_poster', '');
         $this->current_og_image      = (string) Setting::get('seo_default_og_image', '');
         $this->current_og_image_path = (string) Setting::get('seo_og_image_path', '');
 
@@ -166,9 +174,13 @@ class Settings extends Component
             'store_currency' => 'required|string|max:5',
 
             // Appearance
-            'store_theme' => 'required|string|in:indigo,blue,orange,green,red,likey',
+            'store_theme' => 'required|string|in:indigo,blue,orange,green,red,likey,ocean',
             'new_logo'    => 'nullable|image|max:2048', // Max 2MB
             'new_favicon' => 'nullable|image|mimes:ico,png,jpg|max:512', // Max 512KB
+
+            // Ocean Glass theme assets
+            'new_theme_video'        => 'nullable|mimetypes:video/mp4,video/quicktime|max:25600', // Max 25MB
+            'new_theme_video_poster' => 'nullable|image|max:4096', // Max 4MB
 
             // Orders
             'shipping_cost'       => 'required|numeric|min:0',
@@ -227,6 +239,22 @@ class Settings extends Component
             Setting::set('store_favicon', $path);
             $this->current_favicon = $path;
             $this->new_favicon = null; // Clear input
+        }
+
+        if ($this->new_theme_video) {
+            if ($this->current_theme_video) Storage::disk('public')->delete($this->current_theme_video);
+            $path = $this->new_theme_video->store('settings/theme', 'public');
+            Setting::set('theme_video_desktop', $path);
+            $this->current_theme_video = $path;
+            $this->new_theme_video = null;
+        }
+
+        if ($this->new_theme_video_poster) {
+            if ($this->current_theme_video_poster) Storage::disk('public')->delete($this->current_theme_video_poster);
+            $path = $this->new_theme_video_poster->store('settings/theme', 'public');
+            Setting::set('theme_video_poster', $path);
+            $this->current_theme_video_poster = $path;
+            $this->new_theme_video_poster = null;
         }
 
         if ($this->new_og_image) {

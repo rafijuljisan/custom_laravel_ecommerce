@@ -11,6 +11,9 @@
 --}}
 
 @php
+    // Same setting key used across the layout, home, product-card, search, and grid views.
+    $theme = \App\Models\Setting::get('store_theme', 'indigo');
+
     $mediaImages = $product->getMedia('images');
     $images = $mediaImages->isNotEmpty()
         ? $mediaImages->map(fn($m) => (object)[
@@ -56,7 +59,7 @@
     </style>
 
     {{-- ── Breadcrumb ─────────────────────────────────────────────── --}}
-    <nav class="flex items-center gap-1.5 text-xs text-gray-400 mb-5 font-medium overflow-x-auto whitespace-nowrap pb-1">
+    <nav class="flex items-center gap-1.5 text-xs {{ $theme === 'ocean' ? 'text-white/50' : 'text-gray-400' }} mb-5 font-medium overflow-x-auto whitespace-nowrap pb-1">
         <a href="{{ route('home') }}" class="hover:text-primary-600 transition-colors">Home</a>
         <svg class="w-3 h-3 text-gray-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
         <a href="{{ route('shop') }}" class="hover:text-primary-600 transition-colors">Shop</a>
@@ -65,18 +68,18 @@
             <a href="{{ route('category', $product->category->slug) }}" class="hover:text-primary-600 transition-colors">{{ $product->category->name }}</a>
         @endif
         <svg class="w-3 h-3 text-gray-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-        <span class="text-gray-700 font-semibold truncate max-w-[160px]">{{ $product->name }}</span>
+        <span class="{{ $theme === 'ocean' ? 'text-white/80' : 'text-gray-700' }} font-semibold truncate max-w-[160px]">{{ $product->name }}</span>
     </nav>
 
     {{-- ══════════════════════════════════════════════════════════════
          MAIN PRODUCT CARD
     ══════════════════════════════════════════════════════════════════ --}}
-    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+    <div class="{{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} rounded-2xl shadow-sm overflow-hidden">
         <div class="flex flex-col md:flex-row md:items-stretch">
 
             {{-- ══ IMAGE COLUMN ══════════════════════════════════════ --}}
             {{-- On desktop this column is md:w-[46%] and stretches to full card height --}}
-            <div class="md:w-[46%] shrink-0 md:border-r border-gray-100 flex flex-col" wire:ignore>
+            <div class="md:w-[46%] shrink-0 {{ $theme === 'ocean' ? 'md:border-r md:border-white/15' : 'md:border-r border-gray-100' }} flex flex-col" wire:ignore>
 
                 {{-- Inner flex: [thumb strip] + [main image] side-by-side --}}
                 <div class="flex flex-1">
@@ -86,7 +89,7 @@
                         <div class="flex flex-col gap-2 p-2 overflow-y-auto
                                     h-[270px] sm:h-[360px] md:h-auto
                                     w-[58px] sm:w-[68px] shrink-0
-                                    border-r border-gray-100 bg-gray-50/40
+                                    {{ $theme === 'ocean' ? 'border-r border-white/15 bg-white/5' : 'border-r border-gray-100 bg-gray-50/40' }}
                                     scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent">
                             @foreach ($images as $i => $img)
                                 <button wire:key="thumb-modal-{{ $i }}" @click="active = {{ $i }}"
@@ -212,7 +215,7 @@
             </div>
 
             {{-- ══ PRODUCT INFO COLUMN ═══════════════════════════════ --}}
-            <div class="flex-1 p-4 sm:p-5 lg:p-6 flex flex-col gap-2.5 border-t md:border-t-0 border-gray-100" @click.stop>
+            <div class="flex-1 p-4 sm:p-5 lg:p-6 flex flex-col gap-2.5 {{ $theme === 'ocean' ? 'border-t md:border-t-0 border-white/15' : 'border-t md:border-t-0 border-gray-100' }}" @click.stop>
 
                 {{-- Category pill --}}
                 @if ($product->category)
@@ -225,7 +228,7 @@
                 @endif
 
                 {{-- Product name --}}
-                <h1 class="text-lg sm:text-xl font-semibold text-gray-900 leading-snug tracking-tight">
+                <h1 class="text-lg sm:text-xl font-semibold {{ $theme === 'ocean' ? 'text-luminous text-white' : 'text-gray-900' }} leading-snug tracking-tight">
                     {{ $product->name }}
                 </h1>
 
@@ -308,11 +311,11 @@
                 {{-- Quantity --}}
                 <div>
                     <p class="text-[11px] font-bold text-gray-400 mb-1.5 uppercase tracking-widest">Quantity</p>
-                    <div class="inline-flex items-center bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
+                    <div class="inline-flex items-center {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-white border border-gray-200' }} rounded-xl overflow-hidden shadow-sm">
                         <button wire:click="decrementQty"
                                 class="w-9 h-9 flex items-center justify-center text-gray-500
                                        hover:bg-gray-50 hover:text-primary-600 transition text-xl border-r border-gray-200">−</button>
-                        <span class="w-11 text-center text-sm font-bold text-gray-900">{{ $quantity }}</span>
+                        <span class="w-11 text-center text-sm font-bold {{ $theme === 'ocean' ? 'text-white' : 'text-gray-900' }}">{{ $quantity }}</span>
                         <button wire:click="incrementQty"
                                 class="w-9 h-9 flex items-center justify-center text-gray-500
                                        hover:bg-gray-50 hover:text-primary-600 transition text-xl border-l border-gray-200">+</button>
@@ -407,7 +410,7 @@
                                        font-semibold text-sm transition-all
                                        {{ $isWishlisted
                                             ? 'border-red-300 bg-red-50 text-red-500'
-                                            : 'border-gray-200 text-gray-500 hover:border-red-200 hover:text-red-400' }}">
+                                            : ($theme === 'ocean' ? 'border-white/25 text-white/70 hover:border-red-300 hover:text-red-400' : 'border-gray-200 text-gray-500 hover:border-red-200 hover:text-red-400') }}">
                             <svg class="w-4 h-4" fill="{{ $isWishlisted ? 'currentColor' : 'none' }}" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
                             </svg>
@@ -415,14 +418,14 @@
                         </button>
 
                         {{-- Divider --}}
-                        <div class="flex-1 h-px bg-gray-100"></div>
+                        <div class="flex-1 h-px {{ $theme === 'ocean' ? 'bg-white/15' : 'bg-gray-100' }}"></div>
 
                         {{-- Share icons --}}
                         @php
                             $shareUrl   = urlencode(request()->fullUrl());
                             $shareTitle = urlencode($product->name);
                         @endphp
-                        <span class="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Share</span>
+                        <span class="text-[10px] font-semibold {{ $theme === 'ocean' ? 'text-white/60' : 'text-gray-400' }} uppercase tracking-wider">Share</span>
                         <a href="https://www.facebook.com/sharer/sharer.php?u={{ $shareUrl }}" target="_blank"
                            class="w-8 h-8 rounded-lg flex items-center justify-center bg-[#1877F2] text-white hover:opacity-90 transition shadow-sm">
                             <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.413c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/></svg>
@@ -441,7 +444,7 @@
 
                 {{-- Short description --}}
                 @if ($product->short_description)
-                    <div class="prose prose-sm max-w-none text-gray-500 leading-relaxed font-normal">
+                    <div class="prose prose-sm max-w-none {{ $theme === 'ocean' ? 'prose-invert text-white/80' : 'text-gray-500' }} leading-relaxed font-normal">
                         {!! $product->short_description !!}
                     </div>
                 @endif
@@ -450,7 +453,7 @@
                 @if ($product->tags->isNotEmpty())
                     <div class="flex flex-wrap gap-1.5">
                         @foreach ($product->tags as $tag)
-                            <span class="text-[11px] font-medium bg-gray-100 text-gray-500 px-2.5 py-1 rounded-lg hover:bg-primary-50 hover:text-primary-600 transition cursor-default">
+                            <span class="text-[11px] font-medium {{ $theme === 'ocean' ? 'bg-white/10 text-white/70' : 'bg-gray-100 text-gray-500' }} px-2.5 py-1 rounded-lg hover:bg-primary-50 hover:text-primary-600 transition cursor-default">
                                 #{{ $tag->name }}
                             </span>
                         @endforeach
@@ -458,11 +461,11 @@
                 @endif
 
                 {{-- Trust badges --}}
-                <div class="border-t border-gray-100 pt-3 mt-auto grid grid-cols-3 gap-2">
+                <div class="{{ $theme === 'ocean' ? 'border-t border-white/15' : 'border-t border-gray-100' }} pt-3 mt-auto grid grid-cols-3 gap-2">
                     @foreach ([['🚚', 'Fast Delivery'], ['🔒', 'Secure Payment'], ['🔄', 'Easy Returns']] as [$icon, $label])
-                        <div class="text-center bg-gray-50 rounded-xl p-2 border border-gray-100">
+                        <div class="text-center {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-gray-50 border border-gray-100' }} rounded-xl p-2">
                             <span class="text-base block mb-0.5">{{ $icon }}</span>
-                            <span class="text-[10px] font-semibold text-gray-400 uppercase tracking-wide leading-tight block">{{ $label }}</span>
+                            <span class="text-[10px] font-semibold {{ $theme === 'ocean' ? 'text-white/50' : 'text-gray-400' }} uppercase tracking-wide leading-tight block">{{ $label }}</span>
                         </div>
                     @endforeach
                 </div>
@@ -604,10 +607,10 @@
          DESCRIPTION / SPECIFICATIONS TABS
     ══════════════════════════════════════════════════════════════════ --}}
     @if ($product->description || $product->attributes->isNotEmpty())
-        <div class="mt-8 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden"
+        <div class="mt-8 {{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} rounded-2xl shadow-sm overflow-hidden"
              x-data="{ tab: '{{ $product->description ? 'description' : 'specs' }}' }">
 
-            <div class="flex border-b border-gray-100 bg-gray-50/50 px-4 sm:px-8 pt-4 gap-1 overflow-x-auto">
+            <div class="flex {{ $theme === 'ocean' ? 'border-b border-white/15' : 'border-b border-gray-100 bg-gray-50/50' }} px-4 sm:px-8 pt-4 gap-1 overflow-x-auto">
                 @if ($product->description)
                     <button @click="tab = 'description'"
                             :class="tab === 'description'
@@ -634,7 +637,7 @@
                          x-transition:enter="transition-opacity duration-200"
                          x-transition:enter-start="opacity-0"
                          x-transition:enter-end="opacity-100"
-                         class="prose prose-sm sm:prose max-w-none text-gray-600 leading-relaxed font-normal">
+                         class="prose prose-sm sm:prose max-w-none {{ $theme === 'ocean' ? 'prose-invert text-white/80' : 'text-gray-600' }} leading-relaxed font-normal">
                         {!! $product->description !!}
                     </div>
                 @endif
@@ -645,9 +648,9 @@
                          x-transition:enter-end="opacity-100">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             @foreach ($product->attributes as $attr)
-                                <div class="flex items-center gap-4 bg-gray-50 border border-gray-100 rounded-xl px-4 py-3">
-                                    <span class="text-xs font-bold text-gray-700 min-w-[110px] uppercase tracking-wide">{{ $attr->attribute_key }}</span>
-                                    <span class="text-sm font-normal text-gray-600">{{ $attr->attribute_value }}</span>
+                                <div class="flex items-center gap-4 {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-gray-50 border border-gray-100' }} rounded-xl px-4 py-3">
+                                    <span class="text-xs font-bold {{ $theme === 'ocean' ? 'text-white/80' : 'text-gray-700' }} min-w-[110px] uppercase tracking-wide">{{ $attr->attribute_key }}</span>
+                                    <span class="text-sm font-normal {{ $theme === 'ocean' ? 'text-white/60' : 'text-gray-600' }}">{{ $attr->attribute_value }}</span>
                                 </div>
                             @endforeach
                         </div>
@@ -661,17 +664,17 @@
          FAQ SECTION
     ══════════════════════════════════════════════════════════════════ --}}
     @if ($product->faqs->isNotEmpty())
-        <div class="mt-8 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+        <div class="mt-8 {{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} rounded-2xl shadow-sm overflow-hidden">
             <div class="p-5 sm:p-8">
-                <h2 class="text-xl font-bold text-gray-900 tracking-tight mb-1">Frequently Asked Questions</h2>
+                <h2 class="text-xl font-bold {{ $theme === 'ocean' ? 'text-luminous text-white' : 'text-gray-900' }} tracking-tight mb-1">Frequently Asked Questions</h2>
                 <p class="text-xs text-gray-400 mb-6">Answers to common questions about this product.</p>
 
-                <div class="divide-y divide-gray-100 border-t border-gray-100">
+                <div class="{{ $theme === 'ocean' ? 'divide-y divide-white/10 border-t border-white/15' : 'divide-y divide-gray-100 border-t border-gray-100' }}">
                     @foreach ($product->faqs as $faq)
                         <div x-data="{ open: {{ $loop->first ? 'true' : 'false' }} }" class="py-1">
                             <button type="button" @click="open = !open"
                                     class="w-full flex items-center justify-between gap-4 py-3.5 text-left group">
-                                <span class="text-sm font-semibold text-gray-800 group-hover:text-primary-600 transition-colors">
+                                <span class="text-sm font-semibold {{ $theme === 'ocean' ? 'text-white/90' : 'text-gray-800' }} group-hover:text-primary-600 transition-colors">
                                     {{ $faq->question }}
                                 </span>
                                 <svg class="w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200"
@@ -694,13 +697,13 @@
     {{-- ══════════════════════════════════════════════════════════════
          REVIEWS SECTION
     ══════════════════════════════════════════════════════════════════ --}}
-    <div id="reviews" class="mt-8 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+    <div id="reviews" class="mt-8 {{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} rounded-2xl shadow-sm overflow-hidden">
         <div class="p-5 sm:p-8">
 
             {{-- Header --}}
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
                 <div>
-                    <h2 class="text-xl font-bold text-gray-900 tracking-tight">Customer Reviews</h2>
+                    <h2 class="text-xl font-bold {{ $theme === 'ocean' ? 'text-luminous text-white' : 'text-gray-900' }} tracking-tight">Customer Reviews</h2>
                     @if ($product->review_count > 0)
                         <p class="text-xs text-gray-400 mt-1 font-medium">
                             {{ $product->review_count }} verified review{{ $product->review_count !== 1 ? 's' : '' }}
@@ -726,9 +729,9 @@
 
             {{-- Rating overview --}}
             @if ($product->review_count > 0)
-                <div class="flex flex-col sm:flex-row gap-6 mb-8 p-5 bg-gray-50 rounded-2xl border border-gray-100">
-                    <div class="text-center sm:border-r sm:border-gray-200 sm:pr-6 flex-shrink-0">
-                        <p class="text-5xl font-bold text-gray-900 leading-none">{{ number_format($product->average_rating, 1) }}</p>
+                <div class="flex flex-col sm:flex-row gap-6 mb-8 p-5 {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-gray-50 border border-gray-100' }} rounded-2xl">
+                    <div class="text-center sm:border-r {{ $theme === 'ocean' ? 'sm:border-white/15' : 'sm:border-gray-200' }} sm:pr-6 flex-shrink-0">
+                        <p class="text-5xl font-bold {{ $theme === 'ocean' ? 'text-white' : 'text-gray-900' }} leading-none">{{ number_format($product->average_rating, 1) }}</p>
                         <div class="flex justify-center text-amber-400 text-xl my-2">
                             @for ($s = 1; $s <= 5; $s++)
                                 <span>{{ $s <= round($product->average_rating) ? '★' : '☆' }}</span>
@@ -872,7 +875,7 @@
                             <div class="flex-1 min-w-0">
                                 {{-- Name, Verified Badge, and Date --}}
                                 <div class="flex flex-wrap items-center gap-2 mb-1">
-                                    <span class="text-sm font-semibold text-gray-900">{{ $review->reviewer_name }}</span>
+                                    <span class="text-sm font-semibold {{ $theme === 'ocean' ? 'text-white' : 'text-gray-900' }}">{{ $review->reviewer_name }}</span>
                                     @if ($review->is_verified_purchase)
                                         <span class="text-[10px] font-bold text-green-700 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full uppercase tracking-wider">✓ Verified</span>
                                     @endif
@@ -888,12 +891,12 @@
 
                                 {{-- Title --}}
                                 @if ($review->title)
-                                    <p class="text-sm font-semibold text-gray-800 mb-1">{{ $review->title }}</p>
+                                    <p class="text-sm font-semibold {{ $theme === 'ocean' ? 'text-white/90' : 'text-gray-800' }} mb-1">{{ $review->title }}</p>
                                 @endif
 
                                 {{-- Body --}}
                                 @if ($review->body)
-                                    <p class="text-sm text-gray-500 leading-relaxed font-normal">{{ $review->body }}</p>
+                                    <p class="text-sm {{ $theme === 'ocean' ? 'text-white/60' : 'text-gray-500' }} leading-relaxed font-normal">{{ $review->body }}</p>
                                 @endif
 
                                 {{-- Gallery Block --}}
@@ -957,7 +960,7 @@
         <div class="mt-12">
             <div class="flex items-end justify-between mb-5">
                 <div>
-                    <h2 class="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">You Might Also Like</h2>
+                    <h2 class="text-xl sm:text-2xl font-bold {{ $theme === 'ocean' ? 'text-luminous text-white' : 'text-gray-900' }} tracking-tight">You Might Also Like</h2>
                     <p class="text-xs text-gray-400 mt-1">Similar products from {{ $product->category?->name }}</p>
                 </div>
             </div>
@@ -975,7 +978,7 @@
     @if ($recentlyViewed->isNotEmpty())
         <div class="mt-12">
             <div class="mb-5">
-                <h2 class="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">Recently Viewed</h2>
+                <h2 class="text-xl sm:text-2xl font-bold {{ $theme === 'ocean' ? 'text-luminous text-white' : 'text-gray-900' }} tracking-tight">Recently Viewed</h2>
                 <p class="text-xs text-gray-400 mt-1">Pick up where you left off</p>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">

@@ -1,3 +1,7 @@
+@php
+    // Same setting key as the layout/home/product-card — kept consistent.
+    $theme = \App\Models\Setting::get('store_theme', 'indigo');
+@endphp
 <div class="relative w-full max-w-2xl mx-auto"
      x-data="{
          focused: false,
@@ -42,14 +46,14 @@
 
     {{-- The Search Form --}}
     <form wire:submit.prevent="search"
-          class="flex items-center w-full h-[46px] bg-white rounded-full border border-primary-500 shadow-sm pr-2 pl-4 focus-within:ring-2 focus-within:ring-primary-100 focus-within:border-primary-600 transition-all duration-300">
+          class="flex items-center w-full h-[46px] {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-white' }} rounded-full border border-primary-500 shadow-sm pr-2 pl-4 focus-within:ring-2 focus-within:ring-primary-100 focus-within:border-primary-600 transition-all duration-300">
 
         {{-- Search Input --}}
         <input type="text"
                wire:model.live.debounce.300ms="query"
                @focus="focused = true"
                :placeholder="placeholderText"
-               class="flex-1 bg-transparent border-none focus:ring-0 p-0 text-sm text-gray-800 placeholder-gray-400 outline-none w-full"
+               class="flex-1 bg-transparent border-none focus:ring-0 p-0 text-sm {{ $theme === 'ocean' ? 'text-white placeholder-white/50' : 'text-gray-800 placeholder-gray-400' }} outline-none w-full"
                autocomplete="off">
 
         {{-- Advanced filters toggle --}}
@@ -74,7 +78,7 @@
          Advanced Filters Panel
     ═══════════════════════════════════════════════════════════════════ --}}
     @if ($showAdvanced)
-        <div class="absolute top-full left-0 w-full mt-2 bg-white rounded-2xl shadow-xl border border-gray-100 p-5 z-50">
+        <div class="absolute top-full left-0 w-full mt-2 {{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} rounded-2xl shadow-xl p-5 z-50">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wide mb-1.5">Category</label>
@@ -132,14 +136,14 @@
     ═══════════════════════════════════════════════════════════════════ --}}
     @if (! $showAdvanced)
     <div x-show="focused" style="display: none;"
-         class="absolute top-full left-0 w-full mt-2 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden z-50">
+         class="absolute top-full left-0 w-full mt-2 {{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} rounded-2xl shadow-xl overflow-hidden z-50">
 
         @if (! empty($query))
             {{-- ── Live product results ──────────────────────────────────── --}}
             @if (count($results) > 0)
                 <div class="flex flex-col">
                     @foreach ($results as $product)
-                        <a href="{{ route('product.detail', $product->slug ?? $product->id) }}" class="p-3 hover:bg-gray-50 border-b border-gray-50 last:border-0 flex items-center gap-3 transition-colors">
+                        <a href="{{ route('product.detail', $product->slug ?? $product->id) }}" class="p-3 {{ $theme === 'ocean' ? 'hover:bg-white/5 border-b border-white/10' : 'hover:bg-gray-50 border-b border-gray-50' }} last:border-0 flex items-center gap-3 transition-colors">
                             @if ($product->primary_image_url)
                                 <img src="{{ $product->primary_image_url }}" class="w-10 h-10 rounded-lg object-cover border border-gray-100 shrink-0">
                             @else
@@ -148,7 +152,7 @@
                                 </div>
                             @endif
                             <div class="flex-1 min-w-0">
-                                <p class="text-sm font-bold text-gray-900 truncate">{{ $product->name }}</p>
+                                <p class="text-sm font-bold {{ $theme === 'ocean' ? 'text-white' : 'text-gray-900' }} truncate">{{ $product->name }}</p>
                                 <p class="text-xs font-black text-primary-600 mt-0.5">৳{{ number_format($product->selling_price, 2) }}</p>
                             </div>
                         </a>
@@ -158,8 +162,8 @@
                     View all results for "{{ $query }}" &rarr;
                 </button>
             @else
-                <div class="p-6 text-center text-sm text-gray-500">
-                    No products found for "<span class="font-bold text-gray-900">{{ $query }}</span>"
+                <div class="p-6 text-center text-sm {{ $theme === 'ocean' ? 'text-white/60' : 'text-gray-500' }}">
+                    No products found for "<span class="font-bold {{ $theme === 'ocean' ? 'text-white' : 'text-gray-900' }}">{{ $query }}</span>"
                 </div>
             @endif
         @else
@@ -174,8 +178,8 @@
                         <div class="flex flex-wrap gap-2">
                             @foreach ($recentSearches as $term)
                                 <button wire:click="searchTerm('{{ $term }}')"
-                                        class="flex items-center gap-1.5 bg-gray-50 hover:bg-gray-100 text-gray-700 text-xs font-medium px-3 py-1.5 rounded-full transition">
-                                    <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        class="flex items-center gap-1.5 {{ $theme === 'ocean' ? 'bg-white/10 hover:bg-white/20 text-white' : 'bg-gray-50 hover:bg-gray-100 text-gray-700' }} text-xs font-medium px-3 py-1.5 rounded-full transition">
+                                    <svg class="w-3 h-3 {{ $theme === 'ocean' ? 'text-white/50' : 'text-gray-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
                                     </svg>
                                     {{ $term }}
@@ -200,7 +204,7 @@
                 @endif
 
                 @if (count($recentSearches) === 0 && count($popularSearches) === 0)
-                    <p class="text-center text-sm text-gray-400 py-4">Start typing to search products...</p>
+                    <p class="text-center text-sm {{ $theme === 'ocean' ? 'text-white/40' : 'text-gray-400' }} py-4">Start typing to search products...</p>
                 @endif
             </div>
         @endif

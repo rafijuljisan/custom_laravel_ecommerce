@@ -4,6 +4,10 @@
     Optional (for ratings):  withAvg('reviews','rating'), withCount('reviews as review_count')
 --}}
 @php
+    // Drives glass vs. solid-white card styling — same setting the layout
+    // (components/layouts/shop.blade.php) uses for the Ocean Glass theme.
+    $theme = \App\Models\Setting::get('store_theme', 'indigo');
+
     // Try Spatie Media Library first (has WebP conversions)
     $mediaImages = $product->getMedia('images');
     if ($mediaImages->isNotEmpty()) {
@@ -25,11 +29,11 @@
         : 0;
 @endphp
 
-<div class="group bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 overflow-hidden flex flex-col h-full relative">
+<div class="group {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-white border-gray-100' }} rounded-2xl border shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 overflow-hidden flex flex-col h-full relative">
 
     {{-- ── Image ──────────────────────────────────────────────────────────── --}}
     <a href="{{ route('product.detail', $product->slug) }}"
-       class="block relative overflow-hidden aspect-square bg-gray-50/50 flex-shrink-0">
+       class="block relative overflow-hidden aspect-square {{ $theme === 'ocean' ? 'bg-white/5' : 'bg-gray-50/50' }} flex-shrink-0">
 
         @if ($thumb)
             <picture>
@@ -43,7 +47,7 @@
                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out">
             </picture>
         @else
-            <div class="w-full h-full flex items-center justify-center text-gray-300 bg-gray-100/50">
+            <div class="w-full h-full flex items-center justify-center {{ $theme === 'ocean' ? 'text-white/30 bg-white/5' : 'text-gray-300 bg-gray-100/50' }}">
                 <svg class="w-12 h-12 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
                           d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
@@ -114,7 +118,7 @@
         {{-- Category + Featured in one line --}}
         <div class="flex items-center justify-between mb-1">
             @if (!empty($product->category))
-                <p class="text-[10px] font-medium text-primary-600 tracking-wider uppercase opacity-70 truncate">
+                <p class="text-[10px] font-medium text-primary-500 tracking-wider uppercase {{ $theme === 'ocean' ? 'opacity-90' : 'opacity-70' }} truncate">
                     {{ $product->category->name }}
                 </p>
             @endif
@@ -125,7 +129,7 @@
 
         {{-- Name --}}
         <a href="{{ route('product.detail', $product->slug) }}"
-           class="text-[13px] sm:text-sm font-medium text-gray-800 hover:text-primary-600 transition-colors line-clamp-2 leading-snug">
+           class="text-[13px] sm:text-sm font-medium {{ $theme === 'ocean' ? 'text-luminous text-white' : 'text-gray-800' }} hover:text-primary-600 transition-colors line-clamp-2 leading-snug">
             {{ $product->name }}
         </a>
 
@@ -156,14 +160,14 @@
 
             {{-- Strikethrough base price --}}
             @if ($product->isActiveFlashSale())
-                <span class="text-[11px] sm:text-xs font-normal text-gray-400 line-through decoration-gray-300">
+                <span class="text-[11px] sm:text-xs font-normal {{ $theme === 'ocean' ? 'text-white/50 decoration-white/30' : 'text-gray-400 decoration-gray-300' }} line-through">
                     ৳{{ str_replace('.00', '', number_format($product->base_price, 2)) }}
                 </span>
                 <span class="text-[10px] font-bold text-red-600 bg-red-50 border border-red-100 px-1.5 py-0.5 rounded-md">
                     ⚡ -{{ $flashPct }}%
                 </span>
             @elseif ($product->discount_price && $product->discount_price < $product->base_price)
-                <span class="text-[11px] sm:text-xs font-normal text-gray-400 line-through decoration-gray-300">
+                <span class="text-[11px] sm:text-xs font-normal {{ $theme === 'ocean' ? 'text-white/50 decoration-white/30' : 'text-gray-400 decoration-gray-300' }} line-through">
                     ৳{{ str_replace('.00', '', number_format($product->base_price, 2)) }}
                 </span>
             @endif

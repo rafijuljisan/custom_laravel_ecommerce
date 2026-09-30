@@ -1,4 +1,4 @@
-<div class="flex flex-col h-full">
+<div class="ocean-page flex flex-col h-full">
 
     {{-- Header --}}
     <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">

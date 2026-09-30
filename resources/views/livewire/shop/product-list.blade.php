@@ -1,11 +1,14 @@
+@php
+    $theme = \App\Models\Setting::get('store_theme', 'indigo');
+@endphp
 <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-8 sm:pb-12">
 
     {{-- ── Page Header ──────────────────────────────────────────────────────── --}}
-    <div class="flex items-end justify-between gap-4 mb-3 sm:mb-4 border-b border-gray-100 pb-2">
-        <h1 class="text-lg sm:text-xl font-bold text-gray-800 tracking-tight">
+    <div class="flex items-end justify-between gap-4 mb-3 sm:mb-4 {{ $theme === 'ocean' ? 'border-b border-white/15' : 'border-b border-gray-100' }} pb-2">
+        <h1 class="text-lg sm:text-xl font-bold {{ $theme === 'ocean' ? 'text-luminous text-white' : 'text-gray-800' }} tracking-tight">
             {{ $category ? ucfirst(str_replace('-', ' ', $category)) : 'All Products' }}
         </h1>
-        <p class="text-xs sm:text-sm text-gray-500 font-medium whitespace-nowrap">
+        <p class="text-xs sm:text-sm {{ $theme === 'ocean' ? 'text-white/60' : 'text-gray-500' }} font-medium whitespace-nowrap">
             Showing {{ $products->total() }} product{{ $products->total() !== 1 ? 's' : '' }}
         </p>
     </div>
@@ -37,31 +40,31 @@
             </div>
 
             {{-- Filter Panel (Single Card Style) --}}
-            <div class="fixed inset-y-0 left-0 z-50 w-[85%] max-w-[320px] bg-white h-full overflow-y-auto transform transition-transform duration-300 ease-in-out lg:static lg:w-full lg:h-auto lg:overflow-visible lg:translate-x-0 lg:rounded-2xl lg:border lg:border-gray-100 lg:shadow-sm"
+            <div class="fixed inset-y-0 left-0 z-50 w-[85%] max-w-[320px] {{ $theme === 'ocean' ? 'glass-water' : 'bg-white' }} h-full overflow-y-auto transform transition-transform duration-300 ease-in-out lg:static lg:w-full lg:h-auto lg:overflow-visible lg:translate-x-0 lg:rounded-2xl {{ $theme === 'ocean' ? '' : 'lg:border lg:border-gray-100' }} lg:shadow-sm"
                  :class="filterOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:shadow-none'">
 
             <div class="p-4">
 
                 {{-- Header --}}
-                <div class="flex items-center justify-between pb-4 border-b border-gray-100 mb-4">
+                <div class="flex items-center justify-between pb-4 {{ $theme === 'ocean' ? 'border-b border-white/15' : 'border-b border-gray-100' }} mb-4">
                     <span class="text-xs font-extrabold text-primary-700 tracking-widest uppercase">Filter</span>
                     <div class="flex items-center gap-3">
                         @if ($q || $category || $min_price || $max_price || $inStockOnly || $featuredOnly || $flashOnly || $onSaleOnly || $minRating || !empty($selectedTags))
                             <button @click="filterOpen = false"
                                     wire:click="$set('q',''); $set('category',''); $set('min_price',''); $set('max_price',''); $set('inStockOnly', false); $set('featuredOnly', false); $set('flashOnly', false); $set('onSaleOnly', false); $set('minRating',''); $set('selectedTags', [])"
-                                    class="text-[10px] font-bold text-gray-500 hover:text-gray-900 tracking-wider uppercase transition-colors">
+                                    class="text-[10px] font-bold {{ $theme === 'ocean' ? 'text-white/60 hover:text-white' : 'text-gray-500 hover:text-gray-900' }} tracking-wider uppercase transition-colors">
                                 Clear All
                             </button>
                         @endif
-                        <button @click="filterOpen = false" class="lg:hidden text-gray-400 hover:text-red-500">
+                        <button @click="filterOpen = false" class="lg:hidden {{ $theme === 'ocean' ? 'text-white/50' : 'text-gray-400' }} hover:text-red-500">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                         </button>
                     </div>
                 </div>
 
                 {{-- Search --}}
-                <div class="pb-4 border-b border-gray-100 mb-4">
-                    <h3 class="flex items-center gap-2 mb-2.5 text-[11px] font-bold uppercase tracking-widest text-gray-800">
+                <div class="pb-4 {{ $theme === 'ocean' ? 'border-b border-white/15' : 'border-b border-gray-100' }} mb-4">
+                    <h3 class="flex items-center gap-2 mb-2.5 text-[11px] font-bold uppercase tracking-widest {{ $theme === 'ocean' ? 'text-white/80' : 'text-gray-800' }}">
                         <svg class="w-3.5 h-3.5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                         Search
                     </h3>
@@ -75,8 +78,8 @@
                 </div>
 
                 {{-- Category --}}
-                <div class="pb-4 border-b border-gray-100 mb-4">
-                    <h3 class="flex items-center gap-2 mb-2.5 text-[11px] font-bold uppercase tracking-widest text-gray-800">
+                <div class="pb-4 {{ $theme === 'ocean' ? 'border-b border-white/15' : 'border-b border-gray-100' }} mb-4">
+                    <h3 class="flex items-center gap-2 mb-2.5 text-[11px] font-bold uppercase tracking-widest {{ $theme === 'ocean' ? 'text-white/80' : 'text-gray-800' }}">
                         <svg class="w-3.5 h-3.5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
                         Category
                     </h3>
@@ -90,23 +93,23 @@
                 </div>
 
                 {{-- Price Range --}}
-                <div class="pb-4 border-b border-gray-100 mb-4">
-                    <h3 class="flex items-center gap-2 mb-2.5 text-[11px] font-bold uppercase tracking-widest text-gray-800">
+                <div class="pb-4 {{ $theme === 'ocean' ? 'border-b border-white/15' : 'border-b border-gray-100' }} mb-4">
+                    <h3 class="flex items-center gap-2 mb-2.5 text-[11px] font-bold uppercase tracking-widest {{ $theme === 'ocean' ? 'text-white/80' : 'text-gray-800' }}">
                         <svg class="w-3.5 h-3.5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         Price Range (৳)
                     </h3>
                     <div class="flex items-center gap-2">
                         <input type="number" wire:model.live.debounce.500ms="min_price" placeholder="Min"
                             class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm bg-white text-center shadow-sm focus:ring-1 focus:ring-primary-500 focus:border-primary-500 placeholder-gray-400">
-                        <span class="text-gray-300 font-medium">—</span>
+                        <span class="{{ $theme === 'ocean' ? 'text-white/40' : 'text-gray-300' }} font-medium">—</span>
                         <input type="number" wire:model.live.debounce.500ms="max_price" placeholder="Max"
                             class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm bg-white text-center shadow-sm focus:ring-1 focus:ring-primary-500 focus:border-primary-500 placeholder-gray-400">
                     </div>
                 </div>
 
                 {{-- Min Rating --}}
-                <div class="pb-4 border-b border-gray-100 mb-4">
-                    <h3 class="flex items-center gap-2 mb-2.5 text-[11px] font-bold uppercase tracking-widest text-gray-800">
+                <div class="pb-4 {{ $theme === 'ocean' ? 'border-b border-white/15' : 'border-b border-gray-100' }} mb-4">
+                    <h3 class="flex items-center gap-2 mb-2.5 text-[11px] font-bold uppercase tracking-widest {{ $theme === 'ocean' ? 'text-white/80' : 'text-gray-800' }}">
                         <svg class="w-3.5 h-3.5 text-primary-500" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
                         Min Rating
                     </h3>
@@ -116,7 +119,7 @@
                                     class="flex-1 py-1.5 rounded-lg border text-xs font-bold transition-all
                                         {{ $minRating == $star
                                             ? 'bg-amber-400 border-amber-400 text-white'
-                                            : 'border-gray-200 text-gray-500 hover:border-amber-300' }}">
+                                            : ($theme === 'ocean' ? 'border-white/25 text-white/70 hover:border-amber-300' : 'border-gray-200 text-gray-500 hover:border-amber-300') }}">
                                 {{ $star }}★
                             </button>
                         @endforeach
@@ -124,15 +127,15 @@
                 </div>
 
                 {{-- Toggles: In Stock / Featured / Flash Sale --}}
-                <div class="pb-4 border-b border-gray-100 mb-4 flex flex-col gap-2">
-                    <h3 class="flex items-center gap-2 mb-0.5 text-[11px] font-bold uppercase tracking-widest text-gray-800">
+                <div class="pb-4 {{ $theme === 'ocean' ? 'border-b border-white/15' : 'border-b border-gray-100' }} mb-4 flex flex-col gap-2">
+                    <h3 class="flex items-center gap-2 mb-0.5 text-[11px] font-bold uppercase tracking-widest {{ $theme === 'ocean' ? 'text-white/80' : 'text-gray-800' }}">
                         <svg class="w-3.5 h-3.5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
                         Quick Filters
                     </h3>
 
                     {{-- In Stock --}}
                     <button wire:click="$toggle('inStockOnly')"
-                            class="w-full rounded-lg border border-gray-200 px-3 py-2 bg-white shadow-sm flex items-center justify-between text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors">
+                            class="w-full rounded-lg border {{ $theme === 'ocean' ? 'border-white/20 bg-white/5 text-white/80 hover:bg-white/10' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50' }} px-3 py-2 shadow-sm flex items-center justify-between text-xs font-semibold transition-colors">
                         <span class="flex items-center gap-2">
                             <span class="w-1.5 h-1.5 rounded-full {{ $inStockOnly ? 'bg-green-500' : 'bg-gray-300' }}"></span>
                             In Stock Only
@@ -144,7 +147,7 @@
 
                     {{-- Featured Only --}}
                     <button wire:click="$toggle('featuredOnly')"
-                            class="w-full rounded-lg border border-gray-200 px-3 py-2 bg-white shadow-sm flex items-center justify-between text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors">
+                            class="w-full rounded-lg border {{ $theme === 'ocean' ? 'border-white/20 bg-white/5 text-white/80 hover:bg-white/10' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50' }} px-3 py-2 shadow-sm flex items-center justify-between text-xs font-semibold transition-colors">
                         <span class="flex items-center gap-2">
                             <span class="text-amber-400 text-[10px]">★</span>
                             Featured Only
@@ -156,7 +159,7 @@
 
                     {{-- Flash Sale Only --}}
                     <button wire:click="$toggle('flashOnly')"
-                            class="w-full rounded-lg border border-gray-200 px-3 py-2 bg-white shadow-sm flex items-center justify-between text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors">
+                            class="w-full rounded-lg border {{ $theme === 'ocean' ? 'border-white/20 bg-white/5 text-white/80 hover:bg-white/10' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50' }} px-3 py-2 shadow-sm flex items-center justify-between text-xs font-semibold transition-colors">
                         <span class="flex items-center gap-2">
                             <span class="text-red-500 text-[10px]">⚡</span>
                             Flash Sale Only
@@ -169,7 +172,7 @@
 
                 {{-- Tags --}}
                 <div>
-                    <h3 class="flex items-center gap-2 mb-2.5 text-[11px] font-bold uppercase tracking-widest text-gray-800">
+                    <h3 class="flex items-center gap-2 mb-2.5 text-[11px] font-bold uppercase tracking-widest {{ $theme === 'ocean' ? 'text-white/80' : 'text-gray-800' }}">
                         <svg class="w-3.5 h-3.5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z"/></svg>
                         Tags
                     </h3>
@@ -179,7 +182,7 @@
                                     class="text-[11px] font-semibold px-2.5 py-1 rounded-full border transition-all
                                         {{ in_array($tag->name, $selectedTags)
                                             ? 'bg-primary-600 border-primary-600 text-white'
-                                            : 'border-gray-200 text-gray-500 hover:border-primary-300 hover:text-primary-600' }}">
+                                            : ($theme === 'ocean' ? 'border-white/20 text-white/60 hover:border-primary-300 hover:text-primary-400' : 'border-gray-200 text-gray-500 hover:border-primary-300 hover:text-primary-600') }}">
                                 #{{ $tag->name }}
                             </button>
                         @endforeach
@@ -194,14 +197,14 @@
         <div class="flex-1 min-w-0">
 
             {{-- ── Sort & results bar ───────────────────────────────────────── --}}
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between bg-white rounded-xl border border-gray-100 shadow-sm px-4 sm:px-5 py-3 sm:py-4 mb-4 gap-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-white border border-gray-100' }} rounded-xl shadow-sm px-4 sm:px-5 py-3 sm:py-4 mb-4 gap-4">
 
                 {{-- Mobile: Filters & Sort in one line --}}
                 <div class="flex items-center justify-between gap-3 w-full sm:w-auto sm:order-2">
 
                     {{-- Mobile Filter Button (Moved here) --}}
                     <button @click="filterOpen = true"
-                            class="lg:hidden flex-shrink-0 flex items-center justify-center gap-1.5 border border-primary-500 text-primary-600 bg-white px-3 py-2 rounded-md text-xs font-bold uppercase tracking-wider transition-colors hover:bg-primary-50">
+                            class="lg:hidden flex-shrink-0 flex items-center justify-center gap-1.5 border border-primary-500 text-primary-500 {{ $theme === 'ocean' ? 'bg-white/10 hover:bg-white/20' : 'bg-white hover:bg-primary-50 text-primary-600' }} px-3 py-2 rounded-md text-xs font-bold uppercase tracking-wider transition-colors">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"/>
                         </svg>
@@ -228,11 +231,11 @@
 
                 {{-- Showing Results & Active Filter Pills --}}
                 <div class="flex items-center gap-3 flex-wrap sm:order-1">
-                    <p class="text-sm text-gray-500 font-medium hidden sm:block">
+                    <p class="text-sm {{ $theme === 'ocean' ? 'text-white/60' : 'text-gray-500' }} font-medium hidden sm:block">
                         Showing
-                        <span class="font-bold text-gray-900">{{ $products->firstItem() ?? 0 }}–{{ $products->lastItem() ?? 0 }}</span>
+                        <span class="font-bold {{ $theme === 'ocean' ? 'text-white' : 'text-gray-900' }}">{{ $products->firstItem() ?? 0 }}–{{ $products->lastItem() ?? 0 }}</span>
                         of
-                        <span class="font-bold text-gray-900">{{ $products->total() }}</span>
+                        <span class="font-bold {{ $theme === 'ocean' ? 'text-white' : 'text-gray-900' }}">{{ $products->total() }}</span>
                     </p>
 
                     {{-- Active filter pills --}}
@@ -293,7 +296,7 @@
             @else
                 {{-- ── Empty state ──────────────────────────────────────────── --}}
                 <div
-                    class="bg-white rounded-3xl border border-gray-100 shadow-sm p-12 sm:p-20 text-center flex flex-col items-center justify-center min-h-[40vh]">
+                    class="{{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} rounded-3xl shadow-sm p-12 sm:p-20 text-center flex flex-col items-center justify-center min-h-[40vh]">
                     <div class="w-24 h-24 bg-primary-50 rounded-full flex items-center justify-center mb-6">
                         <svg class="w-12 h-12 text-primary-300" fill="none" stroke="currentColor"
                             viewBox="0 0 24 24">
@@ -301,8 +304,8 @@
                                 d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                         </svg>
                     </div>
-                    <h3 class="text-2xl font-extrabold text-gray-800 mb-2 tracking-tight">No products found</h3>
-                    <p class="text-gray-500 mb-8 font-medium max-w-sm leading-relaxed">
+                    <h3 class="text-2xl font-extrabold {{ $theme === 'ocean' ? 'text-luminous text-white' : 'text-gray-800' }} mb-2 tracking-tight">No products found</h3>
+                    <p class="{{ $theme === 'ocean' ? 'text-white/60' : 'text-gray-500' }} mb-8 font-medium max-w-sm leading-relaxed">
                         We couldn't find anything matching your filters. Try broadening your search or clearing a
                         filter.
                     </p>

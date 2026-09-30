@@ -12,13 +12,17 @@
     </style>
     {{-- Hero Banner Slider --}}
     @php
+        // Same setting key used by the layout (components/layouts/shop.blade.php)
+        // and the product card partial — kept consistent across all three.
+        $theme = \App\Models\Setting::get('store_theme', 'indigo');
+
         $activeBanners = $banners->where('is_active', true)->sortBy('sort_order')->values();
         $sliderBanners = $activeBanners->where('banner_type', 'slider')->values();
         $side1 = $activeBanners->where('banner_type', 'side')->values()->get(0);
         $side2 = $activeBanners->where('banner_type', 'side')->values()->get(1);
     @endphp
 
-    <section class="w-full bg-white py-2">
+    <section class="w-full {{ $theme === 'ocean' ? '' : 'bg-white' }} py-2">
         <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
 
             <div class="flex flex-col lg:grid lg:grid-cols-4 lg:h-[460px] gap-3">
@@ -121,7 +125,7 @@
                 {{-- ===== SIDE BANNERS: 2-col on mobile, stacked on desktop ===== --}}
                 <div class="lg:col-span-1 hidden lg:grid grid-cols-2 lg:grid-cols-1 gap-3 lg:h-full">
                     @foreach([$side1, $side2] as $sideBanner)
-                        <div class="relative rounded-2xl overflow-hidden bg-gray-100 group lg:h-full">
+                        <div class="relative rounded-2xl overflow-hidden {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-gray-100' }} group lg:h-full">
 
                             {{-- Aspect ratio spacer for mobile only --}}
                             <div class="lg:hidden w-full" style="padding-bottom: 75%;"></div>
@@ -166,7 +170,7 @@
     </section>
 
     {{-- Trust Badges / Features --}}
-    <section class="bg-white border-y border-gray-100">
+    <section class="{{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-white border-y border-gray-100' }}">
         <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
             <div class="grid grid-cols-2 lg:grid-cols-4">
                 @foreach ([
@@ -176,9 +180,9 @@
                     ['icon' => 'ti-headset',         'title' => '24/7 Support',     'sub' => 'Always here to help',   'color' => 'text-amber-600',  'bg' => 'bg-amber-50'],
                 ] as $i => $badge)
                     <div class="group flex items-center gap-3.5 px-5 py-6
-                                {{ $i !== 3 ? 'border-r border-gray-100' : '' }}
-                                {{ $i >= 2 ? 'border-t border-gray-100 lg:border-t-0' : '' }}
-                                hover:bg-gray-50/60 transition-colors duration-200">
+                                {{ $i !== 3 ? ($theme === 'ocean' ? 'border-r border-white/15' : 'border-r border-gray-100') : '' }}
+                                {{ $i >= 2 ? ($theme === 'ocean' ? 'border-t border-white/15 lg:border-t-0' : 'border-t border-gray-100 lg:border-t-0') : '' }}
+                                {{ $theme === 'ocean' ? 'hover:bg-white/5' : 'hover:bg-gray-50/60' }} transition-colors duration-200">
 
                         {{-- Icon --}}
                         <div class="w-10 h-10 {{ $badge['bg'] }} rounded-xl flex items-center justify-center
@@ -188,8 +192,8 @@
 
                         {{-- Text --}}
                         <div class="min-w-0">
-                            <p class="text-sm font-semibold text-gray-800 leading-tight truncate">{{ $badge['title'] }}</p>
-                            <p class="text-[11px] text-gray-400 font-medium mt-0.5 truncate">{{ $badge['sub'] }}</p>
+                            <p class="text-sm font-semibold {{ $theme === 'ocean' ? 'text-luminous text-white' : 'text-gray-800' }} leading-tight truncate">{{ $badge['title'] }}</p>
+                            <p class="text-[11px] {{ $theme === 'ocean' ? 'text-white/60' : 'text-gray-400' }} font-medium mt-0.5 truncate">{{ $badge['sub'] }}</p>
                         </div>
                     </div>
                 @endforeach
@@ -205,11 +209,11 @@
         {{-- Section Title Pattern --}}
         <div class="flex items-center justify-between mb-5">
             <div>
-                <h2 class="text-base sm:text-lg font-bold text-gray-900">Shop by Category</h2>
+                <h2 class="text-base sm:text-lg font-bold {{ $theme === 'ocean' ? 'text-luminous text-white' : 'text-gray-900' }}">Shop by Category</h2>
                 <div class="w-8 h-0.5 bg-primary-500 rounded-full mt-1"></div>
             </div>
             <a href="{{ route('shop') }}"
-            class="text-[11px] font-bold text-gray-400 hover:text-primary-600
+            class="text-[11px] font-bold {{ $theme === 'ocean' ? 'text-white/50' : 'text-gray-400' }} hover:text-primary-600
                     uppercase tracking-widest transition-colors flex items-center gap-1">
                 See All
                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -226,8 +230,8 @@
             {{-- Left arrow --}}
             <button @click="el.scrollBy({ left: -240, behavior: 'smooth' })"
                     class="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-3 z-10
-                        w-8 h-8 rounded-full bg-white border border-gray-200 shadow-md
-                        flex items-center justify-center text-gray-500
+                        w-8 h-8 rounded-full {{ $theme === 'ocean' ? 'glass-water-subtle text-white/70' : 'bg-white border border-gray-200 text-gray-500' }} shadow-md
+                        flex items-center justify-center
                         hover:text-primary-600 hover:border-primary-300 hover:shadow-lg
                         transition-all duration-200">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -246,7 +250,7 @@
                     <a href="{{ route('category', $cat->slug) }}"
                     class="group flex-shrink-0 snap-start flex flex-col items-center gap-2
                             w-[88px] sm:w-[100px]
-                            bg-white border border-gray-100 rounded-2xl
+                            {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-white border border-gray-100' }} rounded-2xl
                             px-2 py-3
                             hover:border-primary-200 hover:shadow-[0_4px_16px_rgba(0,0,0,0.07)]
                             transition-all duration-300">
@@ -270,13 +274,13 @@
 
                         {{-- Name --}}
                         <div class="text-center w-full">
-                            <p class="text-[11px] sm:text-xs font-semibold text-gray-700
+                            <p class="text-[11px] sm:text-xs font-semibold {{ $theme === 'ocean' ? 'text-white/85' : 'text-gray-700' }}
                                     group-hover:text-primary-600 transition-colors
                                     leading-tight line-clamp-2">
                                 {{ $cat->name }}
                             </p>
                             @if ($count > 0)
-                                <p class="text-[10px] text-gray-400 mt-0.5">{{ $count }}</p>
+                                <p class="text-[10px] {{ $theme === 'ocean' ? 'text-white/40' : 'text-gray-400' }} mt-0.5">{{ $count }}</p>
                             @endif
                         </div>
                     </a>
@@ -286,8 +290,8 @@
             {{-- Right arrow --}}
             <button @click="el.scrollBy({ left: 240, behavior: 'smooth' })"
                     class="absolute right-0 top-1/2 -translate-y-1/2 translate-x-3 z-10
-                        w-8 h-8 rounded-full bg-white border border-gray-200 shadow-md
-                        flex items-center justify-center text-gray-500
+                        w-8 h-8 rounded-full {{ $theme === 'ocean' ? 'glass-water-subtle text-white/70' : 'bg-white border border-gray-200 text-gray-500' }} shadow-md
+                        flex items-center justify-center
                         hover:text-primary-600 hover:border-primary-300 hover:shadow-lg
                         transition-all duration-200">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -301,16 +305,16 @@
 
     {{-- Featured Products --}}
     @if ($featured->isNotEmpty())
-        <section class="bg-gray-50 py-6 border-t border-gray-200/60">
+        <section class="{{ $theme === 'ocean' ? '' : 'bg-gray-50 border-t border-gray-200/60' }} py-6">
             <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
                 {{-- Section Title Pattern --}}
                 <div class="flex items-center justify-between mb-5">
                     <div>
-                        <h2 class="text-base sm:text-lg font-bold text-gray-900">Featured Products</h2>
+                        <h2 class="text-base sm:text-lg font-bold {{ $theme === 'ocean' ? 'text-luminous text-white' : 'text-gray-900' }}">Featured Products</h2>
                         <div class="w-8 h-0.5 bg-primary-500 rounded-full mt-1"></div>
                     </div>
                     <a href="{{ route('shop') }}"
-                    class="text-[11px] font-bold text-gray-400 hover:text-primary-600
+                    class="text-[11px] font-bold {{ $theme === 'ocean' ? 'text-white/50' : 'text-gray-400' }} hover:text-primary-600
                             uppercase tracking-widest transition-colors flex items-center gap-1">
                         See All
                         <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -333,7 +337,7 @@
     <section class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div class="flex items-center justify-between mb-4">
             <div>
-                <h2 class="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
+                <h2 class="text-base sm:text-lg font-bold {{ $theme === 'ocean' ? 'text-luminous text-white' : 'text-gray-900' }} flex items-center gap-2">
                     ⚡ Flash Sale
                     <span class="flex items-center gap-1 text-[10px] font-bold text-red-600 bg-red-50
                                 border border-red-200 px-2 py-0.5 rounded-full">
@@ -395,11 +399,11 @@
         {{-- Section Title Pattern --}}
         <div class="flex items-center justify-between mb-5">
             <div>
-                <h2 class="text-base sm:text-lg font-bold text-gray-900">New Arrivals</h2>
+                <h2 class="text-base sm:text-lg font-bold {{ $theme === 'ocean' ? 'text-luminous text-white' : 'text-gray-900' }}">New Arrivals</h2>
                 <div class="w-8 h-0.5 bg-primary-500 rounded-full mt-1"></div>
             </div>
             <a href="{{ route('shop') }}"
-            class="text-[11px] font-bold text-gray-400 hover:text-primary-600
+            class="text-[11px] font-bold {{ $theme === 'ocean' ? 'text-white/50' : 'text-gray-400' }} hover:text-primary-600
                     uppercase tracking-widest transition-colors flex items-center gap-1">
                 See All
                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
