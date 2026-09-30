@@ -38,13 +38,21 @@ class IncompleteOrderController extends Controller
             'status' => ['required', Rule::in(array_keys(Orders::CALL_STATUSES))],
         ]);
 
+        $status = $validated['status'];
+
+        // Nothing to do if the same status is sent again (matches the Livewire component).
+        if (($incompleteOrder->call_status ?? 'not_called') === $status) {
+            return new IncompleteOrderResource($incompleteOrder->loadMissing('shippingZone'));
+        }
+
+        // Only real contact attempts (calls, message sends) bump the counter.
+        $isAttempt = (bool) (Orders::CALL_STATUSES[$status]['attempt'] ?? false);
+
         $incompleteOrder->update([
-            'call_status'            => $validated['status'],
+            'call_status'            => $status,
             'call_status_updated_at' => now(),
             'call_status_updated_by' => $request->user()->id,
-            'attempts'               => $validated['status'] === 'not_called'
-                ? $incompleteOrder->attempts
-                : $incompleteOrder->attempts + 1,
+            'attempts'               => (int) $incompleteOrder->attempts + ($isAttempt ? 1 : 0),
         ]);
 
         return new IncompleteOrderResource($incompleteOrder->fresh('shippingZone'));

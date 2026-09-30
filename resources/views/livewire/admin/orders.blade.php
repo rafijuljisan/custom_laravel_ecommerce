@@ -714,7 +714,7 @@
                         <select wire:key="io-status-{{ $io->id }}-{{ $csKey }}"
                             wire:change="updateIncompleteCallStatus({{ $io->id }}, $event.target.value)"
                             class="w-full text-xs font-bold rounded-lg px-2.5 py-2 border focus:outline-none focus:ring-2 focus:ring-primary-500 cursor-pointer transition {{ $csColor }}">
-                            @foreach (collect(\App\Livewire\Admin\Orders::CALL_STATUSES)->groupBy('group') as $groupName => $groupItems)
+                            @foreach (collect(\App\Livewire\Admin\Orders::CALL_STATUSES)->groupBy('group', true) as $groupName => $groupItems)
                                 <optgroup label="{{ $groupName }}">
                                     @foreach ($groupItems as $key => $info)
                                         <option value="{{ $key }}" @selected($csKey === $key)>{{ $info['label'] }}</option>

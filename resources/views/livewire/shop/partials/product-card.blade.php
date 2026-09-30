@@ -13,8 +13,13 @@
     if ($mediaImages->isNotEmpty()) {
         $primaryMedia = $mediaImages->first(fn($m) => $m->getCustomProperty('is_primary', false))
                         ?? $mediaImages->first();
-        $thumb     = $primaryMedia->getUrl('thumb');
-        $thumbWebp = $primaryMedia->getUrl('webp');
+        // Only use conversions that actually exist on disk; otherwise fall back to the original.
+        $thumb     = $primaryMedia->hasGeneratedConversion('thumb')
+                        ? $primaryMedia->getUrl('thumb')
+                        : $primaryMedia->getUrl();
+        $thumbWebp = $primaryMedia->hasGeneratedConversion('webp')
+                        ? $primaryMedia->getUrl('webp')
+                        : null;
         $imageCount = $mediaImages->count();
     } else {
         // Fallback to old ProductImage table
@@ -90,7 +95,7 @@
                 <svg class="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 20 20">
                     <path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM14 11a1 1 0 011 1v1h1a1 1 0 110 2h-1v1a1 1 0 11-2 0v-1h-1a1 1 0 110-2h1v-1a1 1 0 011-1z"/>
                 </svg>
-                {{ $product->images->count() }}
+                {{ $imageCount }}
             </span>
         @endif
 

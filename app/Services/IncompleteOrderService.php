@@ -48,7 +48,8 @@ class IncompleteOrderService
             'landing_slug'     => $landingSlug ?? ($existing->landing_slug ?? null),
             'status'           => 'pending',
             'ip_address'       => request()->ip(),
-            'user_agent'       => request()->userAgent(),
+            // incomplete_orders.user_agent may be varchar(255); in-app browsers (e.g. Facebook) can exceed it.
+            'user_agent'       => ($ua = request()->userAgent()) ? mb_substr($ua, 0, 255) : null,
             // Meta attribution: captured now because the customer's cookies/referer
             // are gone by the time an admin confirms the order by phone.
             // A later save without the cookie never overwrites an existing value.
