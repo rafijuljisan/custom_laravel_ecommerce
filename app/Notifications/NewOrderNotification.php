@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Order;
+use App\Notifications\Channels\FcmChannel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
@@ -15,7 +16,8 @@ class NewOrderNotification extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return ['database', 'mail'];
+        // FCM goes before mail so a mail failure can never block the push.
+        return ['database', FcmChannel::class, 'mail'];
     }
 
     public function toDatabase(object $notifiable): array
@@ -27,6 +29,18 @@ class NewOrderNotification extends Notification implements ShouldQueue
             'total'         => $this->order->total,
             'message'       => "New order #{$this->order->order_number} from {$this->order->customer_name}",
             'type'          => 'new_order',
+        ];
+    }
+
+    public function toFcm(object $notifiable): array
+    {
+        return [
+            'title' => "New order #{$this->order->order_number}",
+            'body'  => "{$this->order->customer_name} · ৳" . number_format((float) $this->order->total, 0),
+            'data'  => [
+                'type'     => 'new_order',
+                'order_id' => $this->order->id,
+            ],
         ];
     }
 

@@ -15,6 +15,7 @@
         "devrkb21/czbd-courier": "^1.0",
         "enan/pathao-courier": "^1.0",
         "intervention/image": "^3.11",
+        "kreait/firebase-php": "^7.24",
         "laravel/framework": "^11.0",
         "laravel/sanctum": "^4.3",
         "laravel/socialite": "^5.28",

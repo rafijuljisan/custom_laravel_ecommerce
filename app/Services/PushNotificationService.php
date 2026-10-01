@@ -5,23 +5,28 @@ namespace App\Services;
 use App\Models\DeviceToken;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
+use Kreait\Firebase\Contract\Messaging;
+use Kreait\Firebase\Exception\Messaging\NotFound;
+use Kreait\Firebase\Factory;
+use Kreait\Firebase\Messaging\AndroidConfig;
+use Kreait\Firebase\Messaging\CloudMessage;
+use Kreait\Firebase\Messaging\Notification;
+use Throwable;
 
 /**
- * Central place for sending mobile push notifications.
+ * Central place for sending mobile push notifications (FCM HTTP v1).
  *
- * RIGHT NOW: Firebase is not configured, so send() just logs and returns.
- * Nothing elsewhere in the app needs to change because of this.
- *
- * TO TURN ON PUSH LATER:
- *   1. composer require kreait/firebase-php
- *   2. Put your service-account JSON somewhere private and set
- *      FIREBASE_CREDENTIALS=/absolute/path/to/file.json in .env
- *   3. Fill in the marked block inside send() below.
- * Every future call site that uses notifyUser()/notifyAdmins() then starts
- * delivering real pushes instantly, with no other code changes.
+ * Every call site uses notifyUser() / notifyAdmins(). Failures are logged and
+ * swallowed so a push problem can never break order placement or mail.
+ * Tokens FCM reports as unregistered are deleted automatically.
  */
 class PushNotificationService
 {
+    /** Must match the channel id created in the Flutter app. */
+    private const ANDROID_CHANNEL_ID = 'orders';
+
+    private ?Messaging $messaging = null;
+
     public function isConfigured(): bool
     {
         $path = config('services.fcm.credentials');
@@ -46,6 +51,8 @@ class PushNotificationService
 
     private function send(array $tokens, string $title, string $body, array $data): void
     {
+        $tokens = array_values(array_unique(array_filter($tokens)));
+
         if (empty($tokens)) {
             return;
         }
@@ -53,22 +60,55 @@ class PushNotificationService
         if (! $this->isConfigured()) {
             Log::info('Push notification skipped (Firebase not configured)', [
                 'title'  => $title,
-                'body'   => $body,
                 'tokens' => count($tokens),
             ]);
             return;
         }
 
-        // ── Fill this in once Firebase is connected ──────────────────────
-        // $messaging = (new \Kreait\Firebase\Factory)
-        //     ->withServiceAccount(config('services.fcm.credentials'))
-        //     ->createMessaging();
-        //
-        // $messaging->sendMulticast(
-        //     \Kreait\Firebase\Messaging\CloudMessage::new()
-        //         ->withNotification(['title' => $title, 'body' => $body])
-        //         ->withData($data),
-        //     $tokens
-        // );
+        try {
+            $messaging = $this->messaging();
+
+            // FCM data payload values must all be strings.
+            $payload = [];
+            foreach ($data as $key => $value) {
+                $payload[(string) $key] = is_scalar($value) || $value === null
+                    ? (string) $value
+                    : json_encode($value);
+            }
+
+            $androidConfig = AndroidConfig::fromArray([
+                'priority'     => 'high',
+                'notification' => [
+                    'channel_id' => self::ANDROID_CHANNEL_ID,
+                    'sound'      => 'default',
+                ],
+            ]);
+
+            foreach ($tokens as $token) {
+                try {
+                    $message = CloudMessage::new()
+                        ->toToken($token)
+                        ->withNotification(Notification::create($title, $body))
+                        ->withData($payload)
+                        ->withAndroidConfig($androidConfig);
+
+                    $messaging->send($message);
+                } catch (NotFound $e) {
+                    // Token is no longer valid (app uninstalled / token rotated).
+                    DeviceToken::where('token', $token)->delete();
+                } catch (Throwable $e) {
+                    Log::warning('Push send failed for one token: ' . $e->getMessage());
+                }
+            }
+        } catch (Throwable $e) {
+            Log::error('Push notification failed: ' . $e->getMessage());
+        }
+    }
+
+    private function messaging(): Messaging
+    {
+        return $this->messaging ??= (new Factory)
+            ->withServiceAccount(config('services.fcm.credentials'))
+            ->createMessaging();
     }
 }
