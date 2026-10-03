@@ -26,6 +26,8 @@ class Order extends Model
         'sales_channel', 'address_verified_at', 'warehouse_note',
         'call_confirmed_at', 'call_confirmed_by',
         'ship_after', 'hold_reason', 'previous_status',
+        'courier_delivery_fee', 'courier_cod_fee', 'courier_collected_amount',
+        'courier_payout_status', 'courier_invoice_id', 'courier_paid_at',
     ];
 
     protected $casts = [
@@ -40,6 +42,10 @@ class Order extends Model
         'address_verified_at' => 'datetime',
         'call_confirmed_at'   => 'datetime',
         'ship_after'          => 'datetime',
+        'courier_delivery_fee'     => 'decimal:2',
+        'courier_cod_fee'          => 'decimal:2',
+        'courier_collected_amount' => 'decimal:2',
+        'courier_paid_at'          => 'datetime',
     ];
 
     /**

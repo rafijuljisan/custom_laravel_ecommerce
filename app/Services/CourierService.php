@@ -197,6 +197,8 @@ class CourierService
             'tracking_number' => (string) $result['consignment_id'],
             'tracking_url'    => $this->carrybee->trackingUrl((string) $result['consignment_id']),
             'courier_status'  => 'pending',
+            'delivery_fee'    => is_numeric($result['delivery_fee'] ?? null) ? round((float) $result['delivery_fee'], 2) : null,
+            'cod_fee'         => is_numeric($result['cod_fee'] ?? null) ? round((float) $result['cod_fee'], 2) : null,
         ];
     }
 
@@ -218,6 +220,7 @@ class CourierService
             }
             if ($order->courier === 'carrybee') {
                 $res = $this->carrybee->orderDetails($order->consignment_id);
+                $this->storeCarrybeeFinance($order, $res);
                 return $res['transfer_status'] ?? null;
             }
         } catch (\Throwable $e) {
@@ -235,6 +238,38 @@ class CourierService
     public function carrybee(): CarrybeeService
     {
         return $this->carrybee;
+    }
+
+    /**
+     * Save the charges, collected cash and payout reference Carrybee reports for a parcel.
+     * Payout state is only set to "paid" when Carrybee's payment_status says exactly that;
+     * the order.paid webhook is the primary source.
+     */
+    private function storeCarrybeeFinance(Order $order, array $details): void
+    {
+        $fields = [];
+
+        foreach ([
+            'delivery_fee'     => 'courier_delivery_fee',
+            'cod_fee'          => 'courier_cod_fee',
+            'collected_amount' => 'courier_collected_amount',
+        ] as $key => $column) {
+            if (isset($details[$key]) && is_numeric($details[$key])) {
+                $fields[$column] = round((float) $details[$key], 2);
+            }
+        }
+
+        if (! empty($details['invoice_id'])) {
+            $fields['courier_invoice_id'] = substr((string) $details['invoice_id'], 0, 100);
+        }
+
+        if (strtolower((string) ($details['payment_status'] ?? '')) === 'paid') {
+            $fields['courier_payout_status'] = 'paid';
+        }
+
+        if (! empty($fields)) {
+            $order->update($fields);
+        }
     }
 
     public function steadfast(): SteadfastService

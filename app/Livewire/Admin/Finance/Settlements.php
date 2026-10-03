@@ -9,6 +9,7 @@ use App\Models\Finance\FinanceSetting;
 use App\Models\Finance\FinancialAccount;
 use App\Models\Finance\OrderFinance;
 use App\Models\Order;
+use App\Services\Finance\CourierPayoutImporter;
 use App\Services\Finance\CourierSettlementService;
 use DomainException;
 use Illuminate\Support\Str;
@@ -41,6 +42,7 @@ class Settlements extends Component
     public string  $other_charge    = '';
     public string  $notes           = '';
     public string  $orderSearch     = '';
+    public string  $payoutId        = '';
     public array   $lines           = [];
 
     // ── Details / reverse ─────────────────────────────────────
@@ -154,6 +156,92 @@ class Settlements extends Component
         session()->flash($added > 0 ? 'success' : 'error', $added > 0
             ? "{$added} delivered parcel(s) added. Remove any that are not on the statement."
             : 'No unpaid delivered parcels found for this courier.');
+    }
+
+    /** Prefill the whole form from one Steadfast payout. Nothing is posted until you press Save. */
+    public function importSteadfastPayout(CourierPayoutImporter $importer): void
+    {
+        $this->authorizeFinance('finance_settlements.create');
+        $this->resetErrorBag('payoutId');
+
+        $id = trim($this->payoutId);
+
+        if ($id === '') {
+            $this->addError('payoutId', 'Enter the Steadfast payout ID, e.g. SFC-32295295.');
+            return;
+        }
+
+        try {
+            $data = $importer->steadfastPrefill($id);
+        } catch (\Throwable $e) {
+            $this->addError('payoutId', 'Could not load that payout: ' . $e->getMessage());
+            return;
+        }
+
+        if ($data['status'] !== 'paid') {
+            $this->addError('payoutId', "Payout {$data['payment_id']} is \"{$data['status']}\", not paid yet. Import it once Steadfast has paid it.");
+            return;
+        }
+
+        if (! $this->showForm) {
+            $this->resetForm();
+            $this->token    = (string) Str::uuid();
+            $this->showForm = true;
+        }
+
+        $paidOn = $data['paid_at'] ? \Illuminate\Support\Carbon::parse($data['paid_at'])->toDateString() : now()->toDateString();
+
+        $this->courier         = 'steadfast';
+        $this->statement_ref   = $data['payment_id'];
+        $this->settlement_date = min($paidOn, now()->toDateString());
+        $this->other_charge    = '';
+        $this->lines           = [];
+
+        $added  = 0;
+        $issues = [];
+
+        foreach ($data['rows'] as $row) {
+            if ($row['outcome'] === null) {
+                $issues[] = "{$row['invoice']} is \"{$row['status']}\" — add it by hand";
+                continue;
+            }
+
+            $order = Order::with('items')
+                ->where(fn ($q) => $q->where('order_number', $row['invoice'])->orWhere('consignment_id', $row['consignment_id']))
+                ->first();
+
+            if (! $order) {
+                $issues[] = "{$row['invoice']} was not found in your orders";
+                continue;
+            }
+
+            if ($error = $this->appendLine($order)) {
+                $issues[] = $error;
+                continue;
+            }
+
+            $i = array_key_last($this->lines);
+
+            $this->lines[$i]['outcome']          = $row['outcome'];
+            $this->lines[$i]['collected_amount'] = number_format($row['collected'], 2, '.', '');
+            $this->lines[$i]['delivery_charge']  = number_format($row['delivery_charge'], 2, '.', '');
+            $this->lines[$i]['cod_fee']          = number_format($row['cod_fee'], 2, '.', '');
+
+            $added++;
+        }
+
+        $net     = $this->formTotals()['net'];
+        $message = "Imported {$added} parcel(s) from {$data['payment_id']}. Net {$net} vs Steadfast total {$data['total']}.";
+
+        if (abs($net - $data['total']) >= 0.5) {
+            $message .= ' The two do not match — check the skipped parcels before saving.';
+        }
+
+        if (! empty($issues)) {
+            $message .= ' Skipped: ' . implode('; ', $issues) . '.';
+        }
+
+        session()->flash($added > 0 ? 'success' : 'error', $message);
     }
 
     public function removeLine(int $index): void
@@ -330,9 +418,11 @@ class Settlements extends Component
             'total'            => (float) $order->total,
             'legacy'           => ! $finance,
             'outcome'          => $outcome,
-            'collected_amount' => $outcome === 'returned' ? '0' : number_format((float) $order->total, 2, '.', ''),
-            'delivery_charge'  => '',
-            'cod_fee'          => '',
+            'collected_amount' => $outcome === 'returned'
+                ? '0'
+                : number_format((float) ($order->courier_collected_amount ?? $order->total), 2, '.', ''),
+            'delivery_charge'  => $order->courier_delivery_fee !== null ? number_format((float) $order->courier_delivery_fee, 2, '.', '') : '',
+            'cod_fee'          => $order->courier_cod_fee !== null ? number_format((float) $order->courier_cod_fee, 2, '.', '') : '',
             'return_charge'    => '',
             'items'            => $items,
         ];

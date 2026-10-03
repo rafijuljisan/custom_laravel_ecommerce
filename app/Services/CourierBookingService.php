@@ -249,6 +249,8 @@ class CourierBookingService
                     'tracking_number' => $result['tracking_number'],
                     'tracking_url'    => $result['tracking_url'] ?? null,
                     'courier_status'  => $result['courier_status'] ?? null,
+                    'courier_delivery_fee' => $result['delivery_fee'] ?? null,
+                    'courier_cod_fee'      => $result['cod_fee'] ?? null,
                     'status'          => 'processing',
                 ]);
 

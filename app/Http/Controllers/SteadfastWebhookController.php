@@ -93,6 +93,16 @@ class SteadfastWebhookController extends Controller
             $updates['status'] = $newStatus;
         }
 
+        // Finished parcels now await a payout from Steadfast (steadfast:sync-payouts flips them to paid).
+        if (in_array($courierStatus, ['delivered', 'partial_delivered', 'cancelled'], true)
+            && $order->courier_payout_status !== 'paid') {
+            $updates['courier_payout_status'] = 'unpaid';
+        }
+
+        if ($courierStatus === 'delivered' && isset($payload['cod_amount']) && is_numeric($payload['cod_amount'])) {
+            $updates['courier_collected_amount'] = round((float) $payload['cod_amount'], 2);
+        }
+
         $order->update($updates);
 
         OrderStatusHistory::create([

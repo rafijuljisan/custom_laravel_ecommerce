@@ -54,6 +54,8 @@ class SteadfastService
         $bodyFailed  = $bodyStatus !== null
             && $bodyStatus !== 200
             && $bodyStatus !== '200'
+            && $bodyStatus !== 1
+            && $bodyStatus !== '1'
             && strtolower((string) $bodyStatus) !== 'success';
 
         if ($response->status() >= 400 || $bodyFailed) {
@@ -135,6 +137,39 @@ class SteadfastService
     public function getBalance(): int
     {
         return (int) ($this->request('get', '/get_balance')['current_balance'] ?? 0);
+    }
+
+    // ---------------------------------------------------------------
+    // Payouts
+    // ---------------------------------------------------------------
+
+    /**
+     * One page (10) of payouts, newest first. Each row: payment_id, amount,
+     * due_bills, charges, total, status_label, paid_at...
+     */
+    public function payments(int $page = 1): array
+    {
+        if (! $this->isConfigured()) {
+            throw new \RuntimeException('Steadfast is not configured yet. Add your API credentials in Settings.');
+        }
+
+        return $this->request('get', '/payments', ['page' => max(1, $page)])['payments'] ?? [];
+    }
+
+    /** One payout including its 'consignments' (the parcels it settled). */
+    public function payment(string $paymentId): array
+    {
+        if (! $this->isConfigured()) {
+            throw new \RuntimeException('Steadfast is not configured yet. Add your API credentials in Settings.');
+        }
+
+        $body = $this->request('get', '/payments/' . rawurlencode(trim($paymentId)));
+
+        if (empty($body['payment']) || ! is_array($body['payment'])) {
+            throw new \RuntimeException("Steadfast: payout {$paymentId} was not found.");
+        }
+
+        return $body['payment'];
     }
 
     // ---------------------------------------------------------------

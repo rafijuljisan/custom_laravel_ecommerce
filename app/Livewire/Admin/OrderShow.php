@@ -975,6 +975,8 @@ class OrderShow extends Component
                 'tracking_number' => $result['tracking_number'],
                 'tracking_url'    => $result['tracking_url'] ?? null,
                 'courier_status'  => $result['courier_status'] ?? null,
+                'courier_delivery_fee' => $result['delivery_fee'] ?? null,
+                'courier_cod_fee'      => $result['cod_fee'] ?? null,
                 'status'          => 'processing',
             ]);
 
@@ -1013,6 +1015,11 @@ class OrderShow extends Component
             session()->flash('success', 'Courier status synced: ' . $status);
 
             $resolved = Order::resolveCourierStatus($status);
+
+            // A finished parcel now awaits a payout from the courier (never downgrade a paid one).
+            if (in_array($resolved, ['delivered', 'returned', 'cancelled'], true) && $order->courier_payout_status !== 'paid') {
+                $order->update(['courier_payout_status' => 'unpaid']);
+            }
 
             // 'pending' is never auto-applied — see Order::resolveCourierStatus() doc.
             if ($resolved && $resolved !== 'pending' && $order->status !== $resolved) {

@@ -71,6 +71,27 @@
                 <button type="button" wire:click="loadUnsettled" class="px-4 py-2.5 bg-white border border-primary-200 text-primary-700 text-sm font-bold rounded-xl hover:bg-primary-50 transition">Load all unpaid delivered parcels</button>
             </div>
 
+            @if ($courier === 'steadfast')
+                <div class="mt-4 p-4 rounded-2xl bg-primary-50/40 border border-primary-100">
+                    <div class="flex flex-wrap items-end gap-3">
+                        <div class="flex-1 min-w-[240px]">
+                            <label class="block text-xs font-bold text-gray-600 mb-1">Import a Steadfast payout (payment ID)</label>
+                            <input type="text" wire:model="payoutId" wire:keydown.enter="importSteadfastPayout" placeholder="e.g. SFC-32295295"
+                                   class="w-full rounded-xl border-gray-200 text-sm font-mono focus:border-primary-500 focus:ring-primary-500">
+                            @error('payoutId') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+                        </div>
+                        <button type="button" wire:click="importSteadfastPayout" wire:loading.attr="disabled" wire:target="importSteadfastPayout"
+                                class="px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold rounded-xl transition shadow-sm disabled:opacity-60">
+                            <span wire:loading.remove wire:target="importSteadfastPayout">Import payout</span>
+                            <span wire:loading wire:target="importSteadfastPayout">Importing…</span>
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-gray-500 mt-2">
+                        Fills every parcel, the collected amounts and the charges from a paid Steadfast payout. Steadfast reports charges per payout, so they are split across the parcels; the net still matches their total. Nothing is posted until you press Post Settlement.
+                    </p>
+                </div>
+            @endif
+
             @error('lines') <p class="text-xs text-red-600 mt-2">{{ $message }}</p> @enderror
 
             @if (count($lines))

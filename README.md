@@ -6,7 +6,7 @@ A Laravel + Livewire e-commerce platform with dynamic store settings, flash sale
 
 ---
 
-## Table of Contents
+## Table of Contents-
 
 - [Requirements](#requirements)
 - [Installation](#installation)

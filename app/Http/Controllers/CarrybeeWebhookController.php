@@ -25,6 +25,12 @@ class CarrybeeWebhookController extends Controller
         'order.returned-to-merchant'  => 'cancelled',
     ];
 
+    /**
+     * Events that carry data but are not delivery states. They must not be written
+     * to courier_status, or "paid" would hide "delivered".
+     */
+    private const NON_STATUS_EVENTS = ['order.created', 'order.updated', 'order.paid'];
+
     public function handle(Request $request)
     {
         // Carrybee's requirement is simply: echo back WHATEVER value arrived
@@ -78,15 +84,61 @@ class CarrybeeWebhookController extends Controller
         return response('', 202)->header('X-CB-Webhook-Integration-Header', $receivedSecret);
     }
 
+    /**
+     * Courier charges, cash collected and payout state carried by an event.
+     * These prefill Finance → Settlements; they never touch the customer-facing
+     * payment_status.
+     */
+    private function courierFinanceFields(Order $order, string $event, array $payload): array
+    {
+        $fields = [];
+
+        foreach ([
+            'delivery_fee'     => 'courier_delivery_fee',
+            'cod_fee'          => 'courier_cod_fee',
+            'collected_amount' => 'courier_collected_amount',
+        ] as $key => $column) {
+            if (isset($payload[$key]) && is_numeric($payload[$key])) {
+                $fields[$column] = round((float) $payload[$key], 2);
+            }
+        }
+
+        if (in_array($event, ['order.delivered', 'order.partial-delivery', 'order.returned', 'order.paid-return'], true)
+            && $order->courier_payout_status !== 'paid') {
+            $fields['courier_payout_status'] = 'unpaid';
+        }
+
+        if ($event === 'order.paid') {
+            $fields['courier_payout_status'] = 'paid';
+
+            if (! empty($payload['invoice_id'])) {
+                $fields['courier_invoice_id'] = substr((string) $payload['invoice_id'], 0, 100);
+            }
+
+            try {
+                $fields['courier_paid_at'] = ! empty($payload['timestamptz'])
+                    ? \Illuminate\Support\Carbon::parse($payload['timestamptz'])
+                    : now();
+            } catch (\Throwable) {
+                $fields['courier_paid_at'] = now();
+            }
+        }
+
+        return $fields;
+    }
+
     private function applyEvent(Order $order, string $event, array $payload): void
     {
         $courierStatus = str_replace('order.', '', $event);
+        $isStatusEvent = ! in_array($event, self::NON_STATUS_EVENTS, true);
 
-        $updates = ['courier_status' => $courierStatus];
+        $updates = $isStatusEvent ? ['courier_status' => $courierStatus] : [];
 
         if (! empty($payload['collected_amount']) && $order->payment_method === 'cod') {
             $updates['payment_status'] = 'paid';
         }
+
+        $updates += $this->courierFinanceFields($order, $event, $payload);
 
         $newStatus = self::STATUS_MAP[$event] ?? null;
         if ($newStatus && $order->status !== $newStatus) {
@@ -95,12 +147,14 @@ class CarrybeeWebhookController extends Controller
 
         $order->update($updates);
 
-        OrderStatusHistory::create([
-            'order_id'   => $order->id,
-            'status'     => $newStatus ?? $order->status,
-            'note'       => 'Carrybee webhook: ' . $courierStatus . (! empty($payload['reason']) ? ' — ' . $payload['reason'] : ''),
-            'created_at' => now(),
-        ]);
+        if ($isStatusEvent || $event === 'order.paid') {
+            OrderStatusHistory::create([
+                'order_id'   => $order->id,
+                'status'     => $newStatus ?? $order->status,
+                'note'       => 'Carrybee webhook: ' . $courierStatus . (! empty($payload['reason']) ? ' — ' . $payload['reason'] : ''),
+                'created_at' => now(),
+            ]);
+        }
 
         if ($newStatus && $order->customer_email) {
             $notificationClass = match ($newStatus) {

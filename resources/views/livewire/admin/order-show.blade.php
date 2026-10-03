@@ -380,6 +380,68 @@
                             <span wire:loading wire:target="syncCourierStatus">Syncing…</span>
                         </button>
                     </div>
+
+                    {{-- Courier charges & payout --}}
+                    @php
+                        $cFee       = $order->courier_delivery_fee;
+                        $cCod       = $order->courier_cod_fee;
+                        $cCollected = $order->courier_collected_amount;
+                        $cPayout    = $order->courier_payout_status;
+                        $cNet       = ($cCollected !== null)
+                            ? (float) $cCollected - (float) ($cFee ?? 0) - (float) ($cCod ?? 0)
+                            : null;
+                    @endphp
+                    <div class="bg-gray-50 border border-gray-100 rounded-xl px-4 py-3.5">
+                        <div class="flex items-center justify-between mb-2.5">
+                            <h4 class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Courier Charges &amp; Payout</h4>
+                            @if ($cPayout === 'paid')
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Paid to you</span>
+                            @elseif ($cPayout === 'unpaid')
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Awaiting payout</span>
+                            @else
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-200 text-gray-600">In progress</span>
+                            @endif
+                        </div>
+
+                        <div class="space-y-1.5 text-xs">
+                            <div class="flex justify-between text-gray-600">
+                                <span>Delivery fee</span>
+                                <span class="font-mono font-bold text-gray-800">{{ $cFee !== null ? '৳' . number_format((float) $cFee, 2) : '—' }}</span>
+                            </div>
+                            <div class="flex justify-between text-gray-600">
+                                <span>COD fee</span>
+                                <span class="font-mono font-bold text-gray-800">{{ $cCod !== null ? '৳' . number_format((float) $cCod, 2) : '—' }}</span>
+                            </div>
+                            <div class="flex justify-between text-gray-600">
+                                <span>Collected from customer</span>
+                                <span class="font-mono font-bold text-gray-800">{{ $cCollected !== null ? '৳' . number_format((float) $cCollected, 2) : '—' }}</span>
+                            </div>
+                            @if ($cNet !== null)
+                                <div class="flex justify-between pt-1.5 border-t border-gray-200 text-gray-700">
+                                    <span class="font-bold">Estimated payout</span>
+                                    <span class="font-mono font-black text-gray-900">৳{{ number_format($cNet, 2) }}</span>
+                                </div>
+                            @endif
+                            @if ($order->courier_invoice_id)
+                                <div class="flex justify-between text-gray-500">
+                                    <span>Payout ref.</span>
+                                    <span class="font-mono">{{ $order->courier_invoice_id }}</span>
+                                </div>
+                            @endif
+                            @if ($order->courier_paid_at)
+                                <div class="flex justify-between text-gray-500">
+                                    <span>Paid on</span>
+                                    <span>{{ $order->courier_paid_at->format('d M Y, h:i A') }}</span>
+                                </div>
+                            @endif
+                        </div>
+
+                        @if ($order->courier === 'steadfast')
+                            <p class="text-[10px] text-gray-400 mt-2">
+                                Steadfast reports charges per payout, not per parcel, so fees appear after you import the payout in Finance → Settlements.
+                            </p>
+                        @endif
+                    </div>
                 @else
                     {{-- Courier selector --}}
                     <div>
