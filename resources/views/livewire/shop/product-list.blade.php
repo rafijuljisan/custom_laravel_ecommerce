@@ -1,3 +1,7 @@
+<div>
+@if (\App\Models\Setting::get('store_theme', 'indigo') === 'caravan')
+    @include('livewire.shop.themes.caravan.product-list')
+@else
 @php
     $theme = \App\Models\Setting::get('store_theme', 'indigo');
 @endphp
@@ -319,8 +323,10 @@
                         Clear All Filters
                     </button>
                 </div>
-            @endif
+                        @endif
         </div>
 
     </div>
+</div>
+@endif
 </div>

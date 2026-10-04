@@ -1,4 +1,4 @@
-<div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+<div class="{{ \App\Models\Setting::get('store_theme', 'indigo') === 'caravan' ? 'cv-page' : '' }} max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
 
     {{-- Profile Header Card --}}
     <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 mb-6 flex items-center gap-4">
@@ -40,6 +40,11 @@
                     ['security',  '🔒', 'Security',  null],
                 ];
 
+                // Caravan has no wishlist heart, so only show this tab if the customer already has saved items.
+                if (\App\Models\Setting::get('store_theme', 'indigo') === 'caravan') {
+                    $tabs = array_values(array_filter($tabs, fn ($t) => $t[0] !== 'wishlist' || $t[3] > 0));
+                }
+
                 // Find the currently active tab details
                 $currentTab = collect($tabs)->firstWhere(0, $activeTab) ?? $tabs[0];
             @endphp
@@ -76,7 +81,7 @@
                      x-transition:leave="transition ease-in duration-75"
                      x-transition:leave-start="opacity-100 scale-100"
                      x-transition:leave-end="opacity-0 scale-95"
-                     class="absolute top-full left-0 w-full mt-2 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden"
+                     class="absolute top-full left-0 w-full mt-2 bg-white cv-solid rounded-2xl shadow-xl border border-gray-100 overflow-hidden"
                      style="display: none;">
 
                     <div class="p-2 flex flex-col gap-1">

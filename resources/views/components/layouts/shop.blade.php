@@ -1,3 +1,9 @@
+@php $__storeTheme = \App\Models\Setting::get('store_theme', 'indigo'); @endphp
+@if ($__storeTheme === 'caravan')
+    <x-layouts.shop-caravan :seo="$seo ?? []" :title="$title ?? null" :description="$description ?? null">
+        {{ $slot }}
+    </x-layouts.shop-caravan>
+@else
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1059,3 +1065,4 @@
     @endif
 </body>
 </html>
+@endif

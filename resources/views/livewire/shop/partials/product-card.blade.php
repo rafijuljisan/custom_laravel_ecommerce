@@ -34,6 +34,9 @@
         : 0;
 @endphp
 
+@if ($theme === 'caravan')
+    @include('livewire.shop.themes.caravan.product-card')
+@else
 <div class="group {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-white border-gray-100' }} rounded-2xl border shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 overflow-hidden flex flex-col h-full relative">
 
     {{-- ── Image ──────────────────────────────────────────────────────────── --}}
@@ -255,3 +258,4 @@
     @endif
 
 </div>
+@endif

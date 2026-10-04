@@ -1,3 +1,4 @@
+<div>
 {{--
     ╔══════════════════════════════════════════════════════════════════╗
     ║  Product Detail Page — Complete Modern Rewrite                  ║
@@ -10,6 +11,9 @@
     ╚══════════════════════════════════════════════════════════════════╝
 --}}
 
+@if (\App\Models\Setting::get('store_theme', 'indigo') === 'caravan')
+    @include('livewire.shop.themes.caravan.product-detail')
+@else
 @php
     // Same setting key used across the layout, home, product-card, search, and grid views.
     $theme = \App\Models\Setting::get('store_theme', 'indigo');
@@ -1004,3 +1008,5 @@
     </script>
 
 </div>{{-- /x-data wrapper --}}
+@endif
+</div>

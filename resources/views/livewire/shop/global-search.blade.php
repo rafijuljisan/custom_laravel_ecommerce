@@ -46,7 +46,9 @@
 
     {{-- The Search Form --}}
     <form wire:submit.prevent="search"
-          class="flex items-center w-full h-[46px] {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-white' }} rounded-full border border-primary-500 shadow-sm pr-2 pl-4 focus-within:ring-2 focus-within:ring-primary-100 focus-within:border-primary-600 transition-all duration-300">
+          class="{{ $theme === 'caravan'
+                ? 'cv-sform'
+                : 'flex items-center w-full h-[46px] ' . ($theme === 'ocean' ? 'glass-water-subtle' : 'bg-white') . ' rounded-full border border-primary-500 shadow-sm pr-2 pl-4 focus-within:ring-2 focus-within:ring-primary-100 focus-within:border-primary-600 transition-all duration-300' }}">
 
         {{-- Search Input --}}
         <input type="text"
@@ -78,7 +80,7 @@
          Advanced Filters Panel
     ═══════════════════════════════════════════════════════════════════ --}}
     @if ($showAdvanced)
-        <div class="absolute top-full left-0 w-full mt-2 {{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} rounded-2xl shadow-xl p-5 z-50">
+        <div class="absolute top-full left-0 w-full mt-2 {{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} {{ $theme === 'caravan' ? 'cv-page cv-solid' : '' }} rounded-2xl shadow-xl p-5 z-50">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wide mb-1.5">Category</label>
@@ -136,7 +138,7 @@
     ═══════════════════════════════════════════════════════════════════ --}}
     @if (! $showAdvanced)
     <div x-show="focused" style="display: none;"
-         class="absolute top-full left-0 w-full mt-2 {{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} rounded-2xl shadow-xl overflow-hidden z-50">
+         class="absolute top-full left-0 w-full mt-2 {{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} {{ $theme === 'caravan' ? 'cv-page cv-solid' : '' }} rounded-2xl shadow-xl overflow-hidden z-50">
 
         @if (! empty($query))
             {{-- ── Live product results ──────────────────────────────────── --}}

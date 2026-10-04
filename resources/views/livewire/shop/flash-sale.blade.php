@@ -1,4 +1,5 @@
-<div class="ocean-page max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+@php $cv = \App\Models\Setting::get('store_theme', 'indigo') === 'caravan'; @endphp
+<div id="cv-shop-top" class="ocean-page max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
     {{-- Hero banner --}}
     <div class="relative overflow-hidden bg-gradient-to-r from-primary-600 to-primary-500
@@ -65,14 +66,18 @@
 
     {{-- Products --}}
     @if ($products->isNotEmpty())
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
+        <div class="{{ $cv ? 'cv-grid' : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5' }}">
             @foreach ($products as $product)
                 @include('livewire.shop.partials.product-card', ['product' => $product])
             @endforeach
         </div>
-        <div class="mt-10">
-            {{ $products->links() }}
-        </div>
+        @if ($cv)
+            @include('livewire.shop.themes.caravan.pagination', ['paginator' => $products])
+        @else
+            <div class="mt-10">
+                {{ $products->links() }}
+            </div>
+        @endif
     @else
         <div class="bg-white rounded-2xl border border-gray-100 p-16 text-center">
             <div class="w-16 h-16 bg-primary-50 rounded-full flex items-center justify-center mx-auto mb-4">

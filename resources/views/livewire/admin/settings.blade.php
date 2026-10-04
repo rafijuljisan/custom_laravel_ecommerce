@@ -170,7 +170,7 @@
                     {{-- Primary Brand Color --}}
                     <div>
                         <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-4">Primary Brand Color</label>
-                        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-4">
 
                             {{-- Indigo Theme --}}
                             <label class="cursor-pointer relative">
@@ -244,6 +244,18 @@
                                 </div>
                             </label>
 
+                            {{-- Ocean Caravan Theme --}}
+                            <label class="cursor-pointer relative">
+                                <input type="radio" wire:model="store_theme" value="caravan" class="peer sr-only">
+                                <div class="rounded-xl border-2 p-4 text-center transition-all peer-checked:border-blue-700 peer-checked:bg-blue-50 border-gray-200 hover:bg-gray-50">
+                                    <div class="w-8 h-8 rounded-full mx-auto mb-2 shadow-sm bg-gradient-to-br from-sky-300 via-blue-600 to-orange-500"></div>
+                                    <span class="text-xs font-bold text-gray-700">Ocean Caravan</span>
+                                </div>
+                                <div class="absolute top-2 right-2 opacity-0 peer-checked:opacity-100 transition-opacity text-blue-700">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                                </div>
+                            </label>
+
                             {{-- Ocean Glass Theme --}}
                             <label class="cursor-pointer relative">
                                 <input type="radio" wire:model="store_theme" value="ocean" class="peer sr-only">
@@ -258,6 +270,145 @@
 
                         </div>
                         @error('store_theme') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                    </div>
+
+                    {{-- Ocean Caravan options (only shown once Ocean Caravan is selected) --}}
+                    <div x-show="$wire.store_theme === 'caravan'" x-cloak x-transition class="pt-8 border-t border-gray-100 space-y-8">
+
+                        {{-- Images --}}
+                        <div>
+                            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1.5">Ocean Caravan — Images</h3>
+                            <p class="text-xs text-gray-500 mb-4">Leave an image empty to use the theme's built-in default photo.</p>
+
+                            @php
+                                $caravanImages = [
+                                    'caravan_bg_image' => [
+                                        'label'   => 'Page Background',
+                                        'hint'    => 'Full-page ocean photo behind the whole site. Recommended 1920×1080.',
+                                        'default' => 'https://images.unsplash.com/photo-1439405326854-014607f694d7?auto=format&fit=crop&w=800&q=60',
+                                    ],
+                                    'caravan_hero_image' => [
+                                        'label'   => 'Home Hero Image',
+                                        'hint'    => 'Background of the home page hero banner. Recommended 1920×1080.',
+                                        'default' => 'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?auto=format&fit=crop&w=800&q=60',
+                                    ],
+                                    'caravan_story_image' => [
+                                        'label'   => 'Story Section Image',
+                                        'hint'    => 'Photo beside the "Our story" block on the home page (optional).',
+                                        'default' => null,
+                                    ],
+                                ];
+                            @endphp
+
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                @foreach ($caravanImages as $key => $meta)
+                                    @php
+                                        $tmp = $this->{'new_' . $key};
+                                        $cur = $this->{'current_' . $key};
+                                    @endphp
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">{{ $meta['label'] }}</label>
+                                        <div class="w-full h-24 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden mb-3">
+                                            @if ($tmp)
+                                                <img src="{{ $tmp->temporaryUrl() }}" class="w-full h-full object-cover">
+                                            @elseif ($cur)
+                                                <img src="{{ Storage::url($cur) }}" class="w-full h-full object-cover">
+                                            @elseif ($meta['default'])
+                                                <img src="{{ $meta['default'] }}" class="w-full h-full object-cover opacity-70">
+                                            @else
+                                                <svg class="w-8 h-8 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                            @endif
+                                        </div>
+                                        <div class="flex flex-wrap items-center gap-3">
+                                            <input type="file" wire:model="new_{{ $key }}" id="{{ $key }}_upload" class="hidden" accept=".jpg,.jpeg,.png,.webp">
+                                            <label for="{{ $key }}_upload" class="inline-block px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer shadow-sm transition">Choose Image</label>
+                                            @if ($cur && ! $tmp)
+                                                <button type="button" wire:click="removeCaravanImage('{{ $key }}')" wire:confirm="Remove this image and use the default?" class="text-xs font-bold text-red-500 hover:text-red-700">Remove</button>
+                                            @endif
+                                        </div>
+                                        <div wire:loading wire:target="new_{{ $key }}" class="text-xs text-primary-600 font-bold mt-2">Uploading...</div>
+                                        <p class="text-xs text-gray-400 mt-2">{{ $meta['hint'] }} Max 4MB. Click "Save All Settings" to apply.</p>
+                                        @error('new_' . $key) <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        {{-- Header & footer --}}
+                        <div class="border-t border-gray-100 pt-6">
+                            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Ocean Caravan — Header &amp; Footer</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Logo Subtitle</label>
+                                    <input type="text" wire:model="caravan_logo_subtitle" placeholder="e.g. SEA FISH PICKLE" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                    <p class="text-xs text-gray-400 mt-1">Small caps line under the text logo. Hidden if you upload a logo image.</p>
+                                    @error('caravan_logo_subtitle') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Top Bar Message</label>
+                                    <input type="text" wire:model="caravan_topbar_text" placeholder="Auto: Free delivery over your free-shipping threshold" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                    @error('caravan_topbar_text') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Hotline Hours</label>
+                                    <input type="text" wire:model="caravan_hotline_hours" placeholder="e.g. 9am–10pm" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                    @error('caravan_hotline_hours') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Payment Methods (comma separated)</label>
+                                    <input type="text" wire:model="caravan_payment_methods" placeholder="bKash,Nagad,Rocket,VISA,COD" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                    @error('caravan_payment_methods') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Trade Licence Number</label>
+                                    <input type="text" wire:model="caravan_trade_license" placeholder="Shown in the footer if filled" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                    @error('caravan_trade_license') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Home page content --}}
+                        <div class="border-t border-gray-100 pt-6">
+                            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1.5">Ocean Caravan — Home Page Content</h3>
+                            <p class="text-xs text-gray-500 mb-4">Used in Step 2 (home page). Sections with no content are hidden automatically.</p>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div class="md:col-span-2">
+                                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Hero Headline</label>
+                                    <input type="text" wire:model="caravan_hero_title" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                    @error('caravan_hero_title') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Hero Sub-text</label>
+                                    <textarea wire:model="caravan_hero_text" rows="2" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition resize-none"></textarea>
+                                    @error('caravan_hero_text') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Primary Button Text</label>
+                                    <input type="text" wire:model="caravan_hero_btn_primary" placeholder="Shop now" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                    @error('caravan_hero_btn_primary') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Secondary Button Text</label>
+                                    <input type="text" wire:model="caravan_hero_btn_secondary" placeholder="Our story" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                    @error('caravan_hero_btn_secondary') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Story Title</label>
+                                    <input type="text" wire:model="caravan_story_title" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                    @error('caravan_story_title') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Story Text</label>
+                                    <textarea wire:model="caravan_story_text" rows="4" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition resize-none"></textarea>
+                                    @error('caravan_story_text') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Story Check-list (one point per line)</label>
+                                    <textarea wire:model="caravan_story_points" rows="4" placeholder="No artificial colour&#10;Small batches, packed to order" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition resize-none"></textarea>
+                                    @error('caravan_story_points') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     {{-- Ocean Glass Theme Assets (only relevant once Ocean Glass is selected) --}}

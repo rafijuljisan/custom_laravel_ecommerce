@@ -1,0 +1,154 @@
+/* =====================================================================
+   Ocean Caravan theme: storefront shell.
+   Loaded ONLY when store_theme = caravan.
+   Every selector is prefixed "cv-" or scoped under ".cv" so nothing
+   collides with Tailwind utilities (.grid, .card, etc.).
+   ===================================================================== */
+
+.cv {
+    --deep: #021634; --navy: #052a5e; --blue: #0A5BC4; --sky: #8fd0ff;
+    --ink: #eaf4ff; --mute: #a9c4e6; --line: rgba(150, 200, 255, .24);
+    --glass: rgba(8, 44, 96, .5); --cta: #F26A1B; --star: #F5A524;
+
+    font: 400 15px/1.55 'Hind Siliguri', sans-serif;
+    color: var(--ink);
+    background: var(--deep);
+    padding-bottom: 64px;
+    overflow-x: hidden;
+}
+@media (min-width: 901px) { .cv { padding-bottom: 0; } }
+
+/* Zero-specificity resets so Tailwind utilities on inner pages still win */
+:where(.cv) a { color: inherit; text-decoration: none; }
+:where(.cv) :is(h1, h2) { font-family: 'Playfair Display', 'Hind Siliguri', serif; line-height: 1.15; }
+:where(.cv) :is(button, input, select, textarea) { font: inherit; }
+:where(.cv) button { cursor: pointer; }
+.cv :focus-visible { outline: 2px solid var(--cta); outline-offset: 2px; }
+
+.cv-w { max-width: 1240px; margin: auto; padding: 0 18px; }
+
+/* ── Ocean background layers ─────────────────────────────────────────── */
+.cv-sea {
+    position: fixed; inset: 0; z-index: -3; background-color: #04224f;
+    background-size: cover; background-position: center;
+}
+.cv-shade {
+    position: fixed; inset: 0; z-index: -2;
+    background: linear-gradient(rgba(2, 22, 52, .45), rgba(2, 22, 52, .8));
+    opacity: calc(.55 + var(--p, 0) * .45);
+}
+.cv-rays {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    opacity: calc(.5 - var(--p, 0) * .5);
+    background: repeating-linear-gradient(105deg, transparent 0 110px, rgba(190, 225, 255, .1) 150px, transparent 220px);
+    -webkit-mask: linear-gradient(#000, transparent 65%); mask: linear-gradient(#000, transparent 65%);
+    animation: cv-sway 16s ease-in-out infinite alternate;
+}
+@keyframes cv-sway { to { transform: translateX(70px) skewX(5deg); } }
+.cv-bub span {
+    position: fixed; bottom: -20px; border-radius: 50%; z-index: -1; pointer-events: none;
+    border: 1px solid rgba(210, 235, 255, .45);
+    background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, .4), rgba(255, 255, 255, .03));
+    animation: cv-rise linear infinite;
+}
+@keyframes cv-rise { to { transform: translateY(-110vh) translateX(26px); } }
+
+/* ── Top bar ─────────────────────────────────────────────────────────── */
+.cv-top { background: rgba(2, 22, 52, .85); color: #bcd3f2; font-size: 13px; }
+.cv-top .cv-w { display: flex; justify-content: space-between; gap: 12px; padding-top: 7px; padding-bottom: 7px; flex-wrap: wrap; }
+.cv-top b { color: #fff; }
+
+/* ── Header ──────────────────────────────────────────────────────────── */
+.cv-header {
+    background: rgba(4, 30, 70, .78);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    position: sticky; top: 0; z-index: 40; border-bottom: 1px solid var(--line);
+}
+.cv-hd { display: flex; align-items: center; gap: 22px; padding: 12px 18px; }
+.cv-logo { font: 700 24px 'Playfair Display', serif; color: #fff; white-space: nowrap; text-transform: uppercase; }
+.cv-logo small { display: block; font: 600 10px 'Hind Siliguri', sans-serif; letter-spacing: .28em; color: var(--sky); }
+.cv-logo img { height: 40px; width: auto; object-fit: contain; display: block; }
+
+/* Livewire global-search sits inside this wrapper */
+.cv-search { flex: 1; min-width: 0; position: relative; }
+/* Header search: white box, sky border, blue submit (Livewire global-search form) */
+.cv-sform {
+    display: flex; align-items: center; gap: 4px; width: 100%; height: 46px; padding-left: 14px;
+    background: #fff; border: 2px solid var(--sky); border-radius: 10px; overflow: hidden;
+}
+.cv-sform:focus-within { box-shadow: 0 0 0 3px rgba(143, 208, 255, .35); }
+.cv .cv-sform > button[type=submit],
+.cv .cv-sform > button[type=submit]:hover {
+    width: 54px; height: auto; align-self: stretch; border-radius: 0;
+    background: var(--blue); color: #fff;
+}
+.cv .cv-sform > button[type=submit]:hover { filter: brightness(1.12); }
+
+.cv-act { display: flex; gap: 18px; align-items: center; font-size: 13px; white-space: nowrap; }
+.cv-act a { display: flex; flex-direction: column; align-items: center; line-height: 1.2; position: relative; color: #fff; font-weight: 500; }
+.cv-act svg { width: 24px; height: 24px; stroke: #fff; fill: none; stroke-width: 1.8; }
+.cv-cnt {
+    position: absolute; top: -6px; right: -8px; background: var(--cta); color: #fff;
+    border-radius: 9px; min-width: 18px; height: 18px; padding: 0 4px;
+    font-size: 11px; display: grid; place-items: center; font-weight: 700;
+}
+
+.cv-cats { background: rgba(10, 91, 196, .82); }
+.cv-cats .cv-w { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.cv-cats .cv-w::-webkit-scrollbar { display: none; }
+.cv-cats a { color: #fff; padding: 11px 16px; white-space: nowrap; font-weight: 500; font-size: 14px; }
+.cv-cats a:hover { background: rgba(255, 255, 255, .15); }
+.cv-cats a.cv-flash { color: #ffd2b0; font-weight: 700; }
+
+/* ── Footer ──────────────────────────────────────────────────────────── */
+.cv-footer {
+    background: linear-gradient(transparent, rgba(1, 10, 26, .96) 45%);
+    color: #b7cbea; padding: 90px 0 24px; font-size: 14px; margin-top: 20px;
+}
+.cv-fg { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1.2fr; gap: 30px; }
+.cv-footer h4 { color: #fff; margin-bottom: 12px; font-weight: 600; }
+.cv-footer ul { padding: 0; margin: 0; }
+.cv-footer li { list-style: none; margin: 6px 0; }
+.cv-footer a:hover { color: #fff; }
+.cv-pay { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.cv-pay span { background: #fff; color: #052a5e; font-weight: 700; font-size: 12px; padding: 4px 10px; border-radius: 6px; }
+.cv-social { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 14px; font-weight: 600; }
+.cv-lg { border-top: 1px solid var(--line); margin-top: 30px; padding-top: 18px; font-size: 13px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+
+/* ── Mobile bottom bar ───────────────────────────────────────────────── */
+.cv-mb {
+    display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 45;
+    background: rgba(4, 30, 70, .95); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--line); grid-template-columns: repeat(4, 1fr);
+}
+.cv-mb a { padding: 10px 0; text-align: center; font-size: 12px; color: #fff; font-weight: 500; }
+.cv-mb-count > * { display: inline; }
+
+/* ── Quick-checkout drawer ───────────────────────────────────────────── */
+.cv-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(1, 10, 26, .6); backdrop-filter: blur(4px); }
+.cv-dr {
+    position: fixed; top: 0; bottom: 0; right: 0; z-index: 61; width: min(440px, 100%);
+    display: flex; flex-direction: column;
+    background: linear-gradient(#073a7e, #031d44); border-left: 1px solid var(--line);
+}
+
+/* ── Toast ───────────────────────────────────────────────────────────── */
+.cv-toast {
+    position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 90;
+    background: #fff; color: #052a5e; padding: 11px 22px; border-radius: 30px;
+    font-size: 14px; font-weight: 600; box-shadow: 0 10px 30px rgba(0, 15, 45, .4);
+}
+@media (min-width: 901px) { .cv-toast { bottom: 30px; } }
+
+/* ── Responsive ──────────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+    .cv-fg { grid-template-columns: 1fr 1fr; }
+    .cv-act .cv-lbl { display: none; }
+    .cv-hd { gap: 10px; flex-wrap: wrap; }
+    .cv-search { order: 3; flex-basis: 100%; }
+    .cv-mb { display: grid; }
+    .cv-top .cv-w > span:last-child { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cv *, .cv *::before, .cv *::after { animation: none !important; transition: none !important; }
+}

@@ -39,6 +39,27 @@ class Settings extends Component
     public $new_theme_video_poster;              // Uploaded poster image (temporary)
     public string $current_theme_video_poster = ''; // Stored path
 
+    // ── Ocean Caravan theme ────────────────────────────────────────────────────
+    public string $caravan_logo_subtitle    = '';
+    public string $caravan_topbar_text      = '';
+    public string $caravan_hotline_hours    = '';
+    public string $caravan_payment_methods  = 'bKash,Nagad,Rocket,VISA,COD';
+    public string $caravan_trade_license    = '';
+    public string $caravan_hero_title       = '';
+    public string $caravan_hero_text        = '';
+    public string $caravan_hero_btn_primary   = '';
+    public string $caravan_hero_btn_secondary = '';
+    public string $caravan_story_title      = '';
+    public string $caravan_story_text       = '';
+    public string $caravan_story_points     = ''; // one point per line
+
+    public $new_caravan_bg_image;
+    public $new_caravan_hero_image;
+    public $new_caravan_story_image;
+    public string $current_caravan_bg_image    = '';
+    public string $current_caravan_hero_image  = '';
+    public string $current_caravan_story_image = '';
+
     // ── Order Settings ─────────────────────────────────────────────────────────
     public string $shipping_cost       = '0';
     public string $free_shipping_above = '0';
@@ -116,6 +137,10 @@ class Settings extends Component
             'carrybee_environment', 'carrybee_client_id', 'carrybee_client_secret',
             'carrybee_client_context', 'carrybee_webhook_secret',
             'steadfast_api_key', 'steadfast_secret_key', 'steadfast_webhook_token',
+            'caravan_logo_subtitle', 'caravan_topbar_text', 'caravan_hotline_hours',
+            'caravan_payment_methods', 'caravan_trade_license',
+            'caravan_hero_title', 'caravan_hero_text', 'caravan_hero_btn_primary', 'caravan_hero_btn_secondary',
+            'caravan_story_title', 'caravan_story_text', 'caravan_story_points',
         ];
     }
 
@@ -152,6 +177,10 @@ class Settings extends Component
         $this->current_og_image      = (string) Setting::get('seo_default_og_image', '');
         $this->current_og_image_path = (string) Setting::get('seo_og_image_path', '');
 
+        foreach ($this->caravanImageKeys() as $key) {
+            $this->{'current_' . $key} = (string) Setting::get($key, '');
+        }
+
         // Load bool settings
         foreach ($this->boolKeys() as $key) {
             $default     = $this->$key ? '1' : '0';
@@ -174,13 +203,30 @@ class Settings extends Component
             'store_currency' => 'required|string|max:5',
 
             // Appearance
-            'store_theme' => 'required|string|in:indigo,blue,orange,green,red,likey,ocean',
+            'store_theme' => 'required|string|in:indigo,blue,orange,green,red,likey,ocean,caravan',
             'new_logo'    => 'nullable|image|max:2048', // Max 2MB
             'new_favicon' => 'nullable|image|mimes:ico,png,jpg|max:512', // Max 512KB
 
             // Ocean Glass theme assets
             'new_theme_video'        => 'nullable|mimetypes:video/mp4,video/quicktime|max:25600', // Max 25MB
             'new_theme_video_poster' => 'nullable|image|max:4096', // Max 4MB
+
+            // Ocean Caravan theme
+            'caravan_logo_subtitle'      => 'nullable|string|max:60',
+            'caravan_topbar_text'        => 'nullable|string|max:160',
+            'caravan_hotline_hours'      => 'nullable|string|max:60',
+            'caravan_payment_methods'    => 'nullable|string|max:200',
+            'caravan_trade_license'      => 'nullable|string|max:100',
+            'caravan_hero_title'         => 'nullable|string|max:150',
+            'caravan_hero_text'          => 'nullable|string|max:400',
+            'caravan_hero_btn_primary'   => 'nullable|string|max:40',
+            'caravan_hero_btn_secondary' => 'nullable|string|max:40',
+            'caravan_story_title'        => 'nullable|string|max:150',
+            'caravan_story_text'         => 'nullable|string|max:1500',
+            'caravan_story_points'       => 'nullable|string|max:800',
+            'new_caravan_bg_image'       => 'nullable|image|max:4096',
+            'new_caravan_hero_image'     => 'nullable|image|max:4096',
+            'new_caravan_story_image'    => 'nullable|image|max:4096',
 
             // Orders
             'shipping_cost'       => 'required|numeric|min:0',
@@ -274,6 +320,8 @@ class Settings extends Component
             $this->new_og_image          = null;
         }
 
+        $this->persistCaravanImages();
+
         // 2. Save string settings
         foreach ($this->stringKeys() as $key) {
             Setting::set($key, $this->$key);
@@ -359,6 +407,57 @@ class Settings extends Component
         } elseif ($index < $default) {
             $this->carrybee_default_store = $default - 1;
         }
+    }
+
+    // ── Ocean Caravan images ───────────────────────────────────────────────────
+
+    /** Setting keys that hold an uploaded Caravan image (also the property-name stems). */
+    private function caravanImageKeys(): array
+    {
+        return ['caravan_bg_image', 'caravan_hero_image', 'caravan_story_image'];
+    }
+
+    private function persistCaravanImages(): void
+    {
+        foreach ($this->caravanImageKeys() as $key) {
+            $new     = 'new_' . $key;
+            $current = 'current_' . $key;
+
+            if (! $this->$new) {
+                continue;
+            }
+
+            if ($this->$current) {
+                Storage::disk('public')->delete($this->$current);
+            }
+
+            $path = $this->$new->store('settings/caravan', 'public');
+            Setting::set($key, $path);
+
+            $this->$current = $path;
+            $this->$new     = null;
+        }
+    }
+
+    public function removeCaravanImage(string $key): void
+    {
+        // Whitelist: this is a public Livewire action, never trust the client key.
+        if (! in_array($key, $this->caravanImageKeys(), true)) {
+            return;
+        }
+
+        $current = 'current_' . $key;
+        $new     = 'new_' . $key;
+
+        if ($this->$current) {
+            Storage::disk('public')->delete($this->$current);
+        }
+
+        Setting::set($key, '');
+        $this->$current = '';
+        $this->$new     = null;
+
+        session()->flash('success', 'Image removed. The theme default will be used.');
     }
 
     public function removeOgImage(): void

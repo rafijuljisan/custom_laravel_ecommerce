@@ -1,4 +1,8 @@
 <div>
+@if (\App\Models\Setting::get('store_theme', 'indigo') === 'caravan')
+    @include('livewire.shop.themes.caravan.home')
+@else
+<div>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
     <style>
         .scrollbar-none::-webkit-scrollbar { display: none; }
@@ -418,4 +422,6 @@
             @endforeach
         </div>
     </section>
+</div>
+@endif
 </div>

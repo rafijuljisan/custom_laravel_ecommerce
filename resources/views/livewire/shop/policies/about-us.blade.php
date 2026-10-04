@@ -1,4 +1,4 @@
-<div class="max-w-1440 mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24 font-sans">
+<div class="cv-page max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24 font-sans">
 
     {{-- Hero Section --}}
     <div class="text-center max-w-4xl mx-auto mb-20 lg:mb-28">

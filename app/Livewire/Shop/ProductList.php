@@ -60,6 +60,16 @@ class ProductList extends Component
         $this->resetPage();
     }
 
+    /** Reset every filter back to its default and return to page 1. */
+    public function clearFilters(): void
+    {
+        $this->reset([
+            'q', 'category', 'min_price', 'max_price', 'inStockOnly', 'featuredOnly',
+            'flashOnly', 'onSaleOnly', 'minRating', 'selectedTags',
+        ]);
+        $this->resetPage();
+    }
+
     public function render()
     {
         $cat = null; // declare before filters so it's available for SEO below
@@ -167,6 +177,7 @@ class ProductList extends Component
                 ])
                 ->get(),
             'allTags'    => \App\Models\Tag::orderBy('name')->get(),
+            'currentCategory' => $cat,
         ])->layout('components.layouts.shop', ['seo' => $seo]);
     }
 }
