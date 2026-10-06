@@ -26,24 +26,6 @@
 <meta name="twitter:title" content="Zero Body Mist Combo — Fresh Feel. Light Fragrance. Everyday Care.">
 <meta name="twitter:image" content="{{ $ogImage }}">
 @endif
-<meta name="robots" content="index, follow">@php
-    // Social share image = first gallery image of the product (absolute URL required by crawlers)
-    $ogImage = $images[0] ?? ($product->getFirstMediaUrl('images') ?: null);
-    if ($ogImage && ! \Illuminate\Support\Str::startsWith($ogImage, ['http://', 'https://'])) {
-        $ogImage = url($ogImage);
-    }
-@endphp
-<meta property="og:type" content="product">
-<meta property="og:url" content="{{ url()->current() }}">
-<meta property="og:site_name" content="{{ \App\Models\Setting::get('store_name', 'ShopBD') }}">
-@if($ogImage)
-<meta property="og:image" content="{{ $ogImage }}">
-<meta property="og:image:secure_url" content="{{ $ogImage }}">
-<meta property="og:image:alt" content="{{ $product->name }}">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Zero Body Mist Combo — Fresh Feel. Light Fragrance. Everyday Care.">
-<meta name="twitter:image" content="{{ $ogImage }}">
-@endif
 <meta name="robots" content="index, follow">
 @php
     $storeFaviconPath = \App\Models\Setting::get('store_favicon');
@@ -52,7 +34,7 @@
 <link rel="icon" href="{{ $storeFavicon ?: '/favicon.ico' }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Noto+Serif+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 
 @php
     $theme = \App\Models\Setting::get('store_theme', 'indigo');
@@ -67,8 +49,13 @@
     $storeName      = \App\Models\Setting::get('store_name', 'ShopBD');
     $storeLogoPath  = \App\Models\Setting::get('store_logo');
     $storeLogo      = $storeLogoPath ? \Illuminate\Support\Facades\Storage::disk('public')->url($storeLogoPath) : null;
-    $whatsapp       = \App\Models\Setting::get('whatsapp');
-    $whatsappDigits = $whatsapp ? preg_replace('/[^0-9]/', '', $whatsapp) : null;
+    $whatsapp        = \App\Models\Setting::get('whatsapp');
+    $whatsappDisplay = $whatsapp ? trim($whatsapp) : null;
+    $whatsappDigits  = $whatsapp ? preg_replace('/[^0-9]/', '', $whatsapp) : null;
+    // wa.me requires the international format: 01XXXXXXXXX -> 8801XXXXXXXXX
+    if ($whatsappDigits && preg_match('/^01\d{9}$/', $whatsappDigits)) {
+        $whatsappDigits = '88' . $whatsappDigits;
+    }
 
     // ── Price is LIVE from the product row — update it in Admin → Products ──
     $price    = $product->effective_price;
@@ -91,8 +78,7 @@
     $fieldZoneRequired    = $fieldZoneRequired    ?? true;
 
     // Single-product page — "all cart items free-shipping" is simply this
-    // product's own flag. Mirrors the $forceFree param already used in
-    // ZeroBodyMistLandingController::placeOrder()/autosave().
+    // product's own flag (mirrors $forceFree in the controller).
     $productFreeShipping  = (bool) $product->is_free_shipping;
 @endphp
 
@@ -116,671 +102,438 @@ fbq('track', 'ViewContent', {
 :root {
   --p-50: {{ $c['50'] }}; --p-100: {{ $c['100'] }}; --p-500: {{ $c['500'] }};
   --p-600: {{ $c['600'] }}; --p-700: {{ $c['700'] }}; --p-800: {{ $c['800'] }};
-  --cta-red: #dc2626; --cta-red-dark: #b91c1c; --cta-red-light: #fef2f2;
-  --pink: #ec4899; --pink-light: #fdf2f8;
-  --blue-mist: #3b82f6; --blue-mist-light: #eff6ff;
-  --ink: #1a1a1a; --muted: #666666; --line: #e5e7eb; --bg-alt: #f9f9fa;
-  --radius: 8px; --radius-lg: 16px;
-  --font-display: 'Noto Serif Bengali', serif;
-  --font-body: 'Noto Sans Bengali', sans-serif;
-  --section-pad: clamp(32px, 6vw, 64px);
+  --cta: #c2410c; --cta-dark: #9a3412; --cta-light: #fff5f2; --cta-line: #ffe6de;
+  --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --bg-alt: #f8fafc;
+  --radius: 12px; --radius-lg: 20px;
+  --font: 'Noto Sans Bengali', sans-serif;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --shadow-sm: 0 4px 6px -1px rgba(0,0,0,0.05);
-  --shadow-md: 0 10px 30px rgba(0,0,0,0.08);
+  --shadow-sm: 0 2px 8px rgba(15,23,42,.06);
+  --shadow-md: 0 12px 32px rgba(15,23,42,.10);
 }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { scroll-behavior: smooth; }
-body {
-  background: #fff; color: var(--ink); font-family: var(--font-body);
-  line-height: 1.7; overflow-x: hidden; -webkit-font-smoothing: antialiased;
-}
+body { background: #fff; color: var(--ink); font-family: var(--font); line-height: 1.7; overflow-x: hidden; -webkit-font-smoothing: antialiased; padding-bottom: 84px; }
 img { max-width: 100%; display: block; }
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font-family: inherit; }
-.container { max-width: 1140px; margin: 0 auto; padding: 0 16px; }
-@media (max-width: 480px) { .container { padding: 0 12px; } }
+.container { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
 
-/* ── Reveal ── */
 .reveal { opacity: 0; transform: translateY(12px); transition: opacity .5s var(--ease), transform .5s var(--ease); }
 .reveal.visible { opacity: 1; transform: translateY(0); }
 
 /* ── Topbar + Nav ── */
-.topbar { background: var(--p-800); color: #fff; text-align: center; font-size: .78rem; font-weight: 600; padding: .55rem 1rem; }
-.nav-wrapper { position: sticky; top: 0; z-index: 200; background: #fff; border-bottom: 1px solid var(--line); transition: all .3s var(--ease); }
+.topbar { background: var(--p-800); color: #fff; text-align: center; font-size: .76rem; font-weight: 600; padding: .5rem 1rem; }
+.nav-wrapper { position: sticky; top: 0; z-index: 200; background: rgba(255,255,255,.94); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
 .nav-wrapper.scrolled { box-shadow: var(--shadow-sm); }
-.nav { max-width: 1140px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
-.nav-logo img { height: 30px; max-width: 130px; width: auto; object-fit: contain; }
-.nav-logo-text { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; color: var(--p-700); }
-.wa-btn { display: inline-flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 700; color: #fff; background: #25D366; padding: .55rem .9rem; border-radius: var(--radius); flex-shrink: 0; }
-.wa-btn svg { width: 14px; height: 14px; fill: #fff; }
-@media (max-width: 480px) { .wa-btn span { display: none; } .wa-btn { padding: .6rem; } }
+.nav { max-width: 1080px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.nav-logo img { height: 32px; max-width: 140px; width: auto; object-fit: contain; }
+.nav-logo-text { font-weight: 800; font-size: 1.05rem; color: var(--p-700); }
+.nav-actions { display: flex; align-items: center; gap: .5rem; }
+.wa-btn { display: inline-flex; align-items: center; gap: .45rem; font-size: .8rem; font-weight: 700; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; padding: .45rem .85rem .45rem .5rem; border-radius: 30px; white-space: nowrap; line-height: 1; }
+.wa-btn .wa-ico { width: 22px; height: 22px; flex-shrink: 0; fill: #25d366; }
+.wa-btn span { font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.nav-order { font-size: .82rem; font-weight: 800; color: #fff; background: var(--cta); padding: .55rem 1rem; border-radius: var(--radius); border: none; cursor: pointer; white-space: nowrap; }
+@media (max-width: 520px) {
+  .nav { gap: .4rem; padding: 10px 10px; }
+  .nav-actions { gap: .35rem; }
+  .wa-btn { font-size: .72rem; padding: .4rem .6rem .4rem .4rem; gap: .3rem; }
+  .wa-btn .wa-ico { width: 20px; height: 20px; }
+  .nav-order { font-size: .76rem; padding: .5rem .7rem; }
+  .nav-logo img { height: 28px; max-width: 90px; }
+}
 
 /* ── Hero ── */
-.hero {
-  padding: 32px 16px 28px; text-align: center;
-  background: #fff;
-  position: relative;
-}
-@media (max-width: 480px) { .hero { padding: 24px 12px 20px; } }
-.hero-eyebrow {
-  display: inline-flex; align-items: center; gap: 8px;
-  font-size: .76rem; font-weight: 700; color: var(--p-600);
-  letter-spacing: .02em; margin-bottom: 12px;
-  opacity: 0; animation: fadeUp .8s .1s var(--ease) forwards;
-}
-.hero-eyebrow::before, .hero-eyebrow::after { content: ''; width: 22px; height: 2px; background: var(--p-600); opacity: .35; }
-.hero-headline {
-  font-family: var(--font-display); font-size: clamp(1.35rem, 4vw, 1.9rem);
-  font-weight: 700; line-height: 1.3; color: var(--ink);
-  max-width: 560px; margin: 0 auto 18px;
-  opacity: 0; animation: fadeUp .9s .25s var(--ease) forwards;
-}
-.hero-headline em { font-style: normal; color: var(--p-600); }
-@keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
-
-.hero-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin: 4px 0 22px; }
-.hero-badge { font-size: .74rem; font-weight: 700; color: var(--p-700); background: var(--p-50); border: 1px solid var(--p-100); padding: .38rem .8rem; border-radius: 30px; }
-.hero-badge.free-delivery { color: var(--cta-red-dark); background: var(--cta-red-light); border-color: #fecaca; }
-
-.gallery-carousel { position: relative; max-width: 420px; margin: 0 auto 24px; }
-.gallery-track {
-  display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
-  border-radius: 10px; border: 1px solid var(--line); box-shadow: none;
-  scrollbar-width: none; -ms-overflow-style: none;
-}
+.hero { padding: 24px 0 36px; background: radial-gradient(circle at 50% 0%, var(--p-50) 0%, #fff 70%); }
+.hero-grid { display: grid; grid-template-columns: 1fr; gap: 24px; align-items: center; }
+.gallery-carousel { position: relative; width: 100%; max-width: 460px; margin: 0 auto; }
+.gallery-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; border-radius: var(--radius-lg); border: 1px solid var(--line); background: #fff; box-shadow: var(--shadow-md); scrollbar-width: none; -ms-overflow-style: none; }
 .gallery-track::-webkit-scrollbar { display: none; }
 .gallery-slide { flex: 0 0 100%; scroll-snap-align: start; aspect-ratio: 1/1; background: var(--bg-alt); }
 .gallery-slide img { width: 100%; height: 100%; object-fit: cover; }
-.badge-discount { position: absolute; top: 14px; left: 14px; background: var(--p-600); color: #fff; font-size: .78rem; font-weight: 800; padding: .4rem .8rem; border-radius: 30px; box-shadow: var(--shadow-sm); z-index: 3; }
-.gallery-nav {
-  position: absolute; top: 50%; transform: translateY(-50%);
-  width: 34px; height: 34px; border-radius: 50%; border: none; cursor: pointer;
-  background: rgba(255,255,255,.92); color: var(--p-700); font-size: 1.3rem; font-weight: 800;
-  display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-sm); z-index: 3;
-}
-.gallery-nav.prev { left: 10px; }
-.gallery-nav.next { right: 10px; }
-.gallery-nav:hover { background: #fff; }
+.badge-discount { position: absolute; top: 12px; left: 12px; background: var(--cta); color: #fff; font-size: .76rem; font-weight: 800; padding: .35rem .8rem; border-radius: 30px; z-index: 3; }
+.gallery-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border-radius: 50%; border: none; cursor: pointer; background: rgba(255,255,255,.92); color: var(--p-700); font-size: 1.3rem; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-sm); z-index: 3; }
+.gallery-nav.prev { left: 8px; } .gallery-nav.next { right: 8px; }
 .gallery-dots { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
 .gallery-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--line); cursor: pointer; transition: all .2s; border: none; padding: 0; }
 .gallery-dot.active { background: var(--p-600); width: 20px; border-radius: 4px; }
 
-/* ── Video ── */
-.video-wrap { position: relative; border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-md); aspect-ratio: 16/9; background: #000; }
-.video-wrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.hero-info { display: flex; flex-direction: column; gap: 14px; text-align: center; }
+.hero-eyebrow { display: inline-block; align-self: center; font-size: .74rem; font-weight: 700; color: var(--p-700); background: var(--p-50); border: 1px solid var(--p-100); padding: .3rem .85rem; border-radius: 30px; }
+.hero-headline { font-size: clamp(1.5rem, 5vw, 2.3rem); font-weight: 900; line-height: 1.3; color: var(--ink); }
+.hero-headline em { font-style: normal; color: var(--p-700); }
+.hero-sub { font-size: .9rem; color: var(--muted); font-weight: 500; }
+.hero-points { list-style: none; display: flex; flex-direction: column; gap: 8px; text-align: left; font-size: .86rem; color: #334155; }
+.hero-points li { display: flex; gap: 8px; align-items: flex-start; }
+.hero-points b { color: var(--ink); }
 
-.price-badges { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; margin-bottom: 26px; }
-.price-badge { display: flex; flex-direction: column; align-items: center; padding: 14px 26px; border-radius: var(--radius-lg); border: 1.5px solid var(--p-100); background: var(--p-50); }
-.badge-label { font-size: .74rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
-.badge-amount { font-family: var(--font-display); font-size: 1.9rem; font-weight: 700; color: var(--p-600); line-height: 1; }
-.badge-amount.old { font-size: 1.1rem; color: #9ca3af; text-decoration: line-through; font-family: var(--font-body); }
+.hero-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: .45rem; }
+.hero-badge { font-size: .72rem; font-weight: 700; color: var(--p-700); background: #fff; border: 1px solid var(--p-100); padding: .3rem .7rem; border-radius: 30px; }
+.hero-badge.free-delivery { color: var(--cta-dark); background: var(--cta-light); border-color: var(--cta-line); }
 
-.hero-cta { display: inline-flex; align-items: center; gap: .5rem; background: var(--cta-red); color: #fff; font-weight: 700; padding: .85rem 1.6rem; border-radius: var(--radius); font-size: .95rem; box-shadow: none; transition: background .2s; border: none; cursor: pointer; }
-.hero-cta:hover { background: var(--cta-red-dark); }
-.hero-cta-secondary { display: block; margin-top: 12px; font-size: .82rem; color: var(--muted); font-weight: 600; }
+.price-card { background: #fff; border: 1px solid var(--p-100); border-radius: var(--radius-lg); padding: 16px; box-shadow: var(--shadow-sm); }
+.price-row { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.price-now { font-size: 2.3rem; font-weight: 900; color: var(--p-700); line-height: 1; }
+.price-old { font-size: 1.05rem; color: #94a3b8; text-decoration: line-through; font-weight: 600; }
+.price-save { font-size: .74rem; font-weight: 800; color: var(--cta-dark); background: var(--cta-light); border: 1px solid var(--cta-line); padding: .25rem .7rem; border-radius: 30px; }
+.combo-tag { text-align: center; font-size: .8rem; font-weight: 800; color: var(--cta-dark); background: var(--cta-light); border: 1px dashed var(--cta-line); padding: .35rem .8rem; border-radius: 30px; margin-bottom: 10px; }
+.price-unit { font-size: .9rem; font-weight: 700; color: var(--muted); margin-left: -4px; }
+.pcs-note { margin-top: .6rem; text-align: center; font-size: .82rem; font-weight: 700; color: var(--p-800); background: var(--p-50); border: 1px solid var(--p-100); border-radius: var(--radius); padding: .5rem; }
+@media (min-width: 900px) { .combo-tag { display: inline-block; } }
+.countdown { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.countdown-label { font-size: .78rem; font-weight: 800; color: var(--cta-dark); }
+.countdown-timer { display: flex; align-items: center; gap: 5px; }
+.countdown-unit { background: var(--cta-light); border: 1px solid var(--cta-line); border-radius: 8px; padding: 4px 8px; min-width: 44px; display: flex; flex-direction: column; align-items: center; }
+.countdown-unit span { color: var(--cta-dark); font-weight: 800; font-size: 1rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.countdown-unit small { color: #94a3b8; font-size: .58rem; font-weight: 600; }
+.countdown-sep { color: #fdba74; font-weight: 800; }
 
-/* ── Stats bar ── */
-.stats-bar { background: var(--p-600); }
-.stats-bar-inner { max-width: 1140px; margin: 0 auto; padding: 26px 20px; display: grid; grid-template-columns: repeat(4,1fr); text-align: center; }
-.stat-item { padding: 6px; color: #fff; border-right: 1px solid rgba(255,255,255,.22); }
-.stat-item:last-child { border-right: none; }
-.stat-val { font-family: var(--font-display); font-size: clamp(1.5rem, 3vw, 2.1rem); font-weight: 700; line-height: 1; margin-bottom: 3px; }
-.stat-lbl { font-size: .78rem; opacity: .88; font-weight: 500; }
-@media (max-width: 620px) { .stats-bar-inner { grid-template-columns: repeat(2,1fr); row-gap: 16px; } .stat-item:nth-child(2n) { border-right: none; } }
+.cta-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; background: var(--cta); color: #fff; font-weight: 800; padding: .9rem 1.4rem; border-radius: var(--radius-lg); font-size: 1.02rem; border: none; cursor: pointer; box-shadow: 0 8px 20px rgba(194,65,12,.28); transition: background .2s, transform .2s; }
+.cta-btn small { font-size: .7rem; font-weight: 500; opacity: .92; margin-top: 1px; }
+.cta-btn:hover { background: var(--cta-dark); }
+.cta-btn:active { transform: scale(.98); }
+.cta-wrap { max-width: 420px; margin: 0 auto; width: 100%; }
+
+@media (min-width: 900px) {
+  .hero { padding: 40px 0 56px; }
+  .hero-grid { grid-template-columns: 1fr 1fr; gap: 48px; }
+  .hero-info { text-align: left; }
+  .hero-eyebrow { align-self: flex-start; }
+  .hero-badges, .price-row, .countdown { justify-content: flex-start; }
+  .cta-wrap { margin: 0; }
+}
 
 /* ── Section commons ── */
-.section { padding: var(--section-pad) 20px; }
+.section { padding: clamp(36px, 6vw, 64px) 0; }
 .section-alt { background: var(--bg-alt); }
-.section-head { text-align: center; max-width: 640px; margin: 0 auto 36px; }
-.section-label { display: inline-flex; align-items: center; gap: 10px; font-size: .82rem; font-weight: 700; color: var(--p-600); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 12px; }
-.section-label::before { content: ''; width: 24px; height: 2px; background: var(--p-600); }
-.section-title { font-family: var(--font-display); font-size: clamp(1.5rem, 3.5vw, 2.2rem); font-weight: 700; line-height: 1.25; margin-bottom: 10px; }
-.section-sub { font-size: .95rem; color: var(--muted); }
-
-/* ── Problem cards ── */
-.problem-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
-.problem-card { padding: 20px; background: #fff; border: 1px solid var(--line); border-radius: 12px; display: flex; gap: 14px; align-items: flex-start; }
-.problem-icon {
-  width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%;
-  background: var(--p-50); border: 1px solid var(--p-100);
-  display: flex; align-items: center; justify-content: center;
-  font-size: 1.25rem;
-}
-.problem-body { min-width: 0; }
-.problem-title { font-weight: 700; font-size: .9rem; line-height: 1.5; margin-bottom: 6px; color: var(--ink); }
-.problem-desc { font-size: .84rem; color: var(--muted); line-height: 1.6; }
-@media (min-width: 640px) { .problem-grid { grid-template-columns: repeat(2,1fr); } }
+.section-head { text-align: center; max-width: 620px; margin: 0 auto 28px; }
+.section-label { display: inline-block; font-size: .72rem; font-weight: 800; color: var(--p-700); background: var(--p-50); border: 1px solid var(--p-100); padding: .25rem .8rem; border-radius: 30px; letter-spacing: .04em; margin-bottom: 10px; }
+.section-title { font-size: clamp(1.35rem, 3.6vw, 2rem); font-weight: 900; line-height: 1.3; }
+.section-sub { font-size: .9rem; color: var(--muted); margin-top: 6px; }
 
 /* ── Benefits ── */
-.benefits-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
-.benefit-card { padding: 26px 22px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); transition: all .3s var(--ease); }
-.benefit-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); border-color: var(--p-100); }
-.benefit-icon { font-size: 1.9rem; margin-bottom: 12px; }
-.benefit-title { font-weight: 700; font-size: 1rem; margin-bottom: 6px; }
-.benefit-desc { font-size: .88rem; color: var(--muted); line-height: 1.65; }
-@media (min-width: 640px) { .benefits-grid { grid-template-columns: repeat(2,1fr); } }
-@media (min-width: 980px) { .benefits-grid { grid-template-columns: repeat(3,1fr); } }
+.benefits-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.benefit-card { padding: 22px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+.benefit-icon { width: 46px; height: 46px; border-radius: 14px; background: var(--p-50); border: 1px solid var(--p-100); display: flex; align-items: center; justify-content: center; font-size: 1.4rem; margin-bottom: 12px; }
+.benefit-title { font-weight: 800; font-size: 1rem; margin-bottom: 4px; }
+.benefit-desc { font-size: .86rem; color: var(--muted); line-height: 1.65; }
+.benefit-foot { margin-top: 10px; font-size: .78rem; font-weight: 800; color: var(--p-700); }
+@media (min-width: 720px) { .benefits-grid { grid-template-columns: repeat(3, 1fr); } }
 
-/* ── Multi-use grid ── */
-.use-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
-.use-card { background: var(--p-50); border: 1px solid var(--p-100); border-radius: var(--radius-lg); padding: 22px; text-align: center; }
-.use-icon { font-size: 2rem; margin-bottom: 10px; }
-.use-title { font-weight: 700; font-size: .92rem; margin-bottom: 6px; color: var(--p-800); }
-.use-desc { font-size: .84rem; color: var(--muted); }
-@media (min-width: 640px) { .use-grid { grid-template-columns: repeat(2,1fr); } }
-@media (min-width: 980px) { .use-grid { grid-template-columns: repeat(4,1fr); } }
+/* ── Problem → Solution ── */
+.ps-grid { display: grid; grid-template-columns: 1fr; gap: 14px; max-width: 900px; margin: 0 auto; }
+.ps-card { border-radius: var(--radius-lg); padding: 22px; border: 1px solid var(--line); }
+.ps-card.problem { background: #fff7f7; border-color: #fecaca; }
+.ps-card.solution { background: var(--p-50); border: 2px solid var(--p-500); }
+.ps-title { font-weight: 800; font-size: .98rem; margin-bottom: 12px; }
+.ps-card.problem .ps-title { color: #b91c1c; }
+.ps-card.solution .ps-title { color: var(--p-800); }
+.ps-list { list-style: none; display: flex; flex-direction: column; gap: 9px; font-size: .88rem; color: #334155; }
+@media (min-width: 720px) { .ps-grid { grid-template-columns: 1fr 1fr; } }
 
-/* ── Showcase banner (why different) ── */
-.showcase-banner { background: var(--bg-alt); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.showcase-inner { max-width: 1140px; margin: 0 auto; padding: 40px 16px; display: grid; grid-template-columns: 1fr; gap: 32px; align-items: center; }
-.showcase-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: .76rem; font-weight: 700; color: var(--p-700); letter-spacing: .04em; margin-bottom: 14px; background: var(--p-50); border: 1px solid var(--p-100); padding: 5px 14px; border-radius: 20px; }
-.showcase-heading { font-family: var(--font-display); font-size: clamp(1.35rem, 3.2vw, 1.9rem); font-weight: 700; line-height: 1.3; margin-bottom: 12px; color: var(--ink); }
-.showcase-heading span { color: var(--p-600); }
-.showcase-desc { font-size: .9rem; color: var(--muted); line-height: 1.7; margin-bottom: 20px; }
-.showcase-list { display: flex; flex-direction: column; gap: 12px; }
-.showcase-item { display: flex; align-items: flex-start; gap: 12px; }
-.showcase-item-icon { width: 34px; height: 34px; flex-shrink: 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: .95rem; font-weight: 700; color: var(--p-600); }
-.showcase-item-text strong { display: block; color: var(--ink); font-size: .87rem; margin-bottom: 1px; }
-.showcase-item-text span { color: var(--muted); font-size: .8rem; }
-.showcase-visual { display: flex; justify-content: center; }
-.showcase-card { width: 100%; max-width: 300px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #fff; }
-.showcase-card img { width: 100%; aspect-ratio: 1/1; object-fit: cover; }
-@media (min-width: 900px) { .showcase-inner { grid-template-columns: 1.1fr .9fr; } }
+/* ── Steps ── */
+.steps-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.step-card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px 12px; text-align: center; }
+.step-no { width: 40px; height: 40px; border-radius: 50%; background: var(--p-100); color: var(--p-800); font-weight: 900; display: flex; align-items: center; justify-content: center; margin: 0 auto 8px; }
+.step-card:last-child .step-no { background: var(--p-700); color: #fff; }
+.step-title { font-weight: 800; font-size: .9rem; }
+.step-desc { font-size: .78rem; color: var(--muted); margin-top: 2px; line-height: 1.55; }
+@media (min-width: 720px) { .steps-grid { grid-template-columns: repeat(4, 1fr); } }
 
-/* ── Ingredients / certification ── */
-.ingredient-card { border: 1px solid var(--p-100); background: var(--p-50); border-radius: var(--radius-lg); padding: 1.8rem; max-width: 700px; margin: 0 auto; }
-.ingredient-card h3 { font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; color: var(--p-800); margin-bottom: .6rem; }
-.ingredient-card p { font-size: .9rem; color: #374151; line-height: 1.75; margin-bottom: .8rem; }
-.cert-strip { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.1rem; }
-.cert-pill { display: inline-flex; align-items: center; gap: .4rem; background: #fff; border: 1px solid var(--p-100); color: var(--p-700); font-weight: 700; font-size: .78rem; padding: .5rem .9rem; border-radius: 30px; }
-
-/* ── Why grid ── */
-.why-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
-.why-item { border: 1px solid var(--line); border-radius: 10px; padding: .95rem; text-align: center; background: var(--bg-alt); font-size: .84rem; font-weight: 700; color: var(--p-800); }
-@media (min-width: 768px) { .why-grid { grid-template-columns: repeat(5,1fr); } }
-
-/* ── Before/After ── */
-.ba-grid { display: grid; grid-template-columns: 1fr; gap: 18px; align-items: stretch; }
-.ba-card { border-radius: var(--radius-lg); padding: 24px; border: 1px solid var(--line); }
-.ba-card.before { background: #fdf2f2; border-color: #fecaca; }
-.ba-card.after { background: var(--p-50); border-color: var(--p-100); }
-.ba-title { font-weight: 800; font-size: .95rem; margin-bottom: 14px; }
-.ba-card.before .ba-title { color: #b91c1c; }
-.ba-card.after .ba-title { color: var(--p-700); }
-.ba-list { list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: .87rem; color: #374151; }
-@media (min-width: 700px) { .ba-grid { grid-template-columns: 1fr 1fr; } }
-
-/* ── Guarantee ── */
-.guarantee-wrap { background: var(--p-50); border: 1px solid var(--p-100); border-radius: 12px; padding: 32px 20px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; }
-.guarantee-icon { width: 56px; height: 56px; border-radius: 50%; background: #fff; border: 1px solid var(--p-100); display: flex; align-items: center; justify-content: center; font-size: 1.6rem; }
-.guarantee-wrap h3 { font-family: var(--font-display); color: var(--p-800); font-size: 1.1rem; font-weight: 700; }
-.guarantee-wrap p { color: var(--muted); font-size: .88rem; max-width: 520px; line-height: 1.7; }
+/* ── Video ── */
+.video-wrap { position: relative; border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-md); aspect-ratio: 16/9; background: #000; max-width: 760px; margin: 0 auto; }
+.video-wrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 
 /* ── Testimonials ── */
-.testimonials-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
-.testimonial-card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 26px 22px; transition: all .3s var(--ease); }
-.testimonial-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
-.testi-quote { font-size: 2.2rem; color: var(--p-600); opacity: .2; font-family: Georgia, serif; line-height: 1; margin-bottom: 6px; }
-.testi-text { font-size: .89rem; color: var(--ink); line-height: 1.75; margin-bottom: 18px; font-style: italic; }
-.testi-author { display: flex; align-items: center; gap: 12px; }
-.testi-avatar { width: 42px; height: 42px; border-radius: 50%; background: var(--p-50); display: flex; align-items: center; justify-content: center; font-size: 1.15rem; flex-shrink: 0; border: 2px solid var(--p-100); }
-.testi-name { font-weight: 700; font-size: .88rem; }
-.testi-role { font-size: .76rem; color: var(--muted); }
-.testi-stars { color: #f59e0b; font-size: .78rem; margin-top: 2px; }
-@media (min-width: 640px) { .testimonials-grid { grid-template-columns: repeat(3,1fr); } }
-
-/* ── FAQ ── */
-.faq-list { display: flex; flex-direction: column; gap: 10px; max-width: 800px; margin: 0 auto; }
-.faq-item { border: 1px solid var(--line); border-radius: var(--radius-lg); background: #fff; overflow: hidden; transition: box-shadow .3s var(--ease); }
-.faq-item.open { box-shadow: var(--shadow-md); border-color: var(--p-100); }
-.faq-question { width: 100%; background: none; border: none; cursor: pointer; padding: 18px 22px; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: .92rem; font-weight: 600; color: var(--ink); font-family: var(--font-body); }
-.faq-icon { width: 26px; height: 26px; background: var(--bg-alt); border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all .3s var(--ease); color: var(--p-600); font-size: 1.05rem; font-weight: 700; }
-.faq-item.open .faq-icon { background: var(--p-600); color: #fff; transform: rotate(45deg); }
-.faq-answer { max-height: 0; overflow: hidden; transition: max-height .4s var(--ease); font-size: .88rem; color: var(--muted); line-height: 1.75; }
-.faq-answer-inner { padding: 0 22px 18px; }
-.faq-item.open .faq-answer { max-height: 320px; }
+.testimonials-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.testimonial-card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 20px; }
+.testi-stars { color: #f59e0b; font-size: .85rem; letter-spacing: 1px; margin-bottom: 6px; }
+.testi-text { font-size: .88rem; color: #334155; line-height: 1.7; margin-bottom: 14px; }
+.testi-author { display: flex; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.testi-avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--p-50); border: 2px solid var(--p-100); display: flex; align-items: center; justify-content: center; font-size: 1.05rem; flex-shrink: 0; }
+.testi-name { font-weight: 800; font-size: .85rem; line-height: 1.3; }
+.testi-role { font-size: .74rem; color: var(--muted); }
+@media (min-width: 720px) { .testimonials-grid { grid-template-columns: repeat(3, 1fr); } }
 
 /* ── Order form ── */
-.order-container { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 24px 16px; box-shadow: var(--shadow-md); }
-.order-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
-.order-col { background: var(--bg-alt); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
-.order-col h3 { font-family: var(--font-display); font-size: .95rem; font-weight: 700; color: var(--p-700); margin: 0 0 1rem; padding-bottom: .65rem; border-bottom: 1px solid var(--line); }
-form#orderForm { display: flex; flex-direction: column; gap: 0; }
-.field-group { margin-bottom: 16px; }
-label.field-label { font-size: .82rem; font-weight: 700; color: #374151; display: block; margin-bottom: .4rem; }
-label.field-label .opt { font-weight: 400; color: #9ca3af; }
-input, textarea, select {
-  padding: .82rem 1rem; border: 1.5px solid var(--line); border-radius: var(--radius);
-  font-size: .95rem; width: 100%; font-family: inherit; background: #fff;
-}
+.order-container { background: #fff; border: 2px solid var(--p-600); border-radius: 24px; box-shadow: var(--shadow-md); overflow: hidden; }
+.order-head { background: var(--p-800); color: #fff; text-align: center; padding: 22px 16px; }
+.order-head h2 { font-size: clamp(1.15rem, 3.4vw, 1.6rem); font-weight: 900; }
+.order-head p { font-size: .8rem; opacity: .9; margin-top: 4px; }
+.order-body { padding: 20px 16px; }
+.order-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
+.order-col { background: var(--bg-alt); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 18px; }
+.order-col h3 { font-size: .95rem; font-weight: 800; color: var(--p-700); margin: 0 0 1rem; padding-bottom: .6rem; border-bottom: 1px solid var(--line); }
+form#orderForm { display: flex; flex-direction: column; }
+.field-group { margin-bottom: 14px; }
+label.field-label { font-size: .82rem; font-weight: 700; color: #334155; display: block; margin-bottom: .35rem; }
+label.field-label .opt { font-weight: 400; color: #94a3b8; }
+input, textarea, select { padding: .8rem 1rem; border: 1.5px solid var(--line); border-radius: var(--radius); font-size: .95rem; width: 100%; background: #fff; }
 input:focus, textarea:focus, select:focus { outline: none; border-color: var(--p-500); box-shadow: 0 0 0 3px var(--p-50); }
 textarea { resize: vertical; min-height: 68px; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
-.phone-note { font-size: .78rem; color: #B45309; font-weight: 600; margin-top: .4rem; }
+.phone-note { font-size: .76rem; color: #b45309; font-weight: 600; margin-top: .35rem; }
 
-.zone-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .4rem; }
-.zone-pill { border: 1.5px solid var(--line); border-radius: 10px; padding: .65rem .75rem; cursor: pointer; font-size: .8rem; background: #fff; transition: all .2s; }
+.zone-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .35rem; }
+.zone-pill { border: 1.5px solid var(--line); border-radius: var(--radius); padding: .65rem .75rem; cursor: pointer; font-size: .8rem; background: #fff; transition: all .2s; }
 .zone-pill input { display: none; }
 .zone-pill.active { border-color: var(--p-600); background: var(--p-50); }
-.zone-pill .zn { font-weight: 700; color: #374151; }
+.zone-pill .zn { font-weight: 700; color: #334155; }
 .zone-pill .zc { font-size: .72rem; color: var(--muted); margin-top: .1rem; }
 
-.qty-box { display: flex; align-items: center; justify-content: space-between; background: #fff; border: 1.5px solid var(--line); border-radius: var(--radius); padding: .65rem .9rem; }
-.qty-box span { font-weight: 700; font-size: .9rem; color: #374151; }
-.qty-controls { display: flex; align-items: center; gap: .8rem; }
-.qty-controls button { width: 32px; height: 32px; border-radius: 6px; border: none; background: var(--p-600); color: #fff; font-size: 1.1rem; font-weight: 800; cursor: pointer; line-height: 1; }
-.qty-controls input { width: 44px; text-align: center; padding: .4rem; border: none; background: transparent; font-weight: 700; margin: 0; }
+.qty-box { display: flex; align-items: center; justify-content: space-between; background: #fff; border: 1.5px solid var(--line); border-radius: var(--radius); padding: .6rem .9rem; }
+.qty-box span { font-weight: 700; font-size: .9rem; color: #334155; }
+.qty-controls { display: flex; align-items: center; gap: .6rem; }
+.qty-controls button { width: 34px; height: 34px; border-radius: 8px; border: none; background: var(--p-600); color: #fff; font-size: 1.1rem; font-weight: 800; cursor: pointer; line-height: 1; }
+.qty-controls input { width: 44px; text-align: center; padding: .4rem; border: none; background: transparent; font-weight: 800; margin: 0; }
 
 .total-lines { display: flex; flex-direction: column; gap: .45rem; font-size: .88rem; margin-top: 1rem; }
 .total-lines .row2 { display: flex; justify-content: space-between; color: var(--muted); }
-.total-lines .row2.grand { border-top: 1px dashed var(--p-100); margin-top: .3rem; padding-top: .65rem; font-weight: 800; color: var(--p-800); font-size: 1.05rem; }
+.total-lines .row2.grand { border-top: 1px dashed var(--p-100); margin-top: .3rem; padding-top: .65rem; font-weight: 800; color: var(--p-800); font-size: 1.1rem; }
 .total-lines .amount { color: var(--p-700); font-weight: 800; }
 
-button[type=submit] { width: 100%; padding: 1.05rem; background: var(--cta-red); color: #fff; border: none; border-radius: var(--radius); font-weight: 800; font-size: 1rem; cursor: pointer; margin-top: 1rem; transition: all .3s var(--ease); }
-button[type=submit]:hover { background: var(--cta-red-dark); }
+button[type=submit] { width: 100%; padding: 1rem; background: var(--cta); color: #fff; border: none; border-radius: var(--radius-lg); font-weight: 800; font-size: 1.02rem; cursor: pointer; margin-top: 1rem; box-shadow: 0 8px 20px rgba(194,65,12,.25); transition: background .2s; }
+button[type=submit]:hover { background: var(--cta-dark); }
 button[type=submit]:disabled { opacity: .6; }
-.cod-note { text-align: center; font-size: .8rem; color: var(--muted); margin-top: .6rem; }
+.cod-note { text-align: center; font-size: .78rem; color: var(--muted); margin-top: .6rem; }
 .error { color: #dc2626; font-size: .85rem; margin-top: .5rem; }
 
-.trust-strip { display: flex; justify-content: space-around; flex-wrap: wrap; gap: .5rem 1rem; margin-top: 1.4rem; padding: 1.1rem; background: var(--bg-alt); border: 1px solid var(--line); border-radius: 12px; }
-.trust-strip .item { text-align: center; font-size: .78rem; font-weight: 700; color: var(--p-800); }
-.trust-strip .emoji { font-size: 1.35rem; display: block; }
+.trust-strip { display: flex; justify-content: space-around; flex-wrap: wrap; gap: .5rem 1rem; padding: 14px; background: var(--bg-alt); border-top: 1px solid var(--line); }
+.trust-strip .item { text-align: center; font-size: .76rem; font-weight: 700; color: var(--p-800); }
+.trust-strip .emoji { font-size: 1.25rem; display: block; }
 
 @media (min-width: 900px) {
-  .order-container { padding: 40px; }
+  .order-body { padding: 32px; }
   .order-grid { grid-template-columns: 1.1fr .9fr; }
-  .field-row { grid-template-columns: 1fr 1fr; }
-  .zone-grid { grid-template-columns: repeat(3,1fr); }
+  .zone-grid { grid-template-columns: repeat(3, 1fr); }
 }
 
-/* ── Countdown card (lives inside hero, under the product image) ── */
-.countdown-card {
-  display: inline-flex; flex-direction: column; align-items: center; gap: 8px;
-  background: #fff; border: 1.5px solid #fecaca; border-radius: var(--radius-lg);
-  padding: 14px 20px; margin: 0 auto 20px; box-shadow: var(--shadow-sm);
-  max-width: 100%;
-}
-.countdown-card-label { color: var(--cta-red-dark); font-weight: 800; font-size: .82rem; }
-.countdown-timer { display: flex; align-items: center; gap: 6px; }
-.countdown-unit { background: var(--cta-red-light); border: 1px solid #fecaca; border-radius: 8px; padding: 6px 9px; min-width: 46px; display: flex; flex-direction: column; align-items: center; }
-.countdown-unit span { color: var(--cta-red-dark); font-weight: 800; font-size: 1.05rem; line-height: 1; font-variant-numeric: tabular-nums; }
-.countdown-unit small { color: #9ca3af; font-size: .6rem; font-weight: 600; margin-top: 2px; }
-.countdown-sep { color: #fca5a5; font-weight: 800; }
-@media (max-width: 380px) { .countdown-unit { min-width: 38px; padding: 5px 6px; } .countdown-unit span { font-size: .92rem; } }
+/* ── FAQ ── */
+.faq-list { display: flex; flex-direction: column; gap: 10px; max-width: 760px; margin: 0 auto; }
+.faq-item { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; overflow: hidden; }
+.faq-item.open { border-color: var(--p-100); box-shadow: var(--shadow-sm); }
+.faq-question { width: 100%; background: none; border: none; cursor: pointer; padding: 16px 18px; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: .9rem; font-weight: 700; color: var(--ink); }
+.faq-icon { width: 24px; height: 24px; background: var(--bg-alt); border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all .3s var(--ease); color: var(--p-600); font-size: 1rem; font-weight: 700; }
+.faq-item.open .faq-icon { background: var(--p-600); color: #fff; transform: rotate(45deg); }
+.faq-answer { max-height: 0; overflow: hidden; transition: max-height .4s var(--ease); font-size: .86rem; color: var(--muted); line-height: 1.75; }
+.faq-answer-inner { padding: 0 18px 16px; }
+.faq-item.open .faq-answer { max-height: 320px; }
 
 /* ── Footer ── */
-.foot { background: #1a1a1a; color: #aaa; padding: 40px 20px 26px; }
-.foot-inner { max-width: 1140px; margin: 0 auto; }
-.foot-brand { font-family: var(--font-display); color: #fff; font-size: 1.15rem; font-weight: 700; margin-bottom: 8px; }
-.foot-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: .82rem; margin: 14px 0; }
-.foot-links a:hover { color: #fff; }
-.foot-bottom { border-top: 1px solid rgba(255,255,255,.1); margin-top: 20px; padding-top: 16px; font-size: .76rem; color: #555; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.foot { background: #0f172a; color: #94a3b8; padding: 28px 16px 24px; text-align: center; font-size: .78rem; }
+.foot-brand { color: #fff; font-size: 1.05rem; font-weight: 800; margin-bottom: 6px; }
 
-/* ── Sticky order pill ── */
-.sticky-cta-bar {
-  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
-  z-index: 300; width: max-content; max-width: calc(100% - 32px);
-  background: rgba(255,255,255,.97); backdrop-filter: blur(14px);
-  border: 1px solid var(--line); border-radius: 100px;
-  box-shadow: 0 10px 30px rgba(0,0,0,.14);
-  padding: .5rem .5rem .5rem 1.1rem;
-  display: flex; align-items: center; gap: .85rem;
-  transition: opacity .25s var(--ease), transform .25s var(--ease);
-}
-.sticky-cta-bar .info { flex: 0 1 auto; min-width: 0; }
-.sticky-cta-bar .info .p { font-weight: 800; color: var(--p-600); font-size: .98rem; line-height: 1.1; white-space: nowrap; }
-.sticky-cta-bar .info .l { font-size: .66rem; color: #9ca3af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 140px; }
-.sticky-cta-bar button {
-  flex-shrink: 0; background: var(--cta-red); color: #fff; border: none;
-  border-radius: 100px; padding: .75rem 1.4rem; font-weight: 800; font-size: .88rem;
-  white-space: nowrap; cursor: pointer; transition: background .2s, transform .2s;
-}
-.sticky-cta-bar button:hover { background: var(--cta-red-dark); transform: translateY(-1px); }
-@media (max-width: 380px) {
-  .sticky-cta-bar { padding: .45rem .45rem .45rem .9rem; gap: .6rem; }
-  .sticky-cta-bar .info .l { max-width: 90px; }
-  .sticky-cta-bar button { padding: .7rem 1.1rem; font-size: .82rem; }
-}
+/* ── Sticky order bar ── */
+.sticky-cta-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 300; background: rgba(255,255,255,.96); backdrop-filter: blur(12px); border-top: 1px solid var(--line); box-shadow: 0 -8px 24px rgba(15,23,42,.08); padding: .6rem .8rem; transition: opacity .25s var(--ease), transform .25s var(--ease); }
+.sticky-inner { max-width: 520px; margin: 0 auto; display: flex; align-items: center; gap: .6rem; }
+.sticky-cta-bar .info .p { font-weight: 900; color: var(--p-700); font-size: 1.1rem; line-height: 1.1; white-space: nowrap; }
+.sticky-cta-bar .info .l { font-size: .64rem; color: #94a3b8; white-space: nowrap; }
+.sticky-cta-bar .btn { flex: 1; background: var(--cta); color: #fff; border: none; border-radius: var(--radius); padding: .8rem 1rem; font-weight: 800; font-size: .92rem; cursor: pointer; }
 
-/* ── WhatsApp floating button ── */
-.wa-float {
-  position: fixed; bottom: 90px; right: 14px; z-index: 290;
-  display: flex; align-items: center; gap: 8px;
-  background: #25d366; color: #fff; padding: 10px 14px; border-radius: 50px;
-  box-shadow: var(--shadow-sm); font-weight: 700; font-size: .82rem;
-}
-@media (max-width: 480px) { .wa-float-text { display: none; } .wa-float { bottom: 84px; padding: 11px; } }
-
-@media (min-width: 900px) {
-  .sticky-cta-bar { padding: .8rem 1.5rem; }
-}
+/* ── WhatsApp floating ── */
+.wa-float { position: fixed; bottom: 86px; right: 14px; z-index: 290; height: 48px; padding: 0 16px 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; background: #25d366; color: #fff; border-radius: 30px; box-shadow: var(--shadow-md); font-size: .85rem; font-weight: 800; white-space: nowrap; line-height: 1; font-variant-numeric: tabular-nums; }
+.wa-float .wa-ico { width: 28px; height: 28px; flex-shrink: 0; fill: #fff; }
 </style>
 </head>
 <body>
 
-<div class="topbar">🌿 Natural &amp; Mineral Based &nbsp;•&nbsp; ✨ Light Fragrance &nbsp;•&nbsp; 🚚 Cash on Delivery Available</div>
+{{-- Shared WhatsApp logo (official glyph) — reused via <use href="#wa-icon"> --}}
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="wa-icon" viewBox="0 0 24 24">
+    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/>
+  </symbol>
+</svg>
+
+<div class="topbar">🎁 ২ পিস কম্বো মাত্র ৳{{ number_format($price, 0) }} &nbsp;•&nbsp; 🌿 ১০০% প্রাকৃতিক মিনারেল বেসড &nbsp;•&nbsp; 💵 ক্যাশ অন ডেলিভারি</div>
 
 <div class="nav-wrapper" id="navbar">
   <nav class="nav">
-    <a href="/" class="nav-logo" style="display:flex;align-items:center;gap:10px;">
+    <a href="/" class="nav-logo">
       @if($storeLogo)
         <img src="{{ $storeLogo }}" alt="{{ $storeName }}">
       @else
         <span class="nav-logo-text">{{ $storeName }}</span>
       @endif
     </a>
-    @if($whatsappDigits)
-    <a href="https://wa.me/{{ $whatsappDigits }}" target="_blank" rel="noopener" class="wa-btn">
-      <svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347M12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448c6.554 0 11.89-5.335 11.893-11.893A11.821 11.821 0 0012.05 0z"/></svg>
-      <span>হোয়াটসঅ্যাপে কথা বলুন</span>
-    </a>
-    @endif
+    <div class="nav-actions">
+      @if($whatsappDigits)
+      <a href="https://wa.me/{{ $whatsappDigits }}" target="_blank" rel="noopener" class="wa-btn" aria-label="WhatsApp: {{ $whatsappDisplay }}">
+        <svg class="wa-ico" aria-hidden="true"><use href="#wa-icon"/></svg>
+        <span>{{ $whatsappDisplay }}</span>
+      </a>
+      @endif
+      <button type="button" class="nav-order" onclick="scrollToOrder()">অর্ডার করুন</button>
+    </div>
   </nav>
 </div>
 
 {{-- ══ HERO ══ --}}
 <section class="hero">
   <div class="container">
-    <div class="hero-eyebrow">🌿 প্রাকৃতিক ও খনিজ উপাদানে তৈরি</div>
+    <div class="hero-grid">
 
-    <div class="gallery-carousel" id="galleryCarousel">
-      <div class="gallery-track" id="galleryTrack">
-        @forelse($images as $img)
-          <div class="gallery-slide"><img src="{{ $img }}" alt="{{ $product->name }}" loading="lazy"></div>
-        @empty
-          <div class="gallery-slide"></div>
-        @endforelse
-      </div>
-      @if($off > 0)
-        <span class="badge-discount">{{ $off }}% ছাড়</span>
-      @endif
-      @if(count($images) > 1)
-        <button type="button" class="gallery-nav prev" onclick="galleryMove(-1)" aria-label="আগের ছবি">‹</button>
-        <button type="button" class="gallery-nav next" onclick="galleryMove(1)" aria-label="পরের ছবি">›</button>
-        <div class="gallery-dots" id="galleryDots">
-          @foreach($images as $i => $img)
-            <button type="button" class="gallery-dot {{ $i === 0 ? 'active' : '' }}" onclick="galleryGoTo({{ $i }})" aria-label="ছবি {{ $i + 1 }}"></button>
-          @endforeach
+      <div class="gallery-carousel" id="galleryCarousel">
+        <div class="gallery-track" id="galleryTrack">
+          @forelse($images as $img)
+            <div class="gallery-slide"><img src="{{ $img }}" alt="{{ $product->name }}" @if(! $loop->first) loading="lazy" @endif></div>
+          @empty
+            <div class="gallery-slide"></div>
+          @endforelse
         </div>
-      @endif
-    </div>
-
-    <h1 class="hero-headline">সারাদিন ফ্রেশ থাকুন, <em>দুর্গন্ধমুক্ত থাকুন।</em></h1>
-
-    <div class="hero-badges">
-      @if($productFreeShipping)
-      <span class="hero-badge free-delivery">🚚 ফ্রি ডেলিভারি</span>
-      @endif
-      <span class="hero-badge">🌿 প্রাকৃতিক ও খনিজ উপাদান</span>
-      <span class="hero-badge">✨ হালকা সুগন্ধি</span>
-      <span class="hero-badge">🚫 অ্যালকোহল-মুক্ত</span>
-    </div>
-
-    <div class="countdown-card" id="countdownCard">
-      <span class="countdown-card-label">🔥 Offer ends in</span>
-      <div class="countdown-timer" id="countdownTimer">
-        <div class="countdown-unit"><span id="cdDays">--</span><small>Days</small></div>
-        <span class="countdown-sep">:</span>
-        <div class="countdown-unit"><span id="cdHours">--</span><small>Hrs</small></div>
-        <span class="countdown-sep">:</span>
-        <div class="countdown-unit"><span id="cdMinutes">--</span><small>Min</small></div>
-        <span class="countdown-sep">:</span>
-        <div class="countdown-unit"><span id="cdSeconds">--</span><small>Sec</small></div>
-      </div>
-    </div>
-
-    <div class="price-badges">
-      <div class="price-badge">
-        <div class="badge-label">লঞ্চ প্রাইস</div>
-        <div class="badge-amount">৳{{ number_format($price, 0) }}</div>
-      </div>
-      @if($original && $original > $price)
-      <div class="price-badge">
-        <div class="badge-label">রেগুলার প্রাইস</div>
-        <div class="badge-amount old">৳{{ number_format($original, 0) }}</div>
-      </div>
-      @endif
-    </div>
-
-    <button type="button" class="hero-cta" onclick="scrollToOrder()">
-      🛒 ORDER NOW — ৳{{ number_format($price, 0) }}
-      <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-    </button>
-    <span class="hero-cta-secondary">
-      @if($productFreeShipping)🚚 সারা বাংলাদেশে ফ্রি ডেলিভারি &nbsp;|&nbsp; @endif✅ Cash on Delivery Available
-    </span>
-  </div>
-</section>
-
-{{-- ══ STATS BAR ══ --}}
-<div class="stats-bar">
-  <div class="stats-bar-inner">
-    <div class="stat-item"><div class="stat-val">🌿</div><div class="stat-lbl">Natural &amp; Mineral Based</div></div>
-    <div class="stat-item"><div class="stat-val">🧪</div><div class="stat-lbl">Bangladesh Science Lab Tested</div></div>
-    <div class="stat-item"><div class="stat-val">🚫</div><div class="stat-lbl">Alcohol-Free</div></div>
-    @if($productFreeShipping)
-    <div class="stat-item"><div class="stat-val">🚚</div><div class="stat-lbl">Free Delivery</div></div>
-    @else
-    <div class="stat-item"><div class="stat-val">💵</div><div class="stat-lbl">Cash on Delivery</div></div>
-    @endif
-  </div>
-</div>
-
-{{-- ══ PROBLEM ══ --}}
-<section class="section">
-  <div class="container" style="max-width:900px;">
-    <div class="section-head reveal">
-      <div class="section-label" style="justify-content:center;">সমস্যা</div>
-      <h2 class="section-title">বুঝতেই পারছেন সমস্যা কোথায়?</h2>
-    </div>
-    <div class="problem-grid reveal">
-      <div class="problem-card">
-        <div class="problem-icon">👟</div>
-        <div class="problem-body">
-          <div class="problem-title">অফিসে ঢুকে জুতা খুলতেই সহকর্মীরা নাক বন্ধ করে ফেলে?</div>
-          <div class="problem-desc">বুঝতেই পারছেন সমস্যা কোথায় — জুতার গন্ধ।</div>
-        </div>
-      </div>
-      <div class="problem-card">
-        <div class="problem-icon">😶</div>
-        <div class="problem-body">
-          <div class="problem-title">হাত উঠাতেই পাশের মানুষ দূরে সরে যায়?</div>
-          <div class="problem-desc">তাহলে একবার নিজের বগলের গন্ধটা চেক করুন!</div>
-        </div>
-      </div>
-      <div class="problem-card">
-        <div class="problem-icon">💦</div>
-        <div class="problem-body">
-          <div class="problem-title">গরমে অতিরিক্ত ঘাম, দীর্ঘক্ষণ বাইরে থাকা</div>
-          <div class="problem-desc">এসবের কারণে তৈরি হতে পারে বিরক্তিকর দুর্গন্ধ।</div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-{{-- ══ SOLUTION ══ --}}
-<section class="section section-alt">
-  <div class="container" style="max-width:760px; text-align:center;">
-    <div class="section-head reveal">
-      <div class="section-label" style="justify-content:center;">সমাধান</div>
-      <h2 class="section-title">আপনার এই সমস্যা সমাধানে রয়েছে Zero Body Mist</h2>
-      <p class="section-sub">প্রাকৃতিক ও খনিজ উপাদানে তৈরি এই বডি মিস্ট ত্বকের সঙ্গে মিশে ভিতর থেকে সতেজ রাখে — সারাদিন থাকবেন ফ্রেশ ও দুর্গন্ধমুক্ত।</p>
-    </div>
-    <ul class="ba-list reveal" style="text-align:left; max-width:520px; margin:0 auto 28px; background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px 24px; list-style:none;">
-      <li>✅ ছেলে-মেয়ে উভয়ের বগল ও পায়ের দুর্গন্ধ কমাতে সহায়ক</li>
-      <li>✅ দুই পায়ের মাঝে ও কুঁচকির জায়গা শুষ্ক রাখে, ফাঙ্গাস প্রতিরোধে সহায়তা করে</li>
-      <li>✅ তৈলাক্ত বা শুষ্ক — যেকোনো ত্বকে সারাদিন ফ্রেশ অনুভূতি দেয়</li>
-      <li>✅ শেভিং বা চুল-দাড়ি কাটার পরও ব্যবহারযোগ্য</li>
-    </ul>
-    <button type="button" class="hero-cta reveal" onclick="scrollToOrder()">✨ ORDER NOW — ৳{{ number_format($price, 0) }}</button>
-  </div>
-</section>
-
-{{-- ══ BENEFITS ══ --}}
-<section class="section">
-  <div class="container">
-    <div class="section-head reveal">
-      <div class="section-label" style="justify-content:center;">কেন এই মিস্ট</div>
-      <h2 class="section-title">কেন Zero Body Mist?</h2>
-    </div>
-    <div class="benefits-grid reveal">
-      <div class="benefit-card"><div class="benefit-icon">🌿</div><div class="benefit-title">Natural &amp; Mineral Based</div><div class="benefit-desc">প্রাকৃতিক ও খনিজ উপাদানসমৃদ্ধ formulation।</div></div>
-      <div class="benefit-card"><div class="benefit-icon">✨</div><div class="benefit-title">Light Fragrance</div><div class="benefit-desc">তীব্র fragrance নয় — everyday use-এর জন্য light, refreshing feel।</div></div>
-      <div class="benefit-card"><div class="benefit-icon">💧</div><div class="benefit-title">Skin Freshness</div><div class="benefit-desc">দৈনন্দিন skincare routine-এ fresh ও moisturized feel রাখতে সহায়তা করে।</div></div>
-      <div class="benefit-card"><div class="benefit-icon">👟</div><div class="benefit-title">Foot Odor Management</div><div class="benefit-desc">পরিষ্কার ও শুকনো পায়ে এবং প্রয়োজন অনুযায়ী footwear-এ ব্যবহার করা যায়।</div></div>
-      <div class="benefit-card"><div class="benefit-icon">👜</div><div class="benefit-title">Easy to Carry</div><div class="benefit-desc">ছোট spray format হওয়ায় bag-এ রাখা এবং বাইরে ব্যবহার করা সহজ।</div></div>
-      <div class="benefit-card"><div class="benefit-icon">🔄</div><div class="benefit-title">Multi-Purpose Use</div><div class="benefit-desc">শুধু একটি জায়গার জন্য নয় — দৈনন্দিন personal care-এর বিভিন্ন প্রয়োজনেই ব্যবহার করা যায়।</div></div>
-    </div>
-    <div style="text-align:center; margin-top:32px;" class="reveal">
-      <button type="button" class="hero-cta" onclick="scrollToOrder()">🛒 অর্ডার করুন — ৳{{ number_format($price, 0) }}</button>
-    </div>
-  </div>
-</section>
-
-{{-- ══ ONE BOTTLE, MULTIPLE USES ══ --}}
-<section class="section section-alt">
-  <div class="container">
-    <div class="section-head reveal">
-      <div class="section-label" style="justify-content:center;">এক মিস্ট, একাধিক ব্যবহার</div>
-      <h2 class="section-title">একটি Mist — একাধিক Everyday Use</h2>
-    </div>
-    <div class="use-grid reveal">
-      <div class="use-card"><div class="use-icon">👣</div><div class="use-title">Feet</div><div class="use-desc">পরিষ্কার ও শুকনো পায়ে spray করুন। প্রয়োজন অনুযায়ী জুতার ভেতরেও হালকা spray করা যায়।</div></div>
-      <div class="use-card"><div class="use-icon">💧</div><div class="use-title">Hands &amp; Feet</div><div class="use-desc">Dry skin-এর ক্ষেত্রে প্রয়োজন অনুযায়ী ব্যবহার করুন।</div></div>
-      <div class="use-card"><div class="use-icon">🧴</div><div class="use-title">Everyday Skin Care</div><div class="use-desc">Skin freshness ও comfortable feel-এর জন্য daily routine-এ ব্যবহার করা যায়।</div></div>
-      <div class="use-card"><div class="use-icon">✨</div><div class="use-title">Personal Freshness</div><div class="use-desc">বাইরে যাওয়ার আগে বা দিনের মধ্যে quick refresh-এর জন্য।</div></div>
-    </div>
-  </div>
-</section>
-
-{{-- ══ WHY DIFFERENT (Showcase) ══ --}}
-<section class="showcase-banner">
-  <div class="showcase-inner">
-    <div class="reveal">
-      <div class="showcase-eyebrow">✅ শুধু fragrance নয়</div>
-      <h2 class="showcase-heading">Everyday Care-এর কথা মাথায় রেখে <span>তৈরি</span></h2>
-      <p class="showcase-desc">অনেক body spray-এর মূল উদ্দেশ্য হলো fragrance দেওয়া। Zero Body Mist-এর concept একটু ভিন্ন — এটি light fragrance-এর পাশাপাশি everyday skin freshness ও odor management-এর জন্য ব্যবহার করা যায়।</p>
-      <div class="showcase-list">
-        <div class="showcase-item"><div class="showcase-item-icon">01</div><div class="showcase-item-text"><strong>Mineral Based</strong><span>Potassium Aluminium Sulfate (Potassium Alum)-সহ mineral-based formulation।</span></div></div>
-        <div class="showcase-item"><div class="showcase-item-icon">02</div><div class="showcase-item-text"><strong>Light &amp; Comfortable</strong><span>ভারী perfume-like fragrance নয়; everyday freshness-এর জন্য light scent profile।</span></div></div>
-        <div class="showcase-item"><div class="showcase-item-icon">03</div><div class="showcase-item-text"><strong>Convenient</strong><span>Spray format হওয়ায় যেখানে প্রয়োজন, সেখানেই সহজে ব্যবহার করা যায়।</span></div></div>
-      </div>
-    </div>
-    <div class="showcase-visual reveal">
-      <div class="showcase-card">
-        @if($product->getFirstMediaUrl('images'))
-          <img src="{{ $product->getFirstMediaUrl('images') }}" alt="{{ $product->name }}">
+        @if($off > 0)
+          <span class="badge-discount">{{ $off }}% ছাড়</span>
+        @endif
+        @if(count($images) > 1)
+          <button type="button" class="gallery-nav prev" onclick="galleryMove(-1)" aria-label="আগের ছবি">‹</button>
+          <button type="button" class="gallery-nav next" onclick="galleryMove(1)" aria-label="পরের ছবি">›</button>
+          <div class="gallery-dots" id="galleryDots">
+            @foreach($images as $i => $img)
+              <button type="button" class="gallery-dot {{ $i === 0 ? 'active' : '' }}" onclick="galleryGoTo({{ $i }})" aria-label="ছবি {{ $i + 1 }}"></button>
+            @endforeach
+          </div>
         @endif
       </div>
+
+      <div class="hero-info">
+        <span class="hero-eyebrow">🎁 ২ পিস কম্বো প্যাক — ৳{{ number_format($price, 0) }}</span>
+        <h1 class="hero-headline">LikeyShop Natural Multi-Purpose <em>Zero Body Mist</em></h1>
+        <p class="hero-sub">ঘাম ও দুর্গন্ধের অস্বস্তি থেকে মুক্ত থাকুন সারাদিন।</p>
+        <ul class="hero-points">
+          <li>✅ <span><b>পটাশিয়াম অ্যালুম ও মিনারেল গার্ড:</b> ব্যাকটেরিয়া ও ঘামের গন্ধ কমাতে সহায়তা করে।</span></li>
+          <li>✅ <span><b>জিরো অ্যালকোহল:</b> ত্বকে চুলকানি বা জ্বালাপোড়ার ঝুঁকি কম।</span></li>
+          <li>✅ <span><b>বহুমুখী ব্যবহার:</b> আন্ডারআর্ম, শরীর, পায়ের পাতা এবং জুতার দুর্গন্ধে সহায়ক।</span></li>
+        </ul>
+
+        <div class="hero-badges">
+          @if($productFreeShipping)
+          <span class="hero-badge free-delivery">🚚 ফ্রি ডেলিভারি</span>
+          @endif
+          <span class="hero-badge">🧪 ল্যাব টেস্টেড</span>
+          <span class="hero-badge">🚫 অ্যালকোহল-মুক্ত</span>
+          <span class="hero-badge">✅ জেনুইন কোয়ালিটি</span>
+        </div>
+
+        <div class="price-card">
+          <div class="combo-tag">🎁 ২ পিসের কম্বো প্যাক</div>
+          <div class="price-row">
+            <span class="price-now">৳{{ number_format($price, 0) }}</span>
+            <span class="price-unit">/ ২ পিস</span>
+            @if($original && $original > $price)
+              <span class="price-old">৳{{ number_format($original, 0) }}</span>
+              <span class="price-save">৳{{ number_format($original - $price, 0) }} টাকা নিশ্চিত সাশ্রয়</span>
+            @endif
+          </div>
+          <div class="countdown" id="countdownCard">
+            <span class="countdown-label">⏱ অফার শেষ হতে বাকি:</span>
+            <div class="countdown-timer" id="countdownTimer">
+              <div class="countdown-unit"><span id="cdDays">--</span><small>দিন</small></div>
+              <span class="countdown-sep">:</span>
+              <div class="countdown-unit"><span id="cdHours">--</span><small>ঘণ্টা</small></div>
+              <span class="countdown-sep">:</span>
+              <div class="countdown-unit"><span id="cdMinutes">--</span><small>মিনিট</small></div>
+              <span class="countdown-sep">:</span>
+              <div class="countdown-unit"><span id="cdSeconds">--</span><small>সেকেন্ড</small></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="cta-wrap">
+          <button type="button" class="cta-btn" onclick="scrollToOrder()">
+            🛒 অর্ডার করতে ক্লিক করুন — ৳{{ number_format($price, 0) }}
+            <small>২ পিসের কম্বো • @if($productFreeShipping)ফ্রি ডেলিভারি • @endif ক্যাশ অন ডেলিভারি • অগ্রিম টাকা লাগবে না</small>
+          </button>
+        </div>
+      </div>
+
     </div>
   </div>
 </section>
 
-{{-- ══ INGREDIENTS / CERTIFICATION ══ --}}
-<section class="section">
-  <div class="container" style="max-width:800px;">
+{{-- ══ KEY BENEFITS ══ --}}
+<section class="section section-alt">
+  <div class="container">
     <div class="section-head reveal">
-      <div class="section-label" style="justify-content:center;">উপাদান ও পরীক্ষা</div>
-      <h2 class="section-title">What's Inside? 🌿</h2>
+      <span class="section-label">কেন এই মিস্টটি সবার সেরা?</span>
+      <h2 class="section-title">১টি মিস্টেই প্রতিদিনের পূর্ণাঙ্গ ফ্রেশনেস সমাধান</h2>
+      <p class="section-sub">সাধারণ বডি স্প্রে থেকে আলাদা — প্রাকৃতিক ও মিনারেল বেসড, আরামদায়ক ও নিরাপদ।</p>
     </div>
-    <div class="ingredient-card reveal">
-      <h3>Potassium Aluminium Sulfate (Potassium Alum)</h3>
-      <p>একটি water-soluble mineral salt, যা personal-care formulations-এ ব্যবহৃত হয়। অন্যান্য formulation উপাদানসহ সম্পূর্ণ ingredient information প্যাকেজিং/লেবেল অনুযায়ী দেখুন।</p>
-      <div class="cert-strip">
-        <span class="cert-pill">🧪 Bangladesh Science Lab Tested</span>
-        <span class="cert-pill">🚫 Alcohol-Free</span>
-        <span class="cert-pill">🌿 Natural &amp; Mineral Based</span>
+    <div class="benefits-grid reveal">
+      <div class="benefit-card">
+        <div class="benefit-icon">💧</div>
+        <div class="benefit-title">ঘাম ও তীব্র দুর্গন্ধ দূরীকরণ</div>
+        <div class="benefit-desc">প্রাকৃতিক পটাশিয়াম অ্যালুম ব্যাকটেরিয়া দমনে সহায়তা করে, সারাদিন ঘামের অস্বস্তিকর গন্ধ থেকে স্বস্তি দেয়।</div>
+        <div class="benefit-foot">আত্মবিশ্বাসী ফ্রেশনেস →</div>
+      </div>
+      <div class="benefit-card">
+        <div class="benefit-icon">🌿</div>
+        <div class="benefit-title">অ্যালকোহল মুক্ত যত্ন</div>
+        <div class="benefit-desc">কোনো অ্যালকোহল নেই। ত্বকে জ্বালাপোড়া বা শুষ্কতার ঝুঁকি কম, প্রতিদিনের ব্যবহারে আরামদায়ক।</div>
+        <div class="benefit-foot">ছেলে ও মেয়ে উভয়ের জন্য উপযোগী →</div>
+      </div>
+      <div class="benefit-card">
+        <div class="benefit-icon">🔄</div>
+        <div class="benefit-title">মাল্টি-পারপাজ দৈনন্দিন ব্যবহার</div>
+        <div class="benefit-desc">বগল, শরীর, জুতো ও পায়ে সহজে স্প্রে করুন। ধোয়ার ঝামেলা ছাড়াই দ্রুত শুকিয়ে যায়।</div>
+        <div class="benefit-foot">সহজে ব্যাগে বহনযোগ্য →</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{{-- ══ PROBLEM → SOLUTION ══ --}}
+<section class="section">
+  <div class="container">
+    <div class="section-head reveal">
+      <span class="section-label">পার্থক্য দেখুন</span>
+      <h2 class="section-title">সাধারণ ডিওডোরেন্ট বনাম লাইকিশপ জিরো মিস্ট</h2>
+    </div>
+    <div class="ps-grid reveal">
+      <div class="ps-card problem">
+        <div class="ps-title">❌ সাধারণ স্প্রে ও ডিওডোরেন্ট</div>
+        <ul class="ps-list">
+          <li>❌ তীব্র অ্যালকোহল ত্বক শুষ্ক ও খসখসে করতে পারে</li>
+          <li>❌ সংবেদনশীল ত্বকে জ্বালাপোড়া হতে পারে</li>
+          <li>❌ ঘামের সাথে মিশে অস্বস্তিকর গন্ধ হতে পারে</li>
+          <li>❌ পায়ে ব্যবহারের জন্য উপযোগী নয়</li>
+        </ul>
+      </div>
+      <div class="ps-card solution">
+        <div class="ps-title">✅ লাইকিশপ জিরো বডি মিস্ট</div>
+        <ul class="ps-list">
+          <li>✅ অ্যালকোহল-মুক্ত, কোমল অনুভূতি</li>
+          <li>✅ পটাশিয়াম অ্যালুম দিয়ে ব্যাকটেরিয়া ও দুর্গন্ধ কমাতে সহায়ক</li>
+          <li>✅ আন্ডারআর্ম, পা ও শরীরে ব্যবহারযোগ্য</li>
+          <li>✅ শেভিংয়ের পরও ব্যবহারযোগ্য</li>
+        </ul>
       </div>
     </div>
   </div>
 </section>
 
 {{-- ══ HOW TO USE ══ --}}
-<section class="section">
-  <div class="container" style="max-width:760px; text-align:center;">
-    <div class="section-head reveal">
-      <div class="section-label" style="justify-content:center;">ব্যবহারবিধি</div>
-      <h2 class="section-title">কীভাবে ব্যবহার করবেন?</h2>
-      <p class="section-sub">গোসলের পর বা বাইরে বের হওয়ার আগে বগল ও পায়ে হালকা করে স্প্রে করুন। ব্যস, আপনার everyday fresh routine-এর জন্য প্রস্তুত।</p>
-    </div>
-    <button type="button" class="hero-cta reveal" onclick="scrollToOrder()">🛒 ORDER NOW — ৳{{ number_format($price, 0) }}</button>
-  </div>
-</section>
-
-{{-- ══ PERFUME ALTERNATIVE / LIGHT FRAGRANCE ANGLE ══ --}}
 <section class="section section-alt">
-  <div class="container" style="max-width:760px; text-align:center;">
+  <div class="container">
     <div class="section-head reveal">
-      <div class="section-label" style="justify-content:center;">যাদের জন্য এটি বিশেষভাবে উপযোগী</div>
-      <h2 class="section-title">Perfume ব্যবহার করতে না চাইলেও Fresh থাকা সম্ভব ✨</h2>
-      <p class="section-sub">অনেকেই everyday routine-এ heavy perfume ব্যবহার করতে স্বাচ্ছন্দ্যবোধ করেন না। তাদের জন্য light fragrance এবং personal freshness-focused একটি convenient option হতে পারে Zero Body Mist।</p>
+      <span class="section-label">সহজ ব্যবহার</span>
+      <h2 class="section-title">ব্যবহারের ৪টি সহজ ধাপ</h2>
+      <p class="section-sub">প্রতিদিন মাত্র কয়েক সেকেন্ডের রুটিনে থাকুন পরিপাটি ও সুরভিত।</p>
     </div>
-    <div class="cert-strip reveal" style="justify-content:center;">
-      <span class="cert-pill">🕌 Halal-Conscious Everyday Freshness Option</span>
-      <span class="cert-pill">✨ Light Fragrance</span>
+    <div class="steps-grid reveal">
+      <div class="step-card"><div class="step-no">০১</div><div class="step-title">ত্বক পরিষ্কার করুন</div><div class="step-desc">গোসল বা মুখ-হাত ধোয়ার পর ত্বক শুকনো করে নিন।</div></div>
+      <div class="step-card"><div class="step-no">০২</div><div class="step-title">স্প্রে করুন</div><div class="step-desc">৫-৬ ইঞ্চি দূর থেকে বগল, পা বা শরীরে ২-৩ বার স্প্রে করুন।</div></div>
+      <div class="step-card"><div class="step-no">০৩</div><div class="step-title">হালকা ম্যাসাজ</div><div class="step-desc">ত্বকের সাথে মিশে যায়, ধোয়ার কোনো প্রয়োজন নেই।</div></div>
+      <div class="step-card"><div class="step-no">০৪</div><div class="step-title">সারাদিন ফ্রেশ থাকুন</div><div class="step-desc">ঘামের দুর্গন্ধের চিন্তা ছাড়াই থাকুন নিশ্চিন্ত ও ফ্রেশ।</div></div>
     </div>
   </div>
 </section>
 
-{{-- ══ BEFORE / AFTER ══ --}}
+{{-- ══ VIDEO ══ --}}
 <section class="section">
-  <div class="container" style="max-width:900px;">
+  <div class="container">
     <div class="section-head reveal">
-      <div class="section-label" style="justify-content:center;">পরিবর্তন</div>
-      <h2 class="section-title">Before Going Out → After Using Your Everyday Mist</h2>
-    </div>
-    <div class="ba-grid reveal">
-      <div class="ba-card before">
-        <div class="ba-title">😓 Before</div>
-        <ul class="ba-list">
-          <li>বাইরে যাওয়ার আগে দ্বিধা</li>
-          <li>👟 Foot freshness নিয়ে চিন্তা</li>
-          <li>💦 গরমে uncomfortable feel</li>
-          <li>👜 Quick refresh-এর option নেই</li>
-        </ul>
-      </div>
-      <div class="ba-card after">
-        <div class="ba-title">✨ After</div>
-        <ul class="ba-list">
-          <li>✨ Light fragrance</li>
-          <li>🌿 Fresh feeling</li>
-          <li>👟 Everyday foot freshness</li>
-          <li>👜 Easy to carry</li>
-        </ul>
-      </div>
-    </div>
-  </div>
-</section>
-
-{{-- ══ WHO IS IT FOR ══ --}}
-<section class="section section-alt">
-  <div class="container" style="max-width:900px;">
-    <div class="section-head reveal">
-      <div class="section-label" style="justify-content:center;">কাদের জন্য</div>
-      <h2 class="section-title">কার জন্য এই Mist?</h2>
-    </div>
-    <div class="why-grid reveal">
-      <div class="why-item">👩 Light fragrance পছন্দ করেন যারা</div>
-      <div class="why-item">🎓 Students</div>
-      <div class="why-item">💼 Office Goers</div>
-      <div class="why-item">🏃 Active People</div>
-      <div class="why-item">👜 সবসময় bag carry করেন যারা</div>
-    </div>
-  </div>
-</section>
-
-{{-- ══ VIDEO — PLACEHOLDER, replace before launch ══ --}}
-<section class="section">
-  <div class="container" style="max-width:780px;">
-    <div class="section-head reveal">
-      <div class="section-label" style="justify-content:center;">ভিডিওতে দেখুন</div>
+      <span class="section-label">ভিডিওতে দেখুন</span>
       <h2 class="section-title">See It. Spray It. Feel Fresh.</h2>
-      <p class="section-sub">প্রোডাক্ট, উপকারিতা ও ব্যবহারবিধি সংক্ষিপ্ত ভিডিওতে দেখে নিন।</p>
     </div>
     <div class="video-wrap reveal">
-      {{-- PLACEHOLDER — replace the ID below (the part after "v=" or "youtu.be/"
-           in your real product video's YouTube URL) once it's ready. --}}
       <iframe
         src="https://www.youtube.com/embed/wuzbRQJa0wU?si=c-b3zTJeuSHk40aW"
         title="Zero Body Mist Combo"
@@ -788,316 +541,239 @@ button[type=submit]:disabled { opacity: .6; }
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
         allowfullscreen></iframe>
     </div>
-  </div>
-</section>
-
-{{-- ══ GUARANTEE ══ --}}
-<section class="section section-alt">
-  <div class="container" style="max-width:760px;">
-    <div class="guarantee-wrap reveal">
-      <div class="guarantee-icon">🧪</div>
-      <h3>Bangladesh Science Lab কর্তৃক পরীক্ষিত</h3>
-      <p>প্রতিটি Zero Body Mist ব্যাচ Bangladesh Science Lab-এ পরীক্ষিত। Alcohol-free formulation এবং Natural &amp; Mineral Based উপাদান নিয়ে তৈরি — যেন আপনি নিশ্চিন্তে প্রতিদিন ব্যবহার করতে পারেন।</p>
+    <div class="cta-wrap reveal" style="margin-top:24px;">
+      <button type="button" class="cta-btn" onclick="scrollToOrder()">🛒 অর্ডার করুন — ৳{{ number_format($price, 0) }}</button>
     </div>
   </div>
 </section>
 
 {{-- ══ TESTIMONIALS ══ --}}
-<section class="section">
+<section class="section section-alt">
   <div class="container">
     <div class="section-head reveal">
-      <div class="section-label" style="justify-content:center;">কাস্টমার রিভিউ</div>
-      <h2 class="section-title">যারা ব্যবহার করেছেন, তারা কী বলছেন? ❤️</h2>
-      <p class="section-sub">আমাদের প্রথমদিকের কাস্টমারদের কিছু মতামত।</p>
+      <span class="section-label">প্রকৃত গ্রাহকের অভিজ্ঞতা</span>
+      <h2 class="section-title">গ্রাহকরা কেন এটি ভালোবাসেন?</h2>
+      <p class="section-sub">সারা দেশ থেকে ক্রেতাদের স্বতঃস্ফূর্ত প্রতিক্রিয়া</p>
     </div>
     <div class="testimonials-grid reveal">
       <div class="testimonial-card">
-        <div class="testi-quote">"</div>
-        <p class="testi-text">Fragrance-টা খুব light এবং bag-এ carry করা সহজ। সারাদিন বাইরে থাকলেও fresh লাগে।</p>
-        <div class="testi-author"><div class="testi-avatar">👩</div><div><div class="testi-name">তানজিলা আক্তার</div><div class="testi-role">ঢাকা</div><div class="testi-stars">★★★★★</div></div></div>
+        <div class="testi-stars">★★★★★</div>
+        <p class="testi-text">"আমি অফিসে সারাদিন ফরমাল সু পরে থাকি। বাসায় ফিরলে পায়ে প্রচণ্ড গন্ধ হতো। এই মিস্ট পায়ে স্প্রে করা শুরু করার পর প্রথম দিন থেকেই চমৎকার রেজাল্ট পেয়েছি।"</p>
+        <div class="testi-author"><div class="testi-avatar">👨</div><div><div class="testi-name">তানভীর মাহমুদ</div><div class="testi-role">মিরপুর ১০, ঢাকা</div></div></div>
       </div>
       <div class="testimonial-card">
-        <div class="testi-quote">"</div>
-        <p class="testi-text">জুতার ভেতরে হালকা spray করার পর foot odor নিয়ে যে অস্বস্তি ছিল সেটা অনেক কমে গেছে।</p>
-        <div class="testi-author"><div class="testi-avatar">👨</div><div><div class="testi-name">রাফসান আহমেদ</div><div class="testi-role">চট্টগ্রাম</div><div class="testi-stars">★★★★★</div></div></div>
+        <div class="testi-stars">★★★★★</div>
+        <p class="testi-text">"সবচেয়ে ভালো বিষয় হলো এটি অ্যালকোহল ফ্রি। স্কিনে কোনো জ্বালা করে না আর কাপড়ও নষ্ট হয় না। প্যাকেজিং আর কম্বো অফার মূল্য সত্যিই সাশ্রয়ী।"</p>
+        <div class="testi-author"><div class="testi-avatar">👩</div><div><div class="testi-name">সাদিয়া রহমান</div><div class="testi-role">ধানমন্ডি, ঢাকা</div></div></div>
       </div>
       <div class="testimonial-card">
-        <div class="testi-quote">"</div>
-        <p class="testi-text">Perfume ব্যবহার করি না, কিন্তু এই mist-টা light এবং everyday use-এর জন্য একদম পারফেক্ট মনে হয়েছে।</p>
-        <div class="testi-author"><div class="testi-avatar">👩</div><div><div class="testi-name">মাহিয়া ইসলাম</div><div class="testi-role">সিলেট</div><div class="testi-stars">★★★★★</div></div></div>
+        <div class="testi-stars">★★★★★</div>
+        <p class="testi-text">"চট্টগ্রামে ২ দিনের ভেতর হোম ডেলিভারি পেয়েছি। ডেলিভারি ম্যানের সামনে খুলে দেখে টাকা দিয়েছি। লাইকিশপের সার্ভিস এক কথায় দারুণ!"</p>
+        <div class="testi-author"><div class="testi-avatar">👨</div><div><div class="testi-name">কামরুল হাসান</div><div class="testi-role">জিইসি, চট্টগ্রাম</div></div></div>
       </div>
     </div>
-    <div style="text-align:center; margin-top:32px;" class="reveal">
-      <button type="button" class="hero-cta" onclick="scrollToOrder()">🛒 এখনই অর্ডার করুন — ৳{{ number_format($price, 0) }}</button>
-    </div>
-  </div>
-</section>
-
-{{-- ══ WHY BUY FROM US ══ --}}
-<section class="section section-alt">
-  <div class="container" style="max-width:900px;">
-    <div class="section-head reveal">
-      <div class="section-label" style="justify-content:center;">কেন আমাদের থেকে</div>
-      <h2 class="section-title">কেন LikeyShop থেকে অর্ডার করবেন?</h2>
-    </div>
-    <div class="why-grid reveal" style="grid-template-columns:repeat(2,1fr);">
-      <div class="why-item">💵 Cash on Delivery</div>
-      <div class="why-item">📝 Easy Ordering</div>
-      <div class="why-item">🧪 Quality-Focused Products</div>
-      <div class="why-item">📞 Customer Support</div>
-    </div>
-  </div>
-</section>
-
-{{-- ══ FAQ ══ --}}
-<section class="section">
-  <div class="container">
-    <div class="section-head reveal">
-      <div class="section-label" style="justify-content:center;">সাধারণ জিজ্ঞাসা</div>
-      <h2 class="section-title">আপনার প্রশ্নের উত্তর</h2>
-    </div>
-    <div class="faq-list reveal">
-      <div class="faq-item open">
-        <button class="faq-question" onclick="toggleFaq(this)">এটি কী ধরনের product?<span class="faq-icon">+</span></button>
-        <div class="faq-answer"><div class="faq-answer-inner">এটি একটি natural &amp; mineral-based multi-purpose mist, যা everyday skin freshness, light fragrance এবং odor management-এর জন্য ব্যবহার করা যায়।</div></div>
-      </div>
-      <div class="faq-item">
-        <button class="faq-question" onclick="toggleFaq(this)">এতে কি fragrance আছে?<span class="faq-icon">+</span></button>
-        <div class="faq-answer"><div class="faq-answer-inner">হ্যাঁ, এতে light fragrance রয়েছে। এটি heavy perfume-এর মতো intense scent দেওয়ার পরিবর্তে everyday freshness-এর জন্য designed।</div></div>
-      </div>
-      <div class="faq-item">
-        <button class="faq-question" onclick="toggleFaq(this)">এতে কি alcohol আছে?<span class="faq-icon">+</span></button>
-        <div class="faq-answer"><div class="faq-answer-inner">না, এটি একটি Alcohol-Free formulation।</div></div>
-      </div>
-      <div class="faq-item">
-        <button class="faq-question" onclick="toggleFaq(this)">পণ্যটি কি পরীক্ষিত/সার্টিফায়েড?<span class="faq-icon">+</span></button>
-        <div class="faq-answer"><div class="faq-answer-inner">হ্যাঁ, Zero Body Mist Bangladesh Science Lab কর্তৃক পরীক্ষিত।</div></div>
-      </div>
-      <div class="faq-item">
-        <button class="faq-question" onclick="toggleFaq(this)">এটি কি হালাল?<span class="faq-icon">+</span></button>
-        <div class="faq-answer"><div class="faq-answer-inner">পণ্যটির কোনো ফরমাল হালাল সার্টিফিকেশন নেই, তবে এর ফর্মুলেশন হালাল-conscious উপাদান দিয়ে তৈরি — অর্থাৎ এটি হালাল-সচেতন কাস্টমারদের জন্যও একটি convenient everyday freshness option।</div></div>
-      </div>
-      <div class="faq-item">
-        <button class="faq-question" onclick="toggleFaq(this)">কীভাবে ব্যবহার করব?<span class="faq-icon">+</span></button>
-        <div class="faq-answer"><div class="faq-answer-inner">পরিষ্কার ও শুকনো skin-এ প্রয়োজন অনুযায়ী spray করুন এবং হালকা করে apply করুন। Foot freshness-এর ক্ষেত্রে পরিষ্কার ও শুকনো পায়ে ব্যবহার করা যায়।</div></div>
-      </div>
-      <div class="faq-item">
-        <button class="faq-question" onclick="toggleFaq(this)">জুতায় ব্যবহার করা যাবে?<span class="faq-icon">+</span></button>
-        <div class="faq-answer"><div class="faq-answer-inner">হ্যাঁ, clean, dry shoes-এর ভেতরে হালকা spray করা যায়। অতিরিক্ত ভেজাবেন না।</div></div>
-      </div>
-      <div class="faq-item">
-        <button class="faq-question" onclick="toggleFaq(this)">এটি কি সব skin type-এর জন্য?<span class="faq-icon">+</span></button>
-        <div class="faq-answer"><div class="faq-answer-inner">সাধারণ ব্যবহারের জন্য উপযোগী। তবে sensitive skin হলে প্রথমবার ছোট জায়গায় patch test করা ভালো।</div></div>
-      </div>
-      <div class="faq-item">
-        <button class="faq-question" onclick="toggleFaq(this)">কতবার ব্যবহার করা যাবে?<span class="faq-icon">+</span></button>
-        <div class="faq-answer"><div class="faq-answer-inner">প্রয়োজন অনুযায়ী দিনে একাধিকবার ব্যবহার করা যায়।</div></div>
-      </div>
-      <div class="faq-item">
-        <button class="faq-question" onclick="toggleFaq(this)">কোথায় সংরক্ষণ করব?<span class="faq-icon">+</span></button>
-        <div class="faq-answer"><div class="faq-answer-inner">Cool &amp; dry place-এ রাখুন। Direct sunlight ও excessive heat থেকে দূরে রাখুন এবং শিশুদের নাগালের বাইরে রাখুন।</div></div>
-      </div>
-      <div class="faq-item">
-        <button class="faq-question" onclick="toggleFaq(this)">চোখে গেলে কী করব?<span class="faq-icon">+</span></button>
-        <div class="faq-answer"><div class="faq-answer-inner">চোখের ভেতরে ব্যবহার করবেন না। দুর্ঘটনাবশত চোখে গেলে পরিষ্কার পানি দিয়ে ভালোভাবে rinse করুন। Persistent irritation হলে medical advice নিন।</div></div>
-      </div>
-      <div class="faq-item">
-        <button class="faq-question" onclick="toggleFaq(this)">Cash on Delivery আছে?<span class="faq-icon">+</span></button>
-        <div class="faq-answer"><div class="faq-answer-inner">হ্যাঁ, সারা বাংলাদেশে Cash on Delivery available।</div></div>
-      </div>
-    </div>
-    <div style="text-align:center; margin-top:32px;" class="reveal">
-      <button type="button" class="hero-cta" onclick="scrollToOrder()">🛒 অর্ডার করুন — ৳{{ number_format($price, 0) }}</button>
-    </div>
-  </div>
-</section>
-
-{{-- ══ FINAL OBJECTION-BUSTING ══ --}}
-<section class="section section-alt">
-  <div class="container" style="max-width:700px; text-align:center;">
-    <div class="section-head reveal">
-      <div class="section-label" style="justify-content:center;">ছোট upgrade</div>
-      <h2 class="section-title">আপনার Everyday Freshness Routine-এ একটা ছোট Upgrade দরকার?</h2>
-      <p class="section-sub">Heavy fragrance নয়। Complicated routine নয়। শুধু convenient spray, light fragrance এবং everyday freshness।</p>
-    </div>
-    <button type="button" class="hero-cta reveal" onclick="scrollToOrder()">✨ এখনই অর্ডার করুন — ৳{{ number_format($price, 0) }}</button>
   </div>
 </section>
 
 {{-- ══ ORDER FORM ══ --}}
 <section class="section" id="order">
-  <div class="container">
-    <div class="section-head reveal">
-      <div class="section-label" style="justify-content:center;">অর্ডার করুন</div>
-      <h2 class="section-title">আপনার অর্ডারটি এখনই Confirm করুন</h2>
-      <p class="section-sub">নিচের ফর্মটি পূরণ করুন — আমাদের প্রতিনিধি কল করে অর্ডার নিশ্চিত করবেন।</p>
-    </div>
-
+  <div class="container" style="max-width:960px;">
     <div class="order-container reveal">
-      <form id="orderForm" novalidate>
-        {{-- Honeypot --}}
-        <div style="position:absolute; left:-9999px;" aria-hidden="true">
-          <input type="text" name="hp_website" tabindex="-1" autocomplete="off">
-        </div>
+      <div class="order-head">
+        <h2>অর্ডার নিশ্চিত করতে নিচের তথ্যগুলো দিন</h2>
+        <p>কোনো অগ্রিম টাকা দিতে হবে না। প্রোডাক্ট ডেলিভারিম্যান থেকে হাতে পেয়ে মূল্য পরিশোধ করবেন।</p>
+      </div>
 
-        <div class="order-grid">
-          <div class="order-col">
-            <h3>ব্যক্তিগত ও ডেলিভারি তথ্য</h3>
-
-            <div class="field-group">
-              <label class="field-label">আপনার নাম <span style="color:var(--p-600);">*</span></label>
-              <input type="text" name="name" placeholder="যেমন: রহিম উদ্দিন" required>
-            </div>
-
-            @if($fieldPhoneVisible)
-            <div class="field-group">
-              <label class="field-label">মোবাইল নম্বর @if($fieldPhoneRequired)<span style="color:var(--p-600);">*</span>@else<span class="opt">(ঐচ্ছিক)</span>@endif</label>
-              <input type="tel" name="phone" placeholder="01XXXXXXXXX" @if($fieldPhoneRequired) required @endif pattern="[0-9+ ]{10,15}">
-              <p class="phone-note">📞 আপনার অর্ডার নিশ্চিত করতে আমরা কল করব। সঠিক নম্বর দিন।</p>
-            </div>
-            @endif
-
-            @if($fieldEmailVisible)
-            <div class="field-group">
-              <label class="field-label">ইমেইল @if($fieldEmailRequired)<span style="color:var(--p-600);">*</span>@else<span class="opt">(ঐচ্ছিক)</span>@endif</label>
-              <input type="email" name="email" placeholder="you@example.com" @if($fieldEmailRequired) required @endif>
-            </div>
-            @endif
-
-            @if($fieldAddressVisible)
-            <div class="field-group">
-              <label class="field-label">বিস্তারিত ঠিকানা @if($fieldAddressRequired)<span style="color:var(--p-600);">*</span>@else<span class="opt">(ঐচ্ছিক)</span>@endif</label>
-              <textarea name="address" placeholder="বাড়ি নং, রোড, এলাকা...উপজেলা, জেলা" @if($fieldAddressRequired) required @endif></textarea>
-            </div>
-            @endif
-
-            <div class="field-row">
-              @if($fieldCityVisible)
-              <div class="field-group">
-                <label class="field-label">জেলা @if($fieldCityRequired)<span style="color:var(--p-600);">*</span>@else<span class="opt">(ঐচ্ছিক)</span>@endif</label>
-                <input type="text" name="city" placeholder="যেমনঃ ঢাকা" @if($fieldCityRequired) required @endif>
-              </div>
-              @endif
-              @if($fieldPostalVisible)
-              <div class="field-group">
-                <label class="field-label">থানা @if($fieldPostalRequired)<span style="color:var(--p-600);">*</span>@else<span class="opt">(ঐচ্ছিক)</span>@endif</label>
-                <input type="text" name="thana" placeholder="যেমনঃ ধানমন্ডি" @if($fieldPostalRequired) required @endif>
-              </div>
-              @endif
-            </div>
-
-            @if($fieldZoneVisible && $zones->isNotEmpty())
-            <div class="field-group">
-              <label class="field-label">ডেলিভারি এলাকা @if($fieldZoneRequired)<span style="color:var(--p-600);">*</span>@else<span class="opt">(ঐচ্ছিক)</span>@endif</label>
-              <div class="zone-grid" id="zoneGrid">
-                @foreach($zones as $i => $zone)
-                  <label class="zone-pill {{ $i === 0 ? 'active' : '' }}" data-zone-id="{{ $zone->id }}" onclick="selectZone(this)">
-                    <input type="radio" name="shipping_zone_id" value="{{ $zone->id }}" data-base="{{ $zone->base_charge }}" data-perkg="{{ $zone->per_kg_charge }}" data-freeabove="{{ $zone->free_above ?? '' }}" {{ $i === 0 ? 'checked' : '' }}>
-                    <div class="zn">{{ $zone->name }}</div>
-                    <div class="zc" style="{{ $productFreeShipping ? 'color:var(--p-600);font-weight:700;' : '' }}">
-                      @if($productFreeShipping)
-                        Free shipping
-                      @elseif($zone->per_kg_charge > 0)
-                        ৳{{ number_format($zone->base_charge, 0) }} + ৳{{ number_format($zone->per_kg_charge, 0) }}/kg
-                      @else
-                        ৳{{ number_format($zone->base_charge, 0) }}
-                      @endif
-                    </div>
-                  </label>
-                @endforeach
-              </div>
-            </div>
-            @endif
-
-            @if($fieldNotesVisible)
-            <div class="field-group" style="margin-bottom:0;">
-              <label class="field-label">বিশেষ নির্দেশনা <span class="opt">(ঐচ্ছিক)</span></label>
-              <textarea name="notes" placeholder="কোনো বিশেষ নির্দেশনা থাকলে লিখুন..."></textarea>
-            </div>
-            @endif
+      <div class="order-body">
+        <form id="orderForm" novalidate>
+          {{-- Honeypot --}}
+          <div style="position:absolute; left:-9999px;" aria-hidden="true">
+            <input type="text" name="hp_website" tabindex="-1" autocomplete="off">
           </div>
 
-          <div class="order-col">
-            <h3>অর্ডার সামারি</h3>
+          <div class="order-grid">
+            <div class="order-col">
+              <h3>ডেলিভারি তথ্য</h3>
 
-            <div class="qty-box">
-              <span>পরিমাণ</span>
-              <div class="qty-controls">
-                <button type="button" onclick="changeQty(-1)">−</button>
-                <input type="number" name="quantity" id="qtyInput" value="1" min="1" readonly>
-                <button type="button" onclick="changeQty(1)">+</button>
+              <div class="field-group">
+                <label class="field-label">আপনার নাম <span style="color:var(--cta);">*</span></label>
+                <input type="text" name="name" placeholder="যেমন: রহিম উদ্দিন" required>
               </div>
+
+              @if($fieldPhoneVisible)
+              <div class="field-group">
+                <label class="field-label">মোবাইল নম্বর @if($fieldPhoneRequired)<span style="color:var(--cta);">*</span>@else<span class="opt">(ঐচ্ছিক)</span>@endif</label>
+                <input type="tel" name="phone" placeholder="01XXXXXXXXX" @if($fieldPhoneRequired) required @endif pattern="[0-9+ ]{10,15}">
+                <p class="phone-note">📞 অর্ডার নিশ্চিত করতে আমরা কল করব। সঠিক নম্বর দিন।</p>
+              </div>
+              @endif
+
+              @if($fieldEmailVisible)
+              <div class="field-group">
+                <label class="field-label">ইমেইল @if($fieldEmailRequired)<span style="color:var(--cta);">*</span>@else<span class="opt">(ঐচ্ছিক)</span>@endif</label>
+                <input type="email" name="email" placeholder="you@example.com" @if($fieldEmailRequired) required @endif>
+              </div>
+              @endif
+
+              @if($fieldAddressVisible)
+              <div class="field-group">
+                <label class="field-label">বিস্তারিত ঠিকানা @if($fieldAddressRequired)<span style="color:var(--cta);">*</span>@else<span class="opt">(ঐচ্ছিক)</span>@endif</label>
+                <textarea name="address" placeholder="বাড়ি নং, রোড, এলাকা...উপজেলা, জেলা" @if($fieldAddressRequired) required @endif></textarea>
+              </div>
+              @endif
+
+              <div class="field-row">
+                @if($fieldCityVisible)
+                <div class="field-group">
+                  <label class="field-label">জেলা @if($fieldCityRequired)<span style="color:var(--cta);">*</span>@else<span class="opt">(ঐচ্ছিক)</span>@endif</label>
+                  <input type="text" name="city" placeholder="যেমনঃ ঢাকা" @if($fieldCityRequired) required @endif>
+                </div>
+                @endif
+                @if($fieldPostalVisible)
+                <div class="field-group">
+                  <label class="field-label">থানা @if($fieldPostalRequired)<span style="color:var(--cta);">*</span>@else<span class="opt">(ঐচ্ছিক)</span>@endif</label>
+                  <input type="text" name="thana" placeholder="যেমনঃ ধানমন্ডি" @if($fieldPostalRequired) required @endif>
+                </div>
+                @endif
+              </div>
+
+              @if($fieldZoneVisible && $zones->isNotEmpty())
+              <div class="field-group">
+                <label class="field-label">ডেলিভারি এলাকা @if($fieldZoneRequired)<span style="color:var(--cta);">*</span>@else<span class="opt">(ঐচ্ছিক)</span>@endif</label>
+                <div class="zone-grid" id="zoneGrid">
+                  @foreach($zones as $i => $zone)
+                    <label class="zone-pill {{ $i === 0 ? 'active' : '' }}" data-zone-id="{{ $zone->id }}" onclick="selectZone(this)">
+                      <input type="radio" name="shipping_zone_id" value="{{ $zone->id }}" data-base="{{ $zone->base_charge }}" data-perkg="{{ $zone->per_kg_charge }}" data-freeabove="{{ $zone->free_above ?? '' }}" {{ $i === 0 ? 'checked' : '' }}>
+                      <div class="zn">{{ $zone->name }}</div>
+                      <div class="zc" style="{{ $productFreeShipping ? 'color:var(--p-600);font-weight:700;' : '' }}">
+                        @if($productFreeShipping)
+                          Free shipping
+                        @elseif($zone->per_kg_charge > 0)
+                          ৳{{ number_format($zone->base_charge, 0) }} + ৳{{ number_format($zone->per_kg_charge, 0) }}/kg
+                        @else
+                          ৳{{ number_format($zone->base_charge, 0) }}
+                        @endif
+                      </div>
+                    </label>
+                  @endforeach
+                </div>
+              </div>
+              @endif
+
+              @if($fieldNotesVisible)
+              <div class="field-group" style="margin-bottom:0;">
+                <label class="field-label">বিশেষ নির্দেশনা <span class="opt">(ঐচ্ছিক)</span></label>
+                <textarea name="notes" placeholder="কোনো বিশেষ নির্দেশনা থাকলে লিখুন..."></textarea>
+              </div>
+              @endif
             </div>
 
-            <div class="total-lines">
-              <div class="row2"><span>সাব-টোটাল</span><span class="amount" id="subtotalAmount">৳{{ number_format($price, 0) }}</span></div>
-              <div class="row2"><span>ডেলিভারি চার্জ</span><span class="amount" id="shippingAmount" style="{{ $productFreeShipping ? 'color:var(--cta-red-dark);font-weight:800;' : '' }}">৳0</span></div>
-              <div class="row2 grand"><span>সর্বমোট</span><span class="amount" id="totalAmount">৳{{ number_format($price, 0) }}</span></div>
-            </div>
-            @if($productFreeShipping)
-            <p style="font-size:.78rem; color:var(--cta-red-dark); font-weight:700; margin-top:8px; text-align:center;">🎉 আপনার জন্য ফ্রি ডেলিভারি প্রযোজ্য!</p>
-            @endif
+            <div class="order-col">
+              <h3>অর্ডার সামারি</h3>
 
-            <p class="error" id="errorMsg" style="display:none"></p>
-            <button type="submit" id="submitBtn">অর্ডার কনফার্ম করুন</button>
-            <p class="cod-note">✅ কোনো অগ্রিম পেমেন্ট নয় — পণ্য হাতে পেয়ে টাকা দিন</p>
+              <div class="qty-box">
+                <span>পরিমাণ <small style="display:block; font-weight:600; font-size:.72rem; color:var(--muted);">১ কম্বো = ২ পিস</small></span>
+                <div class="qty-controls">
+                  <button type="button" onclick="changeQty(-1)">−</button>
+                  <input type="number" name="quantity" id="qtyInput" value="1" min="1" readonly>
+                  <button type="button" onclick="changeQty(1)">+</button>
+                </div>
+              </div>
+
+              <div class="pcs-note">🎁 আপনি পাচ্ছেন: <span id="pcsCount">২</span> পিস</div>
+
+              <div class="total-lines">
+                <div class="row2"><span>সাব-টোটাল</span><span class="amount" id="subtotalAmount">৳{{ number_format($price, 0) }}</span></div>
+                <div class="row2"><span>ডেলিভারি চার্জ</span><span class="amount" id="shippingAmount" style="{{ $productFreeShipping ? 'color:var(--cta-dark);font-weight:800;' : '' }}">৳0</span></div>
+                <div class="row2 grand"><span>সর্বমোট</span><span class="amount" id="totalAmount">৳{{ number_format($price, 0) }}</span></div>
+              </div>
+              @if($productFreeShipping)
+              <p style="font-size:.78rem; color:var(--cta-dark); font-weight:700; margin-top:8px; text-align:center;">🎉 আপনার জন্য ফ্রি ডেলিভারি প্রযোজ্য!</p>
+              @endif
+
+              <p class="error" id="errorMsg" style="display:none"></p>
+              <button type="submit" id="submitBtn">অর্ডার কনফার্ম করুন</button>
+              <p class="cod-note">✅ কোনো অগ্রিম পেমেন্ট নয় — পণ্য হাতে পেয়ে টাকা দিন</p>
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
+      </div>
 
       <div class="trust-strip">
-        <div class="item"><span class="emoji">🔒</span>নিরাপদ অর্ডার</div>
+        <div class="item"><span class="emoji">💵</span>ক্যাশ অন ডেলিভারি</div>
+        <div class="item"><span class="emoji">🚚</span>সারা দেশে দ্রুত ডেলিভারি</div>
         <div class="item"><span class="emoji">🧪</span>ল্যাব টেস্টেড</div>
-        <div class="item"><span class="emoji">📦</span>দ্রুত ডেলিভারি</div>
       </div>
     </div>
   </div>
 </section>
 
-{{-- ══ FINAL CTA ══ --}}
+{{-- ══ FAQ ══ --}}
 <section class="section section-alt">
-  <div class="container" style="max-width:700px; text-align:center;">
+  <div class="container">
     <div class="section-head reveal">
-      <div class="section-label" style="justify-content:center;">শেষ সুযোগ</div>
-      <h2 class="section-title">আর দেরি কেন?</h2>
-      <p class="section-sub">আপনার এবং আপনার পরিবারের যত্নে ব্যবহার করুন Natural Zero Body Mist — একটি সহজ ও সতেজ সমাধান। অর্ডার করতে নিচের 'ORDER NOW' বাটনে ক্লিক করুন, অথবা মেসেজ করুন আমাদের ইনবক্সে।</p>
+      <span class="section-label">সাধারণ জিজ্ঞাসা (FAQ)</span>
+      <h2 class="section-title">লাইকিশপ জিরো বডি মিস্ট নিয়ে সাধারণ প্রশ্ন</h2>
     </div>
-    <button type="button" class="hero-cta reveal" onclick="scrollToOrder()">🛒 ORDER NOW — ৳{{ number_format($price, 0) }}</button>
-    @if($whatsappDigits)
-    <a href="https://wa.me/{{ $whatsappDigits }}" target="_blank" rel="noopener" class="hero-cta-secondary reveal" style="display:inline-block; margin-top:12px;">💬 অথবা ইনবক্সে মেসেজ করুন</a>
-    @endif
-    <p class="hero-cta-secondary reveal">🚚 Cash on Delivery &nbsp;|&nbsp; 📦 Delivery Across Bangladesh</p>
+    <div class="faq-list reveal">
+      <div class="faq-item open">
+        <button type="button" class="faq-question" onclick="toggleFaq(this)">এই মিস্টটি কি ছেলে ও মেয়ে উভয়ে ব্যবহার করতে পারবে?<span class="faq-icon">+</span></button>
+        <div class="faq-answer"><div class="faq-answer-inner">হ্যাঁ, এটি জেন্ডার নিউট্রাল। এর মৃদু ফ্রেশ সুবাস ছেলে-মেয়ে উভয়ের ব্যবহারের উপযোগী।</div></div>
+      </div>
+      <div class="faq-item">
+        <button type="button" class="faq-question" onclick="toggleFaq(this)">অ্যালকোহল না থাকায় এটি কি ত্বকের কোনো ক্ষতি করবে?<span class="faq-icon">+</span></button>
+        <div class="faq-answer"><div class="faq-answer-inner">না, এটি অ্যালকোহল-মুক্ত ফর্মুলেশন এবং Bangladesh Science Lab কর্তৃক পরীক্ষিত। তবে sensitive skin হলে প্রথমবার ছোট জায়গায় patch test করুন।</div></div>
+      </div>
+      <div class="faq-item">
+        <button type="button" class="faq-question" onclick="toggleFaq(this)">আমি কি পার্সেল খুলে দেখে মূল্য পরিশোধ করতে পারব?<span class="faq-icon">+</span></button>
+        <div class="faq-answer"><div class="faq-answer-inner">ডেলিভারি ম্যানের উপস্থিতিতে পণ্য দেখে মূল্য পরিশোধ করতে পারবেন।</div></div>
+      </div>
+      <div class="faq-item">
+        <button type="button" class="faq-question" onclick="toggleFaq(this)">কীভাবে ব্যবহার করব? জুতায় ব্যবহার করা যাবে?<span class="faq-icon">+</span></button>
+        <div class="faq-answer"><div class="faq-answer-inner">পরিষ্কার ও শুকনো skin-এ প্রয়োজন অনুযায়ী spray করুন। Clean, dry shoes-এর ভেতরেও হালকা spray করা যায় — অতিরিক্ত ভেজাবেন না।</div></div>
+      </div>
+      <div class="faq-item">
+        <button type="button" class="faq-question" onclick="toggleFaq(this)">এটি কি সব skin type-এর জন্য?<span class="faq-icon">+</span></button>
+        <div class="faq-answer"><div class="faq-answer-inner">সাধারণ ব্যবহারের জন্য উপযোগী। তবে sensitive skin হলে প্রথমবার ছোট জায়গায় patch test করা ভালো। চোখে ব্যবহার করবেন না; চোখে গেলে পরিষ্কার পানিতে ভালোভাবে ধুয়ে নিন।</div></div>
+      </div>
+      <div class="faq-item">
+        <button type="button" class="faq-question" onclick="toggleFaq(this)">এটি কি হালাল?<span class="faq-icon">+</span></button>
+        <div class="faq-answer"><div class="faq-answer-inner">পণ্যটির কোনো ফরমাল হালাল সার্টিফিকেশন নেই, তবে এর ফর্মুলেশন হালাল-conscious উপাদান দিয়ে তৈরি।</div></div>
+      </div>
+      <div class="faq-item">
+        <button type="button" class="faq-question" onclick="toggleFaq(this)">Cash on Delivery আছে?<span class="faq-icon">+</span></button>
+        <div class="faq-answer"><div class="faq-answer-inner">হ্যাঁ, সারা বাংলাদেশে Cash on Delivery available। পণ্য হাতে পেয়ে টাকা দিন।</div></div>
+      </div>
+      <div class="faq-item">
+        <button type="button" class="faq-question" onclick="toggleFaq(this)">কোথায় সংরক্ষণ করব?<span class="faq-icon">+</span></button>
+        <div class="faq-answer"><div class="faq-answer-inner">Cool &amp; dry place-এ রাখুন। Direct sunlight ও excessive heat থেকে দূরে এবং শিশুদের নাগালের বাইরে রাখুন।</div></div>
+      </div>
+    </div>
   </div>
 </section>
 
 {{-- ══ FOOTER ══ --}}
 <footer class="foot">
-  <div class="foot-inner">
-    <div class="foot-brand">{{ $storeName }}</div>
-    <div class="foot-links">
-      @if($whatsappDigits)<a href="https://wa.me/{{ $whatsappDigits }}" target="_blank" rel="noopener">💬 হোয়াটসঅ্যাপ</a>@endif
-      <a href="#order">✦ এখনই অর্ডার করুন</a>
-    </div>
-    <div class="foot-bottom">
-      <span>© {{ date('Y') }} {{ $storeName }} — সকল স্বত্ব সংরক্ষিত</span>
-    </div>
-  </div>
+  <div class="foot-brand">{{ $storeName }}</div>
+  <div>© {{ date('Y') }} {{ $storeName }} — সকল স্বত্ব সংরক্ষিত</div>
 </footer>
 
 {{-- ══ STICKY ORDER BAR ══ --}}
-<div class="sticky-cta-bar" id="stickyBar" style="opacity:0; transform:translateX(-50%) translateY(20px); pointer-events:none;">
-  <div class="info">
-    <div class="p">৳{{ number_format($price, 0) }}</div>
-    <div class="l">Zero Body Mist Combo</div>
+<div class="sticky-cta-bar" id="stickyBar" style="opacity:0; transform:translateY(100%); pointer-events:none;">
+  <div class="sticky-inner">
+    <div class="info">
+      <div class="p">৳{{ number_format($price, 0) }}</div>
+      <div class="l">২ পিস কম্বো প্যাক</div>
+    </div>
+    <button type="button" class="btn" onclick="scrollToOrder()">🛒 অর্ডার করুন</button>
   </div>
-  <button type="button" onclick="scrollToOrder()">অর্ডার করুন</button>
 </div>
 
 {{-- ══ WHATSAPP FLOAT ══ --}}
 @if($whatsappDigits)
-<a href="https://wa.me/{{ $whatsappDigits }}" target="_blank" rel="noopener" class="wa-float">
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/></svg>
-  <span class="wa-float-text">হোয়াটসঅ্যাপে জিজ্ঞেস করুন</span>
+<a href="https://wa.me/{{ $whatsappDigits }}" target="_blank" rel="noopener" class="wa-float" aria-label="WhatsApp: {{ $whatsappDisplay }}">
+  <svg class="wa-ico" aria-hidden="true"><use href="#wa-icon"/></svg>
+  <span>{{ $whatsappDisplay }}</span>
 </a>
 @endif
 
@@ -1116,8 +792,8 @@ document.querySelectorAll('.reveal').forEach(el => revealObs.observe(el));
 // fresh random 2–3 day window once the current one expires ──
 (function () {
   const STORAGE_KEY = 'bodymist_countdown_deadline';
-  const MIN_SECONDS = 2 * 24 * 60 * 60; // 2 days
-  const MAX_SECONDS = 3 * 24 * 60 * 60; // 3 days
+  const MIN_SECONDS = 2 * 24 * 60 * 60;
+  const MAX_SECONDS = 3 * 24 * 60 * 60;
 
   function randomDeadline() {
     const seconds = MIN_SECONDS + Math.floor(Math.random() * (MAX_SECONDS - MIN_SECONDS + 1));
@@ -1125,10 +801,11 @@ document.querySelectorAll('.reveal').forEach(el => revealObs.observe(el));
   }
 
   function getDeadline() {
-    let stored = parseInt(localStorage.getItem(STORAGE_KEY), 10);
+    let stored = NaN;
+    try { stored = parseInt(localStorage.getItem(STORAGE_KEY), 10); } catch (e) {}
     if (!stored || isNaN(stored) || stored <= Date.now()) {
       stored = randomDeadline();
-      localStorage.setItem(STORAGE_KEY, String(stored));
+      try { localStorage.setItem(STORAGE_KEY, String(stored)); } catch (e) {}
     }
     return stored;
   }
@@ -1147,7 +824,7 @@ document.querySelectorAll('.reveal').forEach(el => revealObs.observe(el));
 
     if (remaining <= 0) {
       deadline = randomDeadline();
-      localStorage.setItem(STORAGE_KEY, String(deadline));
+      try { localStorage.setItem(STORAGE_KEY, String(deadline)); } catch (e) {}
       remaining = deadline - Date.now();
     }
 
@@ -1171,12 +848,10 @@ const stickyBar = document.getElementById('stickyBar');
 const orderSection = document.getElementById('order');
 function checkSticky() {
   const r = orderSection.getBoundingClientRect();
-  const nearForm = r.top < window.innerHeight * 0.6 && r.bottom > 0;
-  const show = window.scrollY > 200 && !nearForm;
+  const nearForm = r.top < window.innerHeight * 0.7 && r.bottom > 0;
+  const show = window.scrollY > 300 && !nearForm;
   stickyBar.style.opacity = show ? '1' : '0';
-  stickyBar.style.transform = show
-    ? 'translateX(-50%) translateY(0)'
-    : 'translateX(-50%) translateY(20px)';
+  stickyBar.style.transform = show ? 'translateY(0)' : 'translateY(100%)';
   stickyBar.style.pointerEvents = show ? 'auto' : 'none';
 }
 window.addEventListener('scroll', checkSticky, { passive: true });
@@ -1201,7 +876,6 @@ function galleryGoTo(index) {
 }
 
 // ── Facebook Pixel: AddToCart (fires once, on "Order Now" CTA click) ──
-// This is the real buy-intent moment on a single-product landing page.
 // Fires BOTH the browser pixel and a server-side CAPI mirror, sharing one
 // eventID so Meta dedupes them instead of counting AddToCart twice.
 let addToCartFired = false;
@@ -1233,13 +907,11 @@ function fireAddToCart() {
 
 function scrollToOrder() {
   orderSection.scrollIntoView({ behavior: 'smooth' });
-  setTimeout(() => document.querySelector('input[name=name]')?.focus(), 400);
+  setTimeout(() => document.querySelector('input[name=name]')?.focus({ preventScroll: true }), 500);
   fireAddToCart();
 }
 
-// ── Facebook Pixel: InitiateCheckout (fires once, on first keystroke in the
-// order form) — a stronger checkout-intent signal than just scrolling the
-// form into view, since it means the person actually started filling it in.
+// ── Facebook Pixel: InitiateCheckout (fires once, on first keystroke in the order form) ──
 let initiateCheckoutFired = false;
 function fireInitiateCheckout() {
   if (initiateCheckoutFired) return;
@@ -1318,6 +990,9 @@ function recalc() {
         }
     }
 
+    const pcsEl = document.getElementById('pcsCount');
+    if (pcsEl) pcsEl.textContent = (qty * 2).toLocaleString('bn-BD');
+
     subtotalEl.textContent = formatBDT(subtotal);
     shippingEl.textContent = shipping === 0 ? 'ফ্রি' : formatBDT(shipping);
     totalEl.textContent = formatBDT(subtotal + shipping);
@@ -1365,7 +1040,6 @@ function sendAutosave() {
     }).catch(() => { /* silent — never block the customer on this */ });
 }
 document.getElementById('orderForm').addEventListener('input', scheduleAutosave);
-// (fireInitiateCheckout is registered separately above with { once: true })
 
 let currentEventId = null;
 
@@ -1431,10 +1105,10 @@ function showCustomerConflict(maskedEmail) {
     errorMsg.style.color = 'inherit';
     errorMsg.innerHTML = `
         <div style="background:var(--p-50); border:1px solid var(--p-100); border-radius:10px; padding:.85rem; margin-top:.4rem;">
-            <p style="font-size:.85rem; color:#374151; margin-bottom:.6rem;">আপনার নম্বরের সাথে <strong>${maskedEmail}</strong> ইমেইলের একটি অ্যাকাউন্ট যুক্ত আছে। কীভাবে এগিয়ে যেতে চান?</p>
+            <p style="font-size:.85rem; color:#334155; margin-bottom:.6rem;">আপনার নম্বরের সাথে <strong>${maskedEmail}</strong> ইমেইলের একটি অ্যাকাউন্ট যুক্ত আছে। কীভাবে এগিয়ে যেতে চান?</p>
             <div style="display:flex; gap:.5rem; flex-wrap:wrap;">
                 <button type="button" onclick="submitOrder('email')" style="flex:1; background:var(--p-600); color:#fff; border:none; border-radius:8px; padding:.6rem .8rem; font-weight:700; font-size:.8rem; cursor:pointer;">ঐ অ্যাকাউন্ট দিয়ে চালিয়ে যান</button>
-                <button type="button" onclick="submitOrder('new')" style="flex:1; background:#fff; color:#374151; border:1.5px solid var(--line); border-radius:8px; padding:.6rem .8rem; font-weight:700; font-size:.8rem; cursor:pointer;">নতুন অ্যাকাউন্ট তৈরি করুন</button>
+                <button type="button" onclick="submitOrder('new')" style="flex:1; background:#fff; color:#334155; border:1.5px solid var(--line); border-radius:8px; padding:.6rem .8rem; font-weight:700; font-size:.8rem; cursor:pointer;">নতুন অ্যাকাউন্ট তৈরি করুন</button>
             </div>
         </div>
     `;

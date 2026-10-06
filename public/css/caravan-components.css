@@ -185,6 +185,69 @@
     .cv-qc-total { padding: 10px 16px; font-size: 14px; }
 }
 
-/* ── Responsive ──────────────────────────────────────────────────────── */
-@media (max-width: 900px) {
+/* =====================================================================
+   Product card: mobile optimisation
+   Keep this block at the END of the file so it overrides the rules above.
+   ===================================================================== */
+
+/* Touch devices: no sticky hover states after a tap */
+@media (hover: none) {
+    .cv-card:hover { transform: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); }
+    .cv-card:hover .cv-im img { transform: none; }
+    .cv-name:hover { color: #fff; }
+}
+
+/* Remove the 300ms tap delay and the grey tap flash on card buttons/links */
+.cv-card a,
+.cv-card button {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 520px) {
+    /* Two equal columns that can never overflow because of long text */
+    .cv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+    /* Card shell: lighter paint cost (no blur on every card) */
+    .cv-card {
+        border-radius: 14px;
+        background: rgba(8, 44, 96, .78);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+    .cv-soldout { border-radius: 14px; }
+
+    /* Badges and stock ribbon */
+    .cv-bd { top: 8px; left: 8px; font-size: 11px; padding: 2px 7px; border-radius: 4px; }
+    .cv-stock { font-size: 10px; letter-spacing: .04em; padding: 3px 0; }
+
+    /* Body */
+    .cv-cb { padding: 10px; gap: 4px; }
+    .cv-cat {
+        font-size: 10px; letter-spacing: .06em;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .cv-name {
+        font-size: 14px; line-height: 1.35;
+        min-height: calc(2 * 1.35em); /* keeps 1-line and 2-line titles aligned */
+    }
+    .cv-st { font-size: 12px; }
+
+    /* Price */
+    .cv-pr { gap: 2px 6px; }
+    .cv-pr b { font-size: 17px; }
+    .cv-pr s { font-size: 12px; }
+
+    /* Actions: stacked, full width, 44px touch targets */
+    .cv-ca { grid-template-columns: 1fr; gap: 6px; margin-top: 6px; }
+    .cv-ca button { min-height: 44px; padding: 0 8px; font-size: 14px; border-radius: 10px; }
+}
+
+/* Very small phones (≤360px): tighten a little more */
+@media (max-width: 360px) {
+    .cv-cb { padding: 8px; }
+    .cv-name { font-size: 13px; min-height: calc(2 * 1.35em); }
+    .cv-pr b { font-size: 16px; }
+    .cv-ca button { font-size: 13px; }
+}
     .cv-hero-in { grid-template-columns: 1fr; padding-top: 40px; min-height: 0;

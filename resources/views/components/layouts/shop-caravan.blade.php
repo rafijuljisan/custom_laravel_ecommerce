@@ -72,6 +72,8 @@
     <link rel="stylesheet" href="{{ asset('css/caravan-product.css') }}?v={{ @filemtime(public_path('css/caravan-product.css')) ?: 1 }}">
     <link rel="stylesheet" href="{{ asset('css/caravan-shop.css') }}?v={{ @filemtime(public_path('css/caravan-shop.css')) ?: 1 }}">
     <link rel="stylesheet" href="{{ asset('css/caravan-pages.css') }}?v={{ @filemtime(public_path('css/caravan-pages.css')) ?: 1 }}">
+    <link rel="stylesheet" href="{{ asset('css/caravan-mobile.css') }}?v={{ @filemtime(public_path('css/caravan-mobile.css')) ?: 1 }}">
+    <link rel="stylesheet" href="{{ asset('css/caravan-home.css') }}?v={{ @filemtime(public_path('css/caravan-home.css')) ?: 1 }}">
     @livewireStyles
 
     {{-- Keep Tailwind's primary-* palette in step with the Caravan blue so any
@@ -125,7 +127,10 @@
 
     {{-- Header --}}
     <header class="cv-header">
-        <div class="cv-w cv-hd">
+        <div class="cv-w cv-hd"
+             x-data="{ searchOpen: false }"
+             @keydown.escape.window="searchOpen = false"
+             @click.outside="searchOpen = false">
             <a class="cv-logo" href="{{ route('home') }}">
                 @if ($storeLogo)
                     <img src="{{ \Illuminate\Support\Facades\Storage::url($storeLogo) }}" alt="{{ $storeName }}">
@@ -135,11 +140,19 @@
                 @endif
             </a>
 
-            <div class="cv-search" wire:ignore>
+            <div class="cv-search" :class="{ 'open': searchOpen }" wire:ignore>
                 @livewire('shop.global-search')
             </div>
 
             <div class="cv-act">
+                {{-- Mobile only: opens/closes the search bar --}}
+                <button type="button" class="cv-sbtn"
+                        @click="searchOpen = !searchOpen; if (searchOpen) $nextTick(() => $root.querySelector('.cv-search input')?.focus())"
+                        :aria-expanded="searchOpen ? 'true' : 'false'"
+                        aria-label="Search">
+                    <svg x-show="!searchOpen" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+                    <svg x-show="searchOpen" style="display:none" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
                 <a href="{{ $accountUrl }}" aria-label="{{ auth()->check() ? 'My Dashboard' : 'Login' }}">
                     <svg viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 14a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7z"/></svg>
                     <span class="cv-lbl">{{ auth()->check() ? 'Account' : 'Login' }}</span>

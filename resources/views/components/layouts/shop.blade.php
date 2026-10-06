@@ -107,6 +107,7 @@
         <link rel="icon" href="/favicon.ico">
     @endif
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <link rel="stylesheet" href="{{ asset('css/page-loader.css') }}?v={{ @filemtime(public_path('css/page-loader.css')) ?: 1 }}">
     @livewireStyles
 
     {{-- Dynamic Theme Variables --}}
@@ -193,128 +194,7 @@
             scrollbar-width: none;  /* Firefox */
         }
 
-        /* ===== Page Loader (theme-aware, brand chat-bubble concept) ===== */
-        #page-loader {
-            position: fixed;
-            inset: 0;
-            z-index: 9999;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 22px;
-            background: rgba(255, 255, 255, 0.97);
-            backdrop-filter: blur(4px);
-            transition: opacity 0.35s ease, visibility 0.35s ease;
-        }
-        body[data-theme="ocean"] #page-loader {
-            background: rgba(3, 32, 63, 0.93);
-        }
-        #page-loader.is-hidden {
-            opacity: 0;
-            visibility: hidden;
-            pointer-events: none;
-        }
-
-        /* --- Chat bubble mark (echoes the 'e' bubble in the Likey logo) --- */
-        .likey-loader {
-            position: relative;
-            width: 84px;
-            height: 84px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .likey-loader .bubble-shape {
-            position: relative;
-            width: 60px;
-            height: 48px;
-            background: var(--color-primary-500);
-            border-radius: 24px 24px 24px 6px;
-            animation: likeyBubbleBreathe 1.4s ease-in-out infinite;
-            box-shadow: 0 6px 16px -4px rgba(0,0,0,0.18);
-        }
-
-        /* little tail, matches the logo's speech-bubble tail */
-        .likey-loader .bubble-shape::after {
-            content: "";
-            position: absolute;
-            left: 14px;
-            bottom: -9px;
-            width: 16px;
-            height: 16px;
-            background: var(--color-primary-500);
-            clip-path: polygon(0 0, 100% 0, 0 100%);
-            border-bottom-left-radius: 4px;
-        }
-
-        /* three typing dots inside the bubble, like a chat indicator */
-        .likey-loader .dots {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -55%);
-            display: flex;
-            gap: 6px;
-        }
-        .likey-loader .dots span {
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background: #ffffff;
-            opacity: 0.55;
-            animation: likeyDotPulse 1s ease-in-out infinite;
-        }
-        .likey-loader .dots span:nth-child(1) { animation-delay: 0s; }
-        .likey-loader .dots span:nth-child(2) { animation-delay: 0.15s; }
-        .likey-loader .dots span:nth-child(3) { animation-delay: 0.3s; }
-
-        /* thin rotating ring orbiting the bubble, using darker brand shade */
-        .likey-loader .orbit {
-            position: absolute;
-            inset: 0;
-            border-radius: 50%;
-            border: 2.5px solid transparent;
-            border-top-color: var(--color-primary-800);
-            border-right-color: var(--color-primary-800);
-            animation: likeySpin 1.1s linear infinite;
-            opacity: 0.85;
-        }
-
-        @keyframes likeyBubbleBreathe {
-            0%, 100% { transform: scale(0.94); }
-            50%      { transform: scale(1.04); }
-        }
-        @keyframes likeyDotPulse {
-            0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
-            30%           { opacity: 1;    transform: translateY(-3px); }
-        }
-        @keyframes likeySpin {
-            to { transform: rotate(360deg); }
-        }
-
-        /* --- Wordmark, letters bounce in sequence like the logo's rhythm --- */
-        .likey-loader-text {
-            display: flex;
-            font-family: 'Inter', sans-serif;
-            font-weight: 800;
-            font-style: italic;
-            font-size: 22px;
-            letter-spacing: 0.01em;
-            color: var(--color-primary-800);
-        }
-        .likey-loader-text span {
-            display: inline-block;
-            animation: likeyLetterBounce 1.2s ease-in-out infinite;
-        }
-        .likey-loader-text span.accent {
-            color: var(--color-primary-500);
-        }
-        @keyframes likeyLetterBounce {
-            0%, 60%, 100% { transform: translateY(0); }
-            30%           { transform: translateY(-6px); }
-        }
+        /* Page loader styles live in public/css/page-loader.css */
     </style>
 
     @if($theme === 'ocean')
@@ -466,30 +346,8 @@
         </div>
     @endif
 
-    {{-- Page Loader (initial load + wire:navigate transitions) --}}
-    <div id="page-loader">
-        <div class="likey-loader">
-            <div class="orbit"></div>
-            <div class="bubble-shape">
-                <div class="dots"><span></span><span></span><span></span></div>
-            </div>
-        </div>
-        <div class="likey-loader-text" aria-label="{{ $storeName }}">
-            @php $nameChars = mb_str_split($storeName); @endphp
-            @foreach($nameChars as $i => $char)
-                @php
-                    // Highlight the "e" (or any single vowel-ish mid character) in accent color,
-                    // mirroring the green bubble-letter in the Likey wordmark. Falls back gracefully
-                    // for any store name, not just "Likey".
-                    $isAccentChar = mb_strtolower($char) === 'e';
-                    // Use a real Unicode non-breaking space instead of the HTML entity string,
-                    // since Blade's {{ }} escapes HTML and would print "&nbsp;" as literal text.
-                    $displayChar = $char === ' ' ? "\u{00A0}" : $char;
-                @endphp
-                <span class="{{ $isAccentChar ? 'accent' : '' }}" style="animation-delay: {{ $i * 0.08 }}s;">{{ $displayChar }}</span>
-            @endforeach
-        </div>
-    </div>
+    {{-- Page loader: per-page skeletons (initial load + wire:navigate transitions) --}}
+    @include('components.layouts.partials.page-skeleton')
 
     {{-- Top Bar Utility --}}
     <div class="bg-gray-100 text-gray-600 text-[11px] font-medium py-1.5 border-b border-gray-200 hidden sm:block">
@@ -1009,26 +867,91 @@
 
     <script>
         (function () {
-            var loader = document.getElementById('page-loader');
-            if (!loader) return;
+            var SHOW_DELAY = 200;   // ms: navigation must take longer than this before the skeleton shows
+            var FAILSAFE   = 4000;  // ms: the loader never stays longer than this on first load
 
-            function hideLoader() {
-                loader.classList.add('is-hidden');
-            }
-            function showLoader() {
-                loader.classList.remove('is-hidden');
+            function el() { return document.getElementById('page-loader'); }
+
+            // Place the overlay below the sticky header and above the mobile bottom bar
+            function measure() {
+                var l = el();
+                if (!l) return;
+                var header = document.querySelector('body > header');
+                var nav    = document.getElementById('mobile-bottom-nav');
+                var top    = header ? Math.max(0, Math.round(header.getBoundingClientRect().bottom)) : 0;
+                var bottom = (nav && getComputedStyle(nav).display !== 'none') ? nav.offsetHeight : 0;
+                l.style.setProperty('--pl-top', top + 'px');
+                l.style.setProperty('--pl-bottom', bottom + 'px');
             }
 
-            // Initial full page load
-            window.addEventListener('load', hideLoader);
-            // Fallback in case 'load' already fired before script executed
-            if (document.readyState === 'complete') {
-                hideLoader();
+            // Which skeleton belongs to a URL (map comes from the #pl-routes JSON)
+            function pick(url) {
+                var routes = { exact: {}, prefix: {} };
+                try { routes = JSON.parse(document.getElementById('pl-routes').textContent); } catch (e) {}
+                try {
+                    var path = new URL(url, location.href).pathname.replace(/\/+$/, '') || '/';
+                    if (routes.exact[path]) return routes.exact[path];
+                    for (var p in routes.prefix) {
+                        if (path.indexOf(p) === 0) return routes.prefix[p];
+                    }
+                } catch (e) {}
+                return 'generic';
             }
 
-            // Livewire wire:navigate SPA-style transitions
-            document.addEventListener('livewire:navigate', showLoader);
-            document.addEventListener('livewire:navigated', hideLoader);
+            function hide(instant) {
+                var l = el();
+                clearTimeout(window.__plDelay);
+                clearTimeout(window.__plFail);
+                if (!l) return;
+                l.style.transition = instant ? 'none' : '';
+                l.classList.add('is-hidden');
+                window.__plShown = false;
+            }
+
+            function show(skel) {
+                var l = el();
+                if (!l) return;
+                measure();
+                l.style.transition = '';
+                l.setAttribute('data-skel', skel);
+                l.classList.remove('is-hidden');
+                window.__plShown = true;
+                clearTimeout(window.__plFail);
+                window.__plFail = setTimeout(function () { hide(false); }, 8000);
+            }
+
+            // Document-level listeners are bound once per browser session
+            var first = !window.__plBound;
+            if (first) {
+                window.__plBound = true;
+
+                window.addEventListener('load', function () { hide(false); });
+                window.addEventListener('resize', function () {
+                    var l = el();
+                    if (l && !l.classList.contains('is-hidden')) measure();
+                });
+
+                document.addEventListener('livewire:navigate', function (e) {
+                    var skel = pick(e.detail && e.detail.url);
+                    clearTimeout(window.__plDelay);
+                    window.__plDelay = setTimeout(function () { show(skel); }, SHOW_DELAY);
+                });
+
+                document.addEventListener('livewire:navigated', function () {
+                    var l = el();
+                    if (l && !l.classList.contains('is-hidden')) hide(!window.__plShown);
+                    else clearTimeout(window.__plDelay);
+                });
+            }
+
+            // Runs on the first load AND again after every wire:navigate body swap
+            measure();
+            if (first) {
+                window.__plFail = setTimeout(function () { hide(false); }, FAILSAFE);
+                if (document.readyState === 'complete') hide(false);
+            } else {
+                hide(!window.__plShown);
+            }
         })();
     </script>
 

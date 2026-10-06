@@ -1,0 +1,112 @@
+/* =====================================================================
+   Page loader: per-page skeleton shimmer (main layout, all themes).
+   Overlay sits under the sticky header and above the mobile bottom nav.
+   JS sets --pl-top / --pl-bottom.
+   ===================================================================== */
+
+#page-loader {
+    position: fixed; left: 0; right: 0;
+    top: var(--pl-top, 0px); bottom: var(--pl-bottom, 0px);
+    z-index: 39; overflow: hidden; background: #fff;
+    transition: opacity .3s ease, visibility .3s ease;
+}
+body[data-theme="ocean"] #page-loader {
+    background: rgba(3, 32, 63, .96);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+#page-loader.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+/* Slim indeterminate bar at the top of the overlay */
+#page-loader::before {
+    content: ""; position: absolute; top: 0; left: 0; width: 40%; height: 3px; z-index: 2;
+    background: linear-gradient(90deg, transparent, var(--color-primary-500, #6366F1), var(--color-primary-700, #4338CA), transparent);
+    animation: plBar 1.3s ease-in-out infinite;
+}
+@keyframes plBar { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+
+.pl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.pl-wrap { max-width: 1440px; margin: 0 auto; padding: 20px 16px; }
+@media (min-width: 640px)  { .pl-wrap { padding: 24px; } }
+@media (min-width: 1024px) { .pl-wrap { padding: 28px 32px; } }
+
+/* ── Skeleton switching ─────────────────────────────────────────────── */
+.pl-s { display: none; }
+#page-loader[data-skel="home"]    .pl-home,
+#page-loader[data-skel="product"] .pl-prod,
+#page-loader[data-skel="generic"] .pl-gen { display: block; }
+#page-loader[data-skel="shop"] .pl-shop { display: grid; }
+#page-loader[data-skel="cart"] .pl-cart { display: grid; }
+
+/* ── Shimmer block ──────────────────────────────────────────────────── */
+.pl-b {
+    position: relative; overflow: hidden; border-radius: 10px;
+    background: #eef0f6;
+    background: color-mix(in srgb, var(--color-primary-500, #6366F1) 12%, #fff);
+}
+.pl-b::after {
+    content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .75), transparent);
+    animation: plSweep 1.4s ease-in-out infinite;
+}
+@keyframes plSweep { to { transform: translateX(100%); } }
+
+body[data-theme="ocean"] .pl-b { background: rgba(255, 255, 255, .1); }
+body[data-theme="ocean"] .pl-b::after {
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .18), transparent);
+}
+
+/* ── Building blocks ────────────────────────────────────────────────── */
+.pl-line  { height: 14px; margin-top: 10px; border-radius: 7px; }
+.pl-title { height: 30px; width: min(320px, 60%); margin-bottom: 18px; border-radius: 8px; }
+.pl-img   { aspect-ratio: 1 / 1; border-radius: 14px; }
+.pl-btn   { height: 40px; margin-top: 12px; border-radius: 10px; }
+.pl-bar   { height: 46px; margin-bottom: 16px; border-radius: 14px; }
+
+.pl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 768px)  { .pl-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
+@media (min-width: 1024px) { .pl-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; } }
+
+.pl-card { padding: 10px; border: 1px solid rgba(120, 130, 160, .16); border-radius: 16px; }
+body[data-theme="ocean"] .pl-card { border-color: rgba(210, 245, 255, .18); }
+
+/* ── Home ───────────────────────────────────────────────────────────── */
+.pl-hero { height: clamp(150px, 34vw, 380px); margin-bottom: 22px; border-radius: 18px; }
+.pl-cats { display: flex; gap: 16px; overflow: hidden; margin-bottom: 26px; }
+.pl-catw { flex: none; width: 72px; }
+.pl-cat  { width: 72px; height: 72px; border-radius: 50%; }
+
+/* ── Shop list ──────────────────────────────────────────────────────── */
+.pl-shop { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.pl-side { display: none; }
+.pl-sideblk { height: 96px; margin-top: 14px; border-radius: 14px; }
+@media (min-width: 1024px) {
+    .pl-shop { grid-template-columns: 240px minmax(0, 1fr); }
+    .pl-side { display: block; }
+}
+
+/* ── Product ────────────────────────────────────────────────────────── */
+.pl-prod { gap: 24px; }
+#page-loader[data-skel="product"] .pl-prod { display: grid; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 768px) {
+    #page-loader[data-skel="product"] .pl-prod { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
+}
+.pl-thumbs { display: flex; gap: 10px; margin-top: 12px; }
+.pl-thumb  { width: 64px; height: 64px; border-radius: 10px; }
+.pl-buyrow { display: flex; gap: 12px; margin-top: 26px; }
+
+/* ── Cart ───────────────────────────────────────────────────────────── */
+.pl-cart { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+@media (min-width: 1024px) { .pl-cart { grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; } }
+.pl-row  { display: flex; gap: 14px; padding: 14px; margin-bottom: 12px; border: 1px solid rgba(120, 130, 160, .16); border-radius: 16px; }
+body[data-theme="ocean"] .pl-row,
+body[data-theme="ocean"] .pl-sum { border-color: rgba(210, 245, 255, .18); }
+.pl-rimg { flex: none; width: 84px; height: 84px; border-radius: 12px; }
+.pl-sum  { align-self: start; padding: 18px; border: 1px solid rgba(120, 130, 160, .16); border-radius: 16px; }
+
+/* ── Reduced motion ─────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+    .pl-b::after, #page-loader::before { animation: none; }
+    .pl-b::after { display: none; }
+    #page-loader { transition: none; }
+}
