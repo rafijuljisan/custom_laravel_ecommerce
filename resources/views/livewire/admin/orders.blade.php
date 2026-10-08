@@ -38,6 +38,12 @@
                     <svg class="w-4 h-4 sm:mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
                     <span class="hidden sm:inline">Download All</span>
                 </x-admin.toolbar-button>
+            @else
+                <x-admin.toolbar-button variant="primary" wire:click="downloadIncompleteOrders"
+                    wire:loading.attr="disabled" wire:target="downloadIncompleteOrders" title="Download incomplete orders (CSV)">
+                    <svg class="w-4 h-4 sm:mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+                    <span class="hidden sm:inline">Download All</span>
+                </x-admin.toolbar-button>
             @endif
 
             <x-admin.toolbar-button variant="primary" wire:click="openManualOrder" class="shrink-0 whitespace-nowrap">
@@ -428,7 +434,18 @@
     <div class="lg:hidden space-y-3">
         @forelse ($orders as $order)
             @php $orderRank = $customerOrderCounts[$order->customer_phone] ?? 1; @endphp
-            <div class="bg-white rounded-2xl border shadow-sm p-4
+            <div wire:key="order-card-{{ $order->id }}"
+                 x-data
+                 x-on:click="
+                    if (! $event.target.closest('a, button, input, select, textarea, label') && ! window.getSelection().toString()) {
+                        if ($event.ctrlKey || $event.metaKey) {
+                            window.open('{{ route('admin.orders.show', $order->id) }}', '_blank');
+                        } else {
+                            window.location.href = '{{ route('admin.orders.show', $order->id) }}';
+                        }
+                    }
+                 "
+                 class="bg-white rounded-2xl border shadow-sm p-4 cursor-pointer active:bg-gray-50 transition
                         {{ in_array($order->id, $selectedOrders) ? 'border-primary-300 ring-1 ring-primary-100' : ($order->needs_attention ? 'border-amber-200 bg-amber-50/20' : 'border-gray-100') }}">
 
                 <div class="flex items-start gap-3">
@@ -476,17 +493,12 @@
                             <span>{{ $order->items->count() }} item(s) · {{ $order->created_at->format('d M, h:i A') }}</span>
                         </div>
 
-                        <div class="grid grid-cols-4 gap-1.5 mt-3">
+                        <div class="grid grid-cols-3 gap-1.5 mt-3">
                             <button type="button" wire:click="openQuickView({{ $order->id }})"
                                 class="flex flex-col items-center justify-center gap-1 py-2 rounded-xl text-[11px] font-bold whitespace-nowrap text-gray-700 bg-gray-100 active:bg-gray-200 transition">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                 Quick
                             </button>
-                            <a href="{{ route('admin.orders.show', $order->id) }}"
-                                class="flex flex-col items-center justify-center gap-1 py-2 rounded-xl text-[11px] font-bold whitespace-nowrap text-primary-700 bg-primary-50 active:bg-primary-100 transition">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 9l3 3m0 0l-3 3m3-3H8m13 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                Details
-                            </a>
                             <a href="{{ route('orders.invoice', $order->id) }}" target="_blank"
                                 class="flex flex-col items-center justify-center gap-1 py-2 rounded-xl text-[11px] font-bold whitespace-nowrap text-indigo-700 bg-indigo-50 active:bg-indigo-100 transition">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
@@ -534,7 +546,18 @@
                 <tbody class="divide-y divide-gray-100">
                     @forelse ($orders as $order)
                         @php $orderRank = $customerOrderCounts[$order->customer_phone] ?? 1; @endphp
-                        <tr class="hover:bg-gray-50 transition-colors
+                        <tr wire:key="order-row-{{ $order->id }}"
+                            x-data
+                            x-on:click="
+                                if (! $event.target.closest('a, button, input, select, textarea, label') && ! window.getSelection().toString()) {
+                                    if ($event.ctrlKey || $event.metaKey) {
+                                        window.open('{{ route('admin.orders.show', $order->id) }}', '_blank');
+                                    } else {
+                                        window.location.href = '{{ route('admin.orders.show', $order->id) }}';
+                                    }
+                                }
+                            "
+                            class="cursor-pointer hover:bg-gray-50 transition-colors
                                    {{ in_array($order->id, $selectedOrders) ? 'bg-primary-50/30' : ($order->needs_attention ? 'bg-amber-50/30' : '') }}">
                             <td class="px-4 py-3.5">
                                 <input type="checkbox" wire:model.live="selectedOrders" value="{{ $order->id }}"
@@ -616,10 +639,6 @@
                                 <a href="{{ route('admin.orders.thermal-labels', ['ids' => $order->id, 'size' => '2x3']) }}" target="_blank"
                                     class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-primary-600 hover:bg-primary-50 transition" title="Print Thermal Label">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                                </a>
-                                <a href="{{ route('admin.orders.show', $order->id) }}"
-                                    class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-primary-600 hover:bg-primary-50 transition" title="View Full Details">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 9l3 3m0 0l-3 3m3-3H8m13 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                 </a>
                             </td>
                         </tr>

@@ -19,6 +19,7 @@ use App\Services\AnalyticsService;
 use App\Services\CarrybeeService;
 use App\Services\CourierService;
 use App\Services\FraudCheckService;
+use App\Services\OrderNoteNotificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -338,11 +339,13 @@ class OrderShow extends Component
             'newNote' => 'note',
         ]);
 
-        OrderNote::create([
+        $note = OrderNote::create([
             'order_id' => $this->orderId,
             'user_id'  => auth()->id(),
             'body'     => trim($this->newNote),
         ]);
+
+        app(OrderNoteNotificationService::class)->notifyNoteAdded($note);
 
         $this->reset('newNote');
 

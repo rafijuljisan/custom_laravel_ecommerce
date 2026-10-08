@@ -844,7 +844,7 @@
                     </div>
                 </div>
 
-                <div class="border-t border-gray-100 pt-8">
+                <div x-show="activeTab === 'courier'" style="display: none;" class="border-t border-gray-100 pt-8">
                     <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Steadfast Courier</h3>
                     <p class="text-xs text-gray-500 mb-5">
                         Credentials from your
@@ -864,6 +864,13 @@
                             <input type="password" wire:model="steadfast_secret_key"
                                 class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
                             @error('steadfast_secret_key') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Merchant ID</label>
+                            <input type="text" wire:model="steadfast_merchant_id" placeholder="Your Steadfast merchant ID"
+                                class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                            <p class="text-xs text-gray-400 mt-2">Steadfast's API doesn't return this, so enter it manually. It is printed on Steadfast shipping labels.</p>
+                            @error('steadfast_merchant_id') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
                         </div>
                     </div>
 

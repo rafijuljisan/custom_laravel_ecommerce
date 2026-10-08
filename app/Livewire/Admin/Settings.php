@@ -106,6 +106,7 @@ class Settings extends Component
     public string $steadfast_api_key      = '';
     public string $steadfast_secret_key   = '';
     public string $steadfast_webhook_token = '';
+    public string $steadfast_merchant_id   = '';
 
     // ── SEO & Analytics ────────────────────────────────────────────────────────
     public string $ga4_measurement_id          = '';
@@ -136,7 +137,7 @@ class Settings extends Component
             'cf_worker_url',
             'carrybee_environment', 'carrybee_client_id', 'carrybee_client_secret',
             'carrybee_client_context', 'carrybee_webhook_secret',
-            'steadfast_api_key', 'steadfast_secret_key', 'steadfast_webhook_token',
+            'steadfast_api_key', 'steadfast_secret_key', 'steadfast_webhook_token', 'steadfast_merchant_id',
             'caravan_logo_subtitle', 'caravan_topbar_text', 'caravan_hotline_hours',
             'caravan_payment_methods', 'caravan_trade_license',
             'caravan_hero_title', 'caravan_hero_text', 'caravan_hero_btn_primary', 'caravan_hero_btn_secondary',
@@ -265,6 +266,7 @@ class Settings extends Component
             'steadfast_api_key'       => 'nullable|string|max:255',
             'steadfast_secret_key'    => 'nullable|string|max:255',
             'steadfast_webhook_token' => 'nullable|string|max:255',
+            'steadfast_merchant_id'    => 'nullable|string|max:100',
             // Booleans excluded for brevity (handled by default boolean casting in save)
         ]);
 

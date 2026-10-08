@@ -23,7 +23,8 @@ class NotificationBell extends Component
     private function redirectForType(?string $type, array $data)
     {
         return match ($type) {
-            'new_order' => redirect()->route('admin.orders.show', $data['order_id']),
+            'new_order'  => redirect()->route('admin.orders.show', $data['order_id']),
+            'order_note' => redirect()->route('admin.orders.show', $data['order_id']),
             default     => null, // stay on current page for unknown/unhandled types
         };
     }

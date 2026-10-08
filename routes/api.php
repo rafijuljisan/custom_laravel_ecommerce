@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\Admin\OrderController;
 use App\Http\Controllers\Api\Admin\CourierController;
 use App\Http\Controllers\Api\Admin\IncompleteOrderController;
 use App\Http\Controllers\Api\Admin\DeviceTokenController;
+use App\Http\Controllers\Api\Admin\NotificationController;
 
 /*
 |--------------------------------------------------------------------------
@@ -84,6 +85,17 @@ Route::prefix('v1')->group(function () {
                 ->middleware('can:orders.edit');
             Route::delete('/{incompleteOrder}', [IncompleteOrderController::class, 'destroy'])
                 ->middleware('can:orders.edit');
+        });
+
+        // In-app notification bell (list, unread badge, mark read, clear).
+        // Static paths are declared before /{id} so they are never captured by it.
+        Route::prefix('notifications')->group(function () {
+            Route::get('/', [NotificationController::class, 'index']);
+            Route::get('/unread-count', [NotificationController::class, 'unreadCount']);
+            Route::post('/read-all', [NotificationController::class, 'markAllRead']);
+            Route::delete('/', [NotificationController::class, 'destroyAll']);
+            Route::patch('/{id}/read', [NotificationController::class, 'markRead'])
+                ->whereUuid('id');
         });
 
         // Push notifications: safe to enable registration now. Nothing is

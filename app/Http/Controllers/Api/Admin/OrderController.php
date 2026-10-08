@@ -12,6 +12,7 @@ use App\Models\OrderNote;
 use App\Notifications\OrderDeliveredNotification;
 use App\Notifications\OrderShippedNotification;
 use App\Services\AnalyticsService;
+use App\Services\OrderNoteNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -106,11 +107,13 @@ class OrderController extends Controller
             'body' => 'required|string|max:2000',
         ]);
 
-        OrderNote::create([
+        $note = OrderNote::create([
             'order_id' => $order->id,
             'user_id'  => $request->user()->id,
             'body'     => trim($validated['body']),
         ]);
+
+        app(OrderNoteNotificationService::class)->notifyNoteAdded($note);
 
         return new OrderResource(
             $order->fresh(['items.product', 'statusHistory', 'shippingZone', 'purchaseConfirmedBy', 'internalNotes.user'])

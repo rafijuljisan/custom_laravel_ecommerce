@@ -342,6 +342,21 @@ class Orders extends Component
             });
     }
 
+    /**
+     * Base query for the Incomplete tab, shared by render() and the CSV export.
+     */
+    private function filteredIncompleteQuery()
+    {
+        return IncompleteOrder::notRecovered()
+            ->when($this->incompleteSearch, fn ($q) =>
+                $q->where(fn ($q2) =>
+                    $q2->where('name', 'like', "%{$this->incompleteSearch}%")
+                       ->orWhere('phone', 'like', "%{$this->incompleteSearch}%")
+                )
+            )
+            ->latest('last_activity_at');
+    }
+
     public function deleteIncompleteOrder(int $id): void
     {
         \App\Models\IncompleteOrder::findOrFail($id)->delete();
@@ -1366,6 +1381,52 @@ class Orders extends Component
         }, $fileName, ['Content-Type' => 'text/csv']);
     }
 
+    /**
+     * CSV export for the Incomplete tab (respects the current incompleteSearch).
+     */
+    public function downloadIncompleteOrders()
+    {
+        $query = $this->filteredIncompleteQuery();
+
+        if (! (clone $query)->exists()) {
+            session()->flash('error', 'No incomplete orders to export.');
+            return null;
+        }
+
+        $fileName = 'incomplete-orders-' . now()->format('Y-m-d-His') . '.csv';
+
+        return response()->streamDownload(function () use ($query) {
+            $handle = fopen('php://output', 'w');
+
+            fputcsv($handle, [
+                'Name', 'Phone', 'Email', 'Address', 'City', 'Postal Code',
+                'Source', 'Attempts', 'Contact Status', 'Amount',
+                'Failed Reason', 'Last Activity',
+            ]);
+
+            foreach ($query->cursor() as $io) {
+                $csKey = $io->call_status ?? 'not_called';
+
+                fputcsv($handle, [
+                    $io->name,
+                    $io->phone,
+                    $io->email,
+                    $io->shipping_address,
+                    $io->city,
+                    $io->postal_code,
+                    str_replace('_', ' ', (string) $io->source),
+                    (int) $io->attempts,
+                    self::CALL_STATUSES[$csKey]['label'] ?? self::CALL_STATUSES['not_called']['label'],
+                    $io->total !== null ? number_format((float) $io->total, 2, '.', '') : '',
+                    $io->failed_reason,
+                    $io->last_activity_at?->format('Y-m-d H:i:s'),
+                ]);
+            }
+
+            fclose($handle);
+        }, $fileName, ['Content-Type' => 'text/csv']);
+    }
+
     // ---------------------------------------------------------------
     // Scheduling & Hold
     // ---------------------------------------------------------------
@@ -2107,15 +2168,8 @@ class Orders extends Component
             ? Order::with('items.product', 'shippingZone')->find($this->quickViewOrderId)
             : null;
 
-        $incompleteOrders = \App\Models\IncompleteOrder::with('shippingZone')
-            ->notRecovered()
-            ->when($this->incompleteSearch, fn($q) =>
-                $q->where(fn($q2) =>
-                    $q2->where('name', 'like', "%{$this->incompleteSearch}%")
-                       ->orWhere('phone', 'like', "%{$this->incompleteSearch}%")
-                )
-            )
-            ->latest('last_activity_at')
+        $incompleteOrders = $this->filteredIncompleteQuery()
+            ->with('shippingZone')
             ->paginate($this->perPage, ['*'], 'incompletePage');
 
         $paymentMethods = Order::whereNotNull('payment_method')

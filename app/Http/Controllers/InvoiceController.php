@@ -168,6 +168,31 @@ class InvoiceController extends Controller
         return 'data:image/svg+xml;base64,' . base64_encode($svg);
     }
 
+    /**
+     * Courier-specific account reference printed on the label:
+     *  - Steadfast => Merchant ID (Settings)
+     *  - Carrybee  => Store ID (the order's own store if it has one, else the default store)
+     */
+    private function courierRef(Order $order): ?string
+    {
+        $courier = strtolower((string) $order->courier);
+
+        if (str_contains($courier, 'steadfast')) {
+            $id = trim((string) \App\Models\Setting::get('steadfast_merchant_id', ''));
+
+            return $id !== '' ? 'Merchant: ' . $id : null;
+        }
+
+        if (str_contains($courier, 'carrybee')) {
+            $id = trim((string) (data_get($order, 'carrybee_store_id')
+                ?: \App\Models\Setting::get('carrybee_store_id', '')));
+
+            return $id !== '' ? 'Store: ' . $id : null;
+        }
+
+        return null;
+    }
+
     public function thermalLabels(Request $request): Response
     {
         $ids = collect(explode(',', (string) $request->query('ids')))
@@ -195,17 +220,19 @@ class InvoiceController extends Controller
             'address' => \App\Models\Setting::get('store_address', ''),
         ];
 
-        $qrCodes = [];
+        $qrCodes     = [];
+        $courierRefs = [];
         foreach ($orders as $order) {
             $qrCodes[$order->id] = $this->qrCodeDataUri(
                 route('orders.track', $order->order_number ?? $order->id)
             );
+            $courierRefs[$order->id] = $this->courierRef($order);
         }
 
         $size   = in_array($request->query('size'), ['2x3', '3x3'], true) ? $request->query('size') : '2x3';
         $format = $this->labelFormat($size);
 
-        $html = view('pdf.thermal-label', compact('orders', 'shop', 'qrCodes', 'size'))->render();
+        $html = view('pdf.thermal-label', compact('orders', 'shop', 'qrCodes', 'courierRefs', 'size'))->render();
 
         $mpdf = new Mpdf(array_merge([
             'mode'              => 'utf-8',

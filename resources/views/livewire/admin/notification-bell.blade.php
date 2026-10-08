@@ -57,6 +57,8 @@
                         <div class="w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center {{ $notification->read_at ? 'bg-gray-100' : 'bg-indigo-50 text-indigo-600' }}">
                             @if (($data['type'] ?? '') === 'new_order')
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
+                            @elseif (($data['type'] ?? '') === 'order_note')
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h8M8 14h5m-7 6l-2 2V6a2 2 0 012-2h12a2 2 0 012 2v10a2 2 0 01-2 2H6z"/></svg>
                             @else
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                             @endif
@@ -66,6 +68,9 @@
                             <p class="text-sm text-gray-900 font-medium leading-snug">
                                 {{ $data['message'] ?? 'Notification' }}
                             </p>
+                            @if (!empty($data['excerpt']))
+                                <p class="text-xs text-gray-500 mt-1 line-clamp-2 break-words">{{ $data['excerpt'] }}</p>
+                            @endif
                             @if (!empty($data['total']))
                                 <p class="text-xs text-indigo-600 font-bold mt-1">
                                     ৳{{ number_format($data['total'], 2) }}
