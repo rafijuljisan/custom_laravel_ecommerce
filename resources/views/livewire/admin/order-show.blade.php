@@ -1045,6 +1045,98 @@
                 </div>
             </div>
 
+                        {{-- ── D. Steadfast Courier History (display only) ───────────────── --}}
+            @php
+                $sf          = is_array($order->steadfast_check_data) ? $order->steadfast_check_data : [];
+                $sfChecked   = $order->steadfast_checked_at !== null && $sf !== [];
+                $sfDelivery  = isset($sf['delivery_ratio']) ? (float) $sf['delivery_ratio'] : null;
+                $sfCancel    = isset($sf['cancellation_ratio']) ? (float) $sf['cancellation_ratio'] : null;
+                $sfReturn    = isset($sf['return_ratio']) ? (float) $sf['return_ratio'] : null;
+                $sfReports   = (int) ($sf['total_reports'] ?? 0);
+                $sfDoubtful  = ! empty($sf['doubtful_reports']);
+                $sfCats      = is_array($sf['fraud_categories'] ?? null) ? $sf['fraud_categories'] : [];
+                $sfLevel     = $sf['level'] ?? null;
+                $sfScore     = $sf['score'] ?? null;
+                $sfRange     = $sf['volume_range'] ?? null;
+                $sfBand      = $sf['volume_band'] ?? null;
+            @endphp
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-black text-gray-900 flex items-center gap-1.5">
+                        <span class="material-symbols-outlined text-gray-500 text-[18px]">history</span>
+                        Steadfast History
+                    </h2>
+                    @if ($order->customer_phone)
+                        <button wire:click="recheckSteadfastHistory" wire:loading.attr="disabled" wire:target="recheckSteadfastHistory"
+                            class="text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 disabled:opacity-60 px-3 py-1.5 rounded-lg transition">
+                            <span wire:loading.remove wire:target="recheckSteadfastHistory">{{ $sfChecked ? 'Re-check' : 'Check Now' }}</span>
+                            <span wire:loading wire:target="recheckSteadfastHistory">Checking…</span>
+                        </button>
+                    @endif
+                </div>
+
+                @if (! $order->customer_phone)
+                    <p class="text-xs text-gray-400">No phone number on this order.</p>
+                @elseif ($sfChecked)
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                        <div class="bg-green-50 border border-green-100 rounded-xl py-2.5">
+                            <p class="text-lg font-black text-green-700 font-mono">{{ rtrim(rtrim(number_format($sfDelivery ?? 0, 1), '0'), '.') }}%</p>
+                            <p class="text-[10px] font-bold text-green-600 uppercase">Delivered</p>
+                        </div>
+                        <div class="bg-red-50 border border-red-100 rounded-xl py-2.5">
+                            <p class="text-lg font-black text-red-700 font-mono">{{ rtrim(rtrim(number_format($sfCancel ?? 0, 1), '0'), '.') }}%</p>
+                            <p class="text-[10px] font-bold text-red-600 uppercase">Cancelled</p>
+                        </div>
+                        <div class="bg-orange-50 border border-orange-100 rounded-xl py-2.5">
+                            <p class="text-lg font-black text-orange-700 font-mono">
+                                {{ $sfReturn !== null ? rtrim(rtrim(number_format($sfReturn, 1), '0'), '.') . '%' : '—' }}
+                            </p>
+                            <p class="text-[10px] font-bold text-orange-600 uppercase">Returned</p>
+                        </div>
+                    </div>
+
+                    <div class="flex h-2 rounded-full overflow-hidden bg-gray-100">
+                        <div class="bg-green-500" style="width: {{ min(100, max(0, $sfDelivery ?? 0)) }}%"></div>
+                        <div class="bg-red-500" style="width: {{ min(100, max(0, $sfCancel ?? 0)) }}%"></div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        @if ($sfRange)
+                            <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-gray-100 text-gray-600">
+                                {{ $sfRange }} parcels{{ $sfBand ? ' · ' . ucfirst($sfBand) . ' volume' : '' }}
+                            </span>
+                        @endif
+                        @if ($sfLevel)
+                            <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-amber-100 text-amber-800">
+                                Risk: {{ ucfirst($sfLevel) }}{{ $sfScore !== null ? ' (' . $sfScore . ')' : '' }}
+                            </span>
+                        @endif
+                    </div>
+
+                    @if ($sfReports > 0 || $sfDoubtful || count($sfCats) > 0)
+                        <div class="bg-red-50 border border-red-200 rounded-xl p-3.5 space-y-1">
+                            <h4 class="text-xs font-bold text-red-600 uppercase tracking-wider">
+                                🚩 {{ $sfReports }} report(s) filed
+                            </h4>
+                            @if ($sfDoubtful)
+                                <p class="text-xs text-red-700">Some reports are marked doubtful.</p>
+                            @endif
+                            @foreach ($sfCats as $cat)
+                                <p class="text-xs text-red-700 break-words">• {{ is_scalar($cat) ? $cat : json_encode($cat) }}</p>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    <p class="text-[10px] text-gray-400">Checked {{ $order->steadfast_checked_at->diffForHumans() }} · display only</p>
+                @elseif ($order->steadfast_check_error)
+                    <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 break-words">
+                        ⚠️ Last check failed: {{ $order->steadfast_check_error }}
+                    </p>
+                @else
+                    <p class="text-xs text-gray-400">Not checked yet.</p>
+                @endif
+            </div>
+
         </div>
     </div>
 </div>

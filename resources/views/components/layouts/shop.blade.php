@@ -444,9 +444,7 @@
                     <a href="{{ route('home') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('home') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Home</a>
                     <a href="{{ route('flash-sale') }}" class="text-[14px] font-bold text-orange-500 hover:opacity-80 transition">Flash Sale</a>
                     <a href="{{ route('shop') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('shop') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Shop</a>
-                    <a href="#" class="text-[14px] font-semibold text-gray-600 hover:text-primary-600 transition">Services</a>
                     <a href="{{ route('orders.track') }}" class="text-[14px] font-semibold text-gray-600 hover:text-primary-600 transition">Track Order</a>
-                    <a href="#" class="text-[14px] font-semibold text-gray-600 hover:text-primary-600 transition">Blog</a>
                 </nav>
             </div>
         </div>
@@ -509,7 +507,6 @@
                 <ul class="py-2 border-b border-gray-100">
                     <li><a href="{{ route('home') }}" class="flex items-center gap-3 px-5 py-3 text-gray-600 hover:bg-gray-50 transition text-sm font-medium"><span class="text-gray-400 w-5 flex justify-center">🏠</span> Home</a></li>
                     <li><a href="{{ route('flash-sale') }}" class="flex items-center gap-3 px-5 py-3 text-orange-500 hover:bg-orange-50 transition text-sm font-bold"><span class="w-5 flex justify-center">⚡</span> Flash Sale</a></li>
-                    <li><a href="#" class="flex items-center gap-3 px-5 py-3 text-gray-600 hover:bg-gray-50 transition text-sm font-medium"><span class="text-gray-400 w-5 flex justify-center">🔬</span> Services</a></li>
                 </ul>
 
                 {{-- Categories --}}
@@ -702,7 +699,6 @@
                     <ul class="space-y-3 text-sm font-medium">
                         <li><a href="{{ route('shop') }}" class="hover:text-primary-600 transition-colors">All Products</a></li>
                         <li><a href="#" class="hover:text-primary-600 transition-colors">Campaigns</a></li>
-                        <li><a href="#" class="hover:text-primary-600 transition-colors">Blog</a></li>
                         <li><a href="#" class="hover:text-primary-600 transition-colors">Gallery</a></li>
                         <li><a href="{{ route('orders.track') }}" class="hover:text-primary-600 transition-colors">Track Order</a></li>
                         <li><a href="{{ route('policy.show', 'about-us') }}">About Us</a></li>

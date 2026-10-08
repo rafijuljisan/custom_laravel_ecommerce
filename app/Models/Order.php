@@ -28,6 +28,7 @@ class Order extends Model
         'ship_after', 'hold_reason', 'previous_status',
         'courier_delivery_fee', 'courier_cod_fee', 'courier_collected_amount',
         'courier_payout_status', 'courier_invoice_id', 'courier_paid_at',
+        'steadfast_check_data', 'steadfast_checked_at', 'steadfast_check_error',
     ];
 
     protected $casts = [
@@ -46,6 +47,8 @@ class Order extends Model
         'courier_cod_fee'          => 'decimal:2',
         'courier_collected_amount' => 'decimal:2',
         'courier_paid_at'          => 'datetime',
+        'steadfast_check_data'     => 'array',
+        'steadfast_checked_at'     => 'datetime',
     ];
 
     /**
@@ -130,6 +133,20 @@ class Order extends Model
         static::creating(function ($order) {
             if (! $order->order_number) {
                 $order->order_number = static::generateOrderNumber();
+            }
+        });
+
+        // Look up the customer's Steadfast delivery history (display only).
+        // Wrapped so a queue problem can never break order placement.
+        static::created(function ($order) {
+            if (! $order->customer_phone) {
+                return;
+            }
+
+            try {
+                \App\Jobs\CheckSteadfastCourierHistory::dispatch($order->id)->afterCommit();
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Could not queue Steadfast history check: ' . $e->getMessage());
             }
         });
     }

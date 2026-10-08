@@ -59,7 +59,9 @@ class SteadfastService
             && strtolower((string) $bodyStatus) !== 'success';
 
         if ($response->status() >= 400 || $bodyFailed) {
-            $message = $body['message'] ?? 'Steadfast request failed (' . $response->status() . ')';
+            $message = $body['message']
+                ?? $body['error']
+                ?? 'Steadfast request failed (' . $response->status() . ')';
 
             Log::warning('Steadfast API error', ['url' => $url, 'body' => $body]);
 
@@ -137,6 +139,115 @@ class SteadfastService
     public function getBalance(): int
     {
         return (int) ($this->request('get', '/get_balance')['current_balance'] ?? 0);
+    }
+
+    // ---------------------------------------------------------------
+    // Customer courier history (Steadfast /fraud_check/{phone})
+    // ---------------------------------------------------------------
+
+    /**
+     * Uses Steadfast's /fraud_check/score/{phone}. The old /fraud_check/{phone}
+     * endpoint stopped returning counts on 27 Sep 2026 (always 0).
+     *
+     * @return array{
+     *   score: ?float, level: ?string, delivery_ratio: float, cancellation_ratio: float,
+     *   return_ratio: ?float, total_reports: int, doubtful_reports: bool,
+     *   volume_band: ?string, volume_range: ?string, fraud_categories: array, reasons: array
+     * }
+     */
+    public function fraudCheck(string $phone): array
+    {
+        if (! $this->isConfigured()) {
+            throw new \RuntimeException('Steadfast is not configured yet. Add your API credentials in Settings.');
+        }
+
+        $phone = $this->normalizeBdPhone($phone);
+
+        if (! preg_match('/^01[3-9][0-9]{8}$/', $phone)) {
+            throw new \InvalidArgumentException('Invalid Bangladeshi phone number.');
+        }
+
+        // Steadfast's docs show "Total_parcels" (capital T) but the other keys
+        // lowercase — normalise every key so either casing parses.
+        $body = array_change_key_case(
+            $this->request('get', '/fraud_check/score/' . $phone),
+            CASE_LOWER
+        );
+
+        Log::debug('Steadfast fraud_check/score response', ['phone' => $phone, 'body' => $body]);
+
+        // Never turn a missing field into a fake 0 — fail loudly instead.
+        foreach (['delivery_ratio', 'cancellation_ratio'] as $key) {
+            if (! array_key_exists($key, $body) || ! is_numeric($body[$key])) {
+                throw new \RuntimeException(
+                    'Steadfast: /fraud_check/score response is missing "' . $key . '". Keys received: '
+                    . implode(', ', array_keys($body))
+                );
+            }
+        }
+
+        $num = fn ($v) => is_numeric($v) ? (float) $v : null;
+
+        return [
+            'score'              => $num($body['score'] ?? null),
+            'level'              => isset($body['level']) ? (string) $body['level'] : null,
+            'delivery_ratio'     => (float) $body['delivery_ratio'],
+            'cancellation_ratio' => (float) $body['cancellation_ratio'],
+            'return_ratio'       => $num($body['return_ratio'] ?? null),
+            'total_reports'      => (int) ($body['total_reports'] ?? 0),
+            'doubtful_reports'   => (bool) ($body['doubtful_reports'] ?? false),
+            'volume_band'        => isset($body['volume_band']) ? (string) $body['volume_band'] : null,
+            'volume_range'       => isset($body['volume_range']) ? (string) $body['volume_range'] : null,
+            'fraud_categories'   => is_array($body['fraud_categories'] ?? null) ? array_values($body['fraud_categories']) : [],
+            'reasons'            => is_array($body['reasons'] ?? null) ? array_values($body['reasons']) : [],
+        ];
+    }
+
+    /**
+     * Runs the check for an order's phone number and saves the result on the
+     * order. On failure the error is saved too (so the UI can show it) and the
+     * exception is re-thrown for the caller to handle.
+     *
+     * @return array Same shape as fraudCheck().
+     */
+    public function checkAndStore(\App\Models\Order $order): array
+    {
+        try {
+            if (! $order->customer_phone) {
+                throw new \RuntimeException('This order has no phone number.');
+            }
+
+            $result = $this->fraudCheck($order->customer_phone);
+        } catch (\Throwable $e) {
+            $order->update([
+                'steadfast_check_error' => \Illuminate\Support\Str::limit($e->getMessage(), 250, '…'),
+            ]);
+
+            throw $e;
+        }
+
+        $order->update([
+            'steadfast_check_data'  => $result,
+            'steadfast_checked_at'  => now(),
+            'steadfast_check_error' => null,
+        ]);
+
+        return $result;
+    }
+
+    private function normalizeBdPhone(string $phone): string
+    {
+        $phone = preg_replace('/[\s\-\(\)]/', '', $phone);
+
+        if (str_starts_with($phone, '+880')) {
+            $phone = '0' . substr($phone, 4);
+        }
+
+        if (str_starts_with($phone, '880') && strlen($phone) === 13) {
+            $phone = '0' . substr($phone, 3);
+        }
+
+        return $phone;
     }
 
     // ---------------------------------------------------------------

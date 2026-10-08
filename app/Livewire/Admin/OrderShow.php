@@ -629,6 +629,21 @@ class OrderShow extends Component
         session()->flash('success', 'Fraud check completed: ' . ucfirst($result['status'] ?? 'unknown'));
     }
 
+    public function recheckSteadfastHistory(): void
+    {
+        $order = $this->findOrder();
+
+        try {
+            app(CourierService::class)->steadfast()->checkAndStore($order);
+        } catch (\Throwable $e) {
+            Log::warning('Steadfast history check failed (order page): ' . $e->getMessage());
+            session()->flash('error', 'Steadfast history check failed: ' . $e->getMessage());
+            return;
+        }
+
+        session()->flash('success', 'Steadfast courier history updated.');
+    }
+
     public function markAsFraud(bool $blacklistPhone = true): void
     {
         $order = $this->findOrder();
