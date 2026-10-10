@@ -32,6 +32,9 @@
     $flashPct = ($product->isActiveFlashSale() && $product->base_price > 0)
         ? (int) round((($product->base_price - $product->flash_price) / $product->base_price) * 100)
         : 0;
+
+    $priceRange  = $product->price_range; // ['min' => x, 'max' => y] or null
+    $hasVariants = $product->hasVariants();
 @endphp
 
 @if ($theme === 'caravan')
@@ -160,14 +163,21 @@
         {{-- ── Price ─────────────────────────────────────────────────────── --}}
         <div class="mt-3 flex flex-wrap items-baseline gap-1.5 sm:gap-2 overflow-hidden">
 
-            {{-- Effective price (flash → discount → base) --}}
+            {{-- Effective price (flash → discount → base), or variant range --}}
             <span class="text-sm sm:text-base font-bold tracking-tight
                         {{ $product->isActiveFlashSale() ? 'text-red-600' : 'text-primary-600' }}">
-                ৳{{ str_replace('.00', '', number_format($product->effective_price, 2)) }}
+                @if ($priceRange)
+                    ৳{{ str_replace('.00', '', number_format($priceRange['min'], 2)) }}
+                    – ৳{{ str_replace('.00', '', number_format($priceRange['max'], 2)) }}
+                @else
+                    ৳{{ str_replace('.00', '', number_format($product->effective_price, 2)) }}
+                @endif
             </span>
 
-            {{-- Strikethrough base price --}}
-            @if ($product->isActiveFlashSale())
+            {{-- Strikethrough base price (not shown for ranges) --}}
+            @if ($priceRange)
+                {{-- range: no strikethrough --}}
+            @elseif ($product->isActiveFlashSale())
                 <span class="text-[11px] sm:text-xs font-normal {{ $theme === 'ocean' ? 'text-white/50 decoration-white/30' : 'text-gray-400 decoration-gray-300' }} line-through">
                     ৳{{ str_replace('.00', '', number_format($product->base_price, 2)) }}
                 </span>
@@ -187,7 +197,11 @@
 
             {{-- Add to Cart --}}
             {{-- Mobile: icon-only square | sm+: icon + "Cart" label --}}
-            <button wire:click="addToCart({{ $product->id }})"
+            <button @if ($hasVariants)
+                        wire:click="$dispatch('open-variant-picker', { productId: {{ $product->id }}, mode: 'cart' })"
+                    @else
+                        wire:click="addToCart({{ $product->id }})"
+                    @endif
                     wire:loading.attr="disabled"
                     wire:target="addToCart({{ $product->id }})"
                     @if ($product->isOutOfStock()) disabled @endif

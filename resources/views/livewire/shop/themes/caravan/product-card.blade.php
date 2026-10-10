@@ -9,6 +9,8 @@
     $cvFlash    = $product->isActiveFlashSale();
     $cvDiscount = ! $cvFlash && $product->discount_price && $product->discount_price < $product->base_price;
     $cvMoney    = fn ($n) => '৳' . str_replace('.00', '', number_format((float) $n, 2));
+    $cvRange       = $product->price_range; // ['min' => x, 'max' => y] or null
+    $cvHasVariants = $product->hasVariants();
 @endphp
 
 <article class="cv-card">
@@ -51,15 +53,23 @@
         @endif
 
         <div class="cv-pr">
-            <b class="{{ $cvFlash ? 'cv-flash-price' : '' }}">{{ $cvMoney($product->effective_price) }}</b>
-            @if ($cvFlash || $cvDiscount)
-                <s>{{ $cvMoney($product->base_price) }}</s>
+            @if ($cvRange)
+                <b class="{{ $cvFlash ? 'cv-flash-price' : '' }}">{{ $cvMoney($cvRange['min']) }} – {{ $cvMoney($cvRange['max']) }}</b>
+            @else
+                <b class="{{ $cvFlash ? 'cv-flash-price' : '' }}">{{ $cvMoney($product->effective_price) }}</b>
+                @if ($cvFlash || $cvDiscount)
+                    <s>{{ $cvMoney($product->base_price) }}</s>
+                @endif
             @endif
         </div>
 
         <div class="cv-ca">
             <button type="button" class="a"
-                    wire:click="addToCart({{ $product->id }})"
+                    @if ($cvHasVariants)
+                        wire:click="$dispatch('open-variant-picker', { productId: {{ $product->id }}, mode: 'cart' })"
+                    @else
+                        wire:click="addToCart({{ $product->id }})"
+                    @endif
                     wire:loading.attr="disabled"
                     wire:target="addToCart({{ $product->id }})"
                     @if ($cvOut) disabled @endif>

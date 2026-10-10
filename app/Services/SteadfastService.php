@@ -150,7 +150,8 @@ class SteadfastService
      * endpoint stopped returning counts on 27 Sep 2026 (always 0).
      *
      * @return array{
-     *   score: ?float, level: ?string, delivery_ratio: float, cancellation_ratio: float,
+     *   score: ?float, level: ?string, delivery_ratio: ?float, cancellation_ratio: ?float,
+     *   has_history: bool,
      *   return_ratio: ?float, total_reports: int, doubtful_reports: bool,
      *   volume_band: ?string, volume_range: ?string, fraud_categories: array, reasons: array
      * }
@@ -177,22 +178,35 @@ class SteadfastService
         Log::debug('Steadfast fraud_check/score response', ['phone' => $phone, 'body' => $body]);
 
         // Never turn a missing field into a fake 0 — fail loudly instead.
+        // A key that is present but null is NOT an error: Steadfast sends null
+        // ratios for customers with no courier history yet (volume_band "none").
         foreach (['delivery_ratio', 'cancellation_ratio'] as $key) {
-            if (! array_key_exists($key, $body) || ! is_numeric($body[$key])) {
+            if (! array_key_exists($key, $body)) {
                 throw new \RuntimeException(
                     'Steadfast: /fraud_check/score response is missing "' . $key . '". Keys received: '
                     . implode(', ', array_keys($body))
+                );
+            }
+
+            if ($body[$key] !== null && ! is_numeric($body[$key])) {
+                throw new \RuntimeException(
+                    'Steadfast: /fraud_check/score returned an unexpected value for "' . $key . '".'
                 );
             }
         }
 
         $num = fn ($v) => is_numeric($v) ? (float) $v : null;
 
+        $deliveryRatio     = $num($body['delivery_ratio']);
+        $cancellationRatio = $num($body['cancellation_ratio']);
+
         return [
             'score'              => $num($body['score'] ?? null),
             'level'              => isset($body['level']) ? (string) $body['level'] : null,
-            'delivery_ratio'     => (float) $body['delivery_ratio'],
-            'cancellation_ratio' => (float) $body['cancellation_ratio'],
+            'delivery_ratio'     => $deliveryRatio,
+            'cancellation_ratio' => $cancellationRatio,
+            // false = Steadfast has no parcels on record for this number (new customer).
+            'has_history'        => $deliveryRatio !== null || $cancellationRatio !== null,
             'return_ratio'       => $num($body['return_ratio'] ?? null),
             'total_reports'      => (int) ($body['total_reports'] ?? 0),
             'doubtful_reports'   => (bool) ($body['doubtful_reports'] ?? false),
@@ -210,14 +224,24 @@ class SteadfastService
      *
      * @return array Same shape as fraudCheck().
      */
-    public function checkAndStore(\App\Models\Order $order): array
+    public function checkAndStore(\App\Models\Order $order, bool $fresh = false): array
     {
         try {
             if (! $order->customer_phone) {
                 throw new \RuntimeException('This order has no phone number.');
             }
 
-            $result = $this->fraudCheck($order->customer_phone);
+            $cacheKey = 'steadfast_fraud_score:' . $this->normalizeBdPhone((string) $order->customer_phone);
+
+            if ($fresh) {
+                Cache::forget($cacheKey);
+            }
+
+            $result = Cache::remember(
+                $cacheKey,
+                now()->addHours(6),
+                fn () => $this->fraudCheck($order->customer_phone)
+            );
         } catch (\Throwable $e) {
             $order->update([
                 'steadfast_check_error' => \Illuminate\Support\Str::limit($e->getMessage(), 250, '…'),

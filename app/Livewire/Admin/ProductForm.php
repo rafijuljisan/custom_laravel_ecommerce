@@ -526,7 +526,10 @@ class ProductForm extends Component
             $this->editing_variant_ref = null;
             $this->editing_variant_persisted = false;
         } elseif ($this->isEditMode) {
-            $this->product->variants()->create($variantData);
+            // Append new variants to the end of the list.
+            $nextOrder = ((int) $this->product->variants()->reorder()->max('sort_order')) + 1;
+
+            $this->product->variants()->create($variantData + ['sort_order' => $nextOrder]);
             $this->product->refresh();
             session()->flash('variant_success', 'Variant saved.');
         } else {
@@ -537,6 +540,56 @@ class ProductForm extends Component
             'v_sku', 'v_variant_title', 'v_attr_name', 'v_attr_value',
             'v_price_adj', 'v_price_override', 'v_image_id', 'v_track_stock', 'v_stock',
         ]);
+    }
+
+    /**
+     * Called by wire:sort when a variant row is dropped in a new position.
+     *
+     * @param int|string $item     Variant id (edit mode) or pending_variants index (create mode).
+     * @param int        $position New zero-based position in the list.
+     */
+    public function sortVariant($item, int $position): void
+    {
+        if ($this->isEditMode) {
+            $ids = $this->product->variants()
+                ->reorder()
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            $from = array_search((int) $item, $ids, true);
+            if ($from === false) {
+                return; // Not a variant of this product.
+            }
+
+            array_splice($ids, $from, 1);
+            $position = max(0, min($position, count($ids)));
+            array_splice($ids, $position, 0, [(int) $item]);
+
+            \Illuminate\Support\Facades\DB::transaction(function () use ($ids) {
+                foreach ($ids as $order => $id) {
+                    $this->product->variants()->where('id', $id)->update(['sort_order' => $order]);
+                }
+            });
+
+            $this->product->refresh();
+        } else {
+            $from = (int) $item;
+            if (! isset($this->pending_variants[$from])) {
+                return;
+            }
+
+            $moved = array_splice($this->pending_variants, $from, 1);
+            $position = max(0, min($position, count($this->pending_variants)));
+            array_splice($this->pending_variants, $position, 0, $moved);
+
+            // In create mode the edit reference is an array index, which just shifted.
+            if ($this->editing_variant_ref !== null) {
+                $this->cancelVariantEdit();
+            }
+        }
     }
 
     public function removeVariant(int $indexOrId): void
@@ -739,8 +792,8 @@ class ProductForm extends Component
 
         // Variants (create mode only)
         if (!$this->isEditMode && count($this->pending_variants) > 0) {
-            foreach ($this->pending_variants as $v) {
-                $this->product->variants()->create($v);
+            foreach ($this->pending_variants as $i => $v) {
+                $this->product->variants()->create($v + ['sort_order' => $i]);
             }
         }
 

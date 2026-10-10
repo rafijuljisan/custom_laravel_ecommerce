@@ -75,7 +75,7 @@ class ProductList extends Component
         $cat = null; // declare before filters so it's available for SEO below
 
         $query = Product::where('is_active', true)
-            ->with(['category', 'images'])
+            ->with(['category', 'images', 'variants'])
             ->withAvg('reviews as average_rating', 'rating')   // for top_rated sort
             ->withCount(['reviews as review_count' => fn($q) => $q->where('is_approved', true)]);
 

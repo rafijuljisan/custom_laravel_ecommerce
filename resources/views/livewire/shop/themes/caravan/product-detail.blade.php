@@ -20,7 +20,9 @@
         ? (int) round((($product->base_price - $product->flash_price) / $product->base_price) * 100) : 0;
     $isOut     = $product->isOutOfStock();
     $selVariant = $selectedVariantId ? $product->variants->firstWhere('id', $selectedVariantId) : null;
-    $lineTotal = $effectivePrice * $quantity;
+    // Variant price range until a variant is chosen (null = single price).
+    $priceRange = $selectedVariantId ? null : $product->price_range;
+    $lineTotal  = ($priceRange['min'] ?? $effectivePrice) * $quantity;
     $freeNow   = $freeShippingAbove > 0 && $lineTotal >= $freeShippingAbove;
 
     $payments = collect(explode(',', (string) $s('caravan_payment_methods', 'bKash,Nagad,Rocket,VISA,COD')))
@@ -138,8 +140,14 @@
 
             {{-- Price --}}
             <div class="cv-ppr">
-                <b class="{{ $isFlash ? 'cv-flashp' : '' }}">{{ $money($effectivePrice) }}</b>
-                @if ($isFlash)
+                @if ($priceRange)
+                    <b class="{{ $isFlash ? 'cv-flashp' : '' }}">{{ $money($priceRange['min']) }} – {{ $money($priceRange['max']) }}</b>
+                @else
+                    <b class="{{ $isFlash ? 'cv-flashp' : '' }}">{{ $money($effectivePrice) }}</b>
+                @endif
+                @if ($priceRange)
+                    {{-- range: no strikethrough / savings badge --}}
+                @elseif ($isFlash)
                     <s>{{ $money($product->base_price) }}</s><em>⚡ −{{ $flashPct }}%</em>
                 @elseif ($product->discount_price && ! $selectedVariantId)
                     <s>{{ $money($product->base_price) }}</s><em>Save {{ $product->discount_percent }}%</em>
@@ -169,6 +177,15 @@
                     @endforeach
                 </div>
             @endforeach
+
+            @if ($product->variants->isNotEmpty())
+                <div id="cv-variant-error"
+                     @variant-required.window="$el.scrollIntoView({ behavior: 'smooth', block: 'center' })">
+                    @if ($variantError)
+                        <p class="cv-err" role="alert">⚠ {{ $variantError }}</p>
+                    @endif
+                </div>
+            @endif
 
             {{-- Quantity + actions --}}
             <div class="cv-buy">

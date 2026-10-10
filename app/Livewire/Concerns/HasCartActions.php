@@ -21,6 +21,12 @@ trait HasCartActions
             return;
         }
 
+        // Variant products need an option chosen first: open the picker popup.
+        if ($product->hasVariants()) {
+            $this->dispatch('open-variant-picker', productId: $product->id, mode: 'cart');
+            return;
+        }
+
         app(CartService::class)->add($productId, 1);
 
         // One event_id shared with the browser pixel fire in
@@ -50,6 +56,12 @@ trait HasCartActions
 
         if ($product->isOutOfStock()) {
             $this->addError('buy_now', 'This product is currently out of stock.');
+            return;
+        }
+
+        // Variant products need an option chosen first: open the picker popup.
+        if ($product->hasVariants()) {
+            $this->dispatch('open-variant-picker', productId: $product->id, mode: 'buy');
             return;
         }
 

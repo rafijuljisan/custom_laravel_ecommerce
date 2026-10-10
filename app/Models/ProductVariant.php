@@ -18,6 +18,7 @@ class ProductVariant extends Model
         'stock_quantity',
         'track_stock',
         'image_id',
+        'sort_order',
     ];
 
     protected $casts = [

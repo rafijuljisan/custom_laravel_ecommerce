@@ -32,6 +32,10 @@
     $flashPct = ($product->isActiveFlashSale() && $product->base_price > 0)
         ? (int) round((($product->base_price - $product->flash_price) / $product->base_price) * 100)
         : 0;
+
+    $fmtMoney   = fn ($n) => '৳' . str_replace('.00', '', number_format((float) $n, 2));
+    // Variant price range, shown until the customer chooses a variant (null = single price).
+    $priceRange = $selectedVariantId ? null : $product->price_range;
 @endphp
 
 {{-- ══════════════════════════════════════════════════════════════════
@@ -261,10 +265,16 @@
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-xl sm:text-2xl font-bold tracking-tight
                                 {{ $product->isActiveFlashSale() ? 'text-red-600' : 'text-primary-600' }}">
-                        ৳{{ number_format($effectivePrice, 2) }}
+                        @if ($priceRange)
+                            {{ $fmtMoney($priceRange['min']) }} – {{ $fmtMoney($priceRange['max']) }}
+                        @else
+                            ৳{{ number_format($effectivePrice, 2) }}
+                        @endif
                     </span>
 
-                    @if ($product->isActiveFlashSale())
+                    @if ($priceRange)
+                        {{-- range: no strikethrough / savings badge --}}
+                    @elseif ($product->isActiveFlashSale())
                         <span class="text-sm font-medium text-gray-400 line-through leading-none">
                             ৳{{ number_format($product->base_price, 2) }}
                         </span>
@@ -310,6 +320,17 @@
                             </div>
                         </div>
                     @endforeach
+
+                    {{-- Always rendered so the window event can scroll to it; text only after a failed attempt --}}
+                    <div id="variant-picker-error"
+                         @variant-required.window="$el.scrollIntoView({ behavior: 'smooth', block: 'center' })">
+                        @if ($variantError)
+                            <p role="alert"
+                               class="flex items-center gap-1.5 text-xs font-semibold text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
+                                ⚠ {{ $variantError }}
+                            </p>
+                        @endif
+                    </div>
                 @endif
 
                 {{-- Quantity --}}

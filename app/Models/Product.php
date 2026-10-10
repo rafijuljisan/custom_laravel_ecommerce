@@ -96,7 +96,9 @@ class Product extends Model implements HasMedia
 
     public function variants(): HasMany
     {
-        return $this->hasMany(ProductVariant::class);
+        return $this->hasMany(ProductVariant::class)
+            ->orderBy('sort_order')
+            ->orderBy('id');
     }
 
     public function attributes(): HasMany
@@ -214,11 +216,55 @@ class Product extends Model implements HasMedia
         }
         return $this->stock_quantity <= 0;
     }
+        /** True when the product has at least one variant (uses the eager-loaded relation if present). */
+    public function hasVariants(): bool
+    {
+        return $this->relationLoaded('variants')
+            ? $this->variants->isNotEmpty()
+            : $this->variants()->exists();
+    }
     protected static function booted()
     {
         static::saved(function ($product) {
             \Illuminate\Support\Facades\Cache::forget("landing_page:{$product->slug}");
         });
+    }
+    /**
+     * Lowest / highest purchasable price across variants.
+     *
+     * Returns null when the product has no variants or every variant costs the
+     * same, so callers can fall back to the normal single-price display.
+     *
+     * Variant price = price_override (if set) or effective_price + price_adjustment.
+     *
+     * Usage: $product->price_range  // ['min' => 500.0, 'max' => 800.0] | null
+     */
+    public function getPriceRangeAttribute(): ?array
+    {
+        $variants = $this->variants; // uses the eager-loaded relation when available
+
+        if ($variants->isEmpty()) {
+            return null;
+        }
+
+        $base = (float) $this->effective_price;
+
+        $prices = $variants->map(function ($variant) use ($base) {
+            $price = $variant->price_override !== null
+                ? (float) $variant->price_override
+                : $base + (float) $variant->price_adjustment;
+
+            return max(0.0, $price);
+        });
+
+        $min = $prices->min();
+        $max = $prices->max();
+
+        if (abs($max - $min) < 0.005) {
+            return null;
+        }
+
+        return ['min' => $min, 'max' => $max];
     }
     public function getActivitylogOptions(): LogOptions
     {

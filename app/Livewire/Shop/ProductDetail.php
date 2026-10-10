@@ -33,6 +33,9 @@ class ProductDetail extends Component
      */
     public bool $isAddingToCart = false;
 
+    /** Bangla prompt shown when a variant product is bought without choosing a variant. */
+    public string $variantError = '';
+
     // Gallery
     public int $activeImageIndex = 0;
 
@@ -66,11 +69,8 @@ class ProductDetail extends Component
             ->with(['category', 'variants.image', 'attributes', 'tags', 'images', 'faqs', 'approvedReviews.user'])
             ->firstOrFail();
 
-        // Auto-select first variant
-        $first = $this->product->variants->first();
-        if ($first) {
-            $this->selectedVariantId = $first->id;
-        }
+        // Intentionally no auto-selected variant: the page opens on the variant
+        // price range and the customer has to choose one before buying.
 
         // Record in recently viewed
         app(RecentlyViewedService::class)->push($this->product->id);
@@ -95,6 +95,7 @@ class ProductDetail extends Component
     public function selectVariant(int $variantId): void
     {
         $this->selectedVariantId = $variantId;
+        $this->variantError      = '';
 
         // If this variant has its own gallery image, tell the frontend which
         // slide index to jump to so the main image + thumbnail highlight sync up.
@@ -111,6 +112,31 @@ class ProductDetail extends Component
     }
 
     // ── Quantity ──────────────────────────────────────────────────────────────
+
+    /**
+     * True (and sets the Bangla error) when this product has variants but none is
+     * selected. Callers must stop; the browser is told to scroll to the picker.
+     */
+    private function variantSelectionMissing(): bool
+    {
+        if ($this->selectedVariantId || $this->product->variants->isEmpty()) {
+            $this->variantError = '';
+            return false;
+        }
+
+        $names = $this->product->variants
+            ->pluck('attribute_name')
+            ->filter()
+            ->unique()
+            ->implode(' / ');
+
+        $label = $names !== '' ? $names : 'ভ্যারিয়েন্ট';
+
+        $this->variantError = "অনুগ্রহ করে {$label}-এর যেকোনো একটি নির্বাচন করুন।";
+        $this->dispatch('variant-required');
+
+        return true;
+    }
 
     public function incrementQty(): void { $this->quantity++; }
 
@@ -131,6 +157,10 @@ class ProductDetail extends Component
         }
 
         // Re-entry guard — see $isAddingToCart doc comment above.
+        if ($this->variantSelectionMissing()) {
+            return;
+        }
+
         if ($this->isAddingToCart) {
             return;
         }
@@ -161,6 +191,10 @@ class ProductDetail extends Component
         // Re-entry guard — see $isAddingToCart doc comment above. buyNow()
         // redirects on success, so this mainly protects against a double
         // click firing both requests before the first one's redirect lands.
+        if ($this->variantSelectionMissing()) {
+            return null;
+        }
+
         if ($this->isAddingToCart) {
             return null;
         }
@@ -193,6 +227,11 @@ class ProductDetail extends Component
             return;
         }
 
+        if ($product->hasVariants()) {
+            $this->dispatch('open-variant-picker', productId: $product->id, mode: 'cart');
+            return;
+        }
+
         app(CartService::class)->add($productId, 1, null);
         AnalyticsService::trackAddToCart($product, 1);
 
@@ -217,6 +256,11 @@ class ProductDetail extends Component
 
         if ($product->isOutOfStock()) {
             session()->flash('cart_error', 'This product is out of stock.');
+            return null;
+        }
+
+        if ($product->hasVariants()) {
+            $this->dispatch('open-variant-picker', productId: $product->id, mode: 'buy');
             return null;
         }
 

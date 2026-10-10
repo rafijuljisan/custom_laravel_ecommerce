@@ -325,6 +325,8 @@
         @endif
     </nav>
 
+    <livewire:shop.variant-picker />
+
     @livewireScripts
     @stack('scripts')
 

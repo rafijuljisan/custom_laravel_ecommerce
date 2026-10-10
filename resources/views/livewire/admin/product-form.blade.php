@@ -253,7 +253,7 @@
                 <div class="flex items-center justify-between mb-5">
                     <div>
                         <h2 class="text-base font-bold text-gray-900">Product Variants</h2>
-                        <p class="text-xs text-gray-500 mt-1">Add sizes, colors, or weights.</p>
+                        <p class="text-xs text-gray-500 mt-1">Add sizes, colors, or weights. Drag the handle to set display order.</p>
                     </div>
                 </div>
 
@@ -360,6 +360,7 @@
                     <table class="min-w-full">
                         <thead>
                             <tr class="border-b border-gray-100">
+                                <th class="py-2 w-6"></th>
                                 <th class="py-2 text-left text-[11px] font-bold text-gray-400 uppercase">Image</th>
                                 <th class="py-2 text-left text-[11px] font-bold text-gray-400 uppercase">Title / SKU</th>
                                 <th class="py-2 text-left text-[11px] font-bold text-gray-400 uppercase">Attribute</th>
@@ -370,7 +371,7 @@
                                 <th class="py-2"></th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-50">
+                        <tbody class="divide-y divide-gray-50" wire:sort="sortVariant">
                             @forelse ($isEditMode ? $product->variants : $pending_variants as $key => $variant)
                                 @php
                                     $sku          = $isEditMode ? $variant->sku              : $variant['sku'];
@@ -385,7 +386,18 @@
                                     $thumbUrl     = $isEditMode ? ($variant->image?->getUrl('thumb') ?? $variant->image?->getUrl()) : null;
                                     $finalPrice   = $isEditMode ? $variant->effective_price : null;
                                 @endphp
-                                <tr>
+                                <tr wire:key="variant-row-{{ $ref }}" wire:sort:item="{{ $ref }}">
+                                    <td class="py-2.5 pr-2 w-6">
+                                        <span wire:sort:handle
+                                              class="inline-flex cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 transition"
+                                              title="Drag to reorder" aria-label="Drag to reorder">
+                                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                                <circle cx="7" cy="5" r="1.5"/><circle cx="13" cy="5" r="1.5"/>
+                                                <circle cx="7" cy="10" r="1.5"/><circle cx="13" cy="10" r="1.5"/>
+                                                <circle cx="7" cy="15" r="1.5"/><circle cx="13" cy="15" r="1.5"/>
+                                            </svg>
+                                        </span>
+                                    </td>
                                     <td class="py-2.5">
                                         @if ($thumbUrl)
                                             <img src="{{ $thumbUrl }}" class="w-9 h-9 rounded-lg object-cover border border-gray-200">
@@ -436,7 +448,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8" class="py-6 text-center text-sm text-gray-400 font-medium">No variants added yet.</td>
+                                    <td colspan="9" class="py-6 text-center text-sm text-gray-400 font-medium">No variants added yet.</td>
                                 </tr>
                             @endforelse
                         </tbody>
