@@ -197,9 +197,15 @@
     ============================================================ --}}
     <div class="lg:hidden space-y-3">
         @forelse ($products as $product)
-            @php $thumbUrl = $product->primary_image_url; @endphp
+            @php
+                $thumbUrl = $product->primary_image_url;
+                $range    = $product->price_range;
+                $money    = fn ($n) => '৳' . str_replace('.00', '', number_format((float) $n, 2));
+            @endphp
             <div wire:key="pcard-{{ $product->id }}"
-                 class="bg-white rounded-2xl border shadow-sm p-4
+                 x-data
+                 @click="if (! $event.target.closest('a, button, input, label, select, textarea')) window.location.href = @js(route('admin.products.edit', $product->id))"
+                 class="bg-white rounded-2xl border shadow-sm p-4 cursor-pointer
                         {{ in_array((string) $product->id, $selectedIds) ? 'border-primary-300 ring-1 ring-primary-100' : 'border-gray-100' }}">
 
                 <div class="flex items-start gap-3">
@@ -218,11 +224,14 @@
                     <div class="min-w-0 flex-1">
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
-                                <p class="text-sm font-black text-gray-900 truncate">{{ $product->name }}</p>
+                                <a href="{{ route('admin.products.edit', $product->id) }}"
+                                   class="block text-sm font-black text-gray-900 truncate">{{ $product->name }}</a>
                                 <p class="text-[11px] text-gray-400 truncate">{{ $product->category->name ?? 'Uncategorized' }}</p>
                             </div>
                             <div class="text-right shrink-0">
-                                @if ($product->discount_price)
+                                @if ($range)
+                                    <p class="text-sm font-bold text-gray-900">{{ $money($range['min']) }} – {{ $money($range['max']) }}</p>
+                                @elseif ($product->discount_price)
                                     <p class="text-sm font-bold text-primary-600">৳{{ number_format($product->discount_price, 2) }}</p>
                                     <p class="text-[11px] text-gray-400 line-through">৳{{ number_format($product->base_price, 2) }}</p>
                                 @else
@@ -244,10 +253,6 @@
                         </div>
 
                         <div class="flex gap-2 mt-3">
-                            <a href="{{ route('admin.products.edit', $product->id) }}"
-                                class="flex-1 text-center text-primary-600 text-xs font-bold bg-primary-50 active:bg-primary-100 px-3 py-2.5 rounded-xl transition">
-                                Edit
-                            </a>
                             <a href="{{ route('product.detail', $product->slug) }}" target="_blank"
                                 class="flex-1 text-center text-indigo-600 text-xs font-bold bg-indigo-50 active:bg-indigo-100 px-3 py-2.5 rounded-xl transition">
                                 View
@@ -296,9 +301,15 @@
                 </thead>
                 <tbody class="divide-y divide-gray-100">
                     @forelse ($products as $product)
-                        @php $thumbUrl = $product->primary_image_url; @endphp
+                        @php
+                            $thumbUrl = $product->primary_image_url;
+                            $range    = $product->price_range;
+                            $money    = fn ($n) => '৳' . str_replace('.00', '', number_format((float) $n, 2));
+                        @endphp
                         <tr wire:key="prow-{{ $product->id }}"
-                            class="hover:bg-gray-50 transition-colors {{ in_array((string) $product->id, $selectedIds) ? 'bg-primary-50/30' : '' }}">
+                            x-data
+                            @click="if (! $event.target.closest('a, button, input, label, select, textarea')) window.location.href = @js(route('admin.products.edit', $product->id))"
+                            class="hover:bg-gray-50 transition-colors cursor-pointer {{ in_array((string) $product->id, $selectedIds) ? 'bg-primary-50/30' : '' }}">
 
                             <td class="px-4 py-3.5">
                                 <input type="checkbox" wire:model.live="selectedIds" value="{{ $product->id }}"
@@ -345,7 +356,10 @@
 
                             {{-- Price --}}
                             <td class="px-5 py-3.5 whitespace-nowrap">
-                                @if ($product->discount_price)
+                                @if ($range)
+                                    <p class="text-sm font-black text-gray-900">{{ $money($range['min']) }} – {{ $money($range['max']) }}</p>
+                                    <p class="text-[11px] text-gray-400">{{ $product->variants->count() }} variants</p>
+                                @elseif ($product->discount_price)
                                     <p class="text-sm font-black text-primary-600">৳{{ number_format($product->discount_price, 2) }}</p>
                                     <p class="text-[11px] text-gray-400 line-through">৳{{ number_format($product->base_price, 2) }}</p>
                                 @else
@@ -382,10 +396,6 @@
                                 <a href="{{ route('product.detail', $product->slug) }}" target="_blank" title="View on store"
                                     class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-primary-600 hover:bg-primary-50 transition">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                </a>
-                                <a href="{{ route('admin.products.edit', $product->id) }}" title="Edit"
-                                    class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-primary-600 hover:bg-primary-50 transition">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                 </a>
                                 <button type="button" wire:click="duplicate({{ $product->id }})" title="Duplicate"
                                     class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 transition">

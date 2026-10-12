@@ -51,6 +51,7 @@ class CourierBookingService
                 'tracking_number' => $order->tracking_number,
                 'tracking_url'    => $order->tracking_url,
                 'status'          => $order->courier_status,
+                'latest_tracking' => $order->trackingEvents()->latest('event_at')->first()?->message,
             ] : null,
             'couriers' => [
                 ['key' => 'steadfast', 'label' => 'Steadfast'],
@@ -389,15 +390,11 @@ class CourierBookingService
         $order->update(['courier_status' => $status]);
 
         $changedTo = null;
-        $resolved  = Order::resolveCourierStatus($status);
 
-        // 'pending' is never auto-applied — same rule as the web admin.
-        if (
-            $resolved
-            && $resolved !== 'pending'
-            && $order->status !== $resolved
-            && array_key_exists($resolved, Order::STATUS_META)
-        ) {
+        // Guarded: booked only, never overrides a manual cancel/hold, forward-only.
+        $resolved = $order->courierTransitionTo(Order::resolveCourierStatus($status));
+
+        if ($resolved && array_key_exists($resolved, Order::STATUS_META)) {
             $order->update(['status' => $resolved]);
 
             OrderStatusHistory::create([

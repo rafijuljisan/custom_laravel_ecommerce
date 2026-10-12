@@ -28,9 +28,16 @@ return [
         'completed',
     ],
 
+    // 'partial' must stay here: resolveCourierStatus() checks 'returning' before
+    // 'delivered', so "partial_delivered" resolves to returning (leftover goods come back).
+    // 'cancel' = a courier-side cancel on a BOOKED parcel means "going back to merchant".
+    // It is only applied if Order::courierTransitionTo() allows it, so a manual
+    // cancel is never overwritten.
     'returning' => [
         'return.*(process|transit|initiated)',
         'returning',
+        'partial',
+        'cancel',
     ],
 
     'returned' => [
@@ -47,4 +54,30 @@ return [
     // Left empty on purpose — enable only if you want a courier-reported
     // cancellation to auto-cancel the order, e.g. by adding 'cancel'.
     'cancelled' => [],
+
+    // Steadfast tracking MESSAGES (the real history; delivery_status stays "pending"
+    // until the very end). Checked in this order: returned, returning,
+    // assigned_for_delivery, shipped. Patterns are case-insensitive and cannot contain "/".
+    'steadfast_tracking' => [
+        'returned' => [
+            'returned[\s_-]*(back)?[\s_-]*to[\s_-]*(merchant|sender|you)',
+            'handed[\s_-]*over[\s_-]*to[\s_-]*(merchant|sender)',
+            'return.*(received|delivered)[\s_-]*(by|to)[\s_-]*(merchant|sender)',
+        ],
+        'returning' => [
+            'listed[\s_-]*for[\s_-]*revers',
+            'revers(ed|e)[\s_-]*back',
+            'partially[\s_-]*cancel',
+            'cancelled[\s_-]*by[\s_-]*rider',
+            'return.*(initiated|process|transit)',
+        ],
+        'assigned_for_delivery' => [
+            'assigned[\s_-]*to[\s_-]*rider',
+        ],
+        'shipped' => [
+            'sent[\s_-]*to',
+            'received[\s_-]*at',
+            'dispatch',
+        ],
+    ],
 ];

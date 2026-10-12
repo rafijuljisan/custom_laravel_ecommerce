@@ -489,6 +489,13 @@
                             @endif
                         </div>
 
+                        @if ($order->latestTrackingEvent)
+                            <p class="mt-2 text-[11px] text-gray-600 leading-snug line-clamp-2">
+                                🚚 {{ $order->latestTrackingEvent->message }}
+                                <span class="text-gray-400">· {{ $order->latestTrackingEvent->event_at?->diffForHumans() }}</span>
+                            </p>
+                        @endif
+
                         <div class="flex items-center justify-between mt-3 text-xs text-gray-400 font-medium">
                             <span>{{ $order->items->count() }} item(s) · {{ $order->created_at->format('d M, h:i A') }}</span>
                         </div>
@@ -591,7 +598,7 @@
                                     <div class="space-y-1">
                                         <div class="flex items-center gap-1.5">
                                             <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200 capitalize">{{ $order->courier }}</span>
-                                            @if ($order->courier_status)
+                                            @if ($order->courier_status && ! $order->latestTrackingEvent)
                                                 <span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1 rounded">{{ $order->courier_status }}</span>
                                             @endif
                                             <button type="button" wire:click="syncCourierStatus({{ $order->id }})" title="Sync Courier Status"
@@ -602,6 +609,11 @@
                                         </div>
                                         @if ($order->tracking_number)
                                             <p class="text-[11px] font-mono text-indigo-700 font-medium">{{ $order->tracking_number }}</p>
+                                        @endif
+                                        @if ($order->latestTrackingEvent)
+                                            <p class="text-[11px] text-gray-600 leading-snug max-w-[230px] line-clamp-2"
+                                               title="{{ $order->latestTrackingEvent->message }}">{{ $order->latestTrackingEvent->message }}</p>
+                                            <p class="text-[10px] text-gray-400">{{ $order->latestTrackingEvent->event_at?->diffForHumans() }}</p>
                                         @endif
                                     </div>
                                 @else

@@ -109,6 +109,79 @@ class Order extends Model
         return null;
     }
 
+    /**
+     * Progress order for courier-driven statuses. A courier event may only move an
+     * order to a HIGHER rank, so a late "received at warehouse" message can never
+     * drag a returning parcel back to shipped. 'pending' / 'on_hold' / 'cancelled'
+     * are intentionally absent as targets — they are never set by a courier.
+     */
+    public const COURIER_STATUS_RANK = [
+        'pending'               => 0,
+        'processing'            => 1,
+        'shipped'               => 2,
+        'assigned_for_delivery' => 3,
+        'returning'             => 4,
+        'returned'              => 5,
+        'delivered'             => 5,
+    ];
+
+    /** Statuses a courier event is allowed to change. Everything else is manual/final. */
+    public const COURIER_MUTABLE_STATUSES = [
+        'pending', 'processing', 'shipped', 'assigned_for_delivery', 'returning',
+    ];
+
+    /**
+     * Maps one Steadfast tracking message (e.g. "Assigned to rider.") to an internal
+     * status using config('courier_status_map.steadfast_tracking'). Rider notes are
+     * free text and are ignored. Returns null when nothing matches.
+     */
+    public static function resolveSteadfastTracking(?string $message): ?string
+    {
+        $message = trim((string) $message);
+
+        if ($message === '' || preg_match('/^rider\s*note/i', $message) === 1) {
+            return null;
+        }
+
+        $map = config('courier_status_map.steadfast_tracking', []);
+
+        foreach (['returned', 'returning', 'assigned_for_delivery', 'shipped'] as $status) {
+            foreach (($map[$status] ?? []) as $pattern) {
+                if ($pattern !== '' && @preg_match('/' . $pattern . '/i', $message) === 1) {
+                    return $status;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The single guard for every courier-driven status change (webhook, manual
+     * sync, bulk sync). Returns the status to apply, or null to leave the order alone.
+     * Requires a booked parcel, never touches manual/final statuses, forward-only.
+     */
+    public function courierTransitionTo(?string $resolved): ?string
+    {
+        if (! $resolved || ! $this->courier || ! $this->consignment_id) {
+            return null;
+        }
+
+        if (! in_array($this->status, self::COURIER_MUTABLE_STATUSES, true)) {
+            return null;
+        }
+
+        $newRank = self::COURIER_STATUS_RANK[$resolved] ?? null;
+
+        if ($newRank === null) {
+            return null;
+        }
+
+        $currentRank = self::COURIER_STATUS_RANK[$this->status] ?? 0;
+
+        return $newRank > $currentRank ? $resolved : null;
+    }
+
     public function scopeScheduled($query)
     {
         return $query->where('status', 'scheduled');
@@ -198,6 +271,18 @@ class Order extends Model
     public function statusHistory(): HasMany
     {
         return $this->hasMany(OrderStatusHistory::class)->orderBy('created_at');
+    }
+
+    public function trackingEvents(): HasMany
+    {
+        return $this->hasMany(CourierTrackingEvent::class)->orderBy('event_at');
+    }
+
+    /** Newest tracking message, eager-loaded by the orders list (no N+1). */
+    public function latestTrackingEvent(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(CourierTrackingEvent::class)
+            ->ofMany(['event_at' => 'max', 'id' => 'max']);
     }
     public function shippingZone(): BelongsTo
     {

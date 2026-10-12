@@ -2,27 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CourierTrackingEvent;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Setting;
 use App\Notifications\OrderDeliveredNotification;
 use App\Notifications\OrderShippedNotification;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
 class SteadfastWebhookController extends Controller
 {
-    /**
-     * Steadfast delivery statuses that should flip the merchant-facing
-     * order status. Anything not listed here only updates `courier_status`.
-     */
-    private const STATUS_MAP = [
-        'delivered'         => 'delivered',
-        'partial_delivered' => 'delivered',
-        'cancelled'         => 'cancelled',
-    ];
-
     public function handle(Request $request)
     {
         $expectedToken = Setting::get('steadfast_webhook_token');
@@ -42,9 +36,9 @@ class SteadfastWebhookController extends Controller
             ], 401);
         }
 
-        $payload            = $request->all();
-        $notificationType   = $payload['notification_type'] ?? null;
-        $consignmentId      = $payload['consignment_id'] ?? null;
+        $payload          = $request->all();
+        $notificationType = $payload['notification_type'] ?? null;
+        $consignmentId    = $payload['consignment_id'] ?? null;
 
         if (! $consignmentId) {
             return response()->json([
@@ -66,16 +60,45 @@ class SteadfastWebhookController extends Controller
             ]);
         }
 
+        Log::debug('Steadfast webhook payload', ['payload' => $payload]);
+
+        $this->captureTrackingUrl($order, $payload);
+
         match ($notificationType) {
             'delivery_status' => $this->applyDeliveryStatus($order, $payload),
-            'tracking_update'  => $this->applyTrackingUpdate($order, $payload),
-            default            => Log::info('Steadfast webhook: unknown notification_type', ['type' => $notificationType]),
+            'tracking_update' => $this->applyTrackingUpdate($order, $payload),
+            default           => Log::info('Steadfast webhook: unknown notification_type', ['type' => $notificationType]),
         };
 
         return response()->json([
             'status'  => 'success',
             'message' => 'Webhook received successfully.',
         ]);
+    }
+
+    /**
+     * If any webhook field holds a Steadfast link and the order has none stored,
+     * save it. Does nothing when Steadfast doesn't send one.
+     */
+    private function captureTrackingUrl(Order $order, array $payload): void
+    {
+        if ($order->tracking_url) {
+            return;
+        }
+
+        $found = null;
+
+        array_walk_recursive($payload, function ($value) use (&$found) {
+            if ($found === null
+                && is_string($value)
+                && preg_match('#^https://([a-z0-9-]+\.)?steadfast\.com\.bd/tl/#i', $value)) {
+                $found = $value;
+            }
+        });
+
+        if ($found) {
+            $order->update(['tracking_url' => mb_substr($found, 0, 500)]);
+        }
     }
 
     private function applyDeliveryStatus(Order $order, array $payload): void
@@ -88,53 +111,120 @@ class SteadfastWebhookController extends Controller
             $updates['payment_status'] = 'paid';
         }
 
-        $newStatus = self::STATUS_MAP[$courierStatus] ?? null;
-        if ($newStatus && $order->status !== $newStatus) {
-            $updates['status'] = $newStatus;
-        }
-
         // Finished parcels now await a payout from Steadfast (steadfast:sync-payouts flips them to paid).
         if (in_array($courierStatus, ['delivered', 'partial_delivered', 'cancelled'], true)
             && $order->courier_payout_status !== 'paid') {
             $updates['courier_payout_status'] = 'unpaid';
         }
 
-        if ($courierStatus === 'delivered' && isset($payload['cod_amount']) && is_numeric($payload['cod_amount'])) {
+        // Partial delivery: cod_amount is the amount actually collected (e.g. 599 -> 121).
+        if (in_array($courierStatus, ['delivered', 'partial_delivered'], true)
+            && isset($payload['cod_amount']) && is_numeric($payload['cod_amount'])) {
             $updates['courier_collected_amount'] = round((float) $payload['cod_amount'], 2);
         }
 
         $order->update($updates);
 
-        OrderStatusHistory::create([
-            'order_id'   => $order->id,
-            'status'     => $newStatus ?? $order->status,
-            'note'       => 'Steadfast webhook: ' . $courierStatus . (! empty($payload['tracking_message']) ? ' — ' . $payload['tracking_message'] : ''),
-            'created_at' => now(),
-        ]);
-
-        if ($newStatus && $order->customer_email) {
-            $notificationClass = match ($newStatus) {
-                'shipped'   => OrderShippedNotification::class,
-                'delivered' => OrderDeliveredNotification::class,
-                default     => null,
-            };
-
-            if ($notificationClass) {
-                Notification::route('mail', $order->customer_email)
-                    ->notify(new $notificationClass($order));
-            }
-        }
+        // Config-driven: delivered -> delivered, partial_delivered/cancelled -> returning,
+        // pending/in_review/unknown -> null (leave the internal status alone).
+        $this->applyTransition(
+            $order,
+            Order::resolveCourierStatus($courierStatus),
+            'Steadfast webhook: ' . $courierStatus
+                . (! empty($payload['tracking_message']) ? ' — ' . $payload['tracking_message'] : '')
+        );
     }
 
     private function applyTrackingUpdate(Order $order, array $payload): void
     {
-        // Tracking updates don't change delivery/order status — just log
-        // the courier's tracking message for visibility in order history.
-        OrderStatusHistory::create([
-            'order_id'   => $order->id,
-            'status'     => $order->status,
-            'note'       => 'Steadfast tracking: ' . ($payload['tracking_message'] ?? 'Update received'),
-            'created_at' => now(),
-        ]);
+        $message = trim((string) ($payload['tracking_message'] ?? ''));
+
+        if ($message === '') {
+            return;
+        }
+
+        $eventAt = null;
+        if (! empty($payload['updated_at'])) {
+            try {
+                $eventAt = Carbon::parse($payload['updated_at']);
+            } catch (\Throwable $e) {
+                $eventAt = null;
+            }
+        }
+
+        // Same message at the same timestamp = webhook retry. Without a timestamp
+        // we can only dedupe on the message text itself.
+        $hash = sha1(mb_strtolower($message) . '|' . ($eventAt?->toIso8601String() ?? ''));
+
+        try {
+            $event = CourierTrackingEvent::firstOrCreate(
+                ['order_id' => $order->id, 'message_hash' => $hash],
+                [
+                    'courier'        => 'steadfast',
+                    'message'        => $message,
+                    'event_at'       => $eventAt ?? now(),
+                    'derived_status' => Order::resolveSteadfastTracking($message),
+                ]
+            );
+        } catch (QueryException $e) {
+            // Two identical webhooks raced; the other one won.
+            return;
+        }
+
+        if (! $event->wasRecentlyCreated) {
+            return;
+        }
+
+        $this->applyTransition($order, $event->derived_status, 'Steadfast tracking: ' . $message);
+    }
+
+    /**
+     * Writes one history row and, only when Order::courierTransitionTo() allows it
+     * (booked, not manually cancelled/held, forward-only), moves the internal status.
+     */
+    private function applyTransition(Order $order, ?string $resolved, string $note): void
+    {
+        $newStatus = null;
+
+        DB::transaction(function () use ($order, $resolved, $note, &$newStatus) {
+            $locked    = Order::lockForUpdate()->findOrFail($order->id);
+            $newStatus = $locked->courierTransitionTo($resolved);
+
+            if ($newStatus) {
+                $locked->update(['status' => $newStatus]);
+            }
+
+            OrderStatusHistory::create([
+                'order_id'   => $locked->id,
+                'status'     => $newStatus ?? $locked->status,
+                'note'       => $note,
+                'created_at' => now(),
+            ]);
+        });
+
+        if (! $newStatus) {
+            return;
+        }
+
+        $order->refresh();
+
+        if (! $order->customer_email) {
+            return;
+        }
+
+        $notificationClass = match ($newStatus) {
+            'shipped'   => OrderShippedNotification::class,
+            'delivered' => OrderDeliveredNotification::class,
+            default     => null,
+        };
+
+        if ($notificationClass) {
+            try {
+                Notification::route('mail', $order->customer_email)
+                    ->notify(new $notificationClass($order));
+            } catch (\Throwable $e) {
+                Log::warning('Steadfast webhook: notification failed — ' . $e->getMessage());
+            }
+        }
     }
 }

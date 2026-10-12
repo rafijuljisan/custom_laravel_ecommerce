@@ -65,7 +65,7 @@ class CourierService
             'courier'         => 'steadfast',
             'consignment_id'  => (string) $consignment['consignment_id'],
             'tracking_number' => $consignment['tracking_code'],
-            'tracking_url'    => 'https://steadfast.com.bd/t/' . $consignment['tracking_code'],
+            'tracking_url'    => $this->steadfastTrackingUrl($consignment),
             'courier_status'  => $consignment['status'] ?? 'in_review',
         ];
     }
@@ -73,6 +73,23 @@ class CourierService
     // ---------------------------------------------------------------
     // RedX
     // ---------------------------------------------------------------
+
+    /**
+     * Steadfast's public tracking page uses a random token (/tl/<token>) that cannot be
+     * built from the tracking code, and the old /t/<code> format is dead. Use a link only
+     * if the API actually returned one; otherwise null (the admin order page has its own
+     * tracking timeline).
+     */
+    private function steadfastTrackingUrl(array $consignment): ?string
+    {
+        $link = $consignment['tracking_link'] ?? null;
+
+        if (is_string($link) && preg_match('#^https://([a-z0-9-]+\.)?steadfast\.com\.bd/#i', $link) === 1) {
+            return mb_substr($link, 0, 500);
+        }
+
+        return null;
+    }
 
     private function bookRedx(Order $order): array
     {

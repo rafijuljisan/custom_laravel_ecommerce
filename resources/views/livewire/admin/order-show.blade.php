@@ -364,7 +364,13 @@
                                         {{ $order->consignment_id }}
                                     </span>
                                 </div>
-                                @if ($order->courier_status)
+                                @php $latestTrack = $order->trackingEvents->last(); @endphp
+                                @if ($latestTrack)
+                                    <p class="text-xs text-gray-700 mt-1 leading-snug break-words">
+                                        <span class="font-bold text-emerald-700">{{ $latestTrack->message }}</span>
+                                        <span class="text-gray-400">· {{ $latestTrack->event_at?->diffForHumans() }}</span>
+                                    </p>
+                                @elseif ($order->courier_status)
                                     <p class="text-xs text-gray-600 mt-1">
                                         Status: <span class="font-bold text-emerald-700">{{ $order->courier_status }}</span>
                                     </p>
@@ -655,6 +661,42 @@
                 </button>
                 <p class="text-xs text-gray-400">Saving a tracking number marks this order <strong>Shipped</strong> automatically.</p>
             </div>
+
+            {{-- ── C.2 Courier Tracking Timeline (from webhook tracking messages) ── --}}
+            @if ($order->trackingEvents->isNotEmpty())
+                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
+                    <h2 class="text-sm font-black text-gray-900 flex items-center gap-2">
+                        <span class="material-symbols-outlined text-indigo-600 text-[20px]">route</span>
+                        Courier Tracking
+                        <span class="text-gray-400 font-bold">({{ $order->trackingEvents->count() }})</span>
+                    </h2>
+                    <div class="space-y-3 max-h-96 overflow-y-auto pr-1">
+                        @foreach ($order->trackingEvents->sortByDesc('event_at') as $event)
+                            @php
+                                $isRider = str_starts_with(strtolower($event->message), 'rider note');
+                                $dot = match ($event->derived_status) {
+                                    'returned', 'returning' => 'bg-orange-500',
+                                    'assigned_for_delivery' => 'bg-purple-500',
+                                    'shipped'               => 'bg-blue-500',
+                                    default                 => $isRider ? 'bg-amber-400' : 'bg-gray-300',
+                                };
+                            @endphp
+                            <div wire:key="track-{{ $event->id }}" class="flex items-start gap-3 text-sm">
+                                <span class="w-2.5 h-2.5 rounded-full {{ $dot }} mt-1.5 shrink-0"></span>
+                                <div class="min-w-0">
+                                    <p class="text-gray-800 leading-snug break-words {{ $isRider ? 'italic' : '' }}">{{ $event->message }}</p>
+                                    <p class="text-[11px] text-gray-400 mt-0.5">
+                                        {{ $event->event_at?->format('d M Y, h:i A') }}
+                                        @if ($event->derived_status)
+                                            · <span class="font-semibold">{{ \App\Models\Order::STATUS_META[$event->derived_status]['label'] ?? $event->derived_status }}</span>
+                                        @endif
+                                    </p>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
 
             {{-- ── D. Status History (visual timeline) ──────────────────────── --}}
             @if ($order->statusHistory->isNotEmpty())

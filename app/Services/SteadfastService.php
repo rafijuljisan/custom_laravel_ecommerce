@@ -132,6 +132,33 @@ class SteadfastService
         return $this->request('get', "/status_by_trackingcode/{$trackingCode}")['delivery_status'] ?? null;
     }
 
+    /**
+     * Diagnostic: the full raw body of every status endpoint, so we can see whether
+     * Steadfast returns a public tracking link anywhere. Each call is isolated.
+     *
+     * @return array<string, mixed>
+     */
+    public function inspectStatusEndpoints(string $consignmentId, string $invoice, string $trackingCode): array
+    {
+        $calls = [
+            'status_by_cid'          => "/status_by_cid/{$consignmentId}",
+            'status_by_invoice'      => "/status_by_invoice/{$invoice}",
+            'status_by_trackingcode' => "/status_by_trackingcode/{$trackingCode}",
+        ];
+
+        $out = [];
+
+        foreach ($calls as $label => $path) {
+            try {
+                $out[$label] = $this->request('get', $path);
+            } catch (\Throwable $e) {
+                $out[$label] = ['error' => $e->getMessage()];
+            }
+        }
+
+        return $out;
+    }
+
     // ---------------------------------------------------------------
     // Balance
     // ---------------------------------------------------------------

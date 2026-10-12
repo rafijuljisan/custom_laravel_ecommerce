@@ -304,7 +304,7 @@ class Orders extends Component
 
     private function filteredOrdersQuery()
     {
-        return Order::with(['items', 'shippingZone'])
+        return Order::with(['items', 'shippingZone', 'latestTrackingEvent'])
             ->when(! empty($this->macroFilters), function ($q) {
                 // Client state is never trusted: only known group keys are used.
                 $statuses = collect($this->macroFilters)
@@ -1259,10 +1259,10 @@ class Orders extends Component
                     $order->update(['courier_status' => $status]);
                     $synced++;
 
-                    $resolved = Order::resolveCourierStatus($status);
+                    // Guarded: booked only, never overrides manual cancel/hold, forward-only.
+                    $resolved = $order->courierTransitionTo(Order::resolveCourierStatus($status));
 
-                    // 'pending' is never auto-applied — see Order::resolveCourierStatus() doc.
-                    if ($resolved && $resolved !== 'pending' && $order->status !== $resolved) {
+                    if ($resolved) {
                         $this->updateStatus($order->id, $resolved, 'Auto-updated from courier bulk sync (' . $status . ')');
                     }
                 } else {
@@ -2005,10 +2005,10 @@ class Orders extends Component
             $order->update(['courier_status' => $status]);
             session()->flash('success', 'Courier status synced: ' . $status);
 
-            $resolved = Order::resolveCourierStatus($status);
+            // Guarded: booked only, never overrides manual cancel/hold, forward-only.
+            $resolved = $order->courierTransitionTo(Order::resolveCourierStatus($status));
 
-            // 'pending' is never auto-applied — see Order::resolveCourierStatus() doc.
-            if ($resolved && $resolved !== 'pending' && $order->status !== $resolved) {
+            if ($resolved) {
                 $this->updateStatus($order->id, $resolved, 'Auto-updated from courier sync (' . $status . ')');
             }
         } else {

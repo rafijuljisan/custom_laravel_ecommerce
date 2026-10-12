@@ -94,7 +94,7 @@ class Products extends Component
         $field     = in_array($this->sortField, self::SORTABLE, true) ? $this->sortField : 'created_at';
         $direction = $this->sortDirection === 'asc' ? 'asc' : 'desc';
 
-        return Product::with(['category', 'tags', 'images', 'media'])
+        return Product::with(['category', 'tags', 'images', 'media', 'variants'])
             ->when($this->search, fn ($q) =>
                 $q->where(fn ($q2) => $q2
                     ->where('name', 'like', "%{$this->search}%")

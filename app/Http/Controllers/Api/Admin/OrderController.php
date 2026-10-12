@@ -49,7 +49,7 @@ class OrderController extends Controller
             $filters['created_to']   = $to;
         }
 
-        $orders = Order::with(['items', 'shippingZone'])
+        $orders = Order::with(['items', 'shippingZone', 'latestTrackingEvent'])
             ->adminFilter($filters)
             ->orderBy($validated['sort_field'] ?? 'created_at', $validated['sort_direction'] ?? 'desc')
             ->paginate($validated['per_page'] ?? 15);

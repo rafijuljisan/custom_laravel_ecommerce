@@ -9,6 +9,8 @@ class OrderListResource extends JsonResource
 {
     public function toArray($request): array
     {
+        $latest = $this->relationLoaded('latestTrackingEvent') ? $this->latestTrackingEvent : null;
+
         return [
             'id'              => $this->id,
             'order_number'    => $this->order_number ?? str_pad($this->id, 6, '0', STR_PAD_LEFT),
@@ -23,6 +25,12 @@ class OrderListResource extends JsonResource
             'sales_channel'   => $this->sales_channel_label,
             'courier'         => $this->courier,
             'consignment_id'  => $this->consignment_id,
+            'latest_tracking' => $latest ? [
+                'message'       => $latest->message,
+                'status'        => $latest->derived_status,
+                'is_rider_note' => str_starts_with(strtolower($latest->message), 'rider note'),
+                'event_at'      => $latest->event_at?->toIso8601String(),
+            ] : null,
             'is_flagged'      => (bool) $this->is_flagged,
             'needs_attention' => $this->needs_attention,
             'items_count'     => $this->items->count(),

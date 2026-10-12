@@ -9,6 +9,8 @@ class OrderResource extends JsonResource
 {
     public function toArray($request): array
     {
+        $this->resource->loadMissing('trackingEvents');
+        $latestTracking = $this->trackingEvents->last();
         // Spatie permission names, synced from config/permissions.php — identical
         // gate to Livewire's OrderShow::render() so access never drifts.
         $canViewNotes = (bool) $request->user()?->can('orders.notes');
@@ -56,6 +58,22 @@ class OrderResource extends JsonResource
                 'tracking_number' => $this->tracking_number,
                 'tracking_url'    => $this->tracking_url,
                 'status'          => $this->courier_status,
+                'latest_tracking' => $latestTracking ? [
+                    'message'    => $latestTracking->message,
+                    'status'     => $latestTracking->derived_status,
+                    'event_at'   => $latestTracking->event_at?->toIso8601String(),
+                    'is_rider_note' => str_starts_with(strtolower($latestTracking->message), 'rider note'),
+                ] : null,
+                'tracking_events' => $this->trackingEvents->sortByDesc('event_at')->values()->map(fn ($e) => [
+                    'id'           => $e->id,
+                    'message'      => $e->message,
+                    'status'       => $e->derived_status,
+                    'status_label' => $e->derived_status
+                        ? (Order::STATUS_META[$e->derived_status]['label'] ?? $e->derived_status)
+                        : null,
+                    'is_rider_note' => str_starts_with(strtolower($e->message), 'rider note'),
+                    'event_at'     => $e->event_at?->toIso8601String(),
+                ]),
             ],
 
             'fraud' => [

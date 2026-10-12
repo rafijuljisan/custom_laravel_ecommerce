@@ -1039,9 +1039,11 @@ class OrderShow extends Component
                 $order->update(['courier_payout_status' => 'unpaid']);
             }
 
-            // 'pending' is never auto-applied — see Order::resolveCourierStatus() doc.
-            if ($resolved && $resolved !== 'pending' && $order->status !== $resolved) {
-                $this->updateStatus($resolved, 'Auto-updated from courier sync (' . $status . ')');
+            // Guarded: booked only, never overrides manual cancel/hold, forward-only.
+            $allowed = $order->courierTransitionTo($resolved);
+
+            if ($allowed) {
+                $this->updateStatus($allowed, 'Auto-updated from courier sync (' . $status . ')');
             }
         } else {
             session()->flash('error', 'Could not fetch courier status.');
@@ -1096,7 +1098,7 @@ class OrderShow extends Component
 
     public function render()
     {
-        $order = Order::with(['items.product', 'statusHistory', 'shippingZone', 'purchaseConfirmedBy'])
+        $order = Order::with(['items.product', 'statusHistory', 'shippingZone', 'purchaseConfirmedBy', 'trackingEvents'])
             ->findOrFail($this->orderId);
 
         // Same-customer history by phone: a quick risk signal.

@@ -202,7 +202,7 @@ class Settlements extends Component
 
         foreach ($data['rows'] as $row) {
             if ($row['outcome'] === null) {
-                $issues[] = "{$row['invoice']} is \"{$row['status']}\" — add it by hand";
+                $issues[] = "{$row['invoice']} is \"{$row['status']}\" — add it by hand (courier collected {$row['cod_amount']}, charge {$row['est_charge']})";
                 continue;
             }
 
@@ -226,6 +226,7 @@ class Settlements extends Component
             $this->lines[$i]['collected_amount'] = number_format($row['collected'], 2, '.', '');
             $this->lines[$i]['delivery_charge']  = number_format($row['delivery_charge'], 2, '.', '');
             $this->lines[$i]['cod_fee']          = number_format($row['cod_fee'], 2, '.', '');
+            $this->lines[$i]['return_charge']    = number_format($row['return_charge'] ?? 0, 2, '.', '');
 
             $added++;
         }
@@ -235,6 +236,10 @@ class Settlements extends Component
 
         if (abs($net - $data['total']) >= 0.5) {
             $message .= ' The two do not match — check the skipped parcels before saving.';
+        }
+
+        if (($data['charge_source'] ?? 'statement') === 'estimated') {
+            $message .= ' Steadfast only reports the payout total, so per-parcel charges are estimated from delivery zones and scaled to match it. Check them against the statement.';
         }
 
         if (! empty($issues)) {
