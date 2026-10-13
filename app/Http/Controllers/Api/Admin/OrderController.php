@@ -12,6 +12,8 @@ use App\Models\OrderNote;
 use App\Notifications\OrderDeliveredNotification;
 use App\Notifications\OrderShippedNotification;
 use App\Services\AnalyticsService;
+use App\Services\CourierService;
+use App\Services\FraudCheckService;
 use App\Services\OrderNoteNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -61,7 +63,13 @@ class OrderController extends Controller
     {
         $order->load(['items.product', 'statusHistory', 'shippingZone', 'purchaseConfirmedBy', 'internalNotes.user']);
 
-        return new OrderResource($order);
+        // Same prev/next logic as OrderShow::render() — the app uses these for Newer / Older.
+        return (new OrderResource($order))->additional([
+            'meta' => [
+                'newer_id' => Order::where('id', '>', $order->id)->orderBy('id')->value('id'),
+                'older_id' => Order::where('id', '<', $order->id)->orderByDesc('id')->value('id'),
+            ],
+        ]);
     }
 
     /**
@@ -88,6 +96,25 @@ class OrderController extends Controller
             'city'             => $validated['city'] ?: null,
             'postal_code'      => $validated['postal'] ?: null,
         ]);
+
+        return new OrderResource(
+            $order->fresh(['items.product', 'statusHistory', 'shippingZone', 'purchaseConfirmedBy', 'internalNotes.user'])
+        );
+    }
+
+    /**
+     * Same field the web admin edits in OrderShow::updateOrderDetails() (orders.notes).
+     * An empty value clears the note.
+     */
+    public function updateDeliveryNote(Request $request, Order $order)
+    {
+        $validated = $request->validate([
+            'note' => 'nullable|string|max:500',
+        ]);
+
+        $note = trim((string) ($validated['note'] ?? ''));
+
+        $order->update(['notes' => $note !== '' ? $note : null]);
 
         return new OrderResource(
             $order->fresh(['items.product', 'statusHistory', 'shippingZone', 'purchaseConfirmedBy', 'internalNotes.user'])
@@ -129,6 +156,16 @@ class OrderController extends Controller
 
         if ($order->status !== $validated['status']) {
             $order->update(['status' => $validated['status']]);
+
+            // Same as web: direct deliveries have no courier sync, so flag the payout here
+            // (never downgrade a paid one).
+            if (
+                $order->isDirectDelivery()
+                && in_array($validated['status'], ['delivered', 'returned', 'cancelled'], true)
+                && $order->courier_payout_status !== 'paid'
+            ) {
+                $order->update(['courier_payout_status' => 'unpaid']);
+            }
 
             OrderStatusHistory::create([
                 'order_id'   => $order->id,
@@ -394,6 +431,371 @@ class OrderController extends Controller
         ]);
 
         return new OrderResource($order->fresh(['items.product', 'statusHistory', 'shippingZone']));
+    }
+
+    private const DETAIL_RELATIONS = [
+        'items.product', 'statusHistory', 'shippingZone', 'purchaseConfirmedBy', 'internalNotes.user',
+    ];
+
+    /**
+     * Mirrors OrderShow::recheckSteadfastHistory(). checkAndStore() saves the
+     * result (or the error) on the order; failures come back as a 422 message.
+     */
+    public function recheckSteadfastHistory(Order $order)
+    {
+        if (! $order->customer_phone) {
+            return response()->json(['message' => 'This order has no phone number.'], 422);
+        }
+
+        try {
+            // fresh: true so an explicit Re-check never returns the 6-hour cached result.
+            app(CourierService::class)->steadfast()->checkAndStore($order, fresh: true);
+        } catch (\Throwable $e) {
+            Log::warning('Steadfast history check failed (API)', ['order' => $order->id, 'error' => $e->getMessage()]);
+
+            return response()->json(['message' => 'Steadfast history check failed: ' . $e->getMessage()], 422);
+        }
+
+        return new OrderResource($order->fresh(self::DETAIL_RELATIONS));
+    }
+
+    /** Mirrors OrderShow::runFraudCheck(). */
+    public function runFraudCheck(Order $order)
+    {
+        if (! $order->customer_phone) {
+            return response()->json(['message' => 'This order has no phone number.'], 422);
+        }
+
+        try {
+            $result = app(FraudCheckService::class)->check($order->customer_phone);
+        } catch (\Throwable $e) {
+            Log::warning('Fraud check failed (API)', ['order' => $order->id, 'error' => $e->getMessage()]);
+
+            return response()->json(['message' => 'Fraud check failed: ' . $e->getMessage()], 422);
+        }
+
+        $order->update([
+            'fraud_status'     => $result['status'],
+            'fraud_score'      => $result['score'],
+            'fraud_data'       => $result['raw'],
+            'fraud_checked_at' => now(),
+        ]);
+
+        return new OrderResource($order->fresh(self::DETAIL_RELATIONS));
+    }
+
+    /**
+     * Mirrors OrderShow::markAsFraud() with blacklisting on (the web default):
+     * flags the order and blacklists the phone, but does NOT cancel the order.
+     */
+    public function markAsFraud(Order $order)
+    {
+        $order->update([
+            'fraud_status'     => 'fraud',
+            'fraud_checked_at' => now(),
+            'is_flagged'       => true,
+            'flag_reasons'     => array_values(array_unique(array_merge(
+                $order->flag_reasons ?? [],
+                ['Manually marked as fraud by admin.']
+            ))),
+        ]);
+
+        if ($order->customer_phone) {
+            FraudList::updateOrCreate(
+                ['type' => 'phone', 'value' => $this->normalizePhone($order->customer_phone)],
+                [
+                    'list_type'  => 'blacklist',
+                    'reason'     => 'Auto-added: marked as fraud on order #' . ($order->order_number ?? $order->id),
+                    'created_by' => auth()->id(),
+                ]
+            );
+        }
+
+        return new OrderResource($order->fresh(self::DETAIL_RELATIONS));
+    }
+
+    /** Mirrors OrderShow::markAsSafe(). */
+    public function markAsSafe(Order $order)
+    {
+        $order->update([
+            'fraud_status'     => 'safe',
+            'fraud_checked_at' => now(),
+        ]);
+
+        return new OrderResource($order->fresh(self::DETAIL_RELATIONS));
+    }
+
+    /** Mirrors OrderShow::unflagOrder(). */
+    public function unflagOrder(Order $order)
+    {
+        $order->update([
+            'is_flagged'   => false,
+            'flag_reasons' => null,
+        ]);
+
+        return new OrderResource($order->fresh(self::DETAIL_RELATIONS));
+    }
+
+    // ---------------------------------------------------------------
+    // Direct delivery (no courier)
+    // ---------------------------------------------------------------
+
+    /** Mirrors OrderShow::markDirectDelivery(). */
+    public function markDirectDelivery(Request $request, Order $order)
+    {
+        $validated = $request->validate([
+            'note' => 'nullable|string|max:200',
+        ]);
+
+        $note = trim((string) ($validated['note'] ?? ''));
+
+        try {
+            DB::transaction(function () use ($order, $note) {
+                // Row lock: blocks a concurrent courier booking / second device.
+                $locked = Order::lockForUpdate()->findOrFail($order->id);
+
+                if ($locked->courier) {
+                    throw new \DomainException('This order is already booked with ' . ucfirst($locked->courier) . '.');
+                }
+
+                if ($locked->isDirectDelivery()) {
+                    throw new \DomainException('This order is already set to Direct Delivery.');
+                }
+
+                if (! in_array($locked->status, ['pending', 'processing'], true)) {
+                    throw new \DomainException('Direct delivery can only be set while the order is Pending or Processing.');
+                }
+
+                $locked->update([
+                    'delivery_method' => Order::DELIVERY_DIRECT,
+                    'status'          => 'processing',
+                ]);
+
+                OrderStatusHistory::create([
+                    'order_id'   => $locked->id,
+                    'status'     => 'processing',
+                    'note'       => 'Direct delivery selected (no courier) via mobile app'
+                        . ($note !== '' ? " — {$note}" : ''),
+                    'created_at' => now(),
+                ]);
+            });
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            Log::error('Direct delivery set failed (API)', ['order' => $order->id, 'error' => $e->getMessage()]);
+
+            return response()->json(['message' => 'Could not set direct delivery: ' . $e->getMessage()], 422);
+        }
+
+        return new OrderResource($order->fresh(self::DETAIL_RELATIONS));
+    }
+
+    /** Mirrors OrderShow::revertDirectDelivery(). */
+    public function revertDirectDelivery(Order $order)
+    {
+        if (! $order->isDirectDelivery()) {
+            return response()->json(['message' => 'This order is not set to Direct Delivery.'], 422);
+        }
+
+        if ($order->status !== 'processing') {
+            return response()->json(['message' => 'Direct delivery can only be undone while the order is Processing.'], 422);
+        }
+
+        $order->update([
+            'delivery_method' => null,
+            'status'          => 'pending',
+        ]);
+
+        OrderStatusHistory::create([
+            'order_id'   => $order->id,
+            'status'     => 'pending',
+            'note'       => 'Direct delivery undone via mobile app, back to pending',
+            'created_at' => now(),
+        ]);
+
+        return new OrderResource($order->fresh(self::DETAIL_RELATIONS));
+    }
+
+    // ---------------------------------------------------------------
+    // Order items: quantity & manual price (discount)
+    // ---------------------------------------------------------------
+
+    /** Statuses in which items may still be edited (and only while no courier is booked). */
+    public const EDITABLE_ITEM_STATUSES = ['pending', 'scheduled', 'on_hold', 'processing'];
+
+    /** Column on the products table holding available stock — same as OrderShow::STOCK_COLUMN. */
+    private const STOCK_COLUMN = 'stock_quantity';
+
+    /**
+     * Mirrors OrderShow::updateOrderItems(): row-locked transaction, stock
+     * adjustment, existing discount preserved, internal note + status history.
+     */
+    public function updateItems(Request $request, Order $order)
+    {
+        $validated = $request->validate([
+            'items'              => 'required|array|min:1',
+            'items.*.id'         => 'required|integer',
+            'items.*.quantity'   => 'required|integer|min:1|max:9999',
+            'items.*.unit_price' => 'required|numeric|min:0|max:9999999',
+        ]);
+
+        $edits = collect($validated['items'])->keyBy(fn ($i) => (int) $i['id']);
+        $user  = $request->user();
+
+        try {
+            DB::transaction(function () use ($order, $edits, $user) {
+                $locked = Order::with('items')->lockForUpdate()->findOrFail($order->id);
+
+                if (empty($locked->courier) === false || ! in_array($locked->status, self::EDITABLE_ITEM_STATUSES, true)) {
+                    throw new \DomainException('Items can no longer be edited for this order.');
+                }
+
+                // Keep any pre-existing discount (e.g. coupon) intact.
+                $existingDiscount = max(
+                    0.0,
+                    (float) $locked->subtotal + (float) $locked->shipping_cost - (float) $locked->total
+                );
+
+                $changes     = [];
+                $noteLines   = [];
+                $newSubtotal = 0.0;
+
+                foreach ($locked->items as $item) {
+                    $edit     = $edits->get($item->id);
+                    $oldQty   = (int) $item->quantity;
+                    $oldPrice = (float) $item->unit_price;
+                    $newQty   = $edit ? (int) $edit['quantity'] : $oldQty;
+                    $newPrice = $edit ? round((float) $edit['unit_price'], 2) : $oldPrice;
+
+                    $qtyChanged   = $newQty !== $oldQty;
+                    $priceChanged = abs($newPrice - $oldPrice) > 0.004;
+                    $lineSubtotal = round($newQty * $newPrice, 2);
+
+                    if ($qtyChanged) {
+                        $this->adjustStock($item, $newQty - $oldQty);
+                    }
+
+                    if ($qtyChanged || $priceChanged) {
+                        $item->update([
+                            'quantity'   => $newQty,
+                            'unit_price' => $newPrice,
+                            'subtotal'   => $lineSubtotal,
+                        ]);
+
+                        $parts  = [];
+                        $detail = [];
+
+                        if ($qtyChanged) {
+                            $parts[]  = "qty {$oldQty}→{$newQty}";
+                            $detail[] = "Quantity: {$oldQty} → {$newQty}";
+                        }
+                        if ($priceChanged) {
+                            $parts[]  = 'price ৳' . number_format($oldPrice, 2) . '→৳' . number_format($newPrice, 2);
+                            $detail[] = 'Unit price: ৳' . number_format($oldPrice, 2) . ' → ৳' . number_format($newPrice, 2);
+                        }
+
+                        $changes[]   = $item->product_name . ' (' . implode(', ', $parts) . ')';
+                        $label       = $item->product_name . ($item->variant_name ? " ({$item->variant_name})" : '');
+                        $noteLines[] = "• {$label} — " . implode(' | ', $detail);
+                    }
+
+                    $newSubtotal += $lineSubtotal;
+                }
+
+                if (empty($changes)) {
+                    return;
+                }
+
+                $newSubtotal = round($newSubtotal, 2);
+                $newTotal    = max(0.0, round($newSubtotal + (float) $locked->shipping_cost - $existingDiscount, 2));
+                $oldTotal    = (float) $locked->total;
+
+                $locked->update([
+                    'subtotal' => $newSubtotal,
+                    'total'    => $newTotal,
+                ]);
+
+                OrderNote::create([
+                    'order_id' => $locked->id,
+                    'user_id'  => $user->id,
+                    'body'     => \Illuminate\Support\Str::limit(
+                        'Items edited by ' . ($user->name ?? 'Admin') . " (mobile app):\n"
+                        . implode("\n", $noteLines)
+                        . "\nOrder total: ৳" . number_format($oldTotal, 2) . ' → ৳' . number_format($newTotal, 2),
+                        2000,
+                        '…'
+                    ),
+                ]);
+
+                OrderStatusHistory::create([
+                    'order_id'   => $locked->id,
+                    'status'     => $locked->status,
+                    'note'       => \Illuminate\Support\Str::limit(
+                        'Items edited via mobile app: ' . implode('; ', $changes),
+                        250
+                    ),
+                    'created_at' => now(),
+                ]);
+            });
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            Log::error('Order item edit failed (API)', ['order' => $order->id, 'error' => $e->getMessage()]);
+
+            return response()->json(['message' => 'Could not update items: ' . $e->getMessage()], 422);
+        }
+
+        return new OrderResource($order->fresh(self::DETAIL_RELATIONS));
+    }
+
+    /**
+     * Same as OrderShow::adjustStock(): $diff > 0 deducts stock, $diff < 0 returns it.
+     * Must be called inside a DB transaction.
+     */
+    private function adjustStock(\App\Models\OrderItem $item, int $diff): void
+    {
+        if ($diff === 0 || ! $item->product_id) {
+            return;
+        }
+
+        $product = \App\Models\Product::lockForUpdate()->find($item->product_id);
+
+        if (! $product) {
+            return;
+        }
+
+        $column = self::STOCK_COLUMN;
+        $stock  = $product->{$column};
+
+        // Stock not tracked for this product — nothing to adjust.
+        if ($stock === null) {
+            return;
+        }
+
+        if ($diff > 0 && (int) $stock < $diff) {
+            throw new \DomainException(
+                "Not enough stock for \"{$item->product_name}\" (available: {$stock}, need {$diff} more)."
+            );
+        }
+
+        $product->{$column} = (int) $stock - $diff;
+        $product->save();
+    }
+
+    // ---------------------------------------------------------------
+    // Invoice (same PDF as the web admin)
+    // ---------------------------------------------------------------
+
+    /**
+     * Reuses InvoiceController::download() so the PDF is identical to web.
+     * That method checks auth() against the default guard, so point it at the
+     * Sanctum guard for this request (the user is already authenticated and is_admin).
+     */
+    public function invoice(Order $order)
+    {
+        auth()->shouldUse('sanctum');
+
+        return app(\App\Http\Controllers\InvoiceController::class)->download($order);
     }
 
     private function sendStatusNotification(Order $order, string $status): void

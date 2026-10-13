@@ -48,6 +48,25 @@ Route::prefix('v1')->group(function () {
                 ->middleware('can:orders.edit');
             Route::patch('/{order}/customer', [OrderController::class, 'updateCustomer'])
                 ->middleware('can:orders.edit');
+            Route::patch('/{order}/delivery-note', [OrderController::class, 'updateDeliveryNote'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/steadfast-check', [OrderController::class, 'recheckSteadfastHistory'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/fraud/check', [OrderController::class, 'runFraudCheck'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/fraud/mark-fraud', [OrderController::class, 'markAsFraud'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/fraud/mark-safe', [OrderController::class, 'markAsSafe'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/fraud/clear-flag', [OrderController::class, 'unflagOrder'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/direct-delivery', [OrderController::class, 'markDirectDelivery'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/direct-delivery/undo', [OrderController::class, 'revertDirectDelivery'])
+                ->middleware('can:orders.edit');
+            Route::patch('/{order}/items', [OrderController::class, 'updateItems'])
+                ->middleware('can:orders.edit');
+            Route::get('/{order}/invoice', [OrderController::class, 'invoice']);
             Route::post('/{order}/notes', [OrderController::class, 'addNote'])
                 ->middleware('can:orders.notes');
             Route::post('/{order}/schedule', [OrderController::class, 'scheduleOrder'])

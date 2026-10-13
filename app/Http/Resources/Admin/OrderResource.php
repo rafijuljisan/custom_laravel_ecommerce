@@ -16,6 +16,10 @@ class OrderResource extends JsonResource
         $canViewNotes = (bool) $request->user()?->can('orders.notes');
         $canAddNotes  = $canViewNotes && (bool) $request->user()?->can('orders.edit');
 
+        // Same source and checks as the Steadfast History card on the web order page.
+        $sf        = is_array($this->steadfast_check_data) ? $this->steadfast_check_data : [];
+        $sfChecked = $this->steadfast_checked_at !== null && $sf !== [];
+
         return [
             'id'             => $this->id,
             'order_number'   => $this->order_number ?? str_pad($this->id, 6, '0', STR_PAD_LEFT),
@@ -58,6 +62,12 @@ class OrderResource extends JsonResource
                 'tracking_number' => $this->tracking_number,
                 'tracking_url'    => $this->tracking_url,
                 'status'          => $this->courier_status,
+                'delivery_fee'     => $this->courier_delivery_fee !== null ? (float) $this->courier_delivery_fee : null,
+                'cod_fee'          => $this->courier_cod_fee !== null ? (float) $this->courier_cod_fee : null,
+                'collected_amount' => $this->courier_collected_amount !== null ? (float) $this->courier_collected_amount : null,
+                'payout_status'    => $this->courier_payout_status,
+                'payout_ref'       => $this->courier_invoice_id,
+                'paid_at'          => $this->courier_paid_at?->toIso8601String(),
                 'latest_tracking' => $latestTracking ? [
                     'message'    => $latestTracking->message,
                     'status'     => $latestTracking->derived_status,
@@ -81,6 +91,32 @@ class OrderResource extends JsonResource
                 'score'      => $this->fraud_score !== null ? (float) $this->fraud_score : null,
                 'checked_at' => $this->fraud_checked_at?->toIso8601String(),
                 'raw'        => $this->fraud_data,
+            ],
+
+            'is_direct_delivery' => $this->isDirectDelivery(),
+
+            // Same rule as OrderShow::canEditItems(): edit permission, no courier booked, editable status.
+            'can_edit_items' => (bool) $request->user()?->can('orders.edit')
+                && empty($this->courier)
+                && in_array($this->status, \App\Http\Controllers\Api\Admin\OrderController::EDITABLE_ITEM_STATUSES, true),
+
+            'steadfast_history' => [
+                'checked'              => $sfChecked,
+                'checked_at'           => $this->steadfast_checked_at?->toIso8601String(),
+                'error'                => $this->steadfast_check_error,
+                'delivery_ratio'       => isset($sf['delivery_ratio']) ? (float) $sf['delivery_ratio'] : null,
+                'cancellation_ratio'   => isset($sf['cancellation_ratio']) ? (float) $sf['cancellation_ratio'] : null,
+                'return_ratio'         => isset($sf['return_ratio']) ? (float) $sf['return_ratio'] : null,
+                'total_reports'        => (int) ($sf['total_reports'] ?? 0),
+                'has_doubtful_reports' => ! empty($sf['doubtful_reports']),
+                'fraud_categories'     => collect(is_array($sf['fraud_categories'] ?? null) ? $sf['fraud_categories'] : [])
+                    ->map(fn ($c) => is_scalar($c) ? (string) $c : json_encode($c))
+                    ->values()
+                    ->all(),
+                'level'                => isset($sf['level']) ? (string) $sf['level'] : null,
+                'score'                => isset($sf['score']) ? (string) $sf['score'] : null,
+                'volume_range'         => isset($sf['volume_range']) ? (string) $sf['volume_range'] : null,
+                'volume_band'          => isset($sf['volume_band']) ? (string) $sf['volume_band'] : null,
             ],
 
             'meta_purchase' => [
@@ -115,6 +151,7 @@ class OrderResource extends JsonResource
                     'id'         => $n->id,
                     'body'       => $n->body,
                     'user_name'  => $n->user?->name,
+                    'is_mine'    => (int) $n->user_id === (int) $request->user()?->id,
                     'created_at' => $n->created_at->toIso8601String(),
                 ])
             ),

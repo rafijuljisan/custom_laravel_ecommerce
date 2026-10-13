@@ -221,6 +221,10 @@ class CourierBookingService
             throw $this->alreadyBooked($order);
         }
 
+        if ($order->isDirectDelivery()) {
+            throw new CourierBookingException('This order is set to Direct Delivery. Undo it first to book a courier.', 422);
+        }
+
         $options   = [];
         $storeName = null;
 
@@ -240,6 +244,10 @@ class CourierBookingService
 
                 if ($locked->courier) {
                     throw $this->alreadyBooked($locked);
+                }
+
+                if ($locked->isDirectDelivery()) {
+                    throw new CourierBookingException('This order is set to Direct Delivery. Undo it first to book a courier.', 422);
                 }
 
                 $result = app(CourierService::class)->book($locked, $courierKey, $options);
@@ -388,6 +396,14 @@ class CourierBookingService
         }
 
         $order->update(['courier_status' => $status]);
+
+        // A finished parcel now awaits a payout from the courier (never downgrade a paid one).
+        if (
+            in_array(Order::resolveCourierStatus($status), ['delivered', 'returned', 'cancelled'], true)
+            && $order->courier_payout_status !== 'paid'
+        ) {
+            $order->update(['courier_payout_status' => 'unpaid']);
+        }
 
         $changedTo = null;
 
