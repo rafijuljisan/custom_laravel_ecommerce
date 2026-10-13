@@ -418,7 +418,7 @@ class Settlements extends Component
             'order_number'     => $order->order_number,
             'customer'         => $order->customer_name,
             'status'           => $order->status,
-            'courier'          => $order->courier,
+            'courier'          => $order->courier ?: ($order->isDirectDelivery() ? 'direct' : null),
             'consignment'      => $order->consignment_id,
             'total'            => (float) $order->total,
             'legacy'           => ! $finance,

@@ -54,7 +54,7 @@ return [
         'carrybee'  => 'Carrybee',
         'pathao'    => 'Pathao',
         'redx'      => 'RedX',
-        'direct'    => 'Direct / prepaid (no courier)',
+        'direct'    => 'Direct delivery (own team / prepaid)',
     ],
 
     'settlement_outcomes' => [

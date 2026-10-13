@@ -38,6 +38,7 @@ class OrderShow extends Component
     public string $edit_address    = '';
     public string $edit_city       = '';
     public string $edit_postal     = '';
+    public string $edit_notes      = '';
 
     // ── Tracking ───────────────────────────────────────────────────────────────
     public string $edit_tracking_number = '';
@@ -119,6 +120,7 @@ class OrderShow extends Component
         $this->edit_address = (string) $order->shipping_address;
         $this->edit_city    = (string) $order->city;
         $this->edit_postal  = (string) $order->postal_code;
+        $this->edit_notes   = (string) $order->notes;
     }
 
     private function fillTrackingFields(Order $order): void
@@ -145,6 +147,15 @@ class OrderShow extends Component
         }
 
         $order->update(['status' => $status]);
+
+        // Direct deliveries have no courier sync, so flag the payout here (never downgrade a paid one).
+        if (
+            $order->isDirectDelivery()
+            && in_array($status, ['delivered', 'returned', 'cancelled'], true)
+            && $order->courier_payout_status !== 'paid'
+        ) {
+            $order->update(['courier_payout_status' => 'unpaid']);
+        }
 
         OrderStatusHistory::create([
             'order_id'   => $order->id,
@@ -304,6 +315,9 @@ class OrderShow extends Component
             'edit_address' => 'required|string|max:255', // orders.shipping_address is varchar(255)
             'edit_city'    => 'nullable|string|max:100',
             'edit_postal'  => 'nullable|string|max:100',
+            'edit_notes'   => 'nullable|string|max:500',
+        ], [], [
+            'edit_notes'   => 'delivery note',
         ]);
 
         $this->findOrder()->update([
@@ -313,6 +327,7 @@ class OrderShow extends Component
             'shipping_address' => $this->edit_address,
             'city'             => $this->edit_city ?: null,
             'postal_code'      => $this->edit_postal ?: null,
+            'notes'            => trim($this->edit_notes) !== '' ? trim($this->edit_notes) : null,
         ]);
 
         $this->editingCustomer = false;
@@ -929,6 +944,11 @@ class OrderShow extends Component
             return;
         }
 
+        if ($order->isDirectDelivery()) {
+            session()->flash('error', 'This order is set to Direct Delivery. Undo it first to book a courier.');
+            return;
+        }
+
         $options   = [];
         $storeName = null;
 
@@ -1021,6 +1041,95 @@ class OrderShow extends Component
             'steadfastDistrictName', 'steadfastThanaName',
         ]);
         $this->steadfastGroupedCache = null;
+    }
+
+    /**
+     * Deliver with our own team instead of a courier. Moves the order to
+     * Processing; the admin then marks Shipped / Delivered manually.
+     */
+    public function markDirectDelivery(string $note = ''): void
+    {
+        abort_unless(auth()->user()->can('orders.edit'), 403);
+
+        $note = trim($note);
+
+        if (mb_strlen($note) > 200) {
+            session()->flash('error', 'Delivery note must be 200 characters or fewer.');
+            return;
+        }
+
+        try {
+            DB::transaction(function () use ($note) {
+                // Row lock: blocks a concurrent courier booking / second tab.
+                $order = Order::lockForUpdate()->findOrFail($this->orderId);
+
+                if ($order->courier) {
+                    throw new \DomainException('This order is already booked with ' . ucfirst($order->courier) . '.');
+                }
+
+                if ($order->isDirectDelivery()) {
+                    throw new \DomainException('This order is already set to Direct Delivery.');
+                }
+
+                if (! in_array($order->status, ['pending', 'processing'], true)) {
+                    throw new \DomainException('Direct delivery can only be set while the order is Pending or Processing.');
+                }
+
+                $order->update([
+                    'delivery_method' => Order::DELIVERY_DIRECT,
+                    'status'          => 'processing',
+                ]);
+
+                OrderStatusHistory::create([
+                    'order_id'   => $order->id,
+                    'status'     => 'processing',
+                    'note'       => 'Direct delivery selected (no courier)' . ($note !== '' ? " — {$note}" : ''),
+                    'created_at' => now(),
+                ]);
+            });
+        } catch (\DomainException $e) {
+            session()->flash('error', $e->getMessage());
+            return;
+        } catch (\Throwable $e) {
+            Log::error('Direct delivery set failed', ['order' => $this->orderId, 'error' => $e->getMessage()]);
+            session()->flash('error', 'Could not set direct delivery: ' . $e->getMessage());
+            return;
+        }
+
+        session()->flash('success', 'Order set to Direct Delivery. Mark it Shipped / Delivered when ready.');
+    }
+
+    /**
+     * Undo direct delivery (only before it has been shipped) so a courier can be booked.
+     */
+    public function revertDirectDelivery(): void
+    {
+        abort_unless(auth()->user()->can('orders.edit'), 403);
+
+        $order = $this->findOrder();
+
+        if (! $order->isDirectDelivery()) {
+            return;
+        }
+
+        if ($order->status !== 'processing') {
+            session()->flash('error', 'Direct delivery can only be undone while the order is Processing.');
+            return;
+        }
+
+        $order->update([
+            'delivery_method' => null,
+            'status'          => 'pending',
+        ]);
+
+        OrderStatusHistory::create([
+            'order_id'   => $order->id,
+            'status'     => 'pending',
+            'note'       => 'Direct delivery undone by admin, back to pending',
+            'created_at' => now(),
+        ]);
+
+        session()->flash('success', 'Direct delivery removed. You can now book a courier.');
     }
 
     public function syncCourierStatus(): void

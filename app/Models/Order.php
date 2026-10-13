@@ -29,6 +29,7 @@ class Order extends Model
         'courier_delivery_fee', 'courier_cod_fee', 'courier_collected_amount',
         'courier_payout_status', 'courier_invoice_id', 'courier_paid_at',
         'steadfast_check_data', 'steadfast_checked_at', 'steadfast_check_error',
+        'delivery_method',
     ];
 
     protected $casts = [
@@ -199,6 +200,41 @@ class Order extends Model
         return $query->where('status', 'on_hold');
     }
 
+    /** Delivered by our own team — no courier is booked for this order. */
+    public const DELIVERY_DIRECT = 'direct';
+
+    public function isDirectDelivery(): bool
+    {
+        return $this->delivery_method === self::DELIVERY_DIRECT;
+    }
+
+    public function scopeDirectDelivery($query)
+    {
+        return $query->where('delivery_method', self::DELIVERY_DIRECT);
+    }
+
+    /**
+     * How the courier column should read in lists:
+     *  booked   – a courier parcel exists
+     *  direct   – explicitly set to Direct Delivery
+     *  unbooked – still open and needs a courier / direct decision
+     *  none     – finished or cancelled with no courier (e.g. older orders)
+     */
+    public function getCourierStateAttribute(): string
+    {
+        if ($this->courier) {
+            return 'booked';
+        }
+
+        if ($this->isDirectDelivery()) {
+            return 'direct';
+        }
+
+        return in_array($this->status, ['pending', 'scheduled', 'on_hold', 'processing'], true)
+            ? 'unbooked'
+            : 'none';
+    }
+
     // Auto-generate order number: {prefix}{YY}{MM}{6-digit random}
     // e.g. order_prefix "LS" placed in Sep 2026 -> LS2609483027
     protected static function booted(): void
@@ -244,7 +280,7 @@ class Order extends Model
                 'order_number', 'customer_name', 'customer_phone',
                 'status', 'payment_status', 'payment_method', 'total',
                 'tracking_number', 'courier', 'courier_status', 'consignment_id',
-                'fraud_status', 'is_flagged', 'hold_reason',
+                'fraud_status', 'is_flagged', 'hold_reason', 'delivery_method',
             ])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
@@ -369,7 +405,9 @@ class Order extends Model
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($filters['flagged'] ?? null, fn ($q) => $q->where('is_flagged', true))
             ->when($filters['method'] ?? null, fn ($q, $method) => $q->where('payment_method', $method))
-            ->when($filters['courier'] ?? null, fn ($q, $courier) => $q->where('courier', $courier))
+            ->when($filters['courier'] ?? null, fn ($q, $courier) => $courier === self::DELIVERY_DIRECT
+                ? $q->where('delivery_method', self::DELIVERY_DIRECT)
+                : $q->where('courier', $courier))
             ->when($filters['channel'] ?? null, fn ($q, $channel) => $q->where('sales_channel', $channel))
             ->when($filters['date_start'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '>=', $date))
             ->when($filters['date_end'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '<=', $date))
@@ -394,14 +432,16 @@ class Order extends Model
     {
         return $query->where('status', 'pending')
             ->where('payment_method', 'cod')
-            ->whereNull('courier');
+            ->whereNull('courier')
+            ->whereNull('delivery_method');
     }
 
     public function getNeedsAttentionAttribute(): bool
     {
         return $this->status === 'pending'
             && $this->payment_method === 'cod'
-            && ! $this->courier;
+            && ! $this->courier
+            && ! $this->isDirectDelivery();
     }
 
     /**

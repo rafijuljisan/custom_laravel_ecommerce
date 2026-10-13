@@ -327,7 +327,9 @@ class Orders extends Component
             ->when($this->statusFilter, fn ($q) => $q->where('status', $this->statusFilter))
             ->when($this->flaggedOnly, fn ($q) => $q->where('is_flagged', true))
             ->when($this->methodFilter, fn ($q) => $q->where('payment_method', $this->methodFilter))
-            ->when($this->courierFilter, fn ($q) => $q->where('courier', $this->courierFilter))
+            ->when($this->courierFilter, fn ($q) => $this->courierFilter === Order::DELIVERY_DIRECT
+                ? $q->where('delivery_method', Order::DELIVERY_DIRECT)
+                : $q->where('courier', $this->courierFilter))
             ->when($this->channelFilter, fn ($q) => $q->where('sales_channel', $this->channelFilter))
             ->when($this->dateStart, fn ($q) => $q->whereDate('created_at', '>=', $this->dateStart))
             ->when($this->dateEnd, fn ($q) => $q->whereDate('created_at', '<=', $this->dateEnd))
@@ -1143,8 +1145,8 @@ class Orders extends Component
         $skipped = [];
 
         foreach ($orders as $order) {
-            if ($order->courier) {
-                $skipped[] = ($order->order_number ?? $order->id) . ' (already booked)';
+            if ($order->courier || $order->isDirectDelivery()) {
+                $skipped[] = ($order->order_number ?? $order->id) . ($order->isDirectDelivery() ? ' (direct delivery)' : ' (already booked)');
                 continue;
             }
 
@@ -1900,6 +1902,13 @@ class Orders extends Component
     {
         $order = Order::with('items')->findOrFail($orderId);
 
+        if ($order->courier || $order->isDirectDelivery()) {
+            session()->flash('error', $order->isDirectDelivery()
+                ? 'This order is set to Direct Delivery. Undo it from the order page first.'
+                : 'This order is already booked with ' . ucfirst($order->courier) . '.');
+            return;
+        }
+
         $options = [];
 
         if ($this->selectedCourier === 'carrybee') {
@@ -2196,7 +2205,7 @@ class Orders extends Component
             'quickViewOrder'      => $quickViewOrder,
             'incompleteOrders'    => $incompleteOrders,
             'paymentMethods'      => $paymentMethods,
-            'couriers'            => ['steadfast', 'pathao', 'redx', 'carrybee'],
+            'couriers'            => ['steadfast', 'pathao', 'redx', 'carrybee', 'direct'],
             'stats'               => $stats,
         ]);
     }

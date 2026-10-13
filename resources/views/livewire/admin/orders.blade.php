@@ -65,9 +65,9 @@
         // key => [label, active-tab classes, active-badge classes, idle-badge classes]
         $macroTabs = [
             'pending'       => ['Pending Action',   'border-amber-500 text-amber-700',     'bg-amber-500 text-white',   'bg-amber-100 text-amber-700'],
-            'processing'    => ['Processing',       'border-indigo-500 text-indigo-700',   'bg-indigo-500 text-white',  'bg-indigo-100 text-indigo-700'],
+            'processing'    => ['Processing',       'border-blue-500 text-blue-700',       'bg-blue-500 text-white',    'bg-blue-100 text-blue-700'],
             'schedule_hold' => ['Schedule & Hold',  'border-purple-500 text-purple-700',   'bg-purple-500 text-white',  'bg-purple-100 text-purple-700'],
-            'transit'       => ['In Transit',       'border-blue-500 text-blue-700',       'bg-blue-500 text-white',    'bg-blue-100 text-blue-700'],
+            'transit'       => ['In Transit',       'border-indigo-500 text-indigo-700',   'bg-indigo-500 text-white',  'bg-indigo-100 text-indigo-700'],
             'exceptions'    => ['Exceptions & RTO', 'border-rose-500 text-rose-700',       'bg-rose-500 text-white',    'bg-rose-100 text-rose-700'],
             'delivered'     => ['Delivered',        'border-emerald-500 text-emerald-700', 'bg-emerald-500 text-white', 'bg-emerald-100 text-emerald-700'],
         ];
@@ -131,17 +131,17 @@
                 <div class="text-2xl font-extrabold text-slate-900 tracking-tight">{{ $stats['active_count'] }} <span class="text-xs font-semibold text-slate-400">in queue</span></div>
                 <div class="w-full bg-slate-100 rounded-full h-1.5 flex overflow-hidden mt-2 gap-px">
                     <div class="bg-amber-400 h-full" style="width: {{ $stats['active_count'] > 0 ? ($stats['active_pending'] / $stats['active_count'] * 100) : 0 }}%"></div>
-                    <div class="bg-indigo-400 h-full" style="width: {{ $stats['active_count'] > 0 ? ($stats['active_process'] / $stats['active_count'] * 100) : 0 }}%"></div>
+                    <div class="bg-blue-500 h-full" style="width: {{ $stats['active_count'] > 0 ? ($stats['active_process'] / $stats['active_count'] * 100) : 0 }}%"></div>
                     <div class="bg-slate-400 h-full" style="width: {{ $stats['active_count'] > 0 ? ($stats['active_hold'] / $stats['active_count'] * 100) : 0 }}%"></div>
-                    <div class="bg-blue-500 h-full" style="width: {{ $stats['active_count'] > 0 ? ($stats['active_transit'] / $stats['active_count'] * 100) : 0 }}%"></div>
+                    <div class="bg-indigo-500 h-full" style="width: {{ $stats['active_count'] > 0 ? ($stats['active_transit'] / $stats['active_count'] * 100) : 0 }}%"></div>
                     <div class="bg-purple-500 h-full" style="width: {{ $stats['active_count'] > 0 ? ($stats['active_out'] / $stats['active_count'] * 100) : 0 }}%"></div>
                 </div>
             </div>
             <div class="pt-2 mt-2 border-t border-slate-100 grid grid-cols-5 gap-1 text-[10px] text-center">
                 <div><span class="text-slate-400 block">Pend</span><strong class="text-amber-700">{{ $stats['active_pending'] }}</strong></div>
-                <div><span class="text-slate-400 block">Proc</span><strong class="text-indigo-700">{{ $stats['active_process'] }}</strong></div>
+                <div><span class="text-slate-400 block">Proc</span><strong class="text-blue-700">{{ $stats['active_process'] }}</strong></div>
                 <div><span class="text-slate-400 block">Hold</span><strong class="text-slate-600">{{ $stats['active_hold'] }}</strong></div>
-                <div><span class="text-slate-400 block">Trns</span><strong class="text-blue-700">{{ $stats['active_transit'] }}</strong></div>
+                <div><span class="text-slate-400 block">Trns</span><strong class="text-indigo-700">{{ $stats['active_transit'] }}</strong></div>
                 <div><span class="text-slate-400 block">Out</span><strong class="text-purple-700">{{ $stats['active_out'] }}</strong></div>
             </div>
         </div>
@@ -484,6 +484,8 @@
                                         <svg wire:loading wire:target="syncCourierStatus({{ $order->id }})" class="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
                                     </button>
                                 </div>
+                            @elseif ($order->isDirectDelivery())
+                                <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-violet-100 text-violet-800 border border-violet-200">🛵 Direct Delivery</span>
                             @elseif ($order->needs_attention)
                                 <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-amber-100 text-amber-800">Unbooked</span>
                             @endif
@@ -550,7 +552,7 @@
                         <th class="px-5 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Quick</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100">
+                <tbody class="divide-y divide-gray-300">
                     @forelse ($orders as $order)
                         @php $orderRank = $customerOrderCounts[$order->customer_phone] ?? 1; @endphp
                         <tr wire:key="order-row-{{ $order->id }}"
@@ -616,6 +618,13 @@
                                             <p class="text-[10px] text-gray-400">{{ $order->latestTrackingEvent->event_at?->diffForHumans() }}</p>
                                         @endif
                                     </div>
+                                @elseif ($order->isDirectDelivery())
+                                    <div class="space-y-1">
+                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-violet-100 text-violet-800 border border-violet-200">🛵 Direct Delivery</span>
+                                        <p class="text-[10px] text-gray-400">Own team · no courier</p>
+                                    </div>
+                                @elseif ($order->courier_state === 'none')
+                                    <span class="text-[11px] font-medium text-gray-400">No courier</span>
                                 @else
                                     <div class="space-y-1">
                                         <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200/60">Unbooked</span>
@@ -1046,7 +1055,12 @@
                             🚚 Courier Booking Hub
                         </h4>
 
-                        @if ($qv->courier)
+                        @if ($qv->isDirectDelivery())
+                            <div class="p-2.5 bg-violet-50 rounded-lg border border-violet-200 space-y-1">
+                                <p class="text-[11px] font-bold text-violet-800">🛵 Direct Delivery</p>
+                                <p class="text-[11px] text-violet-700">Delivered by your own team, no courier booked. Update the status below as it progresses.</p>
+                            </div>
+                        @elseif ($qv->courier)
                             <div class="p-2.5 bg-white rounded-lg border border-gray-200 space-y-1.5">
                                 <div class="flex items-center justify-between text-[11px]">
                                     <span class="text-gray-500">Booked via:</span>

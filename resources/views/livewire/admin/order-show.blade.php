@@ -42,7 +42,12 @@
                     </span>
                 @endif
 
-                @if ($order->courier)
+                @if ($order->isDirectDelivery())
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-violet-50 text-violet-700 border border-violet-200/80">
+                        <span class="material-symbols-outlined text-[13px]">two_wheeler</span>
+                        Direct Delivery
+                    </span>
+                @elseif ($order->courier)
                     <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80">
                         <span class="material-symbols-outlined text-[13px]">local_shipping</span>
                         {{ ucfirst($order->courier) }} Booked
@@ -311,7 +316,12 @@
                             <p class="text-xs text-gray-500">Book, track, and manage the shipment for this order</p>
                         </div>
                     </div>
-                    @if ($order->courier)
+                    @if ($order->isDirectDelivery())
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-violet-100 text-violet-800 flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-violet-600"></span>
+                            Direct Delivery
+                        </span>
+                    @elseif ($order->courier)
                         <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 flex items-center gap-1">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
                             Booked
@@ -350,7 +360,36 @@
                     </div>
                 </div>
 
-                @if ($order->courier)
+                @if ($order->isDirectDelivery())
+                    {{-- Direct delivery (no courier) --}}
+                    <div class="bg-gradient-to-r from-violet-50/70 via-gray-50 to-transparent rounded-xl p-4 border border-violet-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div class="w-11 h-11 rounded-xl bg-white border border-violet-200 flex items-center justify-center text-violet-600 shadow-sm shrink-0">
+                                <span class="material-symbols-outlined text-[24px]">two_wheeler</span>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-xs font-black uppercase tracking-wider text-violet-900">Direct Delivery</p>
+                                <p class="text-xs text-gray-600 mt-1 leading-snug">
+                                    Delivered by your own team — no courier booked.
+                                    @if ($order->payment_method === 'cod')
+                                        Collect <span class="font-bold text-gray-900">৳{{ number_format($order->total, 2) }}</span> on delivery.
+                                    @endif
+                                </p>
+                            </div>
+                        </div>
+
+                        @if ($order->status === 'processing')
+                            <button type="button" wire:click="revertDirectDelivery"
+                                wire:confirm="Undo direct delivery and send this order back to Pending?"
+                                class="shrink-0 px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-violet-700 text-xs font-bold rounded-lg shadow-sm transition-colors">
+                                Undo
+                            </button>
+                        @endif
+                    </div>
+                    <p class="text-[11px] text-gray-500">
+                        Use the status dropdown at the top to move this order to <strong>Shipped</strong> and then <strong>Delivered</strong>.
+                    </p>
+                @elseif ($order->courier)
                     {{-- Already booked --}}
                     <div class="bg-gradient-to-r from-indigo-50/70 via-gray-50 to-transparent rounded-xl p-4 border border-indigo-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div class="flex items-center gap-3.5 min-w-0">
@@ -623,6 +662,34 @@
                             <span class="material-symbols-outlined text-[16px] animate-spin">progress_activity</span> Booking…
                         </span>
                     </button>
+
+                    {{-- Direct delivery alternative --}}
+                    <div class="flex items-center gap-3">
+                        <span class="flex-1 border-t border-gray-200"></span>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400">or</span>
+                        <span class="flex-1 border-t border-gray-200"></span>
+                    </div>
+
+                    <div x-data="{ open: false }" class="space-y-2">
+                        <button type="button" x-on:click="open = ! open"
+                            class="w-full py-3 bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 text-sm font-bold rounded-xl transition flex items-center justify-center gap-2">
+                            <span class="material-symbols-outlined text-[18px]">two_wheeler</span>
+                            Deliver Directly (No Courier)
+                        </button>
+
+                        <div x-show="open" x-cloak class="space-y-2 bg-violet-50/50 border border-violet-100 rounded-xl p-3.5">
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider">Delivery note (optional)</label>
+                            <input type="text" x-ref="directNote" maxlength="200" placeholder="e.g. Delivered by Rahim (own rider)"
+                                class="w-full text-xs rounded-lg border border-gray-200 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-violet-500">
+                            <button type="button"
+                                wire:loading.attr="disabled" wire:target="markDirectDelivery"
+                                x-on:click="$wire.markDirectDelivery($refs.directNote.value); open = false"
+                                class="w-full py-2 bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white text-xs font-bold rounded-lg transition">
+                                <span wire:loading.remove wire:target="markDirectDelivery">Confirm Direct Delivery</span>
+                                <span wire:loading wire:target="markDirectDelivery">Saving…</span>
+                            </button>
+                        </div>
+                    </div>
                 @endif
             </div>
 
@@ -775,6 +842,12 @@
                                 @error('edit_postal') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                             </div>
                         </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Delivery Note (optional)</label>
+                            <textarea wire:model="edit_notes" rows="3" maxlength="500" placeholder="e.g. Call before delivery, leave with the guard…"
+                                class="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl resize-none placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500"></textarea>
+                            @error('edit_notes') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                        </div>
                         <div class="flex gap-2 pt-1">
                             <button type="button" wire:click="cancelEditingCustomer"
                                 class="px-4 py-2.5 text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition">Cancel</button>
@@ -841,11 +914,25 @@
                     @endif
                 @endif
 
-                @if ($order->notes)
-                    <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-sm text-amber-900">
-                        <span class="font-bold block mb-1 text-xs uppercase tracking-wide">Customer Note</span>
-                        {{ $order->notes }}
-                    </div>
+                @if (! $editingCustomer)
+                    @if ($order->notes)
+                        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-sm text-amber-900">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="font-bold text-xs uppercase tracking-wide">Delivery Note</span>
+                                <button type="button" wire:click="startEditingCustomer"
+                                    class="text-[11px] font-bold text-amber-700 hover:text-amber-900 flex items-center gap-1 transition">
+                                    <span class="material-symbols-outlined text-[14px]">edit</span> Edit
+                                </button>
+                            </div>
+                            <p class="whitespace-pre-line break-words">{{ $order->notes }}</p>
+                        </div>
+                    @else
+                        <button type="button" wire:click="startEditingCustomer"
+                            class="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-dashed border-gray-300 hover:border-primary-400 hover:bg-primary-50/40 text-xs font-bold text-gray-500 hover:text-primary-600 transition">
+                            <span class="material-symbols-outlined text-[16px]">add_notes</span>
+                            Add delivery note
+                        </button>
+                    @endif
                 @endif
             </div>
 
@@ -860,40 +947,91 @@
                         <span class="text-[11px] text-gray-400 font-semibold">Staff only</span>
                     </div>
 
-                    {{-- Notes thread — newest first --}}
-                    <div class="space-y-3 max-h-80 overflow-y-auto pr-1">
-                        @forelse ($order->internalNotes as $note)
-                            <div wire:key="order-note-{{ $note->id }}"
-                                 class="p-3 rounded-xl bg-gray-50 border border-gray-100 text-xs space-y-1.5">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="font-bold text-gray-900 flex items-center gap-1.5 min-w-0">
-                                        <span class="w-5 h-5 rounded-full bg-primary-100 text-primary-700 font-bold flex items-center justify-center text-[10px] shrink-0">
-                                            {{ strtoupper(substr($note->user->name ?? '?', 0, 1)) }}{{ strtoupper(substr(strrchr($note->user->name ?? '', ' ') ?: '', 1, 1)) }}
-                                        </span>
-                                        <span class="truncate">{{ $note->user->name ?? 'Deleted user' }}</span>
-                                    </span>
-                                    <span class="text-[10px] text-gray-400 shrink-0">{{ $note->created_at->format('d M, h:i A') }}</span>
+                    {{-- Notes thread — conversation style (oldest at top, newest at bottom) --}}
+                    @php
+                        $chatNotes = $order->internalNotes->sortBy('created_at')->values();
+                        $lastDay   = null;
+                    @endphp
+                    <div x-data="{
+                            scrollDown() {
+                                this.$nextTick(() => { this.$refs.chat.scrollTop = this.$refs.chat.scrollHeight; });
+                            }
+                         }"
+                         x-init="scrollDown(); new MutationObserver(() => scrollDown()).observe($refs.chat, { childList: true })">
+                        <div x-ref="chat" class="bg-gray-50 border border-gray-100 rounded-xl p-3.5 space-y-3 max-h-96 overflow-y-auto">
+                            @forelse ($chatNotes as $note)
+                                @php
+                                    $isMine   = (int) $note->user_id === (int) auth()->id();
+                                    $senderName = $note->user->name ?? 'Deleted user';
+                                    $initials = strtoupper(substr($senderName, 0, 1))
+                                        . strtoupper(substr(strrchr($senderName, ' ') ?: '', 1, 1));
+                                    $day      = $note->created_at->toDateString();
+                                    $dayLabel = $note->created_at->isToday()
+                                        ? 'Today'
+                                        : ($note->created_at->isYesterday() ? 'Yesterday' : $note->created_at->format('d M Y'));
+                                @endphp
+
+                                <div wire:key="order-note-{{ $note->id }}" class="space-y-3">
+                                    @if ($day !== $lastDay)
+                                        @php $lastDay = $day; @endphp
+                                        <div class="flex items-center gap-3 py-0.5">
+                                            <span class="flex-1 border-t border-gray-200"></span>
+                                            <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400">{{ $dayLabel }}</span>
+                                            <span class="flex-1 border-t border-gray-200"></span>
+                                        </div>
+                                    @endif
+
+                                    @if ($isMine)
+                                        {{-- Your note: right side, primary colour --}}
+                                        <div class="flex justify-end">
+                                            <div class="max-w-[85%] bg-primary-600 text-white rounded-2xl rounded-br-md px-3.5 py-2.5 shadow-sm">
+                                                <p class="text-xs whitespace-pre-line break-words leading-relaxed">{{ $note->body }}</p>
+                                                <p class="text-[10px] text-primary-100 text-right mt-1 font-medium">{{ $note->created_at->format('h:i A') }}</p>
+                                            </div>
+                                        </div>
+                                    @else
+                                        {{-- Teammate note: left side, white card with avatar --}}
+                                        <div class="flex items-end gap-2">
+                                            <span class="w-7 h-7 rounded-full bg-primary-100 text-primary-700 font-bold flex items-center justify-center text-[10px] shrink-0"
+                                                  title="{{ $senderName }}">
+                                                {{ $initials }}
+                                            </span>
+                                            <div class="max-w-[80%] bg-white border border-gray-100 rounded-2xl rounded-bl-md px-3.5 py-2.5 shadow-sm">
+                                                <div class="flex items-center gap-2 mb-1">
+                                                    <span class="text-[11px] font-black text-gray-800 truncate">{{ $senderName }}</span>
+                                                    <span class="text-[10px] text-gray-400 shrink-0 font-medium">{{ $note->created_at->format('h:i A') }}</span>
+                                                </div>
+                                                <p class="text-xs text-gray-700 whitespace-pre-line break-words leading-relaxed">{{ $note->body }}</p>
+                                            </div>
+                                        </div>
+                                    @endif
                                 </div>
-                                <p class="text-gray-700 pl-6.5 whitespace-pre-line break-words">{{ $note->body }}</p>
-                            </div>
-                        @empty
-                            <p class="text-xs text-gray-400 text-center py-4">No internal notes yet.</p>
-                        @endforelse
+                            @empty
+                                <div class="text-center py-6 space-y-1">
+                                    <span class="material-symbols-outlined text-[28px] text-gray-300">forum</span>
+                                    <p class="text-xs text-gray-400">No internal notes yet.</p>
+                                </div>
+                            @endforelse
+                        </div>
                     </div>
 
                     {{-- Add new note --}}
                     @if ($canAddNotes)
-                        <form wire:submit="addNote" class="pt-2 border-t border-gray-100 space-y-2">
-                            <textarea wire:model="newNote" rows="2" placeholder="Leave a note for dispatchers or support…"
-                                class="w-full px-3.5 py-2.5 text-xs bg-gray-50 border border-gray-200 rounded-lg placeholder:text-gray-400 resize-none focus:outline-none focus:bg-white focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition"></textarea>
-                            @error('newNote') <p class="text-red-500 text-xs font-bold">{{ $message }}</p> @enderror
-                            <div class="flex justify-end">
+                        <form wire:submit="addNote" class="space-y-1.5">
+                            <div class="flex items-end gap-2">
+                                <textarea wire:model="newNote" rows="1" placeholder="Write a note for your team…"
+                                    x-on:input="$el.style.height = 'auto'; $el.style.height = Math.min($el.scrollHeight, 112) + 'px'"
+                                    x-on:keydown.enter="if (! $event.shiftKey) { $event.preventDefault(); $wire.addNote(); $el.style.height = 'auto'; }"
+                                    class="flex-1 min-w-0 px-3.5 py-2.5 text-xs bg-gray-50 border border-gray-200 rounded-xl placeholder:text-gray-400 resize-none max-h-28 focus:outline-none focus:bg-white focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition"></textarea>
                                 <button type="submit" wire:loading.attr="disabled" wire:target="addNote"
-                                    class="px-4 py-2 bg-gray-900 hover:bg-gray-800 disabled:opacity-60 text-white rounded-lg text-xs font-bold shadow-sm transition flex items-center gap-1.5">
-                                    <span wire:loading.remove wire:target="addNote">Add Note</span>
-                                    <span wire:loading wire:target="addNote">Posting…</span>
+                                    title="Send note"
+                                    class="w-10 h-10 shrink-0 rounded-xl bg-gray-900 hover:bg-gray-800 disabled:opacity-60 text-white shadow-sm transition flex items-center justify-center">
+                                    <span wire:loading.remove wire:target="addNote" class="material-symbols-outlined text-[18px]">send</span>
+                                    <span wire:loading wire:target="addNote" class="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
                                 </button>
                             </div>
+                            @error('newNote') <p class="text-red-500 text-xs font-bold px-1">{{ $message }}</p> @enderror
+                            <p class="text-[10px] text-gray-400 px-1">Enter to send · Shift+Enter for new line</p>
                         </form>
                     @endif
                 </div>

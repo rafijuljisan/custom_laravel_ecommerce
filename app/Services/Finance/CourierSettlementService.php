@@ -99,6 +99,10 @@ class CourierSettlementService
                 foreach ($lines as $line) {
                     $order = $orders->get((int) $line['order_id']);
 
+                    if ($courier !== 'direct' && $order->isDirectDelivery()) {
+                        throw new DomainException("Order {$order->order_number} is a direct delivery. Settle it under \"" . config('finance.couriers.direct') . '".');
+                    }
+
                     if ($courier !== 'direct' && $order->courier && $order->courier !== $courier) {
                         throw new DomainException("Order {$order->order_number} was booked with " . ucfirst($order->courier) . ', not ' . config("finance.couriers.{$courier}") . '.');
                     }
