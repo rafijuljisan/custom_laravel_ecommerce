@@ -363,6 +363,60 @@ class Order extends Model
         return max(1, min(25000, (int) $grams));
     }
 
+    /**
+     * Marks a COD order paid because the money has actually reached us
+     * (settlement posted / courier payout paid). Only touches unpaid COD
+     * orders, never overrides "refunded". Leaves a history line that
+     * revertPaidByCourierPayout() uses to undo exactly this change.
+     */
+    public function markPaidByCourierPayout(string $source): bool
+    {
+        if ($this->payment_method !== 'cod' || $this->payment_status !== 'unpaid') {
+            return false;
+        }
+
+        $this->update(['payment_status' => 'paid']);
+
+        OrderStatusHistory::create([
+            'order_id'   => $this->id,
+            'status'     => $this->status,
+            'note'       => 'Payment marked paid: ' . $source,
+            'created_at' => now(),
+        ]);
+
+        return true;
+    }
+
+    /**
+     * Undo markPaidByCourierPayout() for the same $source, but only if that call
+     * is what marked the order paid (never undoes a manual or other-source payment).
+     */
+    public function revertPaidByCourierPayout(string $source): bool
+    {
+        if ($this->payment_status !== 'paid') {
+            return false;
+        }
+
+        $markedBySource = OrderStatusHistory::where('order_id', $this->id)
+            ->where('note', 'Payment marked paid: ' . $source)
+            ->exists();
+
+        if (! $markedBySource) {
+            return false;
+        }
+
+        $this->update(['payment_status' => 'unpaid']);
+
+        OrderStatusHistory::create([
+            'order_id'   => $this->id,
+            'status'     => $this->status,
+            'note'       => 'Payment reverted to unpaid: ' . $source . ' was reversed',
+            'created_at' => now(),
+        ]);
+
+        return true;
+    }
+
     public function scopeFlagged($query)
     {
         return $query->where('is_flagged', true);

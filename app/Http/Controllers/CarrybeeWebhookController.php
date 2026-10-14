@@ -134,10 +134,8 @@ class CarrybeeWebhookController extends Controller
 
         $updates = $isStatusEvent ? ['courier_status' => $courierStatus] : [];
 
-        if (! empty($payload['collected_amount']) && $order->payment_method === 'cod') {
-            $updates['payment_status'] = 'paid';
-        }
-
+        // Collected by the courier != paid to us. payment_status changes only on the
+        // courier's payout event (order.paid below), a posted settlement, or manually.
         $updates += $this->courierFinanceFields($order, $event, $payload);
 
         $newStatus = self::STATUS_MAP[$event] ?? null;
@@ -146,6 +144,12 @@ class CarrybeeWebhookController extends Controller
         }
 
         $order->update($updates);
+
+        if ($event === 'order.paid') {
+            $order->markPaidByCourierPayout(
+                'Carrybee payout' . (! empty($payload['invoice_id']) ? ' ' . $payload['invoice_id'] : '')
+            );
+        }
 
         if ($isStatusEvent || $event === 'order.paid') {
             OrderStatusHistory::create([

@@ -708,6 +708,9 @@
                             </td>
                             <td class="px-5 py-3.5">
                                 <span class="text-sm font-black text-gray-900">৳{{ number_format($order->total, 2) }}</span>
+                                <div class="mt-1">
+                                    <x-admin.status-pill :status="$order->payment_status" :map="['paid' => 'bg-green-100 text-green-800', 'unpaid' => 'bg-red-100 text-red-800', 'refunded' => 'bg-gray-200 text-gray-700']" />
+                                </div>
                             </td>
                             <td class="px-5 py-3.5">
                                 <x-admin.status-pill :status="$order->status" />

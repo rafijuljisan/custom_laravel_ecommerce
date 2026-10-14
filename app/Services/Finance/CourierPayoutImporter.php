@@ -168,6 +168,12 @@ class CourierPayoutImporter
                     }
 
                     $order->update($fields);
+
+                    // Steadfast has actually paid this payout out, so delivered COD cash is received.
+                    if (in_array(strtolower((string) ($c['status'] ?? '')), ['delivered', 'partial_delivered'], true)) {
+                        $order->markPaidByCourierPayout("Steadfast payout {$paymentId}");
+                    }
+
                     $updated++;
                 }
 

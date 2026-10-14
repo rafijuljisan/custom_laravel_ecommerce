@@ -267,6 +267,12 @@ class CourierSettlementService
                     }
 
                     $this->costing->refreshStatus($finance);
+
+                    // The payout is recorded against an account, so the customer's COD cash
+                    // is now actually received. Returned parcels collected nothing, so they stay unpaid.
+                    if ($p['outcome'] !== 'returned' && $p['collected'] >= 0.005) {
+                        $order->markPaidByCourierPayout("courier settlement {$settlement->number}");
+                    }
                 }
 
                 $courierLabel = config("finance.couriers.{$courier}");
@@ -370,6 +376,11 @@ class CourierSettlementService
 
             foreach (OrderFinance::whereIn('order_id', $orderIds)->get() as $finance) {
                 $this->costing->refreshStatus($finance);
+            }
+
+            // Only orders this settlement itself marked paid go back to unpaid.
+            foreach (Order::whereIn('id', $orderIds)->get() as $order) {
+                $order->revertPaidByCourierPayout("courier settlement {$settlement->number}");
             }
 
             return $settlement;
