@@ -108,6 +108,12 @@ class Settings extends Component
     public string $steadfast_webhook_token = '';
     public string $steadfast_merchant_id   = '';
 
+    // Steadfast pickup request defaults
+    public string $steadfast_pickup_address_id        = '';
+    public string $steadfast_pickup_police_station_id = '';
+    public string $steadfast_pickup_address           = '';
+    public string $steadfast_pickup_contact           = '';
+
     // ── SEO & Analytics ────────────────────────────────────────────────────────
     public string $ga4_measurement_id          = '';
     public string $ga4_enabled                 = '1';
@@ -138,6 +144,8 @@ class Settings extends Component
             'carrybee_environment', 'carrybee_client_id', 'carrybee_client_secret',
             'carrybee_client_context', 'carrybee_webhook_secret',
             'steadfast_api_key', 'steadfast_secret_key', 'steadfast_webhook_token', 'steadfast_merchant_id',
+            'steadfast_pickup_address_id', 'steadfast_pickup_police_station_id',
+            'steadfast_pickup_address', 'steadfast_pickup_contact',
             'caravan_logo_subtitle', 'caravan_topbar_text', 'caravan_hotline_hours',
             'caravan_payment_methods', 'caravan_trade_license',
             'caravan_hero_title', 'caravan_hero_text', 'caravan_hero_btn_primary', 'caravan_hero_btn_secondary',
@@ -267,6 +275,10 @@ class Settings extends Component
             'steadfast_secret_key'    => 'nullable|string|max:255',
             'steadfast_webhook_token' => 'nullable|string|max:255',
             'steadfast_merchant_id'    => 'nullable|string|max:100',
+            'steadfast_pickup_address_id'        => 'nullable|integer|min:1',
+            'steadfast_pickup_police_station_id' => 'nullable|integer|min:1',
+            'steadfast_pickup_address'           => 'nullable|string|max:255',
+            'steadfast_pickup_contact'           => ['nullable', 'regex:/^01[3-9][0-9]{8}$/'],
             // Booleans excluded for brevity (handled by default boolean casting in save)
         ]);
 
@@ -476,6 +488,22 @@ class Settings extends Component
         $this->new_og_image          = null;
 
         session()->flash('success', 'Default share image removed. The store logo will be used instead.');
+    }
+
+    /**
+     * Thana list with ids for the pickup-address dropdown. Returns [] when
+     * Steadfast is not configured or unreachable (the view then falls back
+     * to a plain ID input).
+     *
+     * @return array<string, array<int, array{id: int, name: string}>>
+     */
+    public function getSteadfastStationOptionsProperty(): array
+    {
+        try {
+            return app(\App\Services\SteadfastService::class)->policeStationOptions();
+        } catch (\Throwable $e) {
+            return [];
+        }
     }
 
     public function clearCache(): void

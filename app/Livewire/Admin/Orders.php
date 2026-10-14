@@ -199,6 +199,12 @@ class Orders extends Component
     public string $ic_payment_method = 'cod';
     public bool   $manualOrder       = false; // true = "Create Order" modal (no incomplete order behind it)
 
+    // Steadfast pickup request modal
+    public bool   $showPickupModal = false;
+    public string $pickupQty       = '';
+    public string $pickupNote      = '';
+    public string $pickupSummary   = '';
+
     // ---------------------------------------------------------------
     // Pagination reset
     // ---------------------------------------------------------------
@@ -357,6 +363,107 @@ class Orders extends Component
                 )
             )
             ->latest('last_activity_at');
+    }
+
+    // ---------------------------------------------------------------
+    // Steadfast pickup request
+    // ---------------------------------------------------------------
+
+    /** @return array{address_id: string, police_station_id: string, address: string, contact: string} */
+    private function pickupSettings(): array
+    {
+        $get = fn (string $key) => trim((string) \App\Models\Setting::get($key, ''));
+
+        return [
+            'address_id'        => $get('steadfast_pickup_address_id'),
+            'police_station_id' => $get('steadfast_pickup_police_station_id'),
+            'address'           => $get('steadfast_pickup_address'),
+            'contact'           => $get('steadfast_pickup_contact'),
+        ];
+    }
+
+    public function openPickupModal(): void
+    {
+        abort_unless(auth()->user()->can('orders.edit'), 403);
+
+        $cfg = $this->pickupSettings();
+
+        if (in_array('', $cfg, true)) {
+            session()->flash('error', 'Pickup details are incomplete. Fill them in at Settings → Courier → Steadfast → Pickup Request.');
+            return;
+        }
+
+        $waiting = Order::where('courier', 'steadfast')->where('status', 'processing')->count();
+
+        $this->resetValidation();
+        $this->pickupQty     = $waiting > 0 ? (string) $waiting : '';
+        $this->pickupNote    = '';
+        $this->pickupSummary = $cfg['address'] . ' · ' . $cfg['contact'];
+        $this->showPickupModal = true;
+    }
+
+    public function closePickupModal(): void
+    {
+        $this->showPickupModal = false;
+        $this->reset(['pickupQty', 'pickupNote', 'pickupSummary']);
+        $this->resetValidation();
+    }
+
+    public function requestPickup(): void
+    {
+        abort_unless(auth()->user()->can('orders.edit'), 403);
+
+        $this->validate([
+            'pickupQty'  => 'nullable|integer|min:1|max:9999',
+            'pickupNote' => 'nullable|string|max:500',
+        ], [], [
+            'pickupQty'  => 'parcel count',
+            'pickupNote' => 'note',
+        ]);
+
+        $cfg = $this->pickupSettings();
+
+        if (in_array('', $cfg, true) || ! preg_match('/^01[3-9][0-9]{8}$/', $cfg['contact'])) {
+            $this->closePickupModal();
+            session()->flash('error', 'Pickup details are missing or invalid. Check Settings → Courier → Steadfast → Pickup Request.');
+            return;
+        }
+
+        $payload = [
+            'address_id'        => (int) $cfg['address_id'],
+            'police_station_id' => (int) $cfg['police_station_id'],
+            'address'           => $cfg['address'],
+            'contact_number'    => $cfg['contact'],
+        ];
+
+        if ($this->pickupQty !== '') {
+            $payload['estim_qty'] = (int) $this->pickupQty;
+        }
+
+        if (trim($this->pickupNote) !== '') {
+            $payload['note'] = trim($this->pickupNote);
+        }
+
+        try {
+            $result = app(CourierService::class)->steadfast()->requestPickup($payload);
+        } catch (\Throwable $e) {
+            Log::error('Steadfast pickup request failed', ['error' => $e->getMessage(), 'payload' => $payload]);
+            $this->addError('pickup', 'Pickup request failed: ' . $e->getMessage());
+            return;
+        }
+
+        Log::info('Steadfast pickup requested', [
+            'by'              => auth()->id(),
+            'payload'         => $payload,
+            'already_pending' => $result['already_pending'],
+            'pickup_id'       => $result['data']['id'] ?? null,
+        ]);
+
+        $this->closePickupModal();
+
+        session()->flash('success', $result['already_pending']
+            ? 'A pickup request is already pending for this address. A rider is on the way.'
+            : 'Pickup requested. A rider will usually arrive within 24 hours.');
     }
 
     public function deleteIncompleteOrder(int $id): void

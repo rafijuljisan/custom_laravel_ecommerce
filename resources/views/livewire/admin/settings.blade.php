@@ -875,6 +875,60 @@
                     </div>
 
                     <div class="border-t border-gray-100 mt-6 pt-6">
+                        <h4 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1.5">Pickup Request</h4>
+                        <p class="text-xs text-gray-500 mb-4">
+                            Defaults used by the <strong>Pickup</strong> button on the Orders page. Add a pickup address in the
+                            <a href="https://steadfast.com.bd/business/pickup-addresses" target="_blank" class="text-primary-600 underline">Steadfast Pickup Addresses page</a>
+                            first, then enter its ID here.
+                        </p>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Pickup Address ID</label>
+                                <input type="number" min="1" wire:model="steadfast_pickup_address_id" placeholder="e.g. 42"
+                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                @error('steadfast_pickup_address_id') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Rider Contact Number</label>
+                                <input type="text" wire:model="steadfast_pickup_contact" placeholder="01712345678"
+                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                @error('steadfast_pickup_contact') <p class="text-red-500 text-xs mt-1.5 font-bold">Enter 11 digits starting with 013–019.</p> @enderror
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Pickup Thana</label>
+                                @php $sfStations = $this->steadfastStationOptions; @endphp
+                                @if (! empty($sfStations))
+                                    <select wire:model="steadfast_pickup_police_station_id"
+                                        class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                        <option value="">Select thana…</option>
+                                        @foreach ($sfStations as $districtName => $stations)
+                                            <optgroup label="{{ $districtName }}">
+                                                @foreach ($stations as $station)
+                                                    <option value="{{ $station['id'] }}">{{ $station['name'] }}</option>
+                                                @endforeach
+                                            </optgroup>
+                                        @endforeach
+                                    </select>
+                                @else
+                                    <input type="number" min="1" wire:model="steadfast_pickup_police_station_id" placeholder="Thana ID"
+                                        class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                    <p class="text-[11px] text-amber-600 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mt-2">
+                                        ⚠️ Couldn't load Steadfast's thana list. Save your API keys above first, or enter the thana ID manually.
+                                    </p>
+                                @endif
+                                @error('steadfast_pickup_police_station_id') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Pickup Address</label>
+                                <input type="text" wire:model="steadfast_pickup_address" maxlength="255" placeholder="House 17/1, Road 3/A, Dhanmondi, Dhaka"
+                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                @error('steadfast_pickup_address') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-gray-100 mt-6 pt-6">
                         <h4 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Webhook Integration</h4>
                         <div>
                             <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Auth Token (Bearer)</label>

@@ -649,7 +649,7 @@ class OrderShow extends Component
         $order = $this->findOrder();
 
         try {
-            app(CourierService::class)->steadfast()->checkAndStore($order);
+            app(CourierService::class)->steadfast()->checkAndStore($order, fresh: true);
         } catch (\Throwable $e) {
             Log::warning('Steadfast history check failed (order page): ' . $e->getMessage());
             session()->flash('error', 'Steadfast history check failed: ' . $e->getMessage());

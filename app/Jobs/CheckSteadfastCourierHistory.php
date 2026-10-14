@@ -40,10 +40,20 @@ class CheckSteadfastCourierHistory implements ShouldQueue
             return;
         }
 
+        // Paused after a 401/429 so automatic checks cannot trigger (or extend) Steadfast's lockout.
+        if (\Illuminate\Support\Facades\Cache::has('steadfast_history_check_paused')) {
+            return;
+        }
+
         try {
             $steadfast->checkAndStore($order);
         } catch (\Throwable $e) {
             // checkAndStore() already saved the error message on the order.
+            // 401 = bad or revoked keys, 429 = rate limited or locked out.
+            if (in_array($e->getCode(), [401, 429], true)) {
+                \Illuminate\Support\Facades\Cache::put('steadfast_history_check_paused', true, now()->addMinutes(60));
+                Log::warning('Steadfast history checks paused for 60 minutes (HTTP ' . $e->getCode() . ').');
+            }
             Log::warning('Steadfast courier history check failed', [
                 'order' => $this->orderId,
                 'error' => $e->getMessage(),

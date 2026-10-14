@@ -65,7 +65,8 @@ class SteadfastService
 
             Log::warning('Steadfast API error', ['url' => $url, 'body' => $body]);
 
-            throw new \RuntimeException($message);
+            // The HTTP status goes in as the exception code so callers can tell 401/429 apart.
+            throw new \RuntimeException($message, $response->status());
         }
 
         return $body;
@@ -237,9 +238,13 @@ class SteadfastService
             'return_ratio'       => $num($body['return_ratio'] ?? null),
             'total_reports'      => (int) ($body['total_reports'] ?? 0),
             'doubtful_reports'   => (bool) ($body['doubtful_reports'] ?? false),
+            // Null unless Steadfast shows exact counts (only while you book regularly). Null = not shown, not 0.
+            'delivered_count'    => isset($body['delivered_count']) && is_numeric($body['delivered_count']) ? (int) $body['delivered_count'] : null,
+            'cancelled_count'    => isset($body['cancelled_count']) && is_numeric($body['cancelled_count']) ? (int) $body['cancelled_count'] : null,
             'volume_band'        => isset($body['volume_band']) ? (string) $body['volume_band'] : null,
             'volume_range'       => isset($body['volume_range']) ? (string) $body['volume_range'] : null,
-            'fraud_categories'   => is_array($body['fraud_categories'] ?? null) ? array_values($body['fraud_categories']) : [],
+            // Keep the keys: the API sends code => times reported (e.g. {"no_response": 3}).
+            'fraud_categories'   => is_array($body['fraud_categories'] ?? null) ? $body['fraud_categories'] : [],
             'reasons'            => is_array($body['reasons'] ?? null) ? array_values($body['reasons']) : [],
         ];
     }
@@ -332,6 +337,112 @@ class SteadfastService
         }
 
         return $body['payment'];
+    }
+
+    // ---------------------------------------------------------------
+    // Pickup requests
+    // ---------------------------------------------------------------
+
+    /**
+     * Ask Steadfast for a rider to collect parcels (POST /create_pickup_request).
+     *
+     * A 409 (a pickup is already pending for this address) is NOT an error:
+     * it returns ['created' => false, 'already_pending' => true].
+     *
+     * @return array{created: bool, already_pending: bool, data: ?array}
+     */
+    public function requestPickup(array $payload): array
+    {
+        if (! $this->isConfigured()) {
+            throw new \RuntimeException('Steadfast is not configured yet. Add your API credentials in Settings.');
+        }
+
+        $response = Http::withHeaders($this->headers())
+            ->timeout(20)
+            ->post($this->baseUrl() . '/create_pickup_request', $payload);
+
+        $body = $response->json() ?? [];
+
+        if ($response->status() === 409) {
+            return ['created' => false, 'already_pending' => true, 'data' => null];
+        }
+
+        if ($response->status() === 422) {
+            $errors = collect($body['errors'] ?? [])->flatten()->implode(' ');
+
+            throw new \RuntimeException(
+                $errors !== '' ? $errors : ($body['message'] ?? 'Steadfast rejected the pickup request.')
+            );
+        }
+
+        if (! $response->successful()) {
+            Log::warning('Steadfast pickup request failed', ['status' => $response->status(), 'body' => $body]);
+
+            throw new \RuntimeException(
+                $body['message'] ?? $body['error'] ?? 'Steadfast pickup request failed (' . $response->status() . ')'
+            );
+        }
+
+        return ['created' => true, 'already_pending' => false, 'data' => $body['data'] ?? []];
+    }
+
+    /**
+     * Cached thana list WITH ids, grouped by district:
+     * ['Dhaka' => [['id' => 17, 'name' => 'Dhanmondi'], ...], ...]
+     *
+     * policeStations() drops the ids, but /create_pickup_request needs
+     * police_station_id, so this keeps them (separate cache key).
+     */
+    public function policeStationOptions(): array
+    {
+        if (! $this->isConfigured()) {
+            throw new \RuntimeException('Steadfast is not configured yet. Add your API credentials in Settings.');
+        }
+
+        return Cache::remember('steadfast_police_station_options', now()->addDay(), function () {
+            $body    = $this->request('get', '/police_stations');
+            $options = [];
+
+            foreach (($body['data'] ?? []) as $district) {
+                if (! is_array($district)) {
+                    continue;
+                }
+
+                $districtName = trim((string) ($district['name'] ?? ''));
+                $stations     = $district['policestations'] ?? null;
+
+                if ($districtName === '' || ! is_array($stations)) {
+                    continue;
+                }
+
+                foreach ($stations as $station) {
+                    if (! is_array($station) || empty($station['id']) || empty($station['name'])) {
+                        continue;
+                    }
+
+                    $thanaName = trim((string) $station['name']);
+
+                    if ($thanaName === '' || preg_match('/^(null|test thana|zone not clear)$/i', $thanaName)) {
+                        continue;
+                    }
+
+                    $options[$districtName][] = ['id' => (int) $station['id'], 'name' => $thanaName];
+                }
+            }
+
+            if (empty($options)) {
+                throw new \RuntimeException('Steadfast: could not parse any thana entries from /police_stations.');
+            }
+
+            ksort($options);
+
+            foreach ($options as &$stations) {
+                usort($stations, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
+            }
+            unset($stations);
+
+            return $options;
+        });
     }
 
     // ---------------------------------------------------------------

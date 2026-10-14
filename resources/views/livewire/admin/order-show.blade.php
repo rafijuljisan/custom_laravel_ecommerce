@@ -1194,7 +1194,12 @@
                             @if (isset($rawData[$courierKey]) && ! isset($rawData[$courierKey]['error']))
                                 @php $cd = $rawData[$courierKey]; @endphp
                                 <div class="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2 border border-gray-100">
-                                    <span class="text-xs font-bold text-gray-600 capitalize">{{ $courierKey }}</span>
+                                    <span class="text-xs font-bold text-gray-600 capitalize">
+                                        {{ $courierKey }}
+                                        @if (($cd['fraud_count'] ?? 0) > 0)
+                                            <span class="ml-1 text-[10px] font-bold text-red-600" title="Fraud reports filed by couriers">🚩 {{ (int) $cd['fraud_count'] }}</span>
+                                        @endif
+                                    </span>
                                     <div class="flex items-center gap-3 text-xs font-medium">
                                         <span class="text-green-600">✓ {{ $cd['success'] ?? 0 }}</span>
                                         <span class="text-red-500">✗ {{ $cd['cancel'] ?? 0 }}</span>
@@ -1239,6 +1244,8 @@
                 $sfScore     = $sf['score'] ?? null;
                 $sfRange     = $sf['volume_range'] ?? null;
                 $sfBand      = $sf['volume_band'] ?? null;
+                $sfDelCount  = $sf['delivered_count'] ?? null;
+                $sfCanCount  = $sf['cancelled_count'] ?? null;
             @endphp
             <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
                 <div class="flex items-center justify-between">
@@ -1258,14 +1265,25 @@
                 @if (! $order->customer_phone)
                     <p class="text-xs text-gray-400">No phone number on this order.</p>
                 @elseif ($sfChecked)
+                    @if (($sf['has_history'] ?? true) === false)
+                        <p class="text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-3">
+                            No finished parcels on record for this number yet. That means <strong>unknown</strong>, not a clean record.
+                        </p>
+                    @else
                     <div class="grid grid-cols-3 gap-2 text-center">
                         <div class="bg-green-50 border border-green-100 rounded-xl py-2.5">
                             <p class="text-lg font-black text-green-700 font-mono">{{ rtrim(rtrim(number_format($sfDelivery ?? 0, 1), '0'), '.') }}%</p>
                             <p class="text-[10px] font-bold text-green-600 uppercase">Delivered</p>
+                            @if ($sfDelCount !== null)
+                                <p class="text-[10px] font-mono font-semibold text-green-700">{{ number_format($sfDelCount) }} parcels</p>
+                            @endif
                         </div>
                         <div class="bg-red-50 border border-red-100 rounded-xl py-2.5">
                             <p class="text-lg font-black text-red-700 font-mono">{{ rtrim(rtrim(number_format($sfCancel ?? 0, 1), '0'), '.') }}%</p>
                             <p class="text-[10px] font-bold text-red-600 uppercase">Cancelled</p>
+                            @if ($sfCanCount !== null)
+                                <p class="text-[10px] font-mono font-semibold text-red-700">{{ number_format($sfCanCount) }} parcels</p>
+                            @endif
                         </div>
                         <div class="bg-orange-50 border border-orange-100 rounded-xl py-2.5">
                             <p class="text-lg font-black text-orange-700 font-mono">
@@ -1279,11 +1297,12 @@
                         <div class="bg-green-500" style="width: {{ min(100, max(0, $sfDelivery ?? 0)) }}%"></div>
                         <div class="bg-red-500" style="width: {{ min(100, max(0, $sfCancel ?? 0)) }}%"></div>
                     </div>
+                    @endif
 
                     <div class="flex flex-wrap items-center gap-1.5">
                         @if ($sfRange)
                             <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-gray-100 text-gray-600">
-                                {{ $sfRange }} parcels{{ $sfBand ? ' · ' . ucfirst($sfBand) . ' volume' : '' }}
+                                {{ $sfRange }} parcels{{ $sfBand ? ' · ' . ucfirst(str_replace('_', ' ', $sfBand)) . ' volume' : '' }}
                             </span>
                         @endif
                         @if ($sfLevel)
@@ -1301,8 +1320,10 @@
                             @if ($sfDoubtful)
                                 <p class="text-xs text-red-700">Some reports are marked doubtful.</p>
                             @endif
-                            @foreach ($sfCats as $cat)
-                                <p class="text-xs text-red-700 break-words">• {{ is_scalar($cat) ? $cat : json_encode($cat) }}</p>
+                            @foreach ($sfCats as $code => $times)
+                                <p class="text-xs text-red-700 break-words">
+                                    • {{ is_string($code) ? ucfirst(str_replace('_', ' ', $code)) . ' × ' . (is_scalar($times) ? $times : '?') : (is_scalar($times) ? $times : json_encode($times)) }}
+                                </p>
                             @endforeach
                         </div>
                     @endif
