@@ -307,6 +307,110 @@ class SteadfastService
     }
 
     // ---------------------------------------------------------------
+    // Returns
+    // ---------------------------------------------------------------
+
+    /**
+     * Request helper for the Returns endpoints. Their bodies carry a "status"
+     * field ("pending", "approved", ...) which request() would misread as a
+     * failure, so these calls only look at the HTTP status.
+     */
+    protected function returnsRequest(string $method, string $path, array $data = []): array
+    {
+        if (! $this->isConfigured()) {
+            throw new \RuntimeException('Steadfast is not configured yet. Add your API credentials in Settings.');
+        }
+
+        $response = Http::withHeaders($this->headers())
+            ->timeout(20)
+            ->{$method}($this->baseUrl() . $path, $data);
+
+        $body = $response->json() ?? [];
+
+        if ($response->status() === 422) {
+            $errors = collect($body['errors'] ?? [])->flatten()->implode(' ');
+
+            throw new \RuntimeException(
+                $errors !== '' ? $errors : ($body['message'] ?? 'Steadfast refused the return request.'),
+                422
+            );
+        }
+
+        if (! $response->successful()) {
+            Log::warning('Steadfast returns API error', ['path' => $path, 'status' => $response->status(), 'body' => $body]);
+
+            throw new \RuntimeException(
+                $body['message'] ?? $body['error'] ?? 'Steadfast returns request failed (' . $response->status() . ')',
+                $response->status()
+            );
+        }
+
+        return $body;
+    }
+
+    /**
+     * POST /create_return_request. Steadfast refuses (422) a parcel that is
+     * already delivered, already coming back, or has an open request.
+     */
+    public function createReturnRequest(int|string $consignmentId, ?string $reason = null): array
+    {
+        $payload = ['consignment_id' => (int) $consignmentId];
+
+        $reason = $reason !== null ? trim($reason) : '';
+
+        if ($reason !== '') {
+            $payload['reason'] = mb_substr($reason, 0, 500);
+        }
+
+        return $this->returnsRequest('post', '/create_return_request', $payload);
+    }
+
+    /** One page (10) of return requests, newest first. */
+    public function returnRequests(int $page = 1): array
+    {
+        $body = $this->returnsRequest('get', '/get_return_requests', ['page' => max(1, $page)]);
+
+        $rows = $body['data'] ?? $body;
+
+        return is_array($rows) && array_is_list($rows) ? $rows : [];
+    }
+
+    /** One return request, with the parcel it is about. */
+    public function returnRequest(int $id): array
+    {
+        return $this->returnsRequest('get', '/get_return_request/' . $id);
+    }
+
+    /**
+     * Newest return request for a consignment. The API has no filter, so this
+     * scans the newest pages (default 3 = last 30 requests).
+     */
+    public function findReturnRequestByConsignment(int|string $consignmentId, int $maxPages = 3): ?array
+    {
+        for ($page = 1; $page <= $maxPages; $page++) {
+            $rows = $this->returnRequests($page);
+
+            if (empty($rows)) {
+                break;
+            }
+
+            foreach ($rows as $row) {
+                $rowConsignment = $row['consignment_id'] ?? ($row['consignment']['consignment_id'] ?? null);
+
+                if ($rowConsignment !== null && (string) $rowConsignment === (string) $consignmentId) {
+                    return $row;
+                }
+            }
+
+            if (count($rows) < 10) {
+                break;
+            }
+        }
+
+        return null;
+    }
+
+    // ---------------------------------------------------------------
     // Payouts
     // ---------------------------------------------------------------
 

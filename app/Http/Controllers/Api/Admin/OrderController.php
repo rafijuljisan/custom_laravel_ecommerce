@@ -15,6 +15,7 @@ use App\Services\AnalyticsService;
 use App\Services\CourierService;
 use App\Services\FraudCheckService;
 use App\Services\OrderNoteNotificationService;
+use App\Services\ReturnRequestService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -783,6 +784,50 @@ class OrderController extends Controller
     }
 
     // ---------------------------------------------------------------
+    // Steadfast return requests
+    // ---------------------------------------------------------------
+
+    /** Mirrors OrderShow::requestReturn(). */
+    public function requestReturn(Request $request, Order $order)
+    {
+        $validated = $request->validate([
+            'reason' => 'nullable|string|max:500',
+        ]);
+
+        $reason = trim((string) ($validated['reason'] ?? ''));
+
+        try {
+            app(ReturnRequestService::class)->create($order, $reason !== '' ? $reason : null);
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            Log::error('Steadfast return request failed (API)', ['order' => $order->id, 'error' => $e->getMessage()]);
+
+            return response()->json(['message' => 'Return request failed: ' . $e->getMessage()], 422);
+        }
+
+        return new OrderResource($order->fresh(self::DETAIL_RELATIONS));
+    }
+
+    /** Mirrors OrderShow::syncReturnRequest(). */
+    public function syncReturnRequest(Order $order)
+    {
+        try {
+            $returnRequest = app(ReturnRequestService::class)->sync($order);
+        } catch (\Throwable $e) {
+            Log::warning('Steadfast return request sync failed (API)', ['order' => $order->id, 'error' => $e->getMessage()]);
+
+            return response()->json(['message' => 'Could not fetch the return request: ' . $e->getMessage()], 422);
+        }
+
+        if (! $returnRequest) {
+            return response()->json(['message' => 'No return request found for this parcel on Steadfast.'], 404);
+        }
+
+        return new OrderResource($order->fresh(self::DETAIL_RELATIONS));
+    }
+
+    // ---------------------------------------------------------------
     // Invoice (same PDF as the web admin)
     // ---------------------------------------------------------------
 
@@ -796,6 +841,233 @@ class OrderController extends Controller
         auth()->shouldUse('sanctum');
 
         return app(\App\Http\Controllers\InvoiceController::class)->download($order);
+    }
+
+    // ---------------------------------------------------------------
+    // Bulk actions (mobile multi-select) & shipping labels
+    // ---------------------------------------------------------------
+
+    /** Max orders per bulk request. The app splits larger selections into chunks. */
+    private const BULK_MAX = 100;
+
+    /** Courier sync calls an external API per order, so each request stays small. */
+    private const BULK_SYNC_MAX = 25;
+
+    /** Max labels per PDF (mPDF time/memory). */
+    private const LABEL_MAX = 50;
+
+    /** Mirrors Orders::applyBulkStatus(). */
+    public function bulkUpdateStatus(Request $request)
+    {
+        $validated = $request->validate([
+            'ids'    => 'required|array|min:1|max:' . self::BULK_MAX,
+            'ids.*'  => 'required|integer|distinct',
+            'status' => ['required', Rule::in(array_keys(Order::STATUS_META))],
+        ]);
+
+        $status  = $validated['status'];
+        $orders  = Order::whereIn('id', $validated['ids'])->get();
+        $done    = 0;
+        $skipped = $this->missingOrderNotes($validated['ids'], $orders);
+
+        foreach ($orders as $order) {
+            if ($order->status === $status) {
+                $skipped[] = $this->orderLabel($order)
+                    . ' (already ' . (Order::STATUS_META[$status]['label'] ?? $status) . ')';
+                continue;
+            }
+
+            try {
+                $this->applyBulkStatus($order, $status, 'Bulk status update via mobile app');
+                $done++;
+            } catch (\Throwable $e) {
+                Log::error('Bulk status update failed (API)', ['order' => $order->id, 'error' => $e->getMessage()]);
+                $skipped[] = $this->orderLabel($order) . ' (failed)';
+            }
+        }
+
+        return $this->bulkResponse($done, $skipped);
+    }
+
+    /**
+     * Mirrors Orders::applyBulkMarkPaid(): non-COD orders are marked paid straight away;
+     * COD orders only once the synced courier status looks delivered/settled.
+     */
+    public function bulkMarkPaid(Request $request)
+    {
+        $validated = $request->validate([
+            'ids'   => 'required|array|min:1|max:' . self::BULK_MAX,
+            'ids.*' => 'required|integer|distinct',
+        ]);
+
+        $orders  = Order::whereIn('id', $validated['ids'])->get();
+        $done    = 0;
+        $skipped = $this->missingOrderNotes($validated['ids'], $orders);
+
+        foreach ($orders as $order) {
+            if ($order->payment_status === 'paid') {
+                $skipped[] = $this->orderLabel($order) . ' (already paid)';
+                continue;
+            }
+
+            if ($order->payment_method === 'cod' && ! $this->courierStatusLooksSettled($order->courier_status)) {
+                $skipped[] = $this->orderLabel($order) . ' (COD not yet delivered/settled)';
+                continue;
+            }
+
+            $order->update(['payment_status' => 'paid']);
+            $done++;
+        }
+
+        return $this->bulkResponse($done, $skipped);
+    }
+
+    /** Mirrors Orders::applyBulkSync() (plus the courier payout flag OrderShow already sets). */
+    public function bulkSyncCourier(Request $request)
+    {
+        $validated = $request->validate([
+            'ids'   => 'required|array|min:1|max:' . self::BULK_SYNC_MAX,
+            'ids.*' => 'required|integer|distinct',
+        ]);
+
+        @set_time_limit(180);
+
+        $orders = Order::whereIn('id', $validated['ids'])
+            ->whereNotNull('courier')
+            ->where('courier', '!=', '')
+            ->get();
+
+        if ($orders->isEmpty()) {
+            return response()->json(['message' => 'None of the selected orders have a courier booked.'], 422);
+        }
+
+        $done    = 0;
+        $skipped = [];
+
+        $notBooked = count($validated['ids']) - $orders->count();
+        if ($notBooked > 0) {
+            $skipped[] = "{$notBooked} order(s) have no courier booked";
+        }
+
+        foreach ($orders as $order) {
+            try {
+                $status = app(CourierService::class)->syncStatus($order);
+
+                if (! $status) {
+                    $skipped[] = $this->orderLabel($order) . ' (no status returned)';
+                    continue;
+                }
+
+                $order->update(['courier_status' => $status]);
+
+                $resolved = Order::resolveCourierStatus($status);
+
+                // A finished parcel now awaits a payout from the courier (never downgrade a paid one).
+                if (
+                    in_array($resolved, ['delivered', 'returned', 'cancelled'], true)
+                    && $order->courier_payout_status !== 'paid'
+                ) {
+                    $order->update(['courier_payout_status' => 'unpaid']);
+                }
+
+                // Guarded: booked only, never overrides manual cancel/hold, forward-only.
+                $allowed = $order->courierTransitionTo($resolved);
+
+                if ($allowed) {
+                    $this->applyBulkStatus($order, $allowed, 'Auto-updated from courier bulk sync (' . $status . ')');
+                }
+
+                $done++;
+            } catch (\Throwable $e) {
+                Log::error('Bulk courier sync failed (API)', ['order' => $order->id, 'error' => $e->getMessage()]);
+                $skipped[] = $this->orderLabel($order) . ' (sync failed)';
+            }
+        }
+
+        return $this->bulkResponse($done, $skipped);
+    }
+
+    /**
+     * Thermal-label PDF for one or many orders. Delegates to the same method the
+     * web admin uses, so the layout is identical.
+     */
+    public function labels(Request $request)
+    {
+        $validated = $request->validate([
+            'ids'   => 'required|array|min:1|max:' . self::LABEL_MAX,
+            'ids.*' => 'required|integer|distinct',
+            'size'  => ['nullable', Rule::in(['2x3', '3x3'])],
+        ]);
+
+        if (! Order::whereIn('id', $validated['ids'])->exists()) {
+            return response()->json(['message' => 'No matching orders found.'], 404);
+        }
+
+        // InvoiceController::thermalLabels() reads its input from the query string.
+        $request->query->set('ids', implode(',', $validated['ids']));
+        $request->query->set('size', $validated['size'] ?? '2x3');
+
+        return app(\App\Http\Controllers\InvoiceController::class)->thermalLabels($request);
+    }
+
+    /** Status change used by the bulk actions: history + direct-delivery payout flag + customer mail. */
+    private function applyBulkStatus(Order $order, string $status, string $note): void
+    {
+        DB::transaction(function () use ($order, $status, $note) {
+            $order->update(['status' => $status]);
+
+            // Same rule as updateStatus(): direct deliveries have no courier sync to flag the payout.
+            if (
+                $order->isDirectDelivery()
+                && in_array($status, ['delivered', 'returned', 'cancelled'], true)
+                && $order->courier_payout_status !== 'paid'
+            ) {
+                $order->update(['courier_payout_status' => 'unpaid']);
+            }
+
+            OrderStatusHistory::create([
+                'order_id'   => $order->id,
+                'status'     => $status,
+                'note'       => $note,
+                'created_at' => now(),
+            ]);
+        });
+
+        // A mail failure must never undo or abort the batch.
+        try {
+            $this->sendStatusNotification($order->fresh(), $status);
+        } catch (\Throwable $e) {
+            Log::warning('Bulk status notification failed (API): ' . $e->getMessage());
+        }
+    }
+
+    private function courierStatusLooksSettled(?string $status): bool
+    {
+        return $status && (bool) preg_match('/delivered|settled|complete/i', $status);
+    }
+
+    private function orderLabel(Order $order): string
+    {
+        return '#' . ($order->order_number ?? $order->id);
+    }
+
+    /** @return array<int, string> */
+    private function missingOrderNotes(array $requestedIds, $orders): array
+    {
+        $missing = count($requestedIds) - $orders->count();
+
+        return $missing > 0 ? ["{$missing} order(s) not found"] : [];
+    }
+
+    private function bulkResponse(int $done, array $skipped)
+    {
+        return response()->json([
+            'message' => $done . ' order(s) processed' . (count($skipped) ? ', ' . count($skipped) . ' skipped' : '') . '.',
+            'data'    => [
+                'done'    => $done,
+                'skipped' => array_values($skipped),
+            ],
+        ]);
     }
 
     private function sendStatusNotification(Order $order, string $status): void

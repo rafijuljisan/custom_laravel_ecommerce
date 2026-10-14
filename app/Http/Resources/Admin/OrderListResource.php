@@ -25,6 +25,7 @@ class OrderListResource extends JsonResource
             'sales_channel'   => $this->sales_channel_label,
             'courier'         => $this->courier,
             'consignment_id'  => $this->consignment_id,
+            'courier_status'  => $this->courier_status,
             'latest_tracking' => $latest ? [
                 'message'       => $latest->message,
                 'status'        => $latest->derived_status,

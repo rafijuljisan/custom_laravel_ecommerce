@@ -92,6 +92,13 @@ class Order extends Model
             return null;
         }
 
+        // Steadfast "*_approval_pending" (delivered/cancelled/partial/unknown) is only the
+        // rider's word until the accounts team confirms it. Never move the order on it;
+        // the badge still shows it, and the confirmed status moves the order later.
+        if (stripos($rawStatus, 'approval_pending') !== false) {
+            return null;
+        }
+
         $map = config('courier_status_map', []);
 
         // Priority matters: final/specific states are checked before

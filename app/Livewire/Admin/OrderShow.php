@@ -20,6 +20,7 @@ use App\Services\CarrybeeService;
 use App\Services\CourierService;
 use App\Services\FraudCheckService;
 use App\Services\OrderNoteNotificationService;
+use App\Services\ReturnRequestService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -1132,6 +1133,52 @@ class OrderShow extends Component
         session()->flash('success', 'Direct delivery removed. You can now book a courier.');
     }
 
+    /**
+     * Ask Steadfast to bring this parcel back before delivery.
+     */
+    public function requestReturn(string $reason = ''): void
+    {
+        abort_unless(auth()->user()->can('orders.edit'), 403);
+
+        $reason = trim($reason);
+
+        if (mb_strlen($reason) > 500) {
+            session()->flash('error', 'Return reason must be 500 characters or fewer.');
+            return;
+        }
+
+        try {
+            app(ReturnRequestService::class)->create($this->findOrder(), $reason !== '' ? $reason : null);
+        } catch (\DomainException $e) {
+            session()->flash('error', $e->getMessage());
+            return;
+        } catch (\Throwable $e) {
+            Log::error('Steadfast return request failed', ['order' => $this->orderId, 'error' => $e->getMessage()]);
+            session()->flash('error', 'Return request failed: ' . $e->getMessage());
+            return;
+        }
+
+        session()->flash('success', 'Return request sent to Steadfast.');
+    }
+
+    public function syncReturnRequest(): void
+    {
+        try {
+            $request = app(ReturnRequestService::class)->sync($this->findOrder());
+        } catch (\Throwable $e) {
+            Log::warning('Steadfast return request sync failed', ['order' => $this->orderId, 'error' => $e->getMessage()]);
+            session()->flash('error', 'Could not fetch the return request: ' . $e->getMessage());
+            return;
+        }
+
+        if (! $request) {
+            session()->flash('error', 'No return request found for this parcel on Steadfast.');
+            return;
+        }
+
+        session()->flash('success', 'Return request status: ' . ucfirst((string) ($request['status'] ?? 'unknown')));
+    }
+
     public function syncCourierStatus(): void
     {
         $order  = $this->findOrder();
@@ -1239,6 +1286,9 @@ class OrderShow extends Component
             'statuses'      => Order::STATUS_FLOW,
             'orderStatuses' => Order::STATUS_META,
             'canEditItems'  => $this->canEditItems($order),
+            'returnRequest'    => app(ReturnRequestService::class)->current($order),
+            'canRequestReturn' => auth()->user()->can('orders.edit')
+                && app(ReturnRequestService::class)->canRequest($order),
         ]);
     }
 }

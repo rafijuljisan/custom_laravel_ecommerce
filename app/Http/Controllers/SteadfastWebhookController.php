@@ -6,8 +6,11 @@ use App\Models\CourierTrackingEvent;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Setting;
+use App\Models\User;
+use App\Notifications\CourierNoteNotification;
 use App\Notifications\OrderDeliveredNotification;
 use App\Notifications\OrderShippedNotification;
+use App\Services\ReturnRequestService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -67,6 +70,7 @@ class SteadfastWebhookController extends Controller
         match ($notificationType) {
             'delivery_status' => $this->applyDeliveryStatus($order, $payload),
             'tracking_update' => $this->applyTrackingUpdate($order, $payload),
+            'return_request'  => $this->applyReturnRequest($order, $payload),
             default           => Log::info('Steadfast webhook: unknown notification_type', ['type' => $notificationType]),
         };
 
@@ -107,9 +111,9 @@ class SteadfastWebhookController extends Controller
 
         $updates = ['courier_status' => $courierStatus];
 
-        if (! empty($payload['cod_amount']) && $order->payment_method === 'cod' && $courierStatus === 'delivered') {
-            $updates['payment_status'] = 'paid';
-        }
+        // Delivered != paid. For COD, the courier still holds the cash until a payout is
+        // settled to us, so payment_status is NOT touched here. It becomes "paid" only when
+        // the courier payout/settlement is posted, or when an admin marks it paid manually.
 
         // Finished parcels now await a payout from Steadfast (steadfast:sync-payouts flips them to paid).
         if (in_array($courierStatus, ['delivered', 'partial_delivered', 'cancelled'], true)
@@ -133,6 +137,56 @@ class SteadfastWebhookController extends Controller
             'Steadfast webhook: ' . $courierStatus
                 . (! empty($payload['tracking_message']) ? ' — ' . $payload['tracking_message'] : '')
         );
+    }
+
+    /**
+     * Steadfast "return_request" event: keeps the order status/history in step
+     * and alerts admins. Safe against Steadfast retries (apply() ignores a
+     * repeat of the same request id + status).
+     */
+    private function applyReturnRequest(Order $order, array $payload): void
+    {
+        $returnRequest = [
+            'id'             => $payload['return_request_id'] ?? null,
+            'status'         => $payload['status'] ?? null,
+            'reason'         => $payload['reason'] ?? null,
+            'consignment_id' => $payload['consignment_id'] ?? null,
+        ];
+
+        if ($returnRequest['id'] === null || $returnRequest['status'] === null) {
+            Log::warning('Steadfast webhook: return_request missing id/status', ['payload' => $payload]);
+
+            return;
+        }
+
+        app(ReturnRequestService::class)->apply($order, $returnRequest, notify: true);
+    }
+
+    /**
+     * false = every new Steadfast tracking message alerts admins.
+     * true  = only "Rider note…" messages do.
+     */
+    private const NOTIFY_ONLY_RIDER_NOTES = true;
+
+    /**
+     * Bell + push for every admin. Runs only for a newly stored tracking event,
+     * so Steadfast retries never notify twice. Never allowed to fail the webhook.
+     */
+    private function notifyAdminsOfCourierNote(Order $order, string $message): void
+    {
+        $isRiderNote = str_starts_with(strtolower($message), 'rider note');
+
+        if (self::NOTIFY_ONLY_RIDER_NOTES && ! $isRiderNote) {
+            return;
+        }
+
+        try {
+            User::where('is_admin', true)
+                ->get()
+                ->each(fn ($admin) => $admin->notify(new CourierNoteNotification($order, $message, $isRiderNote)));
+        } catch (\Throwable $e) {
+            Log::warning('Steadfast webhook: courier note notification skipped — ' . $e->getMessage(), ['order' => $order->id]);
+        }
     }
 
     private function applyTrackingUpdate(Order $order, array $payload): void
@@ -174,6 +228,8 @@ class SteadfastWebhookController extends Controller
         if (! $event->wasRecentlyCreated) {
             return;
         }
+
+        $this->notifyAdminsOfCourierNote($order, $message);
 
         $this->applyTransition($order, $event->derived_status, 'Steadfast tracking: ' . $message);
     }

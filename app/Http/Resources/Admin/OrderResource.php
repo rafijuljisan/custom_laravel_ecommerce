@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Admin;
 
 use App\Models\Order;
+use App\Services\ReturnRequestService;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class OrderResource extends JsonResource
@@ -15,6 +16,10 @@ class OrderResource extends JsonResource
         // gate to Livewire's OrderShow::render() so access never drifts.
         $canViewNotes = (bool) $request->user()?->can('orders.notes');
         $canAddNotes  = $canViewNotes && (bool) $request->user()?->can('orders.edit');
+
+        // Cached lookup (5 min); never throws, so a Steadfast outage can't break this response.
+        $returns       = app(ReturnRequestService::class);
+        $returnRequest = $returns->current($this->resource);
 
         // Same source and checks as the Steadfast History card on the web order page.
         $sf        = is_array($this->steadfast_check_data) ? $this->steadfast_check_data : [];
@@ -94,6 +99,20 @@ class OrderResource extends JsonResource
             ],
 
             'is_direct_delivery' => $this->isDirectDelivery(),
+
+            // Same rules as the web order page's Return Request card.
+            'return_request' => [
+                'is_steadfast' => $returns->isSteadfastParcel($this->resource),
+                'can_request'  => $returnRequest === null
+                    && (bool) $request->user()?->can('orders.edit')
+                    && $returns->canRequest($this->resource),
+                'request'      => $returnRequest ? [
+                    'id'         => $returnRequest['id'] ?? null,
+                    'status'     => strtolower((string) ($returnRequest['status'] ?? '')),
+                    'reason'     => $returnRequest['reason'] ?? null,
+                    'created_at' => $returnRequest['created_at'] ?? null,
+                ] : null,
+            ],
 
             // Same rule as OrderShow::canEditItems(): edit permission, no courier booked, editable status.
             'can_edit_items' => (bool) $request->user()?->can('orders.edit')

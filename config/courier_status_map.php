@@ -43,6 +43,7 @@ return [
     'returned' => [
         'returned',
         'return.*(complete|delivered)',
+        'return[\s_-]*received',
     ],
 
     'on_hold' => [

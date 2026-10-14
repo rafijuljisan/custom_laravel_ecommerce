@@ -25,6 +25,8 @@ class NotificationBell extends Component
         return match ($type) {
             'new_order'  => redirect()->route('admin.orders.show', $data['order_id']),
             'order_note' => redirect()->route('admin.orders.show', $data['order_id']),
+            'return_request',
+            'courier_note' => redirect()->route('admin.orders.show', $data['order_id']),
             default     => null, // stay on current page for unknown/unhandled types
         };
     }

@@ -404,14 +404,15 @@
                                     </span>
                                 </div>
                                 @php $latestTrack = $order->trackingEvents->last(); @endphp
+                                @if ($order->courier_status)
+                                    <div class="mt-1.5">
+                                        <x-admin.courier-status :status="$order->courier_status" />
+                                    </div>
+                                @endif
                                 @if ($latestTrack)
                                     <p class="text-xs text-gray-700 mt-1 leading-snug break-words">
                                         <span class="font-bold text-emerald-700">{{ $latestTrack->message }}</span>
                                         <span class="text-gray-400">· {{ $latestTrack->event_at?->diffForHumans() }}</span>
-                                    </p>
-                                @elseif ($order->courier_status)
-                                    <p class="text-xs text-gray-600 mt-1">
-                                        Status: <span class="font-bold text-emerald-700">{{ $order->courier_status }}</span>
                                     </p>
                                 @endif
                             </div>
@@ -487,6 +488,82 @@
                             </p>
                         @endif
                     </div>
+
+                    {{-- Return request (Steadfast only) --}}
+                    @if ($order->courier === 'steadfast' && $order->consignment_id)
+                        @php
+                            $rrStatus = strtolower((string) ($returnRequest['status'] ?? ''));
+                            $rrBadge  = match ($rrStatus) {
+                                'pending'                => 'bg-amber-100 text-amber-800',
+                                'approved', 'processing' => 'bg-blue-100 text-blue-800',
+                                'completed'              => 'bg-emerald-100 text-emerald-800',
+                                default                  => 'bg-gray-200 text-gray-600',
+                            };
+                        @endphp
+                        <div class="bg-gray-50 border border-gray-100 rounded-xl px-4 py-3.5 space-y-3" x-data="{ open: false, reason: '' }">
+                            <div class="flex items-center justify-between">
+                                <h4 class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Return Request</h4>
+                                <div class="flex items-center gap-2">
+                                    @if ($returnRequest)
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold capitalize {{ $rrBadge }}">{{ $rrStatus ?: 'unknown' }}</span>
+                                    @endif
+                                    <button type="button" wire:click="syncReturnRequest"
+                                        wire:loading.attr="disabled" wire:target="syncReturnRequest"
+                                        title="Refresh from Steadfast"
+                                        class="text-gray-400 hover:text-indigo-600 transition disabled:opacity-60">
+                                        <span wire:loading.remove wire:target="syncReturnRequest" class="material-symbols-outlined text-[16px]">sync</span>
+                                        <span wire:loading wire:target="syncReturnRequest" class="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            @if ($returnRequest)
+                                <div class="space-y-1.5 text-xs">
+                                    <div class="flex justify-between text-gray-600">
+                                        <span>Request ID</span>
+                                        <span class="font-mono font-bold text-gray-800">#{{ $returnRequest['id'] ?? '—' }}</span>
+                                    </div>
+                                    @if (! empty($returnRequest['created_at']))
+                                        <div class="flex justify-between text-gray-600">
+                                            <span>Requested</span>
+                                            <span class="font-semibold text-gray-800">{{ \Illuminate\Support\Carbon::parse($returnRequest['created_at'])->format('d M Y, h:i A') }}</span>
+                                        </div>
+                                    @endif
+                                    @if (! empty($returnRequest['reason']))
+                                        <p class="text-gray-600 pt-1.5 border-t border-gray-200 break-words">
+                                            <span class="font-bold text-gray-700">Reason:</span> {{ $returnRequest['reason'] }}
+                                        </p>
+                                    @endif
+                                </div>
+                            @elseif ($canRequestReturn)
+                                <p class="text-xs text-gray-500">Ask Steadfast to bring this parcel back to you before it is delivered.</p>
+
+                                <button type="button" x-on:click="open = ! open" x-show="! open"
+                                    class="w-full py-2 bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-bold rounded-lg transition">
+                                    Request Return
+                                </button>
+
+                                <div x-show="open" x-cloak class="space-y-2">
+                                    <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider">Reason (optional)</label>
+                                    <textarea x-model="reason" rows="2" maxlength="500" placeholder="e.g. Customer changed their mind"
+                                        class="w-full text-xs rounded-lg border border-gray-200 px-3 py-2 bg-white resize-none focus:outline-none focus:ring-2 focus:ring-rose-500"></textarea>
+                                    <div class="flex gap-2">
+                                        <button type="button" x-on:click="open = false; reason = ''"
+                                            class="px-3 py-2 text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition">Cancel</button>
+                                        <button type="button"
+                                            wire:loading.attr="disabled" wire:target="requestReturn"
+                                            x-on:click="if (confirm('Ask Steadfast to bring this parcel back to you?')) { $wire.requestReturn(reason); open = false; reason = ''; }"
+                                            class="flex-1 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold rounded-lg transition">
+                                            <span wire:loading.remove wire:target="requestReturn">Send Return Request</span>
+                                            <span wire:loading wire:target="requestReturn">Sending…</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            @else
+                                <p class="text-xs text-gray-400">No return request. One can only be made while the parcel is Processing, Shipped or Out for delivery.</p>
+                            @endif
+                        </div>
+                    @endif
                 @else
                     {{-- Courier selector --}}
                     <div>

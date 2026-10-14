@@ -253,11 +253,15 @@ class InvoiceController extends Controller
 
         $filename = 'thermal-labels-' . now()->format('Y-m-d-His') . '.pdf';
 
-        // 'I' = inline in browser, since this opens in a new tab to print
+        // 'S' returns the PDF as a string so it can be sent as a normal Laravel response.
+        // The web admin still opens it inline in a new tab; the mobile API reuses this method.
         return response(
-            $mpdf->Output($filename, 'I'),
+            $mpdf->Output($filename, 'S'),
             200,
-            ['Content-Type' => 'application/pdf']
+            [
+                'Content-Type'        => 'application/pdf',
+                'Content-Disposition' => "inline; filename=\"{$filename}\"",
+            ]
         );
     }
 }

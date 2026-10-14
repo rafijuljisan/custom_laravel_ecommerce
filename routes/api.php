@@ -33,6 +33,16 @@ Route::prefix('v1')->group(function () {
 
         Route::prefix('orders')->middleware('can:orders.view')->group(function () {
             Route::get('/', [OrderController::class, 'index']);
+
+            // Bulk actions + labels (POST, so they never clash with GET /{order}).
+            Route::post('/labels', [OrderController::class, 'labels']);
+            Route::post('/bulk/status', [OrderController::class, 'bulkUpdateStatus'])
+                ->middleware('can:orders.edit');
+            Route::post('/bulk/mark-paid', [OrderController::class, 'bulkMarkPaid'])
+                ->middleware('can:orders.edit');
+            Route::post('/bulk/sync-courier', [OrderController::class, 'bulkSyncCourier'])
+                ->middleware('can:orders.edit');
+
             Route::get('/{order}', [OrderController::class, 'show']);
             Route::patch('/{order}/status', [OrderController::class, 'updateStatus'])
                 ->middleware('can:orders.edit');
@@ -84,6 +94,12 @@ Route::prefix('v1')->group(function () {
             Route::post('/{order}/courier/book', [CourierController::class, 'book'])
                 ->middleware('can:orders.edit');
             Route::post('/{order}/courier/sync', [CourierController::class, 'sync'])
+                ->middleware('can:orders.edit');
+
+            // Steadfast return requests
+            Route::post('/{order}/return-request', [OrderController::class, 'requestReturn'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/return-request/sync', [OrderController::class, 'syncReturnRequest'])
                 ->middleware('can:orders.edit');
         });
 
