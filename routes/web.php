@@ -196,6 +196,8 @@ Route::prefix('admin')
         Route::get('/login-attempts', \App\Livewire\Admin\LoginAttempts::class)->name('admin.login-attempts')->middleware('can:settings.view');
         Route::get('/fraud-lists', \App\Livewire\Admin\FraudLists::class)->name('admin.fraud-lists')->middleware('can:settings.view');
         Route::get('/facebook-events', \App\Livewire\Admin\FbCapiEvents::class)->name('admin.fb-capi-events')->middleware('can:dashboard.view');
+        Route::get('/chat', \App\Livewire\Admin\Chat::class)->name('admin.chat')->middleware('can:chat.view');
+        Route::get('/chat/attachments/{attachment}', [\App\Http\Controllers\ChatAttachmentController::class, 'show'])->name('admin.chat.attachment')->middleware('can:chat.view');
     });
 
 /*

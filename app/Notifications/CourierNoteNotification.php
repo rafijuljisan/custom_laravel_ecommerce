@@ -25,7 +25,7 @@ class CourierNoteNotification extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return [FcmChannel::class];
+        return ['database', FcmChannel::class];
     }
 
     private function headline(): string

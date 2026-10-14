@@ -151,6 +151,13 @@
                             'can'   => 'customers.view',
                             'icon'  => 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z'
                         ],
+                        [
+                            'type'  => 'link',
+                            'route' => 'admin.chat',
+                            'label' => 'Team Chat',
+                            'can'   => 'chat.view',
+                            'icon'  => 'M8 10h8M8 14h5m-7 6l-2 2V6a2 2 0 012-2h12a2 2 0 012 2v10a2 2 0 01-2 2H6z'
+                        ],
 
                         // --- DROPDOWNS ---
                         [
@@ -258,6 +265,12 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $item['icon'] }}"/>
                                 </svg>
                                 {{ $item['label'] }}
+
+                                @if ($item['route'] === 'admin.chat')
+                                    <span class="ml-auto">
+                                        @livewire('admin.chat-unread-badge')
+                                    </span>
+                                @endif
 
                                 @if ($item['route'] === 'admin.orders' && $pendingOrdersCount > 0)
                                     <span class="ml-auto inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-primary-600 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white">

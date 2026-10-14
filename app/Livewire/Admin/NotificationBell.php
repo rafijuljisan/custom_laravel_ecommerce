@@ -27,6 +27,9 @@ class NotificationBell extends Component
             'order_note' => redirect()->route('admin.orders.show', $data['order_id']),
             'return_request',
             'courier_note' => redirect()->route('admin.orders.show', $data['order_id']),
+            'chat_mention' => ! empty($data['conversation_id'])
+                ? redirect()->route('admin.chat', ['c' => $data['conversation_id']])
+                : null,
             default     => null, // stay on current page for unknown/unhandled types
         };
     }

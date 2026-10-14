@@ -13,6 +13,7 @@ return [
     'roles'      => ['view', 'create', 'edit', 'delete'],
     'product-reviews' => ['view', 'edit', 'delete'],
     'shipping-zone'   => ['view', 'create', 'edit', 'delete'],
+    'chat'            => ['view', 'send', 'start-direct', 'create-group', 'manage-groups'],
 
     // Add new modules here and run: sail artisan permissions:sync
     // 'reports' => ['view', 'export'],
