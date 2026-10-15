@@ -335,7 +335,6 @@
                                 if (!m) { this.closeSuggest(); return; }
                                 const type = m[2] === '@' ? 'user' : 'order';
                                 const q = m[3];
-                                if (type === 'order' && q.length < 1) { this.closeSuggest(); return; }
                                 this.s.type = type; this.s.start = pos - q.length - 1; this.s.end = pos;
                                 clearTimeout(this.timer);
                                 this.timer = setTimeout(async () => {

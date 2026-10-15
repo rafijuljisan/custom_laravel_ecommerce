@@ -21,6 +21,7 @@ class NotificationResource extends JsonResource
             'message'       => $data['message'] ?? 'Notification',
             'excerpt'       => $data['excerpt'] ?? null,
             'order_id'      => isset($data['order_id']) ? (int) $data['order_id'] : null,
+            'conversation_id' => isset($data['conversation_id']) ? (int) $data['conversation_id'] : null,
             'order_number'  => $data['order_number'] ?? null,
             'customer_name' => $data['customer_name'] ?? null,
             'total'         => isset($data['total']) ? (float) $data['total'] : null,

@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\Admin\CourierController;
 use App\Http\Controllers\Api\Admin\IncompleteOrderController;
 use App\Http\Controllers\Api\Admin\DeviceTokenController;
 use App\Http\Controllers\Api\Admin\NotificationController;
+use App\Http\Controllers\Api\Admin\ChatController;
 
 /*
 |--------------------------------------------------------------------------
@@ -120,6 +121,28 @@ Route::prefix('v1')->group(function () {
                 ->middleware('can:orders.edit');
             Route::delete('/{incompleteOrder}', [IncompleteOrderController::class, 'destroy'])
                 ->middleware('can:orders.edit');
+        });
+
+        // Team chat. Same 'can:' abilities as the web panel (routes/web.php).
+        // Static paths come first; ids are constrained to numbers.
+        Route::prefix('chat')->middleware('can:chat.view')->group(function () {
+            Route::get('/unread-count', [ChatController::class, 'unreadCount']);
+            Route::get('/conversations', [ChatController::class, 'conversations']);
+            Route::get('/conversations/{conversation}/messages', [ChatController::class, 'messages'])
+                ->whereNumber('conversation');
+            Route::post('/conversations/{conversation}/messages', [ChatController::class, 'send'])
+                ->whereNumber('conversation')
+                ->middleware('can:chat.send');
+            Route::patch('/messages/{message}', [ChatController::class, 'update'])
+                ->whereNumber('message')
+                ->middleware('can:chat.send');
+            Route::delete('/messages/{message}', [ChatController::class, 'destroy'])
+                ->whereNumber('message')
+                ->middleware('can:chat.send');
+            Route::get('/mentions', [ChatController::class, 'mentions'])
+                ->middleware('can:chat.send');
+            Route::get('/attachments/{attachment}', [ChatController::class, 'attachment'])
+                ->whereNumber('attachment');
         });
 
         // In-app notification bell (list, unread badge, mark read, clear).

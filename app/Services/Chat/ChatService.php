@@ -412,16 +412,16 @@ class ChatService
     {
         $q = trim($q);
 
-        if ($q === '' || ! $me->can('orders.view')) {
+        if (! $me->can('orders.view')) {
             return [];
         }
 
         $like = '%' . $this->like($q) . '%';
 
         return Order::query()
-            ->where(fn ($b) => $b->where('order_number', 'like', $like)
+            ->when($q !== '', fn ($query) => $query->where(fn ($b) => $b->where('order_number', 'like', $like)
                 ->orWhere('customer_name', 'like', $like)
-                ->orWhere('customer_phone', 'like', $like))
+                ->orWhere('customer_phone', 'like', $like)))
             ->latest('id')
             ->limit(6)
             ->get(['id', 'order_number', 'customer_name', 'status'])
