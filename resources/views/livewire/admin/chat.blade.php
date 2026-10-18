@@ -288,6 +288,10 @@
                 @if ($canSend)
                     <div wire:ignore
                          class="p-3 bg-white relative"
+                         x-on:dragenter="onDragEnter($event)"
+                         x-on:dragover="onDragOver($event)"
+                         x-on:dragleave="onDragLeave($event)"
+                         x-on:drop="onDrop($event)"
                          x-on:livewire-upload-start="uploading = true"
                          x-on:livewire-upload-finish="uploading = false"
                          x-on:livewire-upload-error="uploading = false"
@@ -295,6 +299,10 @@
                          x-on:chat-reset.window="reset()"
                          x-data="{
                             text: '', mentions: [], editing: false, sending: false, uploading: false, files: [], timer: null,
+                            dragging: false, dragDepth: 0, notice: '', noticeTimer: null,
+                            allowed: ['jpg','jpeg','png','gif','webp','pdf','doc','docx','xls','xlsx','csv','txt','zip'],
+                            maxFiles: 5,
+                            maxBytes: 10 * 1024 * 1024,
                             s: { open: false, type: '', items: [], index: 0, start: 0, end: 0 },
 
                             resize() {
@@ -303,6 +311,82 @@
                                 el.style.height = Math.min(el.scrollHeight, 112) + 'px';
                             },
                             closeSuggest() { this.s.open = false; this.s.items = []; },
+                            flash(message) {
+                                this.notice = message;
+                                clearTimeout(this.noticeTimer);
+                                this.noticeTimer = setTimeout(() => { this.notice = ''; }, 4000);
+                            },
+                            hasFiles(e) {
+                                return Array.from(e.dataTransfer?.types || []).includes('Files');
+                            },
+                            onDragEnter(e) {
+                                if (this.editing || !this.hasFiles(e)) return;
+                                e.preventDefault();
+                                this.dragDepth++;
+                                this.dragging = true;
+                            },
+                            onDragOver(e) {
+                                if (this.editing || !this.hasFiles(e)) return;
+                                e.preventDefault();
+                                e.dataTransfer.dropEffect = 'copy';
+                            },
+                            onDragLeave(e) {
+                                if (!this.dragging) return;
+                                this.dragDepth = Math.max(0, this.dragDepth - 1);
+                                if (this.dragDepth === 0) this.dragging = false;
+                            },
+                            onDrop(e) {
+                                this.dragDepth = 0;
+                                this.dragging = false;
+                                if (this.editing || !this.hasFiles(e)) return;
+                                e.preventDefault();
+                                this.addFiles(Array.from(e.dataTransfer.files));
+                            },
+                            onPaste(e) {
+                                if (this.editing) return;
+                                const pasted = Array.from(e.clipboardData?.files || []).filter(f => f.type.startsWith('image/'));
+                                if (pasted.length === 0) return; // plain text paste: let the browser handle it
+                                e.preventDefault();
+                                const stamp = Date.now();
+                                this.addFiles(pasted.map((f, i) => {
+                                    const generic = !f.name || f.name.toLowerCase() === 'image.png';
+                                    if (!generic) return f;
+                                    const ext = (f.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+                                    return new File([f], 'pasted-' + stamp + '-' + (i + 1) + '.' + ext, { type: f.type, lastModified: stamp });
+                                }));
+                            },
+                            addFiles(incoming) {
+                                const input = this.$refs.file;
+                                if (!input || incoming.length === 0) return;
+
+                                const existing = Array.from(input.files);
+                                const dt = new DataTransfer();
+                                const seen = new Set();
+                                const push = (f) => {
+                                    const key = f.name + '|' + f.size + '|' + f.lastModified;
+                                    if (seen.has(key)) return;
+                                    seen.add(key);
+                                    dt.items.add(f);
+                                };
+
+                                existing.forEach(push);
+
+                                let problem = '';
+                                for (const f of incoming) {
+                                    const ext = (f.name.split('.').pop() || '').toLowerCase();
+                                    if (!this.allowed.includes(ext)) { problem = f.name + ' is not an allowed file type.'; continue; }
+                                    if (f.size > this.maxBytes) { problem = f.name + ' is larger than 10 MB.'; continue; }
+                                    if (dt.files.length >= this.maxFiles) { problem = 'You can attach up to ' + this.maxFiles + ' files per message.'; break; }
+                                    push(f);
+                                }
+
+                                if (problem) this.flash(problem);
+                                if (dt.files.length === existing.length) return;
+
+                                input.files = dt.files;
+                                // Triggers Livewire's upload (wire:model) and pickFiles() for the previews.
+                                input.dispatchEvent(new Event('change', { bubbles: true }));
+                            },
                             revokeFiles() {
                                 this.files.forEach(f => { if (f.url) URL.revokeObjectURL(f.url); });
                                 this.files = [];
@@ -377,6 +461,17 @@
                             }
                          }">
 
+                        {{-- Drag & drop overlay --}}
+                        <div x-show="dragging" style="display: none;"
+                             class="absolute inset-0 z-20 rounded-xl border-2 border-dashed border-primary-400 bg-primary-50/90 flex items-center justify-center gap-2 text-sm font-bold text-primary-700 pointer-events-none">
+                            <span class="material-symbols-outlined text-[22px]">upload_file</span>
+                            Drop files to attach
+                        </div>
+
+                        {{-- Attachment notice --}}
+                        <p x-show="notice" x-text="notice" style="display: none;"
+                           class="mb-2 px-3 py-1.5 rounded-lg bg-red-50 border border-red-100 text-xs font-bold text-red-600"></p>
+
                         {{-- Mention suggestions --}}
                         <div x-show="s.open" style="display: none;"
                              class="absolute left-3 right-3 bottom-full mb-1 bg-white border border-gray-100 rounded-xl shadow-xl overflow-hidden z-10 divide-y divide-gray-50">
@@ -432,7 +527,7 @@
                             </label>
 
                             <textarea x-ref="box" x-model="text" rows="1" maxlength="4000"
-                                      x-on:input="onInput()" x-on:keydown="onKey($event)"
+                                      x-on:input="onInput()" x-on:keydown="onKey($event)" x-on:paste="onPaste($event)"
                                       placeholder="Write a message… @ to mention a teammate, # to mention an order"
                                       class="flex-1 min-w-0 px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl placeholder:text-gray-400 resize-none max-h-28 focus:outline-none focus:bg-white focus:border-primary-500 focus:ring-1 focus:ring-primary-500 transition"></textarea>
 
@@ -444,7 +539,7 @@
                                 <span x-show="sending" style="display: none;" class="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
                             </button>
                         </div>
-                        <p class="text-[10px] text-gray-400 px-1 mt-1.5">Enter to send · Shift+Enter for new line</p>
+                        <p class="text-[10px] text-gray-400 px-1 mt-1.5">Enter to send · Shift+Enter for new line · Paste or drop files to attach</p>
                     </div>
                 @else
                     <div class="px-4 py-3 text-xs font-medium text-gray-500 bg-gray-50">

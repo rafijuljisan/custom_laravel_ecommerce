@@ -403,7 +403,7 @@ class ProductDetail extends Component
 
         // Re-fetch with the eager loads / aggregates product-card.blade.php requires,
         // preserving the original recency order.
-        return Product::with(['images', 'category', 'reviews'])
+        return Product::with(['images', 'category', 'reviews', 'variants'])
             ->whereIn('id', $ids)
             ->where('is_active', true)
             ->get()
@@ -438,7 +438,7 @@ class ProductDetail extends Component
         $related = Product::where('category_id', $this->product->category_id)
             ->where('id', '!=', $this->product->id)
             ->where('is_active', true)
-            ->with(['images', 'category', 'reviews'])
+            ->with(['images', 'category', 'reviews', 'variants'])
             ->take(5)
             ->get();
 

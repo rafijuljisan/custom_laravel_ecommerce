@@ -165,6 +165,46 @@ class Order extends Model
     }
 
     /**
+     * Carrybee event / transfer_status (normalised: no "order." prefix, hyphenated,
+     * lowercase) => internal status. Events not listed (pickup-*, delivery-on-hold,
+     * delivery-failed, exchange, paid...) never move the order status.
+     */
+    public const CARRYBEE_STATUS_MAP = [
+        'picked'                          => 'shipped',
+        'at-the-sorting-hub'              => 'shipped',
+        'on-the-way-to-central-warehouse' => 'shipped',
+        'at-central-warehouse'            => 'shipped',
+        'in-transit'                      => 'shipped',
+        'received-at-last-mile-hub'       => 'shipped',
+        'assigned-for-delivery'           => 'assigned_for_delivery',
+        'delivered'                       => 'delivered',
+        'partial-delivery'                => 'delivered',
+        'returned'                        => 'returning',
+        'returned-at-sorting'             => 'returning',
+        'returned-in-transit'             => 'returning',
+        'returned-to-merchant'            => 'returned',
+        'paid-return'                     => 'returned',
+    ];
+
+    /**
+     * Maps a Carrybee webhook event ("order.in-transit") or order-details
+     * transfer_status ("In Transit") to an internal status. Null = leave alone.
+     */
+    public static function resolveCarrybeeStatus(?string $value): ?string
+    {
+        $key = strtolower(trim((string) $value));
+
+        if ($key === '') {
+            return null;
+        }
+
+        $key = preg_replace('/^order\./', '', $key);
+        $key = trim((string) preg_replace('/[\s_]+/', '-', $key), '-');
+
+        return self::CARRYBEE_STATUS_MAP[$key] ?? null;
+    }
+
+    /**
      * The single guard for every courier-driven status change (webhook, manual
      * sync, bulk sync). Returns the status to apply, or null to leave the order alone.
      * Requires a booked parcel, never touches manual/final statuses, forward-only.

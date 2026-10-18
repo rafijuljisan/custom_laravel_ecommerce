@@ -89,13 +89,15 @@
             {{-- On desktop this column is md:w-[46%] and stretches to full card height --}}
             <div class="md:w-[46%] shrink-0 {{ $theme === 'ocean' ? 'md:border-r md:border-white/15' : 'md:border-r border-gray-100' }} flex flex-col" wire:ignore>
 
-                {{-- Inner flex: [thumb strip] + [main image] side-by-side --}}
-                <div class="flex flex-1">
+                {{-- Inner flex: [thumb strip] + [main image] side-by-side.
+                     items-start + the square main image defines the row height;
+                     the thumbnail strip stretches to match it and scrolls if needed. --}}
+                <div class="flex items-stretch">
 
                     {{-- ── Vertical thumbnail strip (LEFT of main image) ── --}}
                     @if ($images->count() > 1)
                         <div class="flex flex-col gap-2 p-2 overflow-y-auto
-                                    h-[270px] sm:h-[360px] md:h-auto
+                                    self-stretch
                                     w-[58px] sm:w-[68px] shrink-0
                                     {{ $theme === 'ocean' ? 'border-r border-white/15 bg-white/5' : 'border-r border-gray-100 bg-gray-50/40' }}
                                     scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent">
@@ -116,8 +118,8 @@
                     {{-- ── Main image area ── --}}
                     {{-- Fixed height on mobile, flex-1 stretches on desktop.
                          Swipe left/right on mobile to change image before opening the modal. --}}
-                    <div class="flex-1 relative bg-gray-50 cursor-zoom-in overflow-hidden touch-pan-y
-                                h-[270px] sm:h-[360px] md:h-auto md:min-h-[400px]"
+                    <div class="flex-1 min-w-0 relative bg-gray-50 cursor-zoom-in overflow-hidden touch-pan-y
+                                aspect-square self-start"
                          x-data="{ touchStartX: 0, touchStartY: 0, swiped: false }"
                          @touchstart="touchStartX = $event.changedTouches[0].screenX; touchStartY = $event.changedTouches[0].screenY; swiped = false"
                          @touchend="

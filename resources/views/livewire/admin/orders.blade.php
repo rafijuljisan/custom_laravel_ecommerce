@@ -372,6 +372,7 @@
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 sm:p-4" x-data="{ filtersOpen: false }">
         @php
             $activeFilterCount = collect([$dateStart, $dateEnd, $statusFilter, $orderLimitFilter, $methodFilter, $courierFilter, $channelFilter])->filter()->count()
+                + (! empty($productFilter) ? 1 : 0)
                 + ($flaggedOnly ? 1 : 0)
                 + (! empty($macroFilters) ? 1 : 0);
         @endphp
@@ -480,13 +481,59 @@
                 </div>
             </x-admin.filter-dropdown>
 
+            <x-admin.filter-dropdown label="Product" :active="! empty($productFilter)"
+                :count="count($productFilter) ?: null" width="w-72" :closeOnSelect="false">
+                <div class="space-y-2">
+                    <input type="text" wire:model.live.debounce.300ms="productSearch"
+                        placeholder="Search product name…" autocomplete="off"
+                        class="w-full text-xs rounded-lg border border-gray-200 px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white">
+
+                    @if ($productFilterSelected->isNotEmpty())
+                        <div class="flex items-center justify-between px-1">
+                            <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Selected</span>
+                            <button type="button" wire:click="clearProductFilter"
+                                class="text-[10px] font-bold text-red-500 hover:text-red-700">Clear</button>
+                        </div>
+                        <div class="space-y-0.5">
+                            @foreach ($productFilterSelected as $p)
+                                <label wire:key="pf-sel-{{ $p->id }}"
+                                    class="flex items-start gap-2 px-2 py-1.5 rounded-lg bg-primary-50 cursor-pointer">
+                                    <input type="checkbox" wire:model.live="productFilter" value="{{ $p->id }}"
+                                        class="mt-0.5 w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 shrink-0">
+                                    <span class="text-xs font-semibold text-primary-700 break-words">{{ $p->name }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    <div class="space-y-0.5">
+                        @forelse ($productFilterOptions as $p)
+                            <label wire:key="pf-opt-{{ $p->id }}"
+                                class="flex items-start gap-2 px-2 py-1.5 rounded-lg hover:bg-gray-50 cursor-pointer">
+                                <input type="checkbox" wire:model.live="productFilter" value="{{ $p->id }}"
+                                    class="mt-0.5 w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 shrink-0">
+                                <span class="text-xs font-semibold text-gray-600 break-words">{{ $p->name }}</span>
+                            </label>
+                        @empty
+                            <p class="px-2 py-2 text-xs text-gray-400">
+                                {{ trim($productSearch) !== '' ? 'No products match your search.' : 'No other products.' }}
+                            </p>
+                        @endforelse
+
+                        @if ($productFilterOptions->count() >= 40)
+                            <p class="px-2 pt-1 text-[10px] text-gray-400">Showing the first 40. Type to narrow down.</p>
+                        @endif
+                    </div>
+                </div>
+            </x-admin.filter-dropdown>
+
             <label class="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-gray-200 bg-gray-50 cursor-pointer whitespace-nowrap">
                 <input type="checkbox" wire:model.live="flaggedOnly"
                        class="w-4 h-4 rounded border-gray-300 text-red-600 focus:ring-red-500">
                 <span class="text-sm font-semibold text-gray-700">🚩 Flagged</span>
             </label>
 
-            @if ($dateStart || $dateEnd || $statusFilter || $orderLimitFilter || $methodFilter || $courierFilter || $channelFilter || $flaggedOnly || $search || ! empty($macroFilters))
+            @if ($dateStart || $dateEnd || $statusFilter || $orderLimitFilter || $methodFilter || $courierFilter || $channelFilter || $flaggedOnly || $search || ! empty($macroFilters) || ! empty($productFilter))
                 <button type="button" wire:click="resetFilters"
                     class="col-span-2 lg:col-span-1 px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-bold text-gray-500 hover:bg-gray-50 transition whitespace-nowrap">
                     Clear filters
@@ -495,6 +542,47 @@
             </div>
         </div>
     </div>
+
+    {{-- Active product filter chips + stat cards (same line) --}}
+    @if ($productFilterSelected->isNotEmpty())
+        @php
+            $statCards = [
+                'total'     => ['Total',     'bg-slate-50 border-slate-200 text-slate-800',       'text-slate-500'],
+                'delivered' => ['Delivered', 'bg-emerald-50 border-emerald-200 text-emerald-800', 'text-emerald-600'],
+                'pending'   => ['Pending',   'bg-amber-50 border-amber-200 text-amber-800',       'text-amber-600'],
+                'returned'  => ['Returned',  'bg-orange-50 border-orange-200 text-orange-800',    'text-orange-600'],
+                'cancelled' => ['Cancelled', 'bg-rose-50 border-rose-200 text-rose-800',          'text-rose-600'],
+            ];
+        @endphp
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 bg-white border border-gray-100 rounded-2xl shadow-sm px-3 py-2.5">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Products:</span>
+                @foreach ($productFilterSelected as $p)
+                    <span wire:key="pf-chip-{{ $p->id }}"
+                        class="inline-flex items-center gap-1.5 text-xs font-bold bg-primary-50 text-primary-700 border border-primary-200 pl-3 pr-1.5 py-1 rounded-full max-w-full">
+                        <span class="truncate max-w-[220px]">{{ $p->name }}</span>
+                        <button type="button" wire:click="removeProductFilter({{ $p->id }})"
+                            class="w-4 h-4 inline-flex items-center justify-center rounded-full hover:bg-primary-100 hover:text-primary-900 transition"
+                            aria-label="Remove {{ $p->name }}">×</button>
+                    </span>
+                @endforeach
+                <button type="button" wire:click="clearProductFilter"
+                    class="text-xs font-bold text-gray-500 hover:text-gray-800 hover:underline">Clear products</button>
+            </div>
+
+            @if (! empty($productStats))
+                <div class="flex flex-wrap items-stretch gap-2 lg:ml-auto">
+                    @foreach ($statCards as $key => [$label, $cardClass, $subClass])
+                        <div wire:key="pf-stat-{{ $key }}" class="rounded-xl border px-3 py-1.5 min-w-[104px] {{ $cardClass }}">
+                            <p class="text-[10px] font-bold uppercase tracking-wider {{ $subClass }}">{{ $label }}</p>
+                            <p class="text-sm font-black font-mono leading-tight">৳{{ number_format($productStats[$key]['amount'], 0) }}</p>
+                            <p class="text-[10px] font-semibold {{ $subClass }}">{{ number_format($productStats[$key]['count']) }} {{ \Illuminate\Support\Str::plural('order', $productStats[$key]['count']) }}</p>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+    @endif
 
     {{-- ============================================================
          MOBILE / TABLET — Card list (< lg)

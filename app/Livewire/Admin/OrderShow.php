@@ -1179,6 +1179,93 @@ class OrderShow extends Component
         session()->flash('success', 'Return request status: ' . ucfirst((string) ($request['status'] ?? 'unknown')));
     }
 
+    /** Order statuses in which a booked Carrybee parcel may still be cancelled. */
+    private const CARRYBEE_CANCELLABLE_STATUSES = ['processing', 'shipped', 'assigned_for_delivery'];
+
+    /** Carrybee statuses after which cancelling makes no sense. */
+    private const CARRYBEE_FINAL_COURIER_STATUSES = [
+        'delivered', 'partial-delivery', 'returned', 'returned-at-sorting',
+        'returned-in-transit', 'returned-to-merchant', 'paid-return', 'exchange', 'paid',
+    ];
+
+    private function canCancelCarrybeeParcel(Order $order): bool
+    {
+        return auth()->user()->can('orders.edit')
+            && $order->courier === 'carrybee'
+            && ! empty($order->consignment_id)
+            && in_array($order->status, self::CARRYBEE_CANCELLABLE_STATUSES, true)
+            && ! in_array((string) $order->courier_status, self::CARRYBEE_FINAL_COURIER_STATUSES, true);
+    }
+
+    /**
+     * Cancel the Carrybee parcel, detach the courier from the order and send it
+     * back to Pending so it can be rebooked or delivered directly.
+     */
+    public function cancelCarrybeeParcel(string $reason = ''): void
+    {
+        abort_unless(auth()->user()->can('orders.edit'), 403);
+
+        $reason = trim($reason) !== '' ? trim($reason) : 'Cancelled by merchant';
+
+        if (mb_strlen($reason) > 200) {
+            session()->flash('error', 'Cancellation reason must be 200 characters or fewer.');
+            return;
+        }
+
+        $order = $this->findOrder();
+
+        if (! $this->canCancelCarrybeeParcel($order)) {
+            session()->flash('error', 'This parcel can no longer be cancelled.');
+            return;
+        }
+
+        $consignmentId = (string) $order->consignment_id;
+
+        try {
+            app(CourierService::class)->carrybee()->cancelOrder($consignmentId, $reason);
+        } catch (\Throwable $e) {
+            Log::warning('Carrybee cancel failed', ['order' => $this->orderId, 'error' => $e->getMessage()]);
+            session()->flash('error', 'Carrybee did not cancel the parcel: ' . $e->getMessage());
+            return;
+        }
+
+        DB::transaction(function () use ($consignmentId, $reason) {
+            $order = Order::lockForUpdate()->findOrFail($this->orderId);
+
+            // Booking changed while we were talking to Carrybee — leave it alone.
+            if ((string) $order->consignment_id !== $consignmentId) {
+                return;
+            }
+
+            $order->update([
+                'courier'                  => null,
+                'consignment_id'           => null,
+                'tracking_number'          => null,
+                'tracking_url'             => null,
+                'courier_status'           => null,
+                'courier_delivery_fee'     => null,
+                'courier_cod_fee'          => null,
+                'courier_collected_amount' => null,
+                'courier_payout_status'    => null,
+                'courier_invoice_id'       => null,
+                'courier_paid_at'          => null,
+                'status'                   => 'pending',
+            ]);
+
+            OrderStatusHistory::create([
+                'order_id'   => $order->id,
+                'status'     => 'pending',
+                'note'       => 'Carrybee parcel ' . $consignmentId . ' cancelled by admin — ' . $reason,
+                'created_at' => now(),
+            ]);
+        });
+
+        $this->edit_tracking_number = '';
+        $this->edit_tracking_url    = '';
+
+        session()->flash('success', 'Carrybee parcel cancelled. The order is back to Pending.');
+    }
+
     public function syncCourierStatus(): void
     {
         $order  = $this->findOrder();
@@ -1188,7 +1275,9 @@ class OrderShow extends Component
             $order->update(['courier_status' => $status]);
             session()->flash('success', 'Courier status synced: ' . $status);
 
-            $resolved = Order::resolveCourierStatus($status);
+            $resolved = $order->courier === 'carrybee'
+                ? (Order::resolveCarrybeeStatus($status) ?? Order::resolveCourierStatus($status))
+                : Order::resolveCourierStatus($status);
 
             // A finished parcel now awaits a payout from the courier (never downgrade a paid one).
             if (in_array($resolved, ['delivered', 'returned', 'cancelled'], true) && $order->courier_payout_status !== 'paid') {
@@ -1286,6 +1375,7 @@ class OrderShow extends Component
             'statuses'      => Order::STATUS_FLOW,
             'orderStatuses' => Order::STATUS_META,
             'canEditItems'  => $this->canEditItems($order),
+            'canCancelCarrybee' => $this->canCancelCarrybeeParcel($order),
             'returnRequest'    => app(ReturnRequestService::class)->current($order),
             'canRequestReturn' => auth()->user()->can('orders.edit')
                 && app(ReturnRequestService::class)->canRequest($order),

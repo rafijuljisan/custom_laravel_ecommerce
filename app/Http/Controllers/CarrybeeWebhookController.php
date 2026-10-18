@@ -2,34 +2,55 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CourierTrackingEvent;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Setting;
 use App\Notifications\OrderDeliveredNotification;
 use App\Notifications\OrderShippedNotification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 
 class CarrybeeWebhookController extends Controller
 {
-    /**
-     * Events that should flip the merchant-facing order status.
-     * Anything not listed here only updates `courier_status`.
-     */
-    private const STATUS_MAP = [
-        'order.assigned-for-delivery' => 'shipped',
-        'order.delivered'             => 'delivered',
-        'order.partial-delivery'      => 'delivered',
-        'order.returned'              => 'cancelled',
-        'order.returned-to-merchant'  => 'cancelled',
-    ];
-
     /**
      * Events that carry data but are not delivery states. They must not be written
      * to courier_status, or "paid" would hide "delivered".
      */
     private const NON_STATUS_EVENTS = ['order.created', 'order.updated', 'order.paid'];
+
+    /** Events that only carry fees; too noisy for the tracking timeline. */
+    private const NO_TIMELINE_EVENTS = ['order.created', 'order.updated'];
+
+    /** Timeline wording per event. Unknown events fall back to a prettified name. */
+    private const EVENT_LABELS = [
+        'order.pickup-requested'                => 'Pickup requested',
+        'order.assigned-for-pickup'             => 'Assigned for pickup',
+        'order.picked'                          => 'Picked up from store',
+        'order.pickup-failed'                   => 'Pickup failed',
+        'order.pickup-cancelled'                => 'Pickup cancelled',
+        'order.at-the-sorting-hub'              => 'At the sorting hub',
+        'order.on-the-way-to-central-warehouse' => 'On the way to central warehouse',
+        'order.at-central-warehouse'            => 'At central warehouse',
+        'order.in-transit'                      => 'In transit',
+        'order.received-at-last-mile-hub'       => 'Received at last-mile hub',
+        'order.assigned-for-delivery'           => 'Assigned for delivery',
+        'order.delivery-on-hold'                => 'Delivery on hold',
+        'order.delivered'                       => 'Delivered',
+        'order.partial-delivery'                => 'Partially delivered',
+        'order.delivery-failed'                 => 'Delivery failed',
+        'order.returned'                        => 'Return started',
+        'order.paid-return'                     => 'Paid return',
+        'order.exchange'                        => 'Exchange',
+        'order.paid'                            => 'Payout paid',
+        'order.returned-at-sorting'             => 'Returned parcel at sorting hub',
+        'order.returned-in-transit'             => 'Returned parcel in transit',
+        'order.returned-to-merchant'            => 'Returned to merchant',
+    ];
 
     public function handle(Request $request)
     {
@@ -38,13 +59,18 @@ class CarrybeeWebhookController extends Controller
         // "Try Sandbox" verification handshake (event: webhook.integration,
         // header value: a token they generate on the fly) and to every real
         // event afterwards (header value: your configured webhook secret).
-        // We must never withhold this echo based on our own validation —
-        // doing so is what causes the "Actual: N/A / 401" failure.
+        // We must never withhold this echo based on our own validation.
         $receivedSecret = trim((string) $request->header('X-CB-Webhook-Integration-Header', ''));
+
+        // Carrybee's webhook-events page documents X-Carrybee-Webhook-Signature instead.
+        // Accept it as a fallback for verification only (the echo below stays as-is).
+        $verifySecret = $receivedSecret !== ''
+            ? $receivedSecret
+            : trim(trim((string) $request->header('X-Carrybee-Webhook-Signature', '')), '"');
 
         Log::info('Carrybee webhook received', [
             'header_present' => $request->hasHeader('X-CB-Webhook-Integration-Header'),
-            'header_value'   => $receivedSecret,
+            'signature_present' => $request->hasHeader('X-Carrybee-Webhook-Signature'),
             'event'          => $request->input('event'),
         ]);
 
@@ -52,36 +78,141 @@ class CarrybeeWebhookController extends Controller
         $event         = $payload['event'] ?? null;
         $consignmentId = $payload['consignment_id'] ?? null;
 
-        // Verification handshake — nothing to process, just prove we're alive.
-        if ($event === 'webhook.integration' || ! $consignmentId) {
-            return response('', 202)->header('X-CB-Webhook-Integration-Header', $receivedSecret);
+        if ($event === 'order.create-failed') {
+            Log::warning('Carrybee order.create-failed', [
+                'merchant_order_id' => $payload['merchant_order_id'] ?? null,
+                'reason'            => $payload['reason'] ?? null,
+                'causes'            => $payload['causes'] ?? null,
+            ]);
         }
 
-        // For real order events, only *act* on the payload if the secret
-        // matches what's configured in Settings. We still return 202 with
-        // the header echoed either way (per Carrybee's contract) — we just
-        // silently skip applying the update if it doesn't match, so a
-        // spoofed request can't forge order status changes.
-        $expectedSecret = Setting::get('carrybee_webhook_secret');
+        // Verification handshake / events without a consignment — nothing to process.
+        if ($event === 'webhook.integration' || ! $consignmentId || ! is_string($event)) {
+            return $this->acknowledge($receivedSecret);
+        }
 
-        if (! $expectedSecret || $receivedSecret !== $expectedSecret) {
+        // Only *act* on the payload if the secret matches Settings. We still
+        // return 202 either way (per Carrybee's contract), so a spoofed request
+        // can't forge order changes.
+        $expectedSecret = (string) Setting::get('carrybee_webhook_secret');
+
+        if ($expectedSecret === '' || ! hash_equals($expectedSecret, $verifySecret)) {
             Log::warning('Carrybee webhook: secret mismatch — event ignored but acknowledged.', [
                 'event' => $event,
             ]);
-            return response('', 202)->header('X-CB-Webhook-Integration-Header', $receivedSecret);
+
+            return $this->acknowledge($receivedSecret);
         }
 
+        try {
+            $notify = DB::transaction(fn () => $this->applyEvent((string) $consignmentId, $event, $payload));
+
+            $this->sendCustomerNotification($notify);
+        } catch (\Throwable $e) {
+            Log::error('Carrybee webhook processing failed', [
+                'event'          => $event,
+                'consignment_id' => $consignmentId,
+                'error'          => $e->getMessage(),
+            ]);
+        }
+
+        return $this->acknowledge($receivedSecret);
+    }
+
+    private function acknowledge(string $receivedSecret)
+    {
+        return response('', 202)->header('X-CB-Webhook-Integration-Header', $receivedSecret);
+    }
+
+    /**
+     * Applies one event to its order inside a transaction (row-locked, so a retried
+     * or concurrent delivery of the same event can't double-apply).
+     *
+     * @return array{order: Order, class: class-string}|null Customer email to send after commit.
+     */
+    private function applyEvent(string $consignmentId, string $event, array $payload): ?array
+    {
         $order = Order::where('consignment_id', $consignmentId)
             ->where('courier', 'carrybee')
+            ->lockForUpdate()
             ->first();
 
-        if ($order) {
-            $this->applyEvent($order, $event, $payload);
-        } else {
+        if (! $order) {
             Log::info('Carrybee webhook: no matching order for consignment ' . $consignmentId);
+
+            return null;
         }
 
-        return response('', 202)->header('X-CB-Webhook-Integration-Header', $receivedSecret);
+        $courierStatus = str_replace('order.', '', $event);
+        $isStatusEvent = ! in_array($event, self::NON_STATUS_EVENTS, true);
+        $resolved      = Order::resolveCarrybeeStatus($event);
+
+        // Tracking timeline row. A repeat of the same event (Carrybee retry) is skipped entirely.
+        if (! in_array($event, self::NO_TIMELINE_EVENTS, true)) {
+            $tracking = CourierTrackingEvent::firstOrCreate(
+                [
+                    'order_id'     => $order->id,
+                    'message_hash' => sha1($order->id . '|' . $event . '|' . ($payload['timestamptz'] ?? '') . '|' . $order->consignment_id),
+                ],
+                [
+                    'courier'        => 'carrybee',
+                    'message'        => $this->timelineMessage($event, $payload),
+                    'event_at'       => $this->eventTime($payload),
+                    'derived_status' => $resolved,
+                ]
+            );
+
+            if (! $tracking->wasRecentlyCreated) {
+                return null;
+            }
+        }
+
+        $previousStatus = $order->status;
+
+        $updates = $isStatusEvent ? ['courier_status' => $courierStatus] : [];
+
+        // Collected by the courier != paid to us. payment_status changes only on the
+        // courier's payout event (order.paid below), a posted settlement, or manually.
+        $updates += $this->courierFinanceFields($order, $event, $payload);
+
+        // Forward-only, booked parcels only, never overrides manual cancel/hold.
+        $newStatus = $order->courierTransitionTo($resolved);
+
+        if ($newStatus) {
+            $updates['status'] = $newStatus;
+        }
+
+        if (! empty($updates)) {
+            $order->update($updates);
+        }
+
+        if ($event === 'order.paid') {
+            $order->markPaidByCourierPayout(
+                'Carrybee payout' . (! empty($payload['invoice_id']) ? ' ' . $payload['invoice_id'] : '')
+            );
+        }
+
+        if ($newStatus) {
+            OrderStatusHistory::create([
+                'order_id'   => $order->id,
+                'status'     => $newStatus,
+                'note'       => 'Carrybee webhook: ' . $courierStatus . (! empty($payload['reason']) ? ' — ' . Str::limit((string) $payload['reason'], 150) : ''),
+                'created_at' => now(),
+            ]);
+        }
+
+        if (! $newStatus || ! $order->customer_email) {
+            return null;
+        }
+
+        $class = match (true) {
+            $newStatus === 'delivered' => OrderDeliveredNotification::class,
+            in_array($newStatus, ['shipped', 'assigned_for_delivery'], true)
+                && in_array($previousStatus, ['pending', 'processing'], true) => OrderShippedNotification::class,
+            default => null,
+        };
+
+        return $class ? ['order' => $order->fresh(), 'class' => $class] : null;
     }
 
     /**
@@ -103,7 +234,10 @@ class CarrybeeWebhookController extends Controller
             }
         }
 
-        if (in_array($event, ['order.delivered', 'order.partial-delivery', 'order.returned', 'order.paid-return'], true)
+        if (in_array($event, [
+                'order.delivered', 'order.partial-delivery', 'order.returned',
+                'order.returned-to-merchant', 'order.paid-return',
+            ], true)
             && $order->courier_payout_status !== 'paid') {
             $fields['courier_payout_status'] = 'unpaid';
         }
@@ -115,62 +249,73 @@ class CarrybeeWebhookController extends Controller
                 $fields['courier_invoice_id'] = substr((string) $payload['invoice_id'], 0, 100);
             }
 
-            try {
-                $fields['courier_paid_at'] = ! empty($payload['timestamptz'])
-                    ? \Illuminate\Support\Carbon::parse($payload['timestamptz'])
-                    : now();
-            } catch (\Throwable) {
-                $fields['courier_paid_at'] = now();
-            }
+            $fields['courier_paid_at'] = $this->eventTime($payload);
         }
 
         return $fields;
     }
 
-    private function applyEvent(Order $order, string $event, array $payload): void
+    /** One readable timeline line: label plus any rider / attempt / reason / money details. */
+    private function timelineMessage(string $event, array $payload): string
     {
-        $courierStatus = str_replace('order.', '', $event);
-        $isStatusEvent = ! in_array($event, self::NON_STATUS_EVENTS, true);
+        $message = self::EVENT_LABELS[$event]
+            ?? ucfirst(str_replace('-', ' ', str_replace('order.', '', $event)));
 
-        $updates = $isStatusEvent ? ['courier_status' => $courierStatus] : [];
+        $details = [];
 
-        // Collected by the courier != paid to us. payment_status changes only on the
-        // courier's payout event (order.paid below), a posted settlement, or manually.
-        $updates += $this->courierFinanceFields($order, $event, $payload);
-
-        $newStatus = self::STATUS_MAP[$event] ?? null;
-        if ($newStatus && $order->status !== $newStatus) {
-            $updates['status'] = $newStatus;
+        if (! empty($payload['agent_name'])) {
+            $details[] = 'Rider: ' . $payload['agent_name']
+                . (! empty($payload['agent_phone']) ? ' (' . $payload['agent_phone'] . ')' : '');
         }
 
-        $order->update($updates);
-
-        if ($event === 'order.paid') {
-            $order->markPaidByCourierPayout(
-                'Carrybee payout' . (! empty($payload['invoice_id']) ? ' ' . $payload['invoice_id'] : '')
-            );
+        if (isset($payload['attempt']) && is_numeric($payload['attempt'])) {
+            $details[] = 'Attempt ' . (int) $payload['attempt'];
         }
 
-        if ($isStatusEvent || $event === 'order.paid') {
-            OrderStatusHistory::create([
-                'order_id'   => $order->id,
-                'status'     => $newStatus ?? $order->status,
-                'note'       => 'Carrybee webhook: ' . $courierStatus . (! empty($payload['reason']) ? ' — ' . $payload['reason'] : ''),
-                'created_at' => now(),
-            ]);
+        if (! empty($payload['reason']) && is_scalar($payload['reason'])) {
+            $details[] = 'Reason: ' . $payload['reason'];
         }
 
-        if ($newStatus && $order->customer_email) {
-            $notificationClass = match ($newStatus) {
-                'shipped'   => OrderShippedNotification::class,
-                'delivered' => OrderDeliveredNotification::class,
-                default     => null,
-            };
+        if (! empty($payload['remarks']) && is_scalar($payload['remarks'])) {
+            $details[] = 'Remarks: ' . $payload['remarks'];
+        }
 
-            if ($notificationClass) {
-                Notification::route('mail', $order->customer_email)
-                    ->notify(new $notificationClass($order));
-            }
+        if (isset($payload['collected_amount']) && is_numeric($payload['collected_amount'])) {
+            $details[] = 'Collected ৳' . number_format((float) $payload['collected_amount'], 2);
+        }
+
+        if (! empty($payload['invoice_id']) && is_scalar($payload['invoice_id'])) {
+            $details[] = 'Payout ref ' . $payload['invoice_id'];
+        }
+
+        if ($details) {
+            $message .= ' — ' . implode(' · ', $details);
+        }
+
+        return Str::limit($message, 500, '…');
+    }
+
+    private function eventTime(array $payload): Carbon
+    {
+        try {
+            return ! empty($payload['timestamptz']) ? Carbon::parse($payload['timestamptz']) : now();
+        } catch (\Throwable) {
+            return now();
+        }
+    }
+
+    /** @param array{order: Order, class: class-string}|null $notify */
+    private function sendCustomerNotification(?array $notify): void
+    {
+        if (! $notify || ! $notify['order']->customer_email) {
+            return;
+        }
+
+        try {
+            Notification::route('mail', $notify['order']->customer_email)
+                ->notify(new $notify['class']($notify['order']));
+        } catch (\Throwable $e) {
+            Log::warning('Carrybee status notification failed: ' . $e->getMessage());
         }
     }
 }

@@ -112,6 +112,10 @@ class Orders extends Component
     public string $courierFilter    = ''; // '', 'steadfast', 'pathao', 'redx', 'carrybee'
     public string $channelFilter    = ''; // '', 'online_store', 'facebook_shop', 'manual'
 
+    /** @var array<int, string> Product IDs (strings, as sent by the checkboxes). An order matches if it contains ANY of them. */
+    public array  $productFilter    = [];
+    public string $productSearch    = ''; // search box inside the Product dropdown; not a filter itself
+
     // Table sorting (new)
     #[Locked]
     public string $sortField     = 'created_at';
@@ -230,6 +234,14 @@ class Orders extends Component
         ], true)) {
             $this->clearSelection();
         }
+
+        // Covers 'productFilter' and nested keys like 'productFilter.0'.
+        // 'productSearch' is deliberately excluded: typing in the dropdown's search box
+        // must not wipe the selection or jump pages.
+        if (str_starts_with((string) $name, 'productFilter')) {
+            $this->clearSelection();
+            $this->resetPage();
+        }
     }
 
     private function clearSelection(): void
@@ -284,7 +296,7 @@ class Orders extends Component
         $this->reset([
             'search', 'statusFilter', 'flaggedOnly', 'macroFilters',
             'dateStart', 'dateEnd', 'orderLimitFilter', 'methodFilter',
-            'courierFilter', 'channelFilter',
+            'courierFilter', 'channelFilter', 'productFilter', 'productSearch',
         ]);
         $this->clearSelection();
         $this->resetPage();
@@ -308,10 +320,73 @@ class Orders extends Component
     // Base filtered query, shared by the table render() and CSV export
     // ---------------------------------------------------------------
 
-    private function filteredOrdersQuery()
+    /**
+     * Client state is never trusted: only positive integer IDs are used.
+     *
+     * @return array<int, int>
+     */
+    private function productFilterIds(): array
+    {
+        return array_values(array_unique(array_filter(array_map('intval', $this->productFilter))));
+    }
+
+    /** Remove a single product chip. */
+    public function removeProductFilter(int $productId): void
+    {
+        $this->productFilter = array_values(array_filter(
+            $this->productFilter,
+            fn ($id) => (string) $id !== (string) $productId
+        ));
+
+        $this->clearSelection();
+        $this->resetPage();
+    }
+
+    public function clearProductFilter(): void
+    {
+        $this->reset(['productFilter', 'productSearch']);
+        $this->clearSelection();
+        $this->resetPage();
+    }
+
+    /**
+     * Count + amount per status bucket for the current filters (status filters ignored).
+     * One grouped query; no eager loads.
+     *
+     * @return array<string, array{count: int, amount: float}>
+     */
+    private function productFilterStats(): array
+    {
+        $rows = $this->filteredOrdersQuery(true)
+            ->setEagerLoads([])
+            ->toBase()
+            ->selectRaw('status, count(*) as orders_count, coalesce(sum(total), 0) as amount')
+            ->groupBy('status')
+            ->get()
+            ->keyBy('status');
+
+        $bucket = fn (array $statuses): array => [
+            'count'  => (int) collect($statuses)->sum(fn ($s) => (int) ($rows->get($s)->orders_count ?? 0)),
+            'amount' => (float) collect($statuses)->sum(fn ($s) => (float) ($rows->get($s)->amount ?? 0)),
+        ];
+
+        return [
+            'total'     => $bucket($rows->keys()->all()),
+            'delivered' => $bucket(['delivered']),
+            'pending'   => $bucket(['pending', 'processing', 'scheduled', 'on_hold', 'shipped', 'assigned_for_delivery']),
+            'returned'  => $bucket(['returning', 'returned']),
+            'cancelled' => $bucket(['cancelled']),
+        ];
+    }
+
+    /**
+     * @param bool $ignoreStatus When true, the group tabs and the status dropdown are skipped
+     *                           (used by the product stat cards so every status stays visible).
+     */
+    private function filteredOrdersQuery(bool $ignoreStatus = false)
     {
         return Order::with(['items', 'shippingZone', 'latestTrackingEvent'])
-            ->when(! empty($this->macroFilters), function ($q) {
+            ->when(! $ignoreStatus && ! empty($this->macroFilters), function ($q) {
                 // Client state is never trusted: only known group keys are used.
                 $statuses = collect($this->macroFilters)
                     ->filter(fn ($g) => isset(self::MACRO_GROUPS[$g]))
@@ -330,13 +405,16 @@ class Orders extends Component
                        ->orWhere('customer_phone', 'like', "%{$this->search}%")
                 )
             )
-            ->when($this->statusFilter, fn ($q) => $q->where('status', $this->statusFilter))
+            ->when(! $ignoreStatus && $this->statusFilter, fn ($q) => $q->where('status', $this->statusFilter))
             ->when($this->flaggedOnly, fn ($q) => $q->where('is_flagged', true))
             ->when($this->methodFilter, fn ($q) => $q->where('payment_method', $this->methodFilter))
             ->when($this->courierFilter, fn ($q) => $this->courierFilter === Order::DELIVERY_DIRECT
                 ? $q->where('delivery_method', Order::DELIVERY_DIRECT)
                 : $q->where('courier', $this->courierFilter))
             ->when($this->channelFilter, fn ($q) => $q->where('sales_channel', $this->channelFilter))
+            ->when(! empty($this->productFilter), fn ($q) =>
+                $q->whereHas('items', fn ($items) => $items->whereIn('product_id', $this->productFilterIds()))
+            )
             ->when($this->dateStart, fn ($q) => $q->whereDate('created_at', '>=', $this->dateStart))
             ->when($this->dateEnd, fn ($q) => $q->whereDate('created_at', '<=', $this->dateEnd))
             ->when($this->orderLimitFilter, function ($q) {
@@ -2299,7 +2377,35 @@ class Orders extends Component
 
         [$stats, $macroCounts] = $this->buildStats();
 
+        // Product filter dropdown: only needed on the Orders tab.
+        // Selected products are always shown; the rest is capped at 40 and searchable.
+        $productFilterSelected = collect();
+        $productFilterOptions  = collect();
+
+        if ($this->mainTab === 'orders') {
+            $selectedIds = $this->productFilterIds();
+            $term        = trim($this->productSearch);
+
+            if (! empty($selectedIds)) {
+                $productFilterSelected = Product::whereIn('id', $selectedIds)
+                    ->orderBy('name')
+                    ->get(['id', 'name']);
+            }
+
+            $productFilterOptions = Product::query()
+                ->when(! empty($selectedIds), fn ($q) => $q->whereNotIn('id', $selectedIds))
+                ->when($term !== '', fn ($q) => $q->where('name', 'like', '%' . $term . '%'))
+                ->orderBy('name')
+                ->limit(40)
+                ->get(['id', 'name']);
+        }
+
+        $productStats = ($this->mainTab === 'orders' && ! empty($this->productFilter))
+            ? $this->productFilterStats()
+            : [];
+
         return view('livewire.admin.orders', [
+            'productStats'        => $productStats,
             'mainTab'             => $this->mainTab ?? 'orders',
             'macroFilters'        => $this->macroFilters,
             'macroCounts'         => $macroCounts,
@@ -2312,6 +2418,8 @@ class Orders extends Component
             'quickViewOrder'      => $quickViewOrder,
             'incompleteOrders'    => $incompleteOrders,
             'paymentMethods'      => $paymentMethods,
+            'productFilterSelected' => $productFilterSelected,
+            'productFilterOptions'  => $productFilterOptions,
             'couriers'            => ['steadfast', 'pathao', 'redx', 'carrybee', 'direct'],
             'stats'               => $stats,
         ]);

@@ -489,6 +489,38 @@
                         @endif
                     </div>
 
+                    {{-- Cancel parcel (Carrybee only) --}}
+                    @if ($order->courier === 'carrybee' && $canCancelCarrybee)
+                        <div class="bg-gray-50 border border-gray-100 rounded-xl px-4 py-3.5 space-y-3" x-data="{ open: false, reason: '' }">
+                            <h4 class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Cancel Parcel</h4>
+                            <p class="text-xs text-gray-500">
+                                Cancels this parcel on Carrybee and moves the order back to Pending, so you can rebook or deliver directly.
+                            </p>
+
+                            <button type="button" x-on:click="open = true" x-show="! open"
+                                class="w-full py-2 bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-bold rounded-lg transition">
+                                Cancel Carrybee Parcel
+                            </button>
+
+                            <div x-show="open" x-cloak class="space-y-2">
+                                <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider">Reason (optional)</label>
+                                <textarea x-model="reason" rows="2" maxlength="200" placeholder="e.g. Customer asked to cancel"
+                                    class="w-full text-xs rounded-lg border border-gray-200 px-3 py-2 bg-white resize-none focus:outline-none focus:ring-2 focus:ring-rose-500"></textarea>
+                                <div class="flex gap-2">
+                                    <button type="button" x-on:click="open = false; reason = ''"
+                                        class="px-3 py-2 text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition">Back</button>
+                                    <button type="button"
+                                        wire:loading.attr="disabled" wire:target="cancelCarrybeeParcel"
+                                        x-on:click="if (confirm('Cancel this parcel on Carrybee?')) { $wire.cancelCarrybeeParcel(reason); open = false; reason = ''; }"
+                                        class="flex-1 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold rounded-lg transition">
+                                        <span wire:loading.remove wire:target="cancelCarrybeeParcel">Confirm Cancel</span>
+                                        <span wire:loading wire:target="cancelCarrybeeParcel">Cancelling…</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+
                     {{-- Return request (Steadfast only) --}}
                     @if ($order->courier === 'steadfast' && $order->consignment_id)
                         @php

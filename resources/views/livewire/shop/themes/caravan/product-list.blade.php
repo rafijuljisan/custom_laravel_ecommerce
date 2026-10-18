@@ -30,6 +30,9 @@
     @if (session()->has('cart_success'))
         <div class="cv-flashmsg" role="status" x-data x-init="setTimeout(() => $el.remove(), 3000)">{{ session('cart_success') }}</div>
     @endif
+    @if (session()->has('cart_error'))
+        <p class="cv-err" role="alert" x-data x-init="setTimeout(() => $el.remove(), 4000)">⚠ {{ session('cart_error') }}</p>
+    @endif
 
     <div class="cv-shop">
 

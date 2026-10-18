@@ -187,6 +187,14 @@
                 </div>
             @endif
 
+            {{-- Cart feedback (also fires from Related / Recently viewed cards) --}}
+            @if (session()->has('cart_success'))
+                <div class="cv-flashmsg" role="status" x-data x-init="setTimeout(() => $el.remove(), 3000)">{{ session('cart_success') }}</div>
+            @endif
+            @if (session()->has('cart_error'))
+                <p class="cv-err" role="alert" x-data x-init="setTimeout(() => $el.remove(), 4000)">⚠ {{ session('cart_error') }}</p>
+            @endif
+
             {{-- Quantity + actions --}}
             <div class="cv-buy">
                 <div class="cv-q">
@@ -268,6 +276,11 @@
                 <a href="https://wa.me/?text={{ $shareTitle }}%20{{ $shareUrl }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
                 <button type="button" @click="navigator.clipboard.writeText(@js(request()->fullUrl())).then(() => { copied = true; setTimeout(() => copied = false, 2000) })">
                     <span x-show="!copied">Copy link</span><span x-show="copied" x-cloak>Copied ✓</span>
+                </button>
+                <button type="button" wire:click="toggleWishlist"
+                        aria-pressed="{{ $isWishlisted ? 'true' : 'false' }}"
+                        @if ($isWishlisted) style="color:#ff6b81" @endif>
+                    {{ $isWishlisted ? '♥ Saved' : '♡ Wishlist' }}
                 </button>
             </div>
         </div>
@@ -468,7 +481,7 @@
     <div class="cv-sticky">
         <div>
             <small>{{ $product->name }}@if ($selVariant) · {{ $selVariant->attribute_value }}@endif</small>
-            <b>{{ $money($lineTotal) }}</b>
+            <b>{{ $priceRange ? 'From ' : '' }}{{ $money($lineTotal) }}</b>
         </div>
         <button type="button" class="cv-b cv-b1" wire:click="buyNow" wire:loading.attr="disabled" wire:target="buyNow"
                 @if ($isOut) disabled @endif>{{ $isOut ? 'Sold out' : 'Buy now' }}</button>

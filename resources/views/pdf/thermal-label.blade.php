@@ -35,7 +35,7 @@
     .section-label { font-size: 5.5pt; text-transform: uppercase; color: #555; font-weight: bold; }
     .customer-name { font-size: {{ $size === '3x3' ? '10pt' : '8.5pt' }}; font-weight: bold; line-height: 1.1; }
     .customer-phone { font-size: {{ $size === '3x3' ? '9pt' : '8pt' }}; font-weight: bold; font-family: monospace; line-height: 1.1; }
-        .customer-address { font-size: 6.6pt; line-height: 1.12; height: 7.9mm; overflow: hidden; margin-top: 0.2mm; }
+        .customer-address { font-size: 6.6pt; line-height: 1.25; height: 8.8mm; overflow: hidden; margin-top: 0.2mm; }
 
         .cod-box {
         border: 1px solid #111; padding: 0.5mm; text-align: center; margin: 0 0 0.8mm 0;

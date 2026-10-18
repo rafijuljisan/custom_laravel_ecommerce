@@ -46,8 +46,11 @@ class InvoiceController extends Controller
             'fontDir' => array_merge($fontDirs, [$banglaFontDir]),
             'fontdata' => array_merge($fontData, [
                 'notosansbengali' => [
-                    'R' => 'NotoSansBengali-Regular.ttf',
-                    'B' => 'NotoSansBengali-Bold.ttf',
+                    'R'      => 'NotoSansBengali-Regular.ttf',
+                    'B'      => 'NotoSansBengali-Bold.ttf',
+                    // Enable OpenType shaping so Bengali vowel signs (ে ো ৈ),
+                    // conjuncts (ঙ্গ, ট্ট) and nukta letters (ড় ঢ় য়) render correctly.
+                    'useOTL' => 0xFF,
                 ],
             ]),
         ];
@@ -58,9 +61,41 @@ class InvoiceController extends Controller
      */
     private function getDefaultFont(): string
     {
-        return file_exists(resource_path('fonts/notosansbengali/NotoSansBengali-Regular.ttf'))
-            ? 'notosansbengali'
-            : 'dejavusans'; // mPDF standard default
+        $font = resource_path('fonts/notosansbengali/NotoSansBengali-Regular.ttf');
+
+        if (file_exists($font)) {
+            return 'notosansbengali';
+        }
+
+        // Bengali text and the ৳ sign cannot render with DejaVu, so make the
+        // fallback visible in the log instead of failing silently.
+        \Illuminate\Support\Facades\Log::warning('Bengali PDF font missing: ' . $font);
+
+        return 'dejavusans'; // mPDF standard default
+    }
+
+    /**
+     * mPDF's OpenType parser (enabled by 'useOTL') triggers harmless PHP 8
+     * warnings such as "Undefined array key" inside its own source files.
+     * Laravel converts every warning into an ErrorException, which aborts the
+     * PDF. This ignores warnings raised from mPDF's own files only; anything
+     * else is passed to the previous (Laravel) handler unchanged.
+     */
+    private function ignoreMpdfParserWarnings(): void
+    {
+        $previous = null;
+
+        $previous = set_error_handler(
+            function (int $severity, string $message, string $file, int $line) use (&$previous): bool {
+                if (str_contains(str_replace('\\', '/', $file), '/mpdf/mpdf/src/')) {
+                    return true; // swallow
+                }
+
+                return $previous !== null
+                    ? (bool) $previous($severity, $message, $file, $line)
+                    : false;
+            }
+        );
     }
 
     /**
@@ -70,6 +105,7 @@ class InvoiceController extends Controller
      */
     public function download(Order $order): Response
     {
+        $this->ignoreMpdfParserWarnings();
         // ── Authorisation ─────────────────────────────────────────────────────
         // Allow the order owner OR any admin to download.
         if (
@@ -195,6 +231,7 @@ class InvoiceController extends Controller
 
     public function thermalLabels(Request $request): Response
     {
+        $this->ignoreMpdfParserWarnings();
         $ids = collect(explode(',', (string) $request->query('ids')))
             ->map(fn ($id) => (int) trim($id))
             ->filter()
