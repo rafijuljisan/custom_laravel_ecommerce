@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Tag;
 use Livewire\Attributes\Layout;
 use Illuminate\Support\Str;
+use App\Models\ProductVariant;
 
 #[Layout('components.layouts.admin')]
 class ProductForm extends Component
@@ -439,6 +440,8 @@ class ProductForm extends Component
     /** @param int|string $ref Variant id when isEditMode, otherwise the pending_variants array index. */
     public function editVariant($ref): void
     {
+        $this->resetValidation();
+
         if ($this->isEditMode) {
             $variant = $this->product->variants->firstWhere('id', (int) $ref);
             if (! $variant) {
@@ -476,38 +479,282 @@ class ProductForm extends Component
         $this->editing_variant_ref = $ref;
     }
 
+        // ── Variant validation ────────────────────────────────────────────────────
+
+    private const VARIANT_FIELDS = [
+        'v_sku', 'v_variant_title', 'v_attr_name', 'v_attr_value',
+        'v_price_adj', 'v_price_override', 'v_image_id', 'v_track_stock', 'v_stock',
+    ];
+
+    /** Live validation: runs when a variant field loses focus (wire:model.blur). */
+    public function updated($property): void
+    {
+        if (! in_array($property, self::VARIANT_FIELDS, true)) {
+            return;
+        }
+
+        if ($property === 'v_sku') {
+            $this->v_sku = strtoupper(trim((string) $this->v_sku));
+        }
+
+        $this->validateOnly(
+            $property,
+            $this->variantRules(),
+            $this->variantMessages(),
+            $this->variantAttributes()
+        );
+    }
+
+    private function variantRules(): array
+    {
+        $editingId = ($this->editing_variant_persisted && $this->editing_variant_ref !== null)
+            ? (int) $this->editing_variant_ref
+            : null;
+
+        $editingIndex = (! $this->editing_variant_persisted && $this->editing_variant_ref !== null)
+            ? (int) $this->editing_variant_ref
+            : null;
+
+        return [
+            'v_sku' => [
+                'nullable',
+                'string',
+                'max:100',
+                'regex:/^[A-Za-z0-9][A-Za-z0-9\-_\.]*$/',
+                function ($attribute, $value, $fail) use ($editingId, $editingIndex) {
+                    $sku = strtoupper(trim((string) $value));
+
+                    // 1) Already saved in the database (any product)?
+                    $existing = ProductVariant::with('product:id,name')
+                        ->where('sku', $sku)
+                        ->when($editingId, fn ($q) => $q->where('id', '!=', $editingId))
+                        ->first();
+
+                    if ($existing) {
+                        $owner = ((int) $existing->product_id === (int) ($this->product->id ?? 0))
+                            ? 'another variant of this product'
+                            : 'the product "' . ($existing->product->name ?? ('#' . $existing->product_id)) . '"';
+
+                        $fail("The SKU \"{$sku}\" is already used by {$owner}. SKUs must be unique across all products. Try a product-specific code such as \"PRODUCT-{$sku}\".");
+                        return;
+                    }
+
+                    // 2) Already queued in this (unsaved) form?
+                    foreach ($this->pending_variants as $i => $pending) {
+                        if ($i === $editingIndex) {
+                            continue;
+                        }
+                        if (strtoupper((string) ($pending['sku'] ?? '')) === $sku) {
+                            $fail("The SKU \"{$sku}\" is already used by another variant in the list below.");
+                            return;
+                        }
+                    }
+                },
+            ],
+            'v_variant_title'  => 'nullable|string|max:255',
+            'v_attr_name'      => 'required|string|max:100',
+            'v_attr_value'     => [
+                'required',
+                'string',
+                'max:255',
+                function ($attribute, $value, $fail) use ($editingId, $editingIndex) {
+                    $name = mb_strtolower(trim((string) $this->v_attr_name));
+                    $val  = mb_strtolower(trim((string) $value));
+
+                    if ($name === '' || $val === '') {
+                        return;
+                    }
+
+                    if ($this->isEditMode) {
+                        $duplicate = $this->product->variants()
+                            ->reorder()
+                            ->whereRaw('LOWER(attribute_name) = ?', [$name])
+                            ->whereRaw('LOWER(attribute_value) = ?', [$val])
+                            ->when($editingId, fn ($q) => $q->where('id', '!=', $editingId))
+                            ->exists();
+                    } else {
+                        $duplicate = false;
+                        foreach ($this->pending_variants as $i => $pending) {
+                            if ($i === $editingIndex) {
+                                continue;
+                            }
+                            if (mb_strtolower(trim((string) $pending['attribute_name'])) === $name
+                                && mb_strtolower(trim((string) $pending['attribute_value'])) === $val) {
+                                $duplicate = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if ($duplicate) {
+                        $fail("This product already has a variant with {$this->v_attr_name}: {$value}. Edit the existing variant instead of adding it twice.");
+                    }
+                },
+            ],
+            'v_price_adj'      => 'required|numeric|between:-9999999,9999999',
+            'v_price_override' => 'nullable|numeric|min:0|max:9999999',
+            'v_image_id'       => 'nullable|integer|exists:media,id',
+            'v_track_stock'    => 'boolean',
+            // Stock is kept even when tracking is off, so re-enabling tracking later
+            // doesn't silently reset the quantity to zero.
+            'v_stock'          => 'required|integer|min:0|max:1000000',
+        ];
+    }
+
+    private function variantMessages(): array
+    {
+        return [
+            'v_sku.string'   => 'SKU must be text.',
+            'v_sku.max'      => 'SKU is too long (maximum 100 characters).',
+            'v_sku.regex'    => 'SKU may only contain letters, numbers, dashes (-), underscores (_) and dots (.). No spaces or special characters, and it must start with a letter or number.',
+
+            'v_variant_title.string' => 'Variant title must be text.',
+            'v_variant_title.max'    => 'Variant title is too long (maximum 255 characters).',
+
+            'v_attr_name.required' => 'Attribute is required. Enter what varies, e.g. Size, Color or Weight.',
+            'v_attr_name.max'      => 'Attribute name is too long (maximum 100 characters).',
+
+            'v_attr_value.required' => 'Value is required. Enter the option, e.g. 500gm, Red or XL.',
+            'v_attr_value.max'      => 'Value is too long (maximum 255 characters).',
+
+            'v_price_adj.required' => 'Price adjustment is required. Enter 0 if the price does not change.',
+            'v_price_adj.numeric'  => 'Price adjustment must be a number, e.g. 50 or -20.',
+            'v_price_adj.between'  => 'Price adjustment is out of the allowed range.',
+
+            'v_price_override.numeric' => 'Override price must be a number, e.g. 1200.',
+            'v_price_override.min'     => 'Override price cannot be negative.',
+            'v_price_override.max'     => 'Override price is too large.',
+
+            'v_image_id.integer' => 'Please pick a valid image from the gallery.',
+            'v_image_id.exists'  => 'The selected image no longer exists. Pick another one or choose "None".',
+
+            'v_track_stock.boolean' => 'Stock tracking must be on or off.',
+
+            'v_stock.required' => 'Stock quantity is required. Enter 0 if there is none.',
+            'v_stock.integer'  => 'Stock quantity must be a whole number (no decimals).',
+            'v_stock.min'      => 'Stock quantity cannot be negative.',
+            'v_stock.max'      => 'Stock quantity is too large.',
+        ];
+    }
+
+    private function variantAttributes(): array
+    {
+        return [
+            'v_sku'            => 'SKU',
+            'v_variant_title'  => 'variant title',
+            'v_attr_name'      => 'attribute',
+            'v_attr_value'     => 'value',
+            'v_price_adj'      => 'price adjustment',
+            'v_price_override' => 'override price',
+            'v_image_id'       => 'variant image',
+            'v_track_stock'    => 'stock tracking',
+            'v_stock'          => 'stock quantity',
+        ];
+    }
+
+    // ── Variant actions ───────────────────────────────────────────────────────
+
+    /** True if the SKU is used by any saved variant or any queued (unsaved) variant. */
+    private function skuTaken(string $sku, ?int $editingId, ?int $editingIndex): bool
+    {
+        $inDatabase = ProductVariant::where('sku', $sku)
+            ->when($editingId, fn ($q) => $q->where('id', '!=', $editingId))
+            ->exists();
+
+        if ($inDatabase) {
+            return true;
+        }
+
+        foreach ($this->pending_variants as $i => $pending) {
+            if ($i === $editingIndex) {
+                continue;
+            }
+            if (strtoupper((string) ($pending['sku'] ?? '')) === $sku) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Build a unique SKU, e.g. P54-500GM (edit mode) or CHURISHU-500GM (create mode).
+     * Appends -2, -3, ... if the code is already taken.
+     */
+    private function generateSku(): string
+    {
+        $editingId = ($this->editing_variant_persisted && $this->editing_variant_ref !== null)
+            ? (int) $this->editing_variant_ref
+            : null;
+
+        $editingIndex = (! $this->editing_variant_persisted && $this->editing_variant_ref !== null)
+            ? (int) $this->editing_variant_ref
+            : null;
+
+        // Prefix: product id when it exists, otherwise a short code from the slug/name.
+        if ($this->isEditMode && $this->product?->id) {
+            $prefix = 'P' . $this->product->id;
+        } else {
+            $source = Str::ascii((string) ($this->slug !== '' ? $this->slug : $this->name));
+            $prefix = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $source), 0, 8));
+            if ($prefix === '') {
+                $prefix = 'PRD';
+            }
+        }
+
+        // Suffix: the variant value (500gm -> 500GM), or V{n} if it has no letters/digits.
+        $suffix = strtoupper(substr(
+            preg_replace('/[^A-Za-z0-9]/', '', Str::ascii(trim($this->v_attr_value))),
+            0,
+            20
+        ));
+        if ($suffix === '') {
+            $count  = $this->isEditMode ? $this->product->variants()->count() : count($this->pending_variants);
+            $suffix = 'V' . ($count + 1);
+        }
+
+        $base = $prefix . '-' . $suffix;
+        $sku  = $base;
+        $n    = 2;
+
+        while ($this->skuTaken($sku, $editingId, $editingIndex)) {
+            $sku = $base . '-' . $n++;
+        }
+
+        return $sku;
+    }
+
     public function cancelVariantEdit(): void
     {
         $this->reset([
             'v_sku', 'v_variant_title', 'v_attr_name', 'v_attr_value',
             'v_price_adj', 'v_price_override', 'v_image_id', 'v_track_stock', 'v_stock',
         ]);
+        $this->resetValidation();
         $this->editing_variant_ref = null;
         $this->editing_variant_persisted = false;
     }
 
     public function addVariant(): void
     {
-        $this->validate([
-            'v_sku'            => 'required|string',
-            'v_variant_title'  => 'nullable|string|max:255',
-            'v_attr_name'      => 'required|string',
-            'v_attr_value'     => 'required|string',
-            'v_price_adj'      => 'required|numeric',
-            'v_price_override' => 'nullable|numeric|min:0',
-            'v_image_id'       => 'nullable|integer|exists:media,id',
-            'v_track_stock'    => 'boolean',
-            // Stock quantity is only meaningful when tracking is on, but we still
-            // store whatever number is present so re-enabling tracking later
-            // doesn't silently reset it to zero.
-            'v_stock'          => 'required|integer|min:0',
-        ]);
+        $this->v_sku = strtoupper(trim((string) $this->v_sku));
+
+        $this->validate(
+            $this->variantRules(),
+            $this->variantMessages(),
+            $this->variantAttributes()
+        );
+
+        // SKU left blank: generate a unique one from the product and the variant value.
+        if ($this->v_sku === '') {
+            $this->v_sku = $this->generateSku();
+        }
 
         $variantData = [
-            'sku'              => strtoupper($this->v_sku),
-            'variant_title'    => trim($this->v_variant_title) !== '' ? trim($this->v_variant_title) : null,
-            'attribute_name'   => $this->v_attr_name,
-            'attribute_value'  => $this->v_attr_value,
+            'sku'              => $this->v_sku,
+            'variant_title'    => trim((string) $this->v_variant_title) !== '' ? trim($this->v_variant_title) : null,
+            'attribute_name'   => trim($this->v_attr_name),
+            'attribute_value'  => trim($this->v_attr_value),
             'price_adjustment' => $this->v_price_adj,
             'price_override'   => $this->v_price_override !== '' ? $this->v_price_override : null,
             'image_id'         => $this->v_image_id !== '' ? $this->v_image_id : null,
@@ -515,31 +762,38 @@ class ProductForm extends Component
             'stock_quantity'   => $this->v_stock,
         ];
 
-        if ($this->editing_variant_ref !== null) {
-            if ($this->editing_variant_persisted) {
-                $this->product->variants()->where('id', (int) $this->editing_variant_ref)->update($variantData);
-                $this->product->refresh();
-                session()->flash('variant_success', 'Variant updated.');
-            } else {
-                $this->pending_variants[$this->editing_variant_ref] = $variantData;
-            }
-            $this->editing_variant_ref = null;
-            $this->editing_variant_persisted = false;
-        } elseif ($this->isEditMode) {
-            // Append new variants to the end of the list.
-            $nextOrder = ((int) $this->product->variants()->reorder()->max('sort_order')) + 1;
+        try {
+            if ($this->editing_variant_ref !== null) {
+                if ($this->editing_variant_persisted) {
+                    $this->product->variants()->where('id', (int) $this->editing_variant_ref)->update($variantData);
+                    $this->product->refresh();
+                    session()->flash('variant_success', 'Variant updated.');
+                } else {
+                    $this->pending_variants[$this->editing_variant_ref] = $variantData;
+                }
+                $this->editing_variant_ref = null;
+                $this->editing_variant_persisted = false;
+            } elseif ($this->isEditMode) {
+                // Append new variants to the end of the list.
+                $nextOrder = ((int) $this->product->variants()->reorder()->max('sort_order')) + 1;
 
-            $this->product->variants()->create($variantData + ['sort_order' => $nextOrder]);
-            $this->product->refresh();
-            session()->flash('variant_success', 'Variant saved.');
-        } else {
-            $this->pending_variants[] = $variantData;
+                $this->product->variants()->create($variantData + ['sort_order' => $nextOrder]);
+                $this->product->refresh();
+                session()->flash('variant_success', 'Variant saved.');
+            } else {
+                $this->pending_variants[] = $variantData;
+            }
+        } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+            // Last line of defence: someone else took this SKU between validation and insert.
+            $this->addError('v_sku', "The SKU \"{$this->v_sku}\" was just taken by another variant. Please use a different SKU.");
+            return;
         }
 
         $this->reset([
             'v_sku', 'v_variant_title', 'v_attr_name', 'v_attr_value',
             'v_price_adj', 'v_price_override', 'v_image_id', 'v_track_stock', 'v_stock',
         ]);
+        $this->resetValidation();
     }
 
     /**
@@ -703,6 +957,28 @@ class ProductForm extends Component
             'low_stock_threshold' => 'required|integer|min:0',
             'weight_grams'        => 'nullable|integer|min:1|max:25000',
         ]);
+
+        // Create mode: queued variants are only inserted at the end, so make sure none of
+        // their SKUs were taken (or duplicated) in the meantime, before anything is saved.
+        if (! $this->isEditMode && count($this->pending_variants) > 0) {
+            $skus = collect($this->pending_variants)
+                ->pluck('sku')
+                ->map(fn ($s) => strtoupper((string) $s));
+
+            $conflicts = $skus->duplicates()
+                ->merge(ProductVariant::whereIn('sku', $skus->all())->pluck('sku'))
+                ->unique()
+                ->values();
+
+            if ($conflicts->isNotEmpty()) {
+                $this->addError(
+                    'pending_variants',
+                    'Cannot publish: these variant SKUs are duplicated or already used by another product: '
+                    . $conflicts->implode(', ') . '. Edit or remove them in the variants list, then try again.'
+                );
+                return;
+            }
+        }
 
         $this->product->fill([
             'name'                => $this->name,

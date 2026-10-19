@@ -503,7 +503,7 @@ class SteadfastService
             throw new \RuntimeException('Steadfast is not configured yet. Add your API credentials in Settings.');
         }
 
-        return Cache::remember('steadfast_police_station_options', now()->addDay(), function () {
+        return Cache::remember('steadfast_police_station_options_v2', now()->addDay(), function () {
             $body    = $this->request('get', '/police_stations');
             $options = [];
 
@@ -530,7 +530,11 @@ class SteadfastService
                         continue;
                     }
 
-                    $options[$districtName][] = ['id' => (int) $station['id'], 'name' => $thanaName];
+                    $options[$districtName][] = [
+                        'id'          => (int) $station['id'],
+                        'name'        => $thanaName,
+                        'district_id' => (int) ($station['district_id'] ?? $district['id'] ?? 0),
+                    ];
                 }
             }
 
@@ -547,6 +551,26 @@ class SteadfastService
 
             return $options;
         });
+    }
+
+    /**
+     * Resolve a picked District + Thana (names from the live list) to Steadfast IDs.
+     * Returns null when the pair is not in the current list (never guess).
+     *
+     * @return array{district_id: int, police_station_id: int}|null
+     */
+    public function resolvePoliceStation(string $districtName, string $thanaName): ?array
+    {
+        foreach ($this->policeStationOptions()[$districtName] ?? [] as $station) {
+            if (strcasecmp($station['name'], trim($thanaName)) === 0) {
+                return [
+                    'district_id'       => $station['district_id'],
+                    'police_station_id' => $station['id'],
+                ];
+            }
+        }
+
+        return null;
     }
 
     // ---------------------------------------------------------------

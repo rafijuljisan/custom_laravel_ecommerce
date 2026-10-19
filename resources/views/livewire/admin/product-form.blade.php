@@ -258,40 +258,65 @@
                 </div>
 
                 <div class="bg-gray-50/50 border border-gray-100 rounded-xl p-4 mb-6">
+                                        {{-- How to fill this form --}}
+                    <div class="mb-4 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2.5 text-[11px] text-blue-800 leading-relaxed">
+                        <p class="font-bold mb-1">How to fill this form</p>
+                        <ul class="list-disc pl-4 space-y-0.5">
+                            <li><strong>SKU</strong> is optional. Leave it blank and a unique code is created automatically (e.g. <span class="font-mono">P54-500GM</span>). If you type one, it must be unique across <u>all products</u>, using letters, numbers, - _ . only. It is saved in capitals.</li>
+                            <li><strong>Attribute + Value</strong> describe the option (Attribute: Weight, Value: 500gm). The same pair cannot be added twice to one product.</li>
+                            <li><strong>Price (+/-)</strong> is added to the product price. Use 0 for no change, or a negative number for a discount.</li>
+                            <li><strong>Override Price</strong> replaces the final price completely. Leave blank to use the product price + adjustment.</li>
+                            <li><strong>Stock</strong> must be a whole number (0 or more). Turn the toggle off if this variant is always available.</li>
+                        </ul>
+                    </div>
+
+                    {{-- Error summary --}}
+                    @if ($errors->hasAny(['v_sku','v_variant_title','v_attr_name','v_attr_value','v_price_adj','v_price_override','v_image_id','v_stock']))
+                        <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700">
+                            Please fix the highlighted fields below before saving this variant.
+                        </div>
+                    @endif
+
                     <div class="grid grid-cols-2 md:grid-cols-6 gap-3">
                         <div class="col-span-2 md:col-span-1">
-                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">SKU</label>
-                            <input type="text" wire:model="v_sku" placeholder="SKU-01"
-                                   class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg">
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">SKU <span class="normal-case font-normal text-gray-400">optional</span></label>
+                            <input type="text" wire:model.blur="v_sku" placeholder="Auto if blank"
+                                   class="w-full px-3 py-2 text-sm border rounded-lg uppercase {{ $errors->has('v_sku') ? 'border-red-400 bg-red-50' : 'border-gray-200' }}">
+                            @error('v_sku') <p class="text-red-500 text-[10px] mt-1 font-medium">{{ $message }}</p> @enderror
                         </div>
                         <div class="col-span-2 md:col-span-1">
                             <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
                                 Variant Title <span class="normal-case font-normal text-gray-400">optional</span>
                             </label>
-                            <input type="text" wire:model="v_variant_title" placeholder="e.g. Pro Max Edition"
-                                   class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg">
+                            <input type="text" wire:model.blur="v_variant_title" placeholder="e.g. Pro Max Edition"
+                                   class="w-full px-3 py-2 text-sm border rounded-lg {{ $errors->has('v_variant_title') ? 'border-red-400 bg-red-50' : 'border-gray-200' }}">
+                            @error('v_variant_title') <p class="text-red-500 text-[10px] mt-1 font-medium">{{ $message }}</p> @enderror
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Attribute</label>
-                            <input type="text" wire:model="v_attr_name" placeholder="e.g. Size"
-                                   class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg">
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Attribute <span class="text-red-500">*</span></label>
+                            <input type="text" wire:model.blur="v_attr_name" placeholder="e.g. Size"
+                                   class="w-full px-3 py-2 text-sm border rounded-lg {{ $errors->has('v_attr_name') ? 'border-red-400 bg-red-50' : 'border-gray-200' }}">
+                            @error('v_attr_name') <p class="text-red-500 text-[10px] mt-1 font-medium">{{ $message }}</p> @enderror
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Value</label>
-                            <input type="text" wire:model="v_attr_value" placeholder="e.g. 100ml"
-                                   class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg">
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Value <span class="text-red-500">*</span></label>
+                            <input type="text" wire:model.blur="v_attr_value" placeholder="e.g. 100ml"
+                                   class="w-full px-3 py-2 text-sm border rounded-lg {{ $errors->has('v_attr_value') ? 'border-red-400 bg-red-50' : 'border-gray-200' }}">
+                            @error('v_attr_value') <p class="text-red-500 text-[10px] mt-1 font-medium">{{ $message }}</p> @enderror
                         </div>
                         <div>
-                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Price (+/-)</label>
-                            <input type="number" wire:model="v_price_adj" placeholder="0"
-                                   class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg">
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Price (+/-) <span class="text-red-500">*</span></label>
+                            <input type="number" step="0.01" wire:model.blur="v_price_adj" placeholder="0"
+                                   class="w-full px-3 py-2 text-sm border rounded-lg {{ $errors->has('v_price_adj') ? 'border-red-400 bg-red-50' : 'border-gray-200' }}">
+                            @error('v_price_adj') <p class="text-red-500 text-[10px] mt-1 font-medium">{{ $message }}</p> @enderror
                         </div>
                         <div>
                             <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">
                                 Override Price <span class="normal-case font-normal text-gray-400">optional</span>
                             </label>
-                            <input type="number" step="0.01" wire:model="v_price_override" placeholder="Absolute ৳"
-                                   class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg">
+                            <input type="number" step="0.01" min="0" wire:model.blur="v_price_override" placeholder="Absolute ৳"
+                                   class="w-full px-3 py-2 text-sm border rounded-lg {{ $errors->has('v_price_override') ? 'border-red-400 bg-red-50' : 'border-gray-200' }}">
+                            @error('v_price_override') <p class="text-red-500 text-[10px] mt-1 font-medium">{{ $message }}</p> @enderror
                         </div>
                         <div>
                             <div class="flex items-center justify-between mb-1">
@@ -304,8 +329,9 @@
                                                 {{ $v_track_stock ? 'translate-x-3' : 'translate-x-0' }}"></span>
                                 </button>
                             </div>
-                            <input type="number" wire:model="v_stock" placeholder="0" @disabled(!$v_track_stock)
-                                   class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg disabled:bg-gray-100 disabled:text-gray-400">
+                            <input type="number" min="0" step="1" wire:model.blur="v_stock" placeholder="0" @disabled(!$v_track_stock)
+                                   class="w-full px-3 py-2 text-sm border rounded-lg disabled:bg-gray-100 disabled:text-gray-400 {{ $errors->has('v_stock') ? 'border-red-400 bg-red-50' : 'border-gray-200' }}">
+                            @error('v_stock') <p class="text-red-500 text-[10px] mt-1 font-medium">{{ $message }}</p> @enderror
                             @if (!$v_track_stock)
                                 <p class="text-[9px] text-gray-400 mt-0.5 font-medium">Not tracked — always purchasable</p>
                             @endif
@@ -351,9 +377,13 @@
                                     class="px-4 py-2 text-xs font-bold text-gray-400 hover:text-gray-600">Cancel</button>
                         @endif
                     </div>
+                    @error('v_image_id') <p class="text-red-500 text-[10px] mt-2 font-medium">{{ $message }}</p> @enderror
                     @if (session()->has('variant_success'))
                         <p class="text-green-600 text-xs mt-2 font-bold">{{ session('variant_success') }}</p>
                     @endif
+                    @error('pending_variants')
+                        <div class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700">{{ $message }}</div>
+                    @enderror
                 </div>
 
                 <div class="overflow-x-auto">
