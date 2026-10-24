@@ -70,6 +70,14 @@ Route::post('/zero-body-mist-combo/autosave', [\App\Http\Controllers\ZeroBodyMis
 Route::post('/zero-body-mist-combo/add-to-cart', [\App\Http\Controllers\ZeroBodyMistLandingController::class, 'addToCart'])->name('bodymist.add-to-cart');
 Route::post('/zero-body-mist-combo/initiate-checkout', [\App\Http\Controllers\ZeroBodyMistLandingController::class, 'initiateCheckout'])->name('bodymist.initiate-checkout');
 
+// ── Dedicated landing page: Shutki mix & match (Churi / Loitta / Rupchanda) ──
+Route::get('/shutki', [\App\Http\Controllers\ShutkiLandingController::class, 'show'])->name('shutki.show');
+Route::post('/shutki/order', [\App\Http\Controllers\ShutkiLandingController::class, 'placeOrder'])->name('shutki.order');
+Route::post('/shutki/autosave', [\App\Http\Controllers\ShutkiLandingController::class, 'autosave'])->name('shutki.autosave');
+Route::post('/shutki/add-to-cart', [\App\Http\Controllers\ShutkiLandingController::class, 'addToCart'])->name('shutki.add-to-cart');
+Route::post('/shutki/initiate-checkout', [\App\Http\Controllers\ShutkiLandingController::class, 'initiateCheckout'])->name('shutki.initiate-checkout');
+Route::post('/shutki/shipping-quote', [\App\Http\Controllers\ShutkiLandingController::class, 'shippingQuote'])->middleware('throttle:60,1')->name('shutki.shipping-quote');
+
 // REMOVED: ->middleware('auth') so guests can access these!
 Route::get('/checkout',            Checkout::class)->name('checkout');
 Route::get('/order/success/{order}', OrderSuccess::class)->name('order.success');
@@ -181,6 +189,7 @@ Route::prefix('admin')
         Route::get('/orders',                     Orders::class)->name('admin.orders')->middleware('can:orders.view');
         Route::get('/orders/thermal-labels',      [InvoiceController::class, 'thermalLabels'])->name('admin.orders.thermal-labels')->middleware('can:orders.view');
         Route::get('/orders/{order}',             \App\Livewire\Admin\OrderShow::class)->name('admin.orders.show')->middleware('can:orders.view');
+        Route::get('/stock-incidents',            \App\Livewire\Admin\StockIncidents::class)->name('admin.stock-incidents')->middleware('can:stock-incidents.view');
         Route::get('/customers/{user}',           Customers::class)->name('admin.customers.show')->middleware('can:customers.view');
         Route::get('/customers',                  Customers::class)->name('admin.customers')->middleware('can:customers.view');
         Route::get('/staff',                      \App\Livewire\Admin\Staff::class)->name('admin.staff')->middleware('can:settings.view');

@@ -209,6 +209,7 @@
                                 ['route' => 'admin.finance.movements', 'label' => 'Stock Movements', 'can' => 'finance_inventory.view'],
                                 ['route' => 'admin.finance.settlements', 'label' => 'Courier Settlements', 'can' => 'finance_settlements.view'],
                                 ['route' => 'admin.finance.returns', 'label' => 'Returns', 'can' => 'finance_returns.view'],
+                                ['route' => 'admin.stock-incidents', 'label' => 'Stock Incidents', 'can' => 'stock-incidents.view'],
                             ]
                         ],
                         [

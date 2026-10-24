@@ -57,7 +57,8 @@ class Orders extends Component
         'processing'    => ['processing'],
         'schedule_hold' => ['scheduled', 'on_hold'],
         'transit'       => ['shipped', 'assigned_for_delivery'],
-        'exceptions'    => ['returning', 'returned', 'cancelled'],
+        'returns'       => ['returning', 'returned'],
+        'cancelled'     => ['cancelled', 'lost'],
         'delivered'     => ['delivered'],
     ];
 
@@ -1260,7 +1261,12 @@ class Orders extends Component
             return;
         }
 
-        $orders = Order::whereIn('id', $this->selectedOrders)->get();
+        if ($this->bulkStatus === 'lost') {
+            session()->flash('error', 'Use "Report lost / damaged" on the order page to mark parcels lost.');
+            return;
+        }
+
+        $orders = Order::whereIn('id', $this->selectedOrders)->where('status', '!=', 'lost')->get();
 
         foreach ($orders as $order) {
             $order->update(['status' => $this->bulkStatus]);
@@ -1733,6 +1739,14 @@ class Orders extends Component
         }
 
         $order = Order::findOrFail($orderId);
+
+        if ($status === 'lost' || $order->status === 'lost') {
+            session()->flash('error', $status === 'lost'
+                ? 'Use "Report lost / damaged" on the order page to mark a parcel lost.'
+                : 'This order was written off as lost. Reverse the incident in Stock Incidents first.');
+            return;
+        }
+
         $order->update(['status' => $status]);
 
         OrderStatusHistory::create([

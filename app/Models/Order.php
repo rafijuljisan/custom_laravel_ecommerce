@@ -71,12 +71,13 @@ class Order extends Model
         'returning'             => ['label' => 'Returning',              'color' => 'orange', 'courier_auto' => true],
         'returned'              => ['label' => 'Returned',               'color' => 'rose',   'courier_auto' => true],
         'cancelled'             => ['label' => 'Cancelled',              'color' => 'red',    'courier_auto' => false],
+        'lost'                  => ['label' => 'Lost / Damaged',         'color' => 'red',    'courier_auto' => false],
     ];
 
     /** @var string[] Same keys as STATUS_META — for places that just need the ordered list. */
     public const STATUS_FLOW = [
         'pending', 'scheduled', 'on_hold', 'processing', 'shipped',
-        'assigned_for_delivery', 'delivered', 'returning', 'returned', 'cancelled',
+        'assigned_for_delivery', 'delivered', 'returning', 'returned', 'cancelled', 'lost',
     ];
 
     /**

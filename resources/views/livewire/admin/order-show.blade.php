@@ -144,6 +144,7 @@
             <select wire:change="updateStatus($event.target.value)"
                 class="text-xs font-bold rounded-lg px-3 py-2.5 border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 cursor-pointer">
                 @foreach ($orderStatuses as $status => $meta)
+                    @continue($status === 'lost' && $order->status !== 'lost')
                     <option value="{{ $status }}" @selected($order->status === $status)>{{ $meta['label'] }}</option>
                 @endforeach
             </select>
@@ -153,6 +154,14 @@
                 <span class="material-symbols-outlined text-[16px]">print</span>
                 Invoice
             </a>
+
+            @if (auth()->user()->can('stock-incidents.create') && ($order->courier || $order->isDirectDelivery()) && in_array($order->status, \App\Services\Finance\StockIncidentService::REPORTABLE_STATUSES, true))
+                <a href="{{ route('admin.stock-incidents', ['order' => $order->id]) }}"
+                   class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors">
+                    <span class="material-symbols-outlined text-[16px]">report</span>
+                    Report lost / damaged
+                </a>
+            @endif
         </div>
     </div>
 

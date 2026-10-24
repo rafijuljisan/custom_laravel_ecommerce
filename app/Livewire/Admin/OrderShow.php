@@ -147,6 +147,13 @@ class OrderShow extends Component
             return;
         }
 
+        if ($status === 'lost' || $order->status === 'lost') {
+            session()->flash('error', $status === 'lost'
+                ? 'Use "Report lost / damaged" to mark a parcel lost.'
+                : 'This order was written off as lost. Reverse the incident in Stock Incidents first.');
+            return;
+        }
+
         $order->update(['status' => $status]);
 
         // Direct deliveries have no courier sync, so flag the payout here (never downgrade a paid one).

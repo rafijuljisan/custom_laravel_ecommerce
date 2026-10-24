@@ -95,6 +95,31 @@ return [
         ],
     ],
 
+    /*
+    | Lost / damaged / sample incidents (see StockIncidentService).
+    |  kind      : order = parcel already left the warehouse, stock = goods still on the shelf
+    |  counter   : order_finance_items column that tracks the written-off units
+    |  category  : key in incidents.categories used for the expense
+    */
+    'incident_types' => [
+        'courier_lost'     => ['label' => 'Lost by courier',    'kind' => 'order', 'counter' => 'qty_lost',    'claimable' => true],
+        'courier_damaged'  => ['label' => 'Damaged by courier', 'kind' => 'order', 'counter' => 'qty_damaged', 'claimable' => true],
+        'internal_lost'    => ['label' => 'Lost by us',         'kind' => 'stock', 'category' => 'loss',   'claimable' => false],
+        'internal_damaged' => ['label' => 'Damaged by us',      'kind' => 'stock', 'category' => 'loss',   'claimable' => false],
+        'sample'           => ['label' => 'Free sample',        'kind' => 'stock', 'category' => 'sample', 'claimable' => false],
+    ],
+
+    'incidents' => [
+        // Mirror internal incidents on products.stock_quantity (same switch idea as purchases).
+        'sync_storefront_stock' => false,
+
+        // Expense categories, matched by slug. A missing category posts the entry uncategorised.
+        'categories' => [
+            'loss'   => 'operations-inventory-write-off',
+            'sample' => 'marketing-free-samples',
+        ],
+    ],
+
     'purchase_statuses' => [
         'received' => 'Received',
         'voided'   => 'Voided',

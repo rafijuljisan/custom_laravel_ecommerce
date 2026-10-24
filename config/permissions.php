@@ -14,6 +14,7 @@ return [
     'product-reviews' => ['view', 'edit', 'delete'],
     'shipping-zone'   => ['view', 'create', 'edit', 'delete'],
     'chat'            => ['view', 'send', 'start-direct', 'create-group', 'manage-groups'],
+    'stock-incidents' => ['view', 'create', 'claim', 'reverse'],
 
     // Add new modules here and run: sail artisan permissions:sync
     // 'reports' => ['view', 'export'],

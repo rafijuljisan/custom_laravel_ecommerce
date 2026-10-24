@@ -136,7 +136,8 @@
             'processing'    => ['Processing',       'border-blue-500 text-blue-700',       'bg-blue-500 text-white',    'bg-blue-100 text-blue-700'],
             'schedule_hold' => ['Schedule & Hold',  'border-purple-500 text-purple-700',   'bg-purple-500 text-white',  'bg-purple-100 text-purple-700'],
             'transit'       => ['In Transit',       'border-indigo-500 text-indigo-700',   'bg-indigo-500 text-white',  'bg-indigo-100 text-indigo-700'],
-            'exceptions'    => ['Exceptions & RTO', 'border-rose-500 text-rose-700',       'bg-rose-500 text-white',    'bg-rose-100 text-rose-700'],
+            'returns'       => ['Returns & RTO',    'border-orange-500 text-orange-700',   'bg-orange-500 text-white',  'bg-orange-100 text-orange-700'],
+            'cancelled'     => ['Cancelled & Lost', 'border-rose-500 text-rose-700',       'bg-rose-500 text-white',    'bg-rose-100 text-rose-700'],
             'delivered'     => ['Delivered',        'border-emerald-500 text-emerald-700', 'bg-emerald-500 text-white', 'bg-emerald-100 text-emerald-700'],
         ];
     @endphp
@@ -344,6 +345,7 @@
                 class="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white">
                 <option value="">Set status…</option>
                 @foreach ($orderStatuses as $val => $meta)
+                    @continue($val === 'lost')
                     <option value="{{ $val }}">{{ $meta['label'] }}</option>
                 @endforeach
             </select>
@@ -807,6 +809,7 @@
                                 <select wire:change="updateStatus({{ $order->id }}, $event.target.value)"
                                     class="text-xs font-bold rounded-lg px-2 py-1.5 border border-gray-200 focus:ring-2 focus:ring-primary-500 cursor-pointer">
                                     @foreach ($orderStatuses as $key => $meta)
+                                        @continue($key === 'lost' && $order->status !== 'lost')
                                         <option value="{{ $key }}" @selected($order->status === $key)>{{ $meta['label'] }}</option>
                                     @endforeach
                                 </select>
@@ -1367,6 +1370,7 @@
                                 <select wire:change="updateStatus({{ $qv->id }}, $event.target.value)"
                                     class="w-full text-xs bg-white border border-gray-200 rounded-lg p-2 font-medium">
                                     @foreach ($orderStatuses as $s => $meta)
+                                        @continue($s === 'lost' && $qv->status !== 'lost')
                                         <option value="{{ $s }}" @selected($qv->status === $s)>{{ $meta['label'] }}</option>
                                     @endforeach
                                 </select>
