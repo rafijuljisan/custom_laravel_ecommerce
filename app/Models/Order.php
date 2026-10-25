@@ -29,7 +29,7 @@ class Order extends Model
         'courier_delivery_fee', 'courier_cod_fee', 'courier_collected_amount',
         'courier_payout_status', 'courier_invoice_id', 'courier_paid_at',
         'steadfast_check_data', 'steadfast_checked_at', 'steadfast_check_error',
-        'delivery_method',
+        'delivery_method', 'cancel_reason',
     ];
 
     protected $casts = [
@@ -328,7 +328,7 @@ class Order extends Model
                 'order_number', 'customer_name', 'customer_phone',
                 'status', 'payment_status', 'payment_method', 'total',
                 'tracking_number', 'courier', 'courier_status', 'consignment_id',
-                'fraud_status', 'is_flagged', 'hold_reason', 'delivery_method',
+                'fraud_status', 'is_flagged', 'hold_reason', 'delivery_method', 'cancel_reason',
             ])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()

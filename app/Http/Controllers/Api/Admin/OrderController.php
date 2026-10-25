@@ -151,12 +151,23 @@ class OrderController extends Controller
     public function updateStatus(Request $request, Order $order)
     {
         $validated = $request->validate([
-            'status' => ['required', Rule::in(array_keys(Order::STATUS_META))],
-            'note'   => 'nullable|string|max:500',
+            'status'        => ['required', Rule::in(array_keys(Order::STATUS_META))],
+            'note'          => 'nullable|string|max:500',
+            // Required only when this request actually cancels the order.
+            'cancel_reason' => [
+                Rule::requiredIf(fn () => $request->input('status') === 'cancelled' && $order->status !== 'cancelled'),
+                'nullable', 'string', 'min:3', 'max:255',
+            ],
         ]);
 
+        $isCancel     = $validated['status'] === 'cancelled';
+        $cancelReason = $isCancel ? trim((string) ($validated['cancel_reason'] ?? $order->cancel_reason)) : null;
+
         if ($order->status !== $validated['status']) {
-            $order->update(['status' => $validated['status']]);
+            $order->update([
+                'status'        => $validated['status'],
+                'cancel_reason' => $cancelReason !== '' ? $cancelReason : null,
+            ]);
 
             // Same as web: direct deliveries have no courier sync, so flag the payout here
             // (never downgrade a paid one).
@@ -171,7 +182,9 @@ class OrderController extends Controller
             OrderStatusHistory::create([
                 'order_id'   => $order->id,
                 'status'     => $validated['status'],
-                'note'       => $validated['note'] ?? 'Status updated via mobile app',
+                'note'       => $isCancel
+                    ? 'Cancelled via mobile app: ' . $cancelReason
+                    : ($validated['note'] ?? 'Status updated via mobile app'),
                 'created_at' => now(),
             ]);
 
@@ -281,14 +294,20 @@ class OrderController extends Controller
      * the order, logs the status change, marks it fraud, and blacklists
      * the customer's phone number.
      */
-    public function cancelAndFlagFraud(Order $order)
+    public function cancelAndFlagFraud(Request $request, Order $order)
     {
-        $order->update(['status' => 'cancelled']);
+        $validated = $request->validate([
+            'cancel_reason' => 'required|string|min:3|max:255',
+        ]);
+
+        $reason = trim($validated['cancel_reason']);
+
+        $order->update(['status' => 'cancelled', 'cancel_reason' => $reason]);
 
         OrderStatusHistory::create([
             'order_id'   => $order->id,
             'status'     => 'cancelled',
-            'note'       => 'Cancelled and flagged as fraud by admin (mobile app)',
+            'note'       => 'Cancelled and flagged as fraud by admin (mobile app): ' . $reason,
             'created_at' => now(),
         ]);
 
@@ -860,12 +879,17 @@ class OrderController extends Controller
     public function bulkUpdateStatus(Request $request)
     {
         $validated = $request->validate([
-            'ids'    => 'required|array|min:1|max:' . self::BULK_MAX,
-            'ids.*'  => 'required|integer|distinct',
-            'status' => ['required', Rule::in(array_keys(Order::STATUS_META))],
+            'ids'           => 'required|array|min:1|max:' . self::BULK_MAX,
+            'ids.*'         => 'required|integer|distinct',
+            'status'        => ['required', Rule::in(array_keys(Order::STATUS_META))],
+            'cancel_reason' => [
+                Rule::requiredIf(fn () => $request->input('status') === 'cancelled'),
+                'nullable', 'string', 'min:3', 'max:255',
+            ],
         ]);
 
-        $status  = $validated['status'];
+        $status       = $validated['status'];
+        $cancelReason = $status === 'cancelled' ? trim((string) $validated['cancel_reason']) : null;
         $orders  = Order::whereIn('id', $validated['ids'])->get();
         $done    = 0;
         $skipped = $this->missingOrderNotes($validated['ids'], $orders);
@@ -878,7 +902,14 @@ class OrderController extends Controller
             }
 
             try {
-                $this->applyBulkStatus($order, $status, 'Bulk status update via mobile app');
+                $this->applyBulkStatus(
+                    $order,
+                    $status,
+                    $cancelReason !== null
+                        ? 'Bulk cancelled via mobile app: ' . $cancelReason
+                        : 'Bulk status update via mobile app',
+                    $cancelReason
+                );
                 $done++;
             } catch (\Throwable $e) {
                 Log::error('Bulk status update failed (API)', ['order' => $order->id, 'error' => $e->getMessage()]);
@@ -1011,10 +1042,13 @@ class OrderController extends Controller
     }
 
     /** Status change used by the bulk actions: history + direct-delivery payout flag + customer mail. */
-    private function applyBulkStatus(Order $order, string $status, string $note): void
+    private function applyBulkStatus(Order $order, string $status, string $note, ?string $cancelReason = null): void
     {
-        DB::transaction(function () use ($order, $status, $note) {
-            $order->update(['status' => $status]);
+        DB::transaction(function () use ($order, $status, $note, $cancelReason) {
+            $order->update([
+                'status'        => $status,
+                'cancel_reason' => $status === 'cancelled' ? $cancelReason : null,
+            ]);
 
             // Same rule as updateStatus(): direct deliveries have no courier sync to flag the payout.
             if (

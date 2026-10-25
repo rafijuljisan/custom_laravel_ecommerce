@@ -66,6 +66,11 @@
 
     <x-admin.flash-toast />
 
+    {{-- Cancel reason popup (table, quick view, bulk, cancel & flag fraud) --}}
+    @if ($showCancelModal)
+        <x-admin.cancel-reason-modal :count="count($cancelOrderIds)" :flag-fraud="$cancelMode === 'flag_fraud'" />
+    @endif
+
     {{-- Steadfast pickup request modal --}}
     @if ($showPickupModal)
         <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
@@ -649,6 +654,12 @@
                             @endif
                         </div>
 
+                        @if ($order->status === 'cancelled' && $order->cancel_reason)
+                            <p class="mt-2 text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-100 rounded-lg px-2.5 py-1.5 break-words">
+                                ❌ {{ $order->cancel_reason }}
+                            </p>
+                        @endif
+
                         @if ($order->courier && $order->courier_status)
                             <div class="mt-2">
                                 <x-admin.courier-status :status="$order->courier_status" />
@@ -804,9 +815,14 @@
                             </td>
                             <td class="px-5 py-3.5">
                                 <x-admin.status-pill :status="$order->status" />
+                                @if ($order->status === 'cancelled' && $order->cancel_reason)
+                                    <p class="mt-1 text-[10px] font-medium text-rose-600 leading-snug max-w-[180px] line-clamp-2"
+                                       title="{{ $order->cancel_reason }}">{{ $order->cancel_reason }}</p>
+                                @endif
                             </td>
                             <td class="px-5 py-3.5">
-                                <select wire:change="updateStatus({{ $order->id }}, $event.target.value)"
+                                <select wire:key="status-select-{{ $order->id }}-{{ $statusSelectNonce }}"
+                                    wire:change="handleStatusChange({{ $order->id }}, $event.target.value)"
                                     class="text-xs font-bold rounded-lg px-2 py-1.5 border border-gray-200 focus:ring-2 focus:ring-primary-500 cursor-pointer">
                                     @foreach ($orderStatuses as $key => $meta)
                                         @continue($key === 'lost' && $order->status !== 'lost')
@@ -1367,13 +1383,19 @@
                         <div class="p-3 bg-gray-50 rounded-lg border border-gray-200/80 space-y-2.5">
                             <div>
                                 <label class="block text-[10px] font-semibold text-gray-600 mb-1">Order Status</label>
-                                <select wire:change="updateStatus({{ $qv->id }}, $event.target.value)"
+                                <select wire:key="qv-status-select-{{ $qv->id }}-{{ $statusSelectNonce }}"
+                                    wire:change="handleStatusChange({{ $qv->id }}, $event.target.value)"
                                     class="w-full text-xs bg-white border border-gray-200 rounded-lg p-2 font-medium">
                                     @foreach ($orderStatuses as $s => $meta)
                                         @continue($s === 'lost' && $qv->status !== 'lost')
                                         <option value="{{ $s }}" @selected($qv->status === $s)>{{ $meta['label'] }}</option>
                                     @endforeach
                                 </select>
+                                @if ($qv->status === 'cancelled' && $qv->cancel_reason)
+                                    <p class="mt-1.5 text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-100 rounded-lg px-2.5 py-1.5 break-words">
+                                        Cancel reason: {{ $qv->cancel_reason }}
+                                    </p>
+                                @endif
                             </div>
 
                             <div>
@@ -1429,8 +1451,7 @@
 
                     {{-- SECTION 5: Danger Zone --}}
                     <div class="pt-1">
-                        <button type="button" wire:click="cancelAndFlagOrder({{ $qv->id }})"
-                            wire:confirm="Cancel this order AND flag it as fraud (blacklists the phone number)? This cannot be undone."
+                        <button type="button" wire:click="requestCancelAndFlag({{ $qv->id }})"
                             class="w-full py-2 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg font-semibold text-xs border border-rose-200 transition">
                             🚫 Cancel Order &amp; Flag Fraud
                         </button>

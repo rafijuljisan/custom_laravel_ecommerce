@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Admin\DashboardController;
 use App\Http\Controllers\Api\Admin\OrderController;
 use App\Http\Controllers\Api\Admin\CourierController;
 use App\Http\Controllers\Api\Admin\IncompleteOrderController;
+use App\Http\Controllers\Api\Admin\OrderFormController;
 use App\Http\Controllers\Api\Admin\DeviceTokenController;
 use App\Http\Controllers\Api\Admin\NotificationController;
 use App\Http\Controllers\Api\Admin\ChatController;
@@ -34,6 +35,8 @@ Route::prefix('v1')->group(function () {
 
         Route::prefix('orders')->middleware('can:orders.view')->group(function () {
             Route::get('/', [OrderController::class, 'index']);
+            Route::post('/', [OrderFormController::class, 'store'])
+                ->middleware('can:orders.edit');
 
             // Bulk actions + labels (POST, so they never clash with GET /{order}).
             Route::post('/labels', [OrderController::class, 'labels']);
@@ -104,6 +107,13 @@ Route::prefix('v1')->group(function () {
                 ->middleware('can:orders.edit');
         });
 
+        // Order form helpers (zones, product search, shipping quote)
+        Route::prefix('order-form')->middleware('can:orders.edit')->group(function () {
+            Route::get('/options', [OrderFormController::class, 'options']);
+            Route::get('/products', [OrderFormController::class, 'products']);
+            Route::post('/shipping-quote', [OrderFormController::class, 'shippingQuote']);
+        });
+
         // Carrybee cascading location pickers (city -> zone -> area)
         Route::prefix('courier/carrybee')->middleware('can:orders.edit')->group(function () {
             Route::get('/cities', [CourierController::class, 'carrybeeCities']);
@@ -118,6 +128,8 @@ Route::prefix('v1')->group(function () {
             Route::patch('/{incompleteOrder}/call-status', [IncompleteOrderController::class, 'updateCallStatus'])
                 ->middleware('can:orders.edit');
             Route::post('/{incompleteOrder}/abandon', [IncompleteOrderController::class, 'markAbandoned'])
+                ->middleware('can:orders.edit');
+            Route::post('/{incompleteOrder}/confirm', [OrderFormController::class, 'confirmIncomplete'])
                 ->middleware('can:orders.edit');
             Route::delete('/{incompleteOrder}', [IncompleteOrderController::class, 'destroy'])
                 ->middleware('can:orders.edit');

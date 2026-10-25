@@ -48,6 +48,12 @@ class OrderShow extends Component
     // ── Internal notes / dispatch chat ───────────────────────────────────────────
     public string $newNote = '';
 
+    // ── Cancel-reason popup ────────────────────────────────────────────────────
+    public bool   $showCancelModal   = false;
+    public string $cancelReason      = '';
+    /** Bumped when the popup closes so the status <select> re-renders and snaps back. */
+    public int    $statusSelectNonce = 0;
+
     // ── Order item editing (quantity / manual unit price) ──────────────────────
     /** Statuses in which items may still be edited (and only while no courier is booked). */
     private const EDITABLE_ITEM_STATUSES = ['pending', 'scheduled', 'on_hold', 'processing'];
@@ -134,7 +140,53 @@ class OrderShow extends Component
     // Status & payment
     // ---------------------------------------------------------------
 
-    public function updateStatus(string $status, string $note = 'Status updated by admin'): void
+    /**
+     * Entry point for the status <select>. Cancelling goes through the reason
+     * popup; every other status updates immediately.
+     */
+    public function handleStatusChange(string $status): void
+    {
+        if ($status === 'cancelled') {
+            if ($this->findOrder()->status !== 'cancelled') {
+                $this->resetValidation();
+                $this->cancelReason    = '';
+                $this->showCancelModal = true;
+            }
+
+            return;
+        }
+
+        $this->updateStatus($status);
+    }
+
+    public function closeCancelModal(): void
+    {
+        $this->reset(['showCancelModal', 'cancelReason']);
+        $this->resetValidation();
+        $this->statusSelectNonce++; // forces the dropdown to snap back
+    }
+
+    public function confirmCancel(): void
+    {
+        $this->cancelReason = trim($this->cancelReason);
+
+        $this->validate([
+            'cancelReason' => 'required|string|min:3|max:255',
+        ], [
+            'cancelReason.required' => 'Please enter a reason for cancelling.',
+            'cancelReason.min'      => 'The reason must be at least 3 characters.',
+        ], [
+            'cancelReason' => 'cancel reason',
+        ]);
+
+        $reason = $this->cancelReason;
+
+        $this->updateStatus('cancelled', 'Cancelled by admin: ' . $reason, $reason);
+
+        $this->closeCancelModal();
+    }
+
+    public function updateStatus(string $status, string $note = 'Status updated by admin', ?string $cancelReason = null): void
     {
         if (! array_key_exists($status, Order::STATUS_META)) {
             session()->flash('error', 'Invalid status.');
@@ -154,7 +206,18 @@ class OrderShow extends Component
             return;
         }
 
-        $order->update(['status' => $status]);
+        $cancelReason = trim((string) $cancelReason);
+
+        // Server-side guard: a cancellation can never be saved without a reason.
+        if ($status === 'cancelled' && $cancelReason === '') {
+            session()->flash('error', 'A cancel reason is required.');
+            return;
+        }
+
+        $order->update([
+            'status'        => $status,
+            'cancel_reason' => $status === 'cancelled' ? $cancelReason : null,
+        ]);
 
         // Direct deliveries have no courier sync, so flag the payout here (never downgrade a paid one).
         if (

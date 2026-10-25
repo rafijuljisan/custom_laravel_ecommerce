@@ -5,6 +5,11 @@
     ============================================================ --}}
     <x-admin.flash-toast />
 
+    {{-- Cancel reason popup --}}
+    @if ($showCancelModal)
+        <x-admin.cancel-reason-modal :count="1" />
+    @endif
+
     {{-- ============================================================
          Breadcrumb
     ============================================================ --}}
@@ -54,6 +59,13 @@
                     </span>
                 @endif
             </div>
+
+            @if ($order->status === 'cancelled' && $order->cancel_reason)
+                <div class="flex items-start gap-1.5 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 max-w-xl">
+                    <span class="material-symbols-outlined text-[15px] shrink-0">cancel</span>
+                    <p class="break-words"><span class="font-bold">Cancel reason:</span> {{ $order->cancel_reason }}</p>
+                </div>
+            @endif
 
             <div class="flex items-center gap-2 text-xs text-gray-500 flex-wrap pt-0.5">
                 <span class="flex items-center gap-1">
@@ -141,7 +153,8 @@
                 </button>
             @endif
 
-            <select wire:change="updateStatus($event.target.value)"
+            <select wire:key="status-select-{{ $statusSelectNonce }}"
+                wire:change="handleStatusChange($event.target.value)"
                 class="text-xs font-bold rounded-lg px-3 py-2.5 border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 cursor-pointer">
                 @foreach ($orderStatuses as $status => $meta)
                     @continue($status === 'lost' && $order->status !== 'lost')

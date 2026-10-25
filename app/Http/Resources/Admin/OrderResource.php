@@ -30,6 +30,7 @@ class OrderResource extends JsonResource
             'order_number'   => $this->order_number ?? str_pad($this->id, 6, '0', STR_PAD_LEFT),
             'status'         => $this->status,
             'status_label'   => Order::STATUS_META[$this->status]['label'] ?? $this->status,
+            'cancel_reason'  => $this->status === 'cancelled' ? $this->cancel_reason : null,
             'payment_status' => $this->payment_status,
             'payment_method' => $this->payment_method,
             'sales_channel'  => $this->sales_channel_label,

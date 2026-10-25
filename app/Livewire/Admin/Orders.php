@@ -210,6 +210,19 @@ class Orders extends Component
     public string $pickupNote      = '';
     public string $pickupSummary   = '';
 
+    // Cancel-reason popup (used by every cancel entry point)
+    public bool   $showCancelModal = false;
+    public string $cancelReason    = '';
+    /** Bumped when the popup closes so status <select>s re-render and snap back. */
+    public int    $statusSelectNonce = 0;
+
+    /** @var array<int, int> */
+    #[Locked]
+    public array  $cancelOrderIds  = [];
+    /** 'status' | 'flag_fraud' | 'bulk' */
+    #[Locked]
+    public string $cancelMode      = 'status';
+
     // ---------------------------------------------------------------
     // Pagination reset
     // ---------------------------------------------------------------
@@ -1266,10 +1279,16 @@ class Orders extends Component
             return;
         }
 
+        // Cancelling needs a reason, so ask for it first (confirmCancel() finishes the job).
+        if ($this->bulkStatus === 'cancelled') {
+            $this->openCancelModal($this->selectedOrders, 'bulk');
+            return;
+        }
+
         $orders = Order::whereIn('id', $this->selectedOrders)->where('status', '!=', 'lost')->get();
 
         foreach ($orders as $order) {
-            $order->update(['status' => $this->bulkStatus]);
+            $order->update(['status' => $this->bulkStatus, 'cancel_reason' => null]);
 
             OrderStatusHistory::create([
                 'order_id'   => $order->id,
@@ -1731,7 +1750,114 @@ class Orders extends Component
     // Individual status update
     // ---------------------------------------------------------------
 
-    public function updateStatus(int $orderId, string $status, string $note = 'Status updated by admin'): void
+    /**
+     * Entry point for every status <select> in the UI. Cancelling is routed
+     * through the reason popup; everything else updates immediately.
+     */
+    public function handleStatusChange(int $orderId, string $status): void
+    {
+        if ($status === 'cancelled') {
+            $order = Order::findOrFail($orderId);
+
+            if ($order->status !== 'cancelled') {
+                $this->openCancelModal([$orderId], 'status');
+            }
+
+            return;
+        }
+
+        $this->updateStatus($orderId, $status);
+    }
+
+    public function requestCancelAndFlag(int $orderId): void
+    {
+        $this->openCancelModal([$orderId], 'flag_fraud');
+    }
+
+    /**
+     * @param array<int, mixed> $ids
+     */
+    private function openCancelModal(array $ids, string $mode): void
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+
+        if (empty($ids)) {
+            session()->flash('error', 'Select at least one order to cancel.');
+            return;
+        }
+
+        $this->resetValidation();
+        $this->cancelOrderIds  = $ids;
+        $this->cancelMode      = $mode;
+        $this->cancelReason    = '';
+        $this->showCancelModal = true;
+    }
+
+    public function closeCancelModal(): void
+    {
+        $this->reset(['showCancelModal', 'cancelReason', 'cancelOrderIds', 'cancelMode']);
+        $this->resetValidation();
+        $this->statusSelectNonce++; // forces the status dropdowns to snap back
+    }
+
+    public function confirmCancel(): void
+    {
+        $this->cancelReason = trim($this->cancelReason);
+
+        $this->validate([
+            'cancelReason' => 'required|string|min:3|max:255',
+        ], [
+            'cancelReason.required' => 'Please enter a reason for cancelling.',
+            'cancelReason.min'      => 'The reason must be at least 3 characters.',
+        ], [
+            'cancelReason' => 'cancel reason',
+        ]);
+
+        $ids    = $this->cancelOrderIds;
+        $reason = $this->cancelReason;
+
+        if (empty($ids)) {
+            $this->closeCancelModal();
+            return;
+        }
+
+        match ($this->cancelMode) {
+            'bulk'       => $this->bulkCancel($ids, $reason),
+            'flag_fraud' => $this->cancelAndFlagOrder($ids[0], $reason),
+            default      => $this->updateStatus($ids[0], 'cancelled', 'Cancelled by admin: ' . $reason, $reason),
+        };
+
+        $this->closeCancelModal();
+    }
+
+    /**
+     * @param array<int, int> $ids
+     */
+    private function bulkCancel(array $ids, string $reason): void
+    {
+        $orders = Order::whereIn('id', $ids)
+            ->whereNotIn('status', ['lost', 'cancelled'])
+            ->get();
+
+        foreach ($orders as $order) {
+            $order->update(['status' => 'cancelled', 'cancel_reason' => $reason]);
+
+            OrderStatusHistory::create([
+                'order_id'   => $order->id,
+                'status'     => 'cancelled',
+                'note'       => 'Bulk cancelled by admin: ' . $reason,
+                'created_at' => now(),
+            ]);
+        }
+
+        $this->selectedOrders = [];
+        $this->selectAll      = false;
+        $this->bulkStatus     = '';
+
+        session()->flash('success', $orders->count() . ' order(s) cancelled.');
+    }
+
+    public function updateStatus(int $orderId, string $status, string $note = 'Status updated by admin', ?string $cancelReason = null): void
     {
         if (! array_key_exists($status, Order::STATUS_META)) {
             session()->flash('error', 'Invalid status.');
@@ -1747,7 +1873,20 @@ class Orders extends Component
             return;
         }
 
-        $order->update(['status' => $status]);
+        $cancelReason = trim((string) $cancelReason);
+
+        // Server-side guard: a cancellation can never be saved without a reason.
+        if ($status === 'cancelled' && $order->status !== 'cancelled' && $cancelReason === '') {
+            session()->flash('error', 'A cancel reason is required.');
+            return;
+        }
+
+        $order->update([
+            'status'        => $status,
+            'cancel_reason' => $status === 'cancelled'
+                ? ($cancelReason !== '' ? $cancelReason : $order->cancel_reason)
+                : null,
+        ]);
 
         OrderStatusHistory::create([
             'order_id'   => $orderId,
@@ -1944,16 +2083,23 @@ class Orders extends Component
      * both into one button). Cancels the order AND runs the existing fraud
      * flag + blacklist logic from markAsFraud(), so nothing duplicates it.
      */
-    public function cancelAndFlagOrder(int $orderId): void
+    public function cancelAndFlagOrder(int $orderId, string $reason = ''): void
     {
+        $reason = trim($reason);
+
+        if ($reason === '') {
+            session()->flash('error', 'A cancel reason is required.');
+            return;
+        }
+
         $order = Order::findOrFail($orderId);
 
-        $order->update(['status' => 'cancelled']);
+        $order->update(['status' => 'cancelled', 'cancel_reason' => $reason]);
 
         OrderStatusHistory::create([
             'order_id'   => $order->id,
             'status'     => 'cancelled',
-            'note'       => 'Cancelled and flagged as fraud by admin (quick-view drawer)',
+            'note'       => 'Cancelled and flagged as fraud by admin (quick-view drawer): ' . $reason,
             'created_at' => now(),
         ]);
 
