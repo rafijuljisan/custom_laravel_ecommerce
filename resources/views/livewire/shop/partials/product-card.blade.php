@@ -35,12 +35,75 @@
 
     $priceRange  = $product->price_range; // ['min' => x, 'max' => y] or null
     $hasVariants = $product->hasVariants();
+
+    // ── Variant picker data (shared with the Caravan card) ─────────────────
+    $variantRows    = collect();
+    $variantLabel   = 'অপশন';
+    $allVariantsOut = false;
+
+    if ($hasVariants) {
+        // Mirrors CartService::add(): flash price wins, else variant price.
+        $flashUnit = ($product->isActiveFlashSale() && $product->flash_price)
+            ? (float) $product->flash_price : null;
+        $baseNow   = (float) ($product->discount_price ?? $product->base_price);
+
+        $variantRows = $product->variants->map(fn ($v) => [
+            'id'    => $v->id,
+            'label' => $v->variant_title ?: ($v->attribute_value ?: $v->sku),
+            'price' => $flashUnit ?? ($v->price_override !== null
+                            ? (float) $v->price_override
+                            : $baseNow + (float) $v->price_adjustment),
+            'out'   => $v->isOutOfStock(),
+        ])->values();
+
+        $variantLabel   = $product->variants->first()->attribute_name ?: 'অপশন';
+        $allVariantsOut = $variantRows->every(fn ($r) => $r['out']);
+    }
+
+    // Variant products are "sold out" only when every variant is out.
+    $cardOut = $hasVariants ? $allVariantsOut : $product->isOutOfStock();
+
+    // Alpine component state, shared by both themes.
+    $pickerData = str_replace(
+        ['__VARIANTS__', '__LABEL__', '__PID__'],
+        [(string) \Illuminate\Support\Js::from($variantRows), (string) \Illuminate\Support\Js::from($variantLabel), $product->id],
+        <<<'JS'
+{
+    variants: __VARIANTS__,
+    label: __LABEL__,
+    sel: null, err: '', shake: false, busy: null,
+    get cur() { return this.variants.find(v => v.id === this.sel) || null },
+    money(n) { return '৳' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }) },
+    pick(id) { this.sel = this.sel === id ? null : id; this.err = '' },
+    need() {
+        if (!this.variants.length || this.sel) return false;
+        this.err = 'যে কোন ' + this.label + ' সিলেক্ট করুন';
+        this.shake = false;
+        this.$nextTick(() => { this.shake = true; setTimeout(() => this.shake = false, 500) });
+        return true;
+    },
+    async run(kind) {
+        if (this.busy || this.need()) return;
+        this.busy = kind;
+        try { await this.$wire[kind === 'cart' ? 'addToCart' : 'buyNow'](__PID__, this.sel) }
+        finally { this.busy = null }
+    }
+}
+JS
+    );
 @endphp
 
 @if ($theme === 'caravan')
     @include('livewire.shop.themes.caravan.product-card')
 @else
-<div class="group {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-white border-gray-100' }} rounded-2xl border shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 overflow-hidden flex flex-col h-full relative">
+@once
+<style>
+    @keyframes vp-shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-5px)} 40%{transform:translateX(5px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)} }
+    .vp-shake { animation: vp-shake .45s ease-in-out; }
+    @media (prefers-reduced-motion: reduce) { .vp-shake { animation: none; } }
+</style>
+@endonce
+<div x-data="{{ $pickerData }}" class="group {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-white border-gray-100' }} rounded-2xl border shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 overflow-hidden flex flex-col h-full relative">
 
     {{-- ── Image ──────────────────────────────────────────────────────────── --}}
     <a href="{{ route('product.detail', $product->slug) }}"
@@ -106,14 +169,14 @@
         @endif
 
         {{-- ── Stock status — BOTTOM STRIP (only when needed) ─────────────── --}}
-        @if ($product->isOutOfStock())
+        @if ($cardOut)
             <div class="absolute bottom-0 inset-x-0 z-10
                         bg-gray-900/75 backdrop-blur-sm
                         text-white text-[10px] font-bold
                         text-center py-1 tracking-widest uppercase">
                 Sold Out
             </div>
-        @elseif ($product->isLowStock())
+        @elseif (! $hasVariants && $product->isLowStock())
             <div class="absolute bottom-0 inset-x-0 z-10
                         bg-orange-500/85 backdrop-blur-sm
                         text-white text-[10px] font-bold
@@ -161,7 +224,39 @@
         @endif
 
         {{-- ── Price ─────────────────────────────────────────────────────── --}}
-        <div class="mt-3 flex flex-wrap items-baseline gap-1.5 sm:gap-2 overflow-hidden">
+        {{-- ── Variant chips ─────────────────────────────────────────────── --}}
+        @if ($hasVariants)
+            <div class="mt-2.5" :class="{ 'vp-shake': shake }">
+                <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="{{ $variantLabel }}">
+                    @foreach ($variantRows as $v)
+                        <button type="button" role="radio"
+                                @if ($v['out']) disabled @endif
+                                @click="pick({{ $v['id'] }})"
+                                :aria-checked="(sel === {{ $v['id'] }}).toString()"
+                                class="min-h-[30px] px-2.5 py-1 text-[11px] sm:text-xs font-semibold rounded-lg border transition
+                                       {{ $v['out'] ? 'opacity-40 line-through cursor-not-allowed' : '' }}"
+                                :class="sel === {{ $v['id'] }}
+                                    ? 'bg-primary-600 border-primary-600 text-white shadow-sm'
+                                    : '{{ $theme === 'ocean' ? 'border-white/25 text-white/80 hover:border-white/60' : 'border-gray-200 text-gray-600 hover:border-primary-400' }}'">
+                            {{ $v['label'] }}
+                        </button>
+                    @endforeach
+                </div>
+                <p x-show="err" x-cloak style="display:none" x-text="err" role="alert"
+                   class="mt-1.5 text-[11px] font-semibold text-red-500"></p>
+                @error('variant_' . $product->id)
+                    <p x-show="!err" role="alert" class="mt-1.5 text-[11px] font-semibold text-red-500">{{ $message }}</p>
+                @enderror
+            </div>
+        @endif
+
+        {{-- Selected variant price --}}
+        <div x-show="cur" x-cloak style="display:none" class="mt-3 flex items-baseline gap-2">
+            <span class="text-sm sm:text-base font-bold tracking-tight {{ $product->isActiveFlashSale() ? 'text-red-600' : 'text-primary-600' }}"
+                  x-text="cur ? money(cur.price) : ''"></span>
+        </div>
+
+        <div x-show="!cur" class="mt-3 flex flex-wrap items-baseline gap-1.5 sm:gap-2 overflow-hidden">
 
             {{-- Effective price (flash → discount → base), or variant range --}}
             <span class="text-sm sm:text-base font-bold tracking-tight
@@ -197,23 +292,16 @@
 
             {{-- Add to Cart --}}
             {{-- Mobile: icon-only square | sm+: icon + "Cart" label --}}
-            <button @if ($hasVariants)
-                        wire:click="$dispatch('open-variant-picker', { productId: {{ $product->id }}, mode: 'cart' })"
-                    @else
-                        wire:click="addToCart({{ $product->id }})"
-                    @endif
-                    wire:loading.attr="disabled"
-                    wire:target="addToCart({{ $product->id }})"
-                    @if ($product->isOutOfStock()) disabled @endif
+            <button type="button"
+                    @click="run('cart')"
+                    :disabled="{{ $cardOut ? 'true' : 'busy !== null' }}"
                     class="relative shrink-0 flex items-center justify-center text-xs font-bold
                            text-primary-700 bg-primary-50 hover:bg-primary-100
                            disabled:opacity-50 disabled:cursor-not-allowed
                            w-10 h-10 sm:w-auto sm:h-auto sm:px-3 sm:py-2.5
                            rounded-xl transition duration-300 overflow-hidden">
 
-                {{-- Default --}}
-                <span wire:loading.remove wire:target="addToCart({{ $product->id }})"
-                      class="flex items-center justify-center gap-1.5">
+                <span x-show="busy !== 'cart'" class="flex items-center justify-center gap-1.5">
                     <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"
                               d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
@@ -223,8 +311,7 @@
                     <span class="hidden sm:inline">Cart</span>
                 </span>
 
-                {{-- Loading --}}
-                <span wire:loading wire:target="addToCart({{ $product->id }})"
+                <span x-show="busy === 'cart'" x-cloak style="display:none"
                       class="flex items-center justify-center gap-1.5">
                     <svg class="animate-spin w-5 h-5 text-primary-600 shrink-0" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
@@ -234,19 +321,17 @@
                 </span>
             </button>
 
-            {{-- Buy Now —— adds to cart + opens Quick Checkout sidebar --}}
-            <button wire:click="buyNow({{ $product->id }})"
-                    wire:loading.attr="disabled"
-                    wire:target="buyNow({{ $product->id }})"
-                    @if ($product->isOutOfStock()) disabled @endif
+            {{-- Buy Now: adds to cart + opens Quick Checkout sidebar --}}
+            <button type="button"
+                    @click="run('buy')"
+                    :disabled="{{ $cardOut ? 'true' : 'busy !== null' }}"
                     class="flex-1 flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-medium
                            text-white bg-primary-600 hover:bg-primary-700
                            disabled:opacity-50 disabled:cursor-not-allowed
                            shadow-sm hover:shadow px-2 sm:px-3 py-2 rounded-xl
                            transition duration-300 whitespace-nowrap">
 
-                <span wire:loading.remove wire:target="buyNow({{ $product->id }})"
-                      class="flex items-center justify-center gap-1.5">
+                <span x-show="busy !== 'buy'" class="flex items-center justify-center gap-1.5">
                     Buy Now
                     <svg class="w-3.5 h-3.5 shrink-0 hidden min-[380px]:block"
                          fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -254,7 +339,7 @@
                     </svg>
                 </span>
 
-                <span wire:loading wire:target="buyNow({{ $product->id }})"
+                <span x-show="busy === 'buy'" x-cloak style="display:none"
                       class="flex items-center justify-center gap-1.5">
                     <svg class="animate-spin w-3.5 h-3.5 text-white shrink-0" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
@@ -267,7 +352,7 @@
     </div>
 
     {{-- ── Sold-out dim overlay ─────────────────────────────────────────────── --}}
-    @if ($product->isOutOfStock())
+    @if ($cardOut)
         <div class="absolute inset-0 bg-white/50 rounded-2xl pointer-events-none"></div>
     @endif
 

@@ -140,3 +140,24 @@
     .cv-grid.cv-grid-3 { gap: 10px; }
     .cv-shop-h h1 { font-size: 26px; }
 }
+/* ── Variant chips (product card) ───────────────────────────────────── */
+.cv-vs { margin-top: 8px; }
+.cv-vr { display: flex; flex-wrap: wrap; gap: 6px; }
+.cv-vc {
+    min-height: 30px; padding: 4px 11px; border-radius: 9px; border: 1px solid var(--line);
+    background: rgba(255, 255, 255, .06); color: var(--ink); font-size: 12px; font-weight: 600;
+    line-height: 1.2; transition: .2s;
+}
+.cv-vc:hover:not(:disabled) { border-color: var(--sky); color: #fff; }
+.cv-vc.on { background: var(--blue); border-color: var(--sky); color: #fff; box-shadow: 0 0 0 2px rgba(143, 208, 255, .25); }
+.cv-vc.out, .cv-vc:disabled { opacity: .4; text-decoration: line-through; cursor: not-allowed; }
+.cv-verr { margin-top: 6px; font-size: 12px; font-weight: 600; color: #ff9b9b; }
+.cv-vs.shake { animation: cv-vshake .45s ease-in-out; }
+@keyframes cv-vshake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-5px); } 40% { transform: translateX(5px); }
+    60% { transform: translateX(-4px); } 80% { transform: translateX(4px); }
+}
+@media (max-width: 520px) {
+    .cv-vc { padding: 4px 9px; font-size: 11px; }
+}

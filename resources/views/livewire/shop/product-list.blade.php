@@ -289,7 +289,9 @@
                 <div wire:loading.remove wire:target="q, category, sort, min_price, max_price, inStockOnly, perPage, featuredOnly, flashOnly, onSaleOnly, minRating, selectedTags"
                     class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
                     @foreach ($products as $product)
-                        @include('livewire.shop.partials.product-card', ['product' => $product])
+                        <div wire:key="prod-{{ $product->id }}" class="contents">
+                            @include('livewire.shop.partials.product-card', ['product' => $product])
+                        </div>
                     @endforeach
                 </div>
 
