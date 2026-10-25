@@ -110,6 +110,10 @@ Route::post('/webhooks/steadfast', [\App\Http\Controllers\SteadfastWebhookContro
     ->name('webhooks.steadfast')
     ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
 
+// Web push service worker (must be served from the site root).
+Route::get('/firebase-messaging-sw.js', [\App\Http\Controllers\WebPushController::class, 'serviceWorker'])
+    ->name('firebase.service-worker');
+
 Route::get('/robots.txt', function () {
     $content = "User-agent: *\n";
     $content .= "Allow: /\n";
@@ -206,6 +210,10 @@ Route::prefix('admin')
         Route::get('/fraud-lists', \App\Livewire\Admin\FraudLists::class)->name('admin.fraud-lists')->middleware('can:settings.view');
         Route::get('/facebook-events', \App\Livewire\Admin\FbCapiEvents::class)->name('admin.fb-capi-events')->middleware('can:dashboard.view');
         Route::get('/chat', \App\Livewire\Admin\Chat::class)->name('admin.chat')->middleware('can:chat.view');
+
+        // Browser push registration (any admin, regardless of role).
+        Route::post('/device-tokens', [\App\Http\Controllers\WebPushController::class, 'store'])->name('admin.device-tokens.store');
+        Route::delete('/device-tokens', [\App\Http\Controllers\WebPushController::class, 'destroy'])->name('admin.device-tokens.destroy');
         Route::get('/chat/attachments/{attachment}', [\App\Http\Controllers\ChatAttachmentController::class, 'show'])->name('admin.chat.attachment')->middleware('can:chat.view');
     });
 

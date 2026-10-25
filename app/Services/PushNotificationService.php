@@ -3,14 +3,17 @@
 namespace App\Services;
 
 use App\Models\DeviceToken;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Kreait\Firebase\Contract\Messaging;
 use Kreait\Firebase\Exception\Messaging\NotFound;
 use Kreait\Firebase\Factory;
 use Kreait\Firebase\Messaging\AndroidConfig;
 use Kreait\Firebase\Messaging\CloudMessage;
 use Kreait\Firebase\Messaging\Notification;
+use Kreait\Firebase\Messaging\WebPushConfig;
 use Throwable;
 
 /**
@@ -84,13 +87,16 @@ class PushNotificationService
                 ],
             ]);
 
+            $webPushConfig = $this->webPushConfig($data);
+
             foreach ($tokens as $token) {
                 try {
                     $message = CloudMessage::new()
                         ->toToken($token)
                         ->withNotification(Notification::create($title, $body))
                         ->withData($payload)
-                        ->withAndroidConfig($androidConfig);
+                        ->withAndroidConfig($androidConfig)
+                        ->withWebPushConfig($webPushConfig);
 
                     $messaging->send($message);
                 } catch (NotFound $e) {
@@ -103,6 +109,65 @@ class PushNotificationService
         } catch (Throwable $e) {
             Log::error('Push notification failed: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Web-only options (ignored by Android/iOS): icon and click target.
+     */
+    private function webPushConfig(array $data): WebPushConfig
+    {
+        $config = ['headers' => ['Urgency' => 'high']];
+
+        if ($icon = $this->webIcon()) {
+            $config['notification'] = ['icon' => $icon];
+        }
+
+        try {
+            $link = $this->resolveWebLink($data);
+        } catch (Throwable $e) {
+            $link = '';
+        }
+
+        // FCM rejects non-HTTPS links, and a rejected link would fail the
+        // whole message (mobile tokens included), so only set it on HTTPS.
+        if (str_starts_with($link, 'https://')) {
+            $config['fcm_options'] = ['link' => $link];
+        }
+
+        return WebPushConfig::fromArray($config);
+    }
+
+    private function webIcon(): ?string
+    {
+        try {
+            $favicon = Setting::get('store_favicon');
+
+            return $favicon ? url(Storage::url($favicon)) : null;
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Where a click on the desktop notification should open.
+     */
+    private function resolveWebLink(array $data): string
+    {
+        if (! empty($data['url']) && is_string($data['url'])) {
+            return url($data['url']);
+        }
+
+        if (! empty($data['order_id']) && is_scalar($data['order_id'])) {
+            return route('admin.orders.show', ['order' => $data['order_id']]);
+        }
+
+        $type = is_scalar($data['type'] ?? null) ? strtolower((string) $data['type']) : '';
+
+        if (str_contains($type, 'chat')) {
+            return route('admin.chat');
+        }
+
+        return route('admin.dashboard');
     }
 
     private function messaging(): Messaging
