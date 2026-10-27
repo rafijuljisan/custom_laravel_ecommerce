@@ -28,7 +28,16 @@
     $bgUrl     = $bgPath ? \Illuminate\Support\Facades\Storage::url($bgPath) : $bgDefault;
 
     // ── Navigation data (real categories) ──────────────────────────────
+    // Footer "Shop" links keep using this list
     $navCategories = \App\Models\Category::parents()->active()->orderBy('name')->take(12)->get();
+
+    // Menu bar: categories flagged "Show on Menu" in Admin → Categories (priority order)
+    $menuCategories = \App\Models\Category::parents()
+        ->active()
+        ->onMenu()
+        ->ordered()
+        ->with('menuChildren')
+        ->get();
 
     $accountUrl  = auth()->check()
         ? (auth()->user()->is_admin ? route('admin.dashboard') : route('customer.dashboard'))
@@ -87,6 +96,13 @@
             --color-primary-700: #084A9F;
             --color-primary-800: #052A5E;
         }
+
+        /* Menu dropdown (subcategories) */
+        .cv-dd { position: relative; display: inline-flex; align-items: center; gap: 2px; }
+        .cv-dd-btn { background: none; border: 0; color: inherit; cursor: pointer; padding: 0 2px; font-size: 11px; line-height: 1; opacity: .8; }
+        .cv-dd-menu { position: absolute; left: 0; top: 100%; z-index: 60; min-width: 200px; padding: 6px 0; background: #052A5E; border: 1px solid rgba(255,255,255,.18); border-radius: 12px; box-shadow: 0 12px 30px rgba(0,20,40,.45); }
+        .cv-dd-menu a { display: block; padding: 9px 16px; white-space: nowrap; color: #e6f0ff; }
+        .cv-dd-menu a:hover { background: rgba(255,255,255,.1); }
     </style>
 
     <x-analytics />
@@ -168,10 +184,30 @@
         <nav class="cv-cats" aria-label="Categories">
             <div class="cv-w">
                 <a href="{{ route('shop') }}">All products</a>
-                <a href="{{ route('flash-sale') }}" class="cv-flash">⚡ Flash Sale</a>
-                @foreach ($navCategories as $cat)
-                    <a href="{{ route('category', $cat->slug) }}">{{ $cat->name }}</a>
+                @foreach ($menuCategories as $cat)
+                    @if ($cat->menuChildren->isNotEmpty())
+                        <div class="cv-dd"
+                             x-data="{ open: false }"
+                             @mouseenter="open = true"
+                             @mouseleave="open = false"
+                             @click.outside="open = false"
+                             @keydown.escape="open = false">
+                            <a href="{{ route('category', $cat->slug) }}">{{ $cat->name }}</a>
+                            <button type="button" class="cv-dd-btn"
+                                    @click="open = !open"
+                                    :aria-expanded="open ? 'true' : 'false'"
+                                    aria-label="Show {{ $cat->name }} subcategories">▾</button>
+                            <div class="cv-dd-menu" x-show="open" x-cloak style="display: none;">
+                                @foreach ($cat->menuChildren as $sub)
+                                    <a href="{{ route('category', $sub->slug) }}">{{ $sub->name }}</a>
+                                @endforeach
+                            </div>
+                        </div>
+                    @else
+                        <a href="{{ route('category', $cat->slug) }}">{{ $cat->name }}</a>
+                    @endif
                 @endforeach
+                <a href="{{ route('flash-sale') }}" class="cv-flash">⚡ Flash Sale</a>
                 <a href="{{ route('orders.track') }}">Track order</a>
                 <a href="{{ route('policy.show', 'about-us') }}">About us</a>
                 <a href="{{ route('policy.show', 'shipping-policy') }}">Delivery info</a>

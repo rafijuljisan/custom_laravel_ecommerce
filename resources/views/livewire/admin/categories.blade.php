@@ -61,6 +61,17 @@
                         </button>
                     </div>
 
+                    <div class="flex items-center justify-between px-4 py-3 bg-gray-50/50 border border-gray-200 rounded-xl">
+                        <div>
+                            <label class="text-sm text-gray-700 font-semibold">Show on Menu</label>
+                            <p class="text-xs text-gray-400">Display in the storefront menu bar</p>
+                        </div>
+                        <button type="button" wire:click="$toggle('show_on_menu')"
+                            class="relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none cursor-pointer {{ $show_on_menu ? 'bg-primary-600' : 'bg-gray-300' }}">
+                            <span class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 {{ $show_on_menu ? 'translate-x-4' : 'translate-x-0' }}"></span>
+                        </button>
+                    </div>
+
                     <button type="submit" class="w-full py-2.5 px-4 bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold rounded-xl transition shadow-sm flex items-center justify-center gap-2">
                         Save Category
                     </button>
@@ -127,6 +138,17 @@
                         </button>
                     </div>
 
+                    <div class="flex items-center justify-between px-4 py-3 bg-gray-50/50 border border-gray-200 rounded-xl">
+                        <div>
+                            <label class="text-sm text-gray-700 font-semibold">Show on Menu</label>
+                            <p class="text-xs text-gray-400">Shown as a dropdown under its parent</p>
+                        </div>
+                        <button type="button" wire:click="$toggle('sub_show_on_menu')"
+                            class="relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none cursor-pointer {{ $sub_show_on_menu ? 'bg-primary-600' : 'bg-gray-300' }}">
+                            <span class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 {{ $sub_show_on_menu ? 'translate-x-4' : 'translate-x-0' }}"></span>
+                        </button>
+                    </div>
+
                     <button type="submit" class="w-full py-2.5 px-4 bg-gray-800 hover:bg-gray-900 text-white text-sm font-bold rounded-xl transition shadow-sm flex items-center justify-center gap-2">
                         Save Subcategory
                     </button>
@@ -157,23 +179,95 @@
                     </div>
                 </div>
 
-                {{-- Table --}}
-                <table class="min-w-full">
+                                {{-- Table --}}
+                <p class="px-6 py-3 text-xs text-gray-400 border-b border-gray-100 bg-white">
+                    Drag a row by its handle to set priority (categories and subcategories are ordered separately).
+                    Turn on <span class="font-semibold text-gray-500">Menu</span> to show an item in the storefront menu bar.
+                </p>
+
+                <table class="min-w-full"
+                    x-data="{
+                        observer: null,
+                        loadSortable() {
+                            if (window.Sortable) return Promise.resolve();
+                            if (!window.__sortableLoading) {
+                                window.__sortableLoading = new Promise((resolve, reject) => {
+                                    const script = document.createElement('script');
+                                    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js';
+                                    script.onload = resolve;
+                                    script.onerror = reject;
+                                    document.head.appendChild(script);
+                                });
+                            }
+                            return window.__sortableLoading;
+                        },
+                        ids(nodes) {
+                            return Array.from(nodes).map((node) => parseInt(node.dataset.id, 10));
+                        },
+                        bind() {
+                            const table = this.$root;
+
+                            if (!table._groupSortable) {
+                                table._groupSortable = Sortable.create(table, {
+                                    draggable: 'tbody[data-group]',
+                                    handle: '.js-parent-handle',
+                                    animation: 150,
+                                    ghostClass: 'opacity-50',
+                                    onEnd: () => {
+                                        this.$wire.reorderParents(this.ids(table.querySelectorAll(':scope > tbody[data-group]')));
+                                    }
+                                });
+                            }
+
+                            table.querySelectorAll(':scope > tbody[data-group]').forEach((tbody) => {
+                                if (tbody._rowSortable) return;
+
+                                tbody._rowSortable = Sortable.create(tbody, {
+                                    draggable: 'tr[data-child]',
+                                    handle: '.js-child-handle',
+                                    animation: 150,
+                                    ghostClass: 'opacity-50',
+                                    onMove: (evt) => !evt.related.hasAttribute('data-parent-row'),
+                                    onEnd: () => {
+                                        this.$wire.reorderChildren(
+                                            parseInt(tbody.dataset.id, 10),
+                                            this.ids(tbody.querySelectorAll(':scope > tr[data-child]'))
+                                        );
+                                    }
+                                });
+                            });
+                        },
+                        init() {
+                            this.loadSortable().then(() => {
+                                this.bind();
+                                this.observer = new MutationObserver(() => this.bind());
+                                this.observer.observe(this.$root, { childList: true });
+                            });
+                        },
+                        destroy() {
+                            if (this.observer) this.observer.disconnect();
+                        }
+                    }">
                     <thead>
                         <tr class="border-b border-gray-100 bg-white">
                             <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Name</th>
                             <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Slug</th>
                             <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Status</th>
+                            <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Menu</th>
                             <th class="px-6 py-4 text-right text-xs font-bold text-gray-400 uppercase tracking-wider">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-50">
-                        @forelse ($categories as $category)
+
+                    @forelse ($categories as $category)
+                        <tbody wire:key="category-{{ $category->id }}" data-group data-id="{{ $category->id }}" class="divide-y divide-gray-50 border-t border-gray-50">
 
                             {{-- Parent Row --}}
-                            <tr class="group hover:bg-gray-50 transition-colors">
+                            <tr class="group hover:bg-gray-50 transition-colors" data-parent-row>
                                 <td class="px-6 py-4">
                                     <div class="flex items-center gap-3">
+                                        <span class="js-parent-handle cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 flex-shrink-0 touch-none" title="Drag to reorder">
+                                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
+                                        </span>
                                         <div class="w-10 h-10 rounded-lg bg-primary-50 flex items-center justify-center flex-shrink-0 border border-primary-100 overflow-hidden">
                                             @if($category->image)
                                                 <img src="{{ Storage::url($category->image) }}" class="w-full h-full object-cover">
@@ -199,6 +293,14 @@
                                         <span class="px-3 py-1 text-[11px] font-bold uppercase tracking-wider rounded-full bg-red-50 border border-red-200 text-red-600">Inactive</span>
                                     @endif
                                 </td>
+                                <td class="px-6 py-4">
+                                    <button type="button" wire:click="toggleMenu({{ $category->id }})"
+                                        title="{{ $category->show_on_menu ? 'Shown on menu' : 'Hidden from menu' }}"
+                                        aria-pressed="{{ $category->show_on_menu ? 'true' : 'false' }}"
+                                        class="relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none cursor-pointer {{ $category->show_on_menu ? 'bg-primary-600' : 'bg-gray-300' }}">
+                                        <span class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 {{ $category->show_on_menu ? 'translate-x-4' : 'translate-x-0' }}"></span>
+                                    </button>
+                                </td>
                                 <td class="px-6 py-4 text-right">
                                     <div class="flex items-center justify-end gap-3 opacity-0 group-hover:opacity-100 transition-opacity">
                                         <button wire:click="edit({{ $category->id }})" class="text-xs text-gray-500 hover:text-primary-600 font-bold transition">Edit</button>
@@ -209,9 +311,12 @@
 
                             {{-- Child Rows --}}
                             @foreach($category->children as $child)
-                                <tr class="group/child bg-white hover:bg-gray-50 transition-colors">
+                                <tr wire:key="subcategory-{{ $child->id }}" data-child data-id="{{ $child->id }}" class="group/child bg-white hover:bg-gray-50 transition-colors">
                                     <td class="px-6 py-3">
-                                        <div class="flex items-center gap-3 pl-11">
+                                        <div class="flex items-center gap-3 pl-6">
+                                            <span class="js-child-handle cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 flex-shrink-0 touch-none" title="Drag to reorder">
+                                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
+                                            </span>
                                             <svg class="w-4 h-4 text-gray-300 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
                                             </svg>
@@ -233,6 +338,14 @@
                                             <span class="px-3 py-1 text-[11px] font-bold uppercase tracking-wider rounded-full bg-red-50 border border-red-200 text-red-600">Inactive</span>
                                         @endif
                                     </td>
+                                    <td class="px-6 py-3">
+                                        <button type="button" wire:click="toggleMenu({{ $child->id }})"
+                                            title="{{ $child->show_on_menu ? 'Shown on menu' : 'Hidden from menu' }}"
+                                            aria-pressed="{{ $child->show_on_menu ? 'true' : 'false' }}"
+                                            class="relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none cursor-pointer {{ $child->show_on_menu ? 'bg-primary-600' : 'bg-gray-300' }}">
+                                            <span class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 {{ $child->show_on_menu ? 'translate-x-4' : 'translate-x-0' }}"></span>
+                                        </button>
+                                    </td>
                                     <td class="px-6 py-3 text-right">
                                         <div class="flex items-center justify-end gap-3 opacity-0 group-hover/child:opacity-100 transition-opacity">
                                             <button wire:click="edit({{ $child->id }})" class="text-xs text-gray-500 hover:text-primary-600 font-bold transition">Edit</button>
@@ -242,9 +355,11 @@
                                 </tr>
                             @endforeach
 
-                        @empty
+                        </tbody>
+                    @empty
+                        <tbody>
                             <tr>
-                                <td colspan="4" class="px-6 py-16 text-center bg-gray-50/50">
+                                <td colspan="5" class="px-6 py-16 text-center bg-gray-50/50">
                                     <div class="w-14 h-14 bg-white rounded-2xl border border-gray-200 flex items-center justify-center mx-auto mb-4 shadow-sm">
                                         <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
@@ -254,8 +369,8 @@
                                     <p class="text-xs text-gray-500 mt-1">Create your first category using the form on the left.</p>
                                 </td>
                             </tr>
-                        @endforelse
-                    </tbody>
+                        </tbody>
+                    @endforelse
                 </table>
 
             </div>
@@ -330,6 +445,14 @@
                         <button type="button" wire:click="$toggle('edit_is_active')"
                             class="relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none cursor-pointer {{ $edit_is_active ? 'bg-primary-600' : 'bg-gray-300' }}">
                             <span class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 {{ $edit_is_active ? 'translate-x-4' : 'translate-x-0' }}"></span>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center justify-between px-4 py-3 bg-gray-50/50 border border-gray-200 rounded-xl">
+                        <label class="text-sm text-gray-700 font-semibold">Show on Menu</label>
+                        <button type="button" wire:click="$toggle('edit_show_on_menu')"
+                            class="relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none cursor-pointer {{ $edit_show_on_menu ? 'bg-primary-600' : 'bg-gray-300' }}">
+                            <span class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 {{ $edit_show_on_menu ? 'translate-x-4' : 'translate-x-0' }}"></span>
                         </button>
                     </div>
 

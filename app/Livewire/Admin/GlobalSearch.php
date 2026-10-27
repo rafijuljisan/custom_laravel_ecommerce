@@ -34,12 +34,19 @@ class GlobalSearch extends Component
             $q = trim($this->query);
 
             $results['orders'] = Order::query()
-                ->where(fn($sub) => $sub
-                    ->where('order_number',    'like', "%{$q}%")
-                    ->orWhere('customer_name', 'like', "%{$q}%")
-                    ->orWhere('customer_email','like', "%{$q}%")
-                    ->orWhere('customer_phone','like', "%{$q}%")  // ← correct column name
-                )
+                ->where(function ($sub) use ($q) {
+                    $sub->where('order_number',    'like', "%{$q}%")
+                        ->orWhere('customer_name', 'like', "%{$q}%")
+                        ->orWhere('customer_email','like', "%{$q}%")
+                        ->orWhere('customer_phone','like', "%{$q}%")
+                        ->orWhere('consignment_id','like', "%{$q}%")
+                        ->orWhere('tracking_number','like', "%{$q}%");
+
+                    // Order ID: exact match only, and only when the input is purely numeric.
+                    if (ctype_digit($q)) {
+                        $sub->orWhere('id', (int) $q);
+                    }
+                })
                 ->latest()
                 ->take(5)
                 ->get();

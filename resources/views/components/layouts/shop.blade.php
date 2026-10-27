@@ -21,6 +21,14 @@
         $storeLogo    = \App\Models\Setting::get('store_logo');
         $storeFavicon = \App\Models\Setting::get('store_favicon');
 
+        // Categories flagged "Show on Menu" in Admin → Categories (priority order)
+        $menuCategories = \App\Models\Category::parents()
+            ->active()
+            ->onMenu()
+            ->ordered()
+            ->with('menuChildren')
+            ->get();
+
         // Ocean Glass theme assets (self-hosted background video + poster fallback)
         $themeVideoPath  = \App\Models\Setting::get('theme_video_desktop');
         $themePosterPath = \App\Models\Setting::get('theme_video_poster');
@@ -442,6 +450,42 @@
                     </button>
                     <div class="h-4 w-px bg-gray-300"></div>
                     <a href="{{ route('home') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('home') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Home</a>
+
+                    {{-- Dynamic menu categories (Admin → Categories → Show on Menu) --}}
+                    @foreach($menuCategories as $menuCat)
+                        @if($menuCat->menuChildren->isNotEmpty())
+                            <div class="relative"
+                                 x-data="{ open: false }"
+                                 @mouseenter="open = true"
+                                 @mouseleave="open = false"
+                                 @click.outside="open = false"
+                                 @keydown.escape="open = false">
+                                <a href="{{ route('category', $menuCat->slug) }}"
+                                   class="flex items-center gap-1 text-[14px] font-semibold transition {{ request()->is('category/' . $menuCat->slug) ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">
+                                    {{ $menuCat->name }}
+                                    <svg class="w-3.5 h-3.5 transition-transform duration-150" :class="{ 'rotate-180': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                </a>
+                                <div x-show="open" x-cloak x-transition.opacity.duration.150ms style="display: none;"
+                                     class="absolute left-0 top-full pt-3 z-50">
+                                    <ul class="min-w-[200px] py-2 rounded-xl shadow-lg {{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-200' }}">
+                                        @foreach($menuCat->menuChildren as $menuSub)
+                                            <li>
+                                                <a href="{{ route('category', $menuSub->slug) }}"
+                                                   class="block px-4 py-2 text-[13px] font-medium text-gray-600 transition {{ $theme === 'ocean' ? 'hover:bg-white/10' : 'hover:bg-gray-50 hover:text-primary-600' }}">
+                                                    {{ $menuSub->name }}
+                                                </a>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            </div>
+                        @else
+                            <a href="{{ route('category', $menuCat->slug) }}"
+                               class="text-[14px] font-semibold transition {{ request()->is('category/' . $menuCat->slug) ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">
+                                {{ $menuCat->name }}
+                            </a>
+                        @endif
+                    @endforeach
                     <a href="{{ route('flash-sale') }}" class="text-[14px] font-bold text-orange-500 hover:opacity-80 transition">Flash Sale</a>
                     <a href="{{ route('shop') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('shop') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Shop</a>
                     <a href="{{ route('orders.track') }}" class="text-[14px] font-semibold text-gray-600 hover:text-primary-600 transition">Track Order</a>

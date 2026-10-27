@@ -108,8 +108,16 @@
                                 </svg>
                             </div>
                             <div class="min-w-0">
-                                <p class="text-sm font-bold text-indigo-600 truncate">{{ $order->order_number }}</p>
-                                <p class="text-xs text-gray-400 truncate">{{ $order->customer_name }}</p>
+                                <p class="text-sm font-bold text-indigo-600 truncate">
+                                    {{ $order->order_number }}
+                                    <span class="text-[10px] font-semibold text-gray-300">#{{ $order->id }}</span>
+                                </p>
+                                <p class="text-xs text-gray-400 truncate">
+                                    {{ $order->customer_name }}
+                                    @if ($order->consignment_id)
+                                        · <span class="font-mono text-gray-500">CN: {{ $order->consignment_id }}</span>
+                                    @endif
+                                </p>
                             </div>
                         </div>
                         <div class="text-right flex-shrink-0 ml-3">

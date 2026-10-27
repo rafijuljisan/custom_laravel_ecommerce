@@ -16,18 +16,29 @@ class Category extends Model
 {
     use LogsActivity;
 
-    protected $fillable = ['name', 'slug', 'image', 'is_active', 'parent_id',    'meta_title',
-    'meta_description',
-    'og_image',];
+    protected $fillable = [
+        'name',
+        'slug',
+        'image',
+        'is_active',
+        'show_on_menu',
+        'sort_order',
+        'parent_id',
+        'meta_title',
+        'meta_description',
+        'og_image',
+    ];
 
     protected $casts = [
-        'is_active' => 'boolean',
+        'is_active'    => 'boolean',
+        'show_on_menu' => 'boolean',
+        'sort_order'   => 'integer',
     ];
 
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['name', 'slug', 'is_active', 'parent_id'])
+            ->logOnly(['name', 'slug', 'is_active', 'show_on_menu', 'parent_id'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
             ->useLogName('category');
@@ -44,7 +55,19 @@ class Category extends Model
     /** Self-referential: a category can have many children (subcategories) */
     public function children(): HasMany
     {
-        return $this->hasMany(Category::class, 'parent_id')->orderBy('name');
+        return $this->hasMany(Category::class, 'parent_id')
+            ->orderBy('sort_order')
+            ->orderBy('name');
+    }
+
+    /** Active subcategories flagged for the storefront menu, in priority order */
+    public function menuChildren(): HasMany
+    {
+        return $this->hasMany(Category::class, 'parent_id')
+            ->where('is_active', true)
+            ->where('show_on_menu', true)
+            ->orderBy('sort_order')
+            ->orderBy('name');
     }
 
     /** Self-referential: a subcategory belongs to a parent */
@@ -63,6 +86,16 @@ class Category extends Model
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
+    }
+
+    public function scopeOnMenu($query)
+    {
+        return $query->where('show_on_menu', true);
+    }
+
+    public function scopeOrdered($query)
+    {
+        return $query->orderBy('sort_order')->orderBy('name');
     }
 
     // ── Helpers ───────────────────────────────────────────────
