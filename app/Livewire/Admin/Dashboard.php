@@ -100,7 +100,7 @@ class Dashboard extends Component
 
         // ── Recent data ─────────────────────────────────────────────────
         $recentOrders    = Order::with('items')->latest()->take(6)->get();
-        $recentCustomers = User::where('is_admin', false)->latest()->take(5)->get();
+        $recentCustomers = User::where('is_admin', false)->latest()->take(9)->get();
 
         // ── Order status report: one grouped query, every status ────────
         $statusCounts = Order::select('status', DB::raw('count(*) as total'))

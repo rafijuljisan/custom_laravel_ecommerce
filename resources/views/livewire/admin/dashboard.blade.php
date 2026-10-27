@@ -185,6 +185,9 @@
         @endforeach
     </div>
 
+    {{-- Website visitors (live / daily / weekly / monthly / total) --}}
+    @livewire('admin.visitor-stats')
+
     {{-- Charts Row --}}
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
 

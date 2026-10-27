@@ -85,6 +85,17 @@ Route::get('/flash-sale', \App\Livewire\Shop\FlashSale::class)->name('flash-sale
 Route::get('/track-order/{orderNumber?}', OrderTracking::class)->name('orders.track');
 Route::get('/policies/{slug}', PolicyPage::class)->name('policy.show');
 
+// ── First-party visitor tracking (beacons sent by <x-visitor-tracker />) ──
+Route::post('/_t/pv', [\App\Http\Controllers\VisitorTrackController::class, 'pageView'])
+    ->middleware('throttle:300,1')
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class])
+    ->name('track.pageview');
+
+Route::post('/_t/ping', [\App\Http\Controllers\VisitorTrackController::class, 'ping'])
+    ->middleware('throttle:300,1')
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class])
+    ->name('track.ping');
+
 // ── MyKhata app pages (public; used for Google OAuth branding verification) ──
 Route::view('/mykhata', 'mykhata.home')->name('mykhata.home');
 Route::view('/mykhata/privacy', 'mykhata.privacy')->name('mykhata.privacy');

@@ -904,6 +904,8 @@
 
     <livewire:shop.variant-picker />
 
+    <x-visitor-tracker />
+
     @livewireScripts
     @stack('scripts')  {{-- ← add this --}}
 
