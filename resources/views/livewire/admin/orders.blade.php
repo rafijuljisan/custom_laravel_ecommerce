@@ -47,10 +47,12 @@
             @endif
 
             @if ($mainTab === 'orders')
+                @php $pickupDoneToday = (bool) ($pickupOverview['requested_after_nine'] ?? false); @endphp
                 <button type="button" wire:click="openPickupModal"
                     wire:loading.attr="disabled" wire:target="openPickupModal"
-                    title="Request a Steadfast pickup"
-                    class="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-xs font-bold shadow-sm transition disabled:opacity-60">
+                    title="{{ $pickupDoneToday ? 'Pickup already requested today after 9 AM' : 'No pickup requested after 9 AM today. Click to request.' }}"
+                    class="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border text-white text-xs font-bold shadow-sm transition disabled:opacity-60
+                           {{ $pickupDoneToday ? 'border-emerald-600 bg-emerald-600 hover:bg-emerald-700' : 'border-red-600 bg-red-600 hover:bg-red-700' }}">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V7a2 2 0 00-2-2H6a2 2 0 00-2 2v6m16 0l-1.5 5H5.5L4 13m16 0H4m4 5a2 2 0 11-4 0 2 2 0 014 0zm12 0a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                     <span class="hidden sm:inline">Pickup</span>
                 </button>
@@ -65,6 +67,30 @@
     </div>
 
     <x-admin.flash-toast />
+
+    {{-- Steadfast pickup status --}}
+    @if ($mainTab === 'orders' && $pickupOverview)
+        @php
+            $po     = $pickupOverview;
+            $poReq  = $po['latest']?->requested_at?->copy()->timezone('Asia/Dhaka');
+            $poBox  = match ($po['state']) {
+                'requested' => 'bg-blue-50 border-blue-200 text-blue-800',
+                'needed'    => 'bg-amber-50 border-amber-200 text-amber-800',
+                default     => 'bg-gray-50 border-gray-200 text-gray-600',
+            };
+        @endphp
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold {{ $poBox }}">
+            <div class="min-w-0">
+                @include('livewire.admin.partials.pickup-status-message', ['po' => $po])
+            </div>
+            @if ($po['state'] === 'needed')
+                <button type="button" wire:click="openPickupModal"
+                    class="shrink-0 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition">
+                    Request Pickup
+                </button>
+            @endif
+        </div>
+    @endif
 
     {{-- Cancel reason popup (table, quick view, bulk, cancel & flag fraud) --}}
     @if ($showCancelModal)
@@ -88,6 +114,23 @@
                 </div>
 
                 <div class="p-5 space-y-4">
+                    @if ($pickupOverview)
+                        @php
+                            $poModalBox = match ($pickupOverview['state']) {
+                                'requested' => 'bg-blue-50 border-blue-200 text-blue-800',
+                                'needed'    => 'bg-amber-50 border-amber-200 text-amber-800',
+                                default     => 'bg-gray-50 border-gray-200 text-gray-600',
+                            };
+                        @endphp
+                        <div class="rounded-xl border px-4 py-3 text-xs font-semibold {{ $poModalBox }}">
+                            @include('livewire.admin.partials.pickup-status-message', ['po' => $pickupOverview])
+
+                            @if ($pickupOverview['state'] === 'requested')
+                                <p class="mt-1.5 font-medium">Steadfast ignores a second request for the same address while one is pending.</p>
+                            @endif
+                        </div>
+                    @endif
+
                     @error('pickup')
                         <div class="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-xs font-semibold text-red-700">{{ $message }}</div>
                     @enderror

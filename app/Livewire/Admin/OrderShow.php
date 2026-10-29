@@ -41,6 +41,9 @@ class OrderShow extends Component
     public string $edit_postal     = '';
     public string $edit_notes      = '';
 
+    // ── IP location check (on demand, to respect the free API rate limit) ──────
+    public bool $showIpMap = true;
+
     // ── Tracking ───────────────────────────────────────────────────────────────
     public string $edit_tracking_number = '';
     public string $edit_tracking_url    = '';
@@ -1369,6 +1372,11 @@ class OrderShow extends Component
     // Helpers
     // ---------------------------------------------------------------
 
+    public function toggleIpMap(): void
+    {
+        $this->showIpMap = ! $this->showIpMap;
+    }
+
     private function sendStatusNotification(Order $order, string $status): void
     {
         if (! $order->customer_email) {
@@ -1432,6 +1440,16 @@ class OrderShow extends Component
             ];
         }
 
+        // IP location (only when the admin asked for it; results are cached for 30 days).
+        $ipGeo     = null;
+        $ipVerdict = null;
+
+        if ($this->showIpMap && $order->ip_address) {
+            $geoService = app(\App\Services\IpGeolocationService::class);
+            $ipGeo      = $geoService->lookup($order->ip_address);
+            $ipVerdict  = ($ipGeo['status'] ?? '') === 'success' ? $geoService->compare($ipGeo, $order) : null;
+        }
+
         // Spatie permission names, synced from config/permissions.php as 'orders.notes' / 'orders.edit'.
         $canViewNotes = auth()->user()->can('orders.notes');
 
@@ -1443,6 +1461,8 @@ class OrderShow extends Component
             'newerId'       => Order::where('id', '>', $order->id)->orderBy('id')->value('id'),
             'olderId'       => Order::where('id', '<', $order->id)->orderByDesc('id')->value('id'),
             'statuses'      => Order::STATUS_FLOW,
+            'ipGeo'         => $ipGeo,
+            'ipVerdict'     => $ipVerdict,
             'orderStatuses' => Order::STATUS_META,
             'canEditItems'  => $this->canEditItems($order),
             'canCancelCarrybee' => $this->canCancelCarrybeeParcel($order),

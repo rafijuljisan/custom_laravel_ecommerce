@@ -22,6 +22,7 @@ class FbCapiEvent extends Model
         'status',
         'attempts',
         'error_message',
+        'platform',
     ];
 
     protected $casts = [

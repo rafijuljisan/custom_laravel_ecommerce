@@ -33,18 +33,7 @@ class AnalyticsService
         // fb_purchase_sent_at is saved only after the event is queued (see below).
 
         // ── Extra matchable parameters for higher Event Match Quality ──
-        $nameParts = preg_split('/\s+/', trim((string) $order->customer_name), 2);
-        $firstName = $nameParts[0] ?? null;
-        $lastName  = $nameParts[1] ?? null;
-
-        $extraUserData = [
-            'fn'          => [FacebookConversionService::hash($firstName)],
-            'ln'          => [FacebookConversionService::hash($lastName)],
-            'ct'          => [FacebookConversionService::hash($order->city)],
-            // 'zp' intentionally omitted: postal_code holds the thana name, not a zip code.
-            'country'     => [FacebookConversionService::hash('bd')],
-            'external_id' => [FacebookConversionService::hash((string) $order->id)],
-        ];
+        $extraUserData = self::orderExtraUserData($order);
 
         // CRITICAL: Purchase is confirmed by an admin, possibly hours/days
         // after the order was placed, from the ADMIN's own browser. Using
@@ -70,6 +59,8 @@ class AnalyticsService
                 'user_agent'       => $order->user_agent,
                 'fbc'              => $order->fbc,
                 'fbp'              => $order->fbp,
+                'ttclid'           => $order->ttclid,
+                'ttp'              => $order->ttp,
                 'event_source_url' => $order->landing_url,
                 // Use the real order time while Meta still accepts it (7-day limit).
                 'event_time'       => ($order->created_at && $order->created_at->gt(now()->subDays(6)))
@@ -87,6 +78,15 @@ class AnalyticsService
         $order->fb_purchase_sent_at   = now();
         $order->purchase_confirmed_by = $confirmedByUserId;
         $order->save();
+
+        // Server-only custom event, sent once per order (a Purchase resend won't repeat it).
+        try {
+            OrderLifecycleTracker::track($order, OrderLifecycleTracker::CONFIRMED);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('OrderConfirmed event skipped: ' . $e->getMessage(), [
+                'order' => $order->id,
+            ]);
+        }
     }
 
     /**
@@ -144,5 +144,42 @@ class AnalyticsService
                 'num_items'    => $cart->count(),
             ]
         );
+    }
+
+    /**
+     * Track InitiateCheckout server-side for /lp/{slug} landing pages.
+     * $eventId must match the browser fbq()/ttq event id.
+     */
+    public static function trackInitiateCheckout(\App\Models\Product $product, string $eventId): void
+    {
+        FacebookConversionService::send(
+            'InitiateCheckout',
+            $eventId,
+            [
+                'currency'     => 'BDT',
+                'value'        => $product->effective_price,
+                'content_ids'  => [$product->id],
+                'content_type' => 'product',
+            ]
+        );
+    }
+
+    /**
+     * Hashed matching fields built from an order (shared by Purchase and lifecycle events).
+     *
+     * @return array<string, array<int, ?string>>
+     */
+    public static function orderExtraUserData(\App\Models\Order $order): array
+    {
+        $nameParts = preg_split('/\s+/', trim((string) $order->customer_name), 2);
+
+        return [
+            'fn'          => [FacebookConversionService::hash($nameParts[0] ?? null)],
+            'ln'          => [FacebookConversionService::hash($nameParts[1] ?? null)],
+            'ct'          => [FacebookConversionService::hash($order->city)],
+            // 'zp' intentionally omitted: postal_code holds the thana name, not a zip code.
+            'country'     => [FacebookConversionService::hash('bd')],
+            'external_id' => [FacebookConversionService::hash((string) $order->id)],
+        ];
     }
 }

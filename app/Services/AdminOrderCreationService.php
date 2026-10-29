@@ -130,6 +130,8 @@ class AdminOrderCreationService
                 // Attribution comes from the CUSTOMER's session (incomplete order only).
                 'fbc'              => $io?->fbc,
                 'fbp'              => $io?->fbp,
+                'ttclid'           => $io?->ttclid,
+                'ttp'              => $io?->ttp,
                 'landing_url'      => $io ? ($io->landing_url ?: $this->fallbackUrl($io)) : route('home'),
                 'customer_name'    => $customer['name'],
                 'customer_email'   => $customer['email'],

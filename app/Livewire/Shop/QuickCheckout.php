@@ -319,6 +319,8 @@ public function mount(): void
             'fb_event_id'      => (string) Str::uuid(),
             'fbc'              => request()->cookie('_fbc'),
             'fbp'              => request()->cookie('_fbp'),
+            'ttclid'           => request()->cookie('ttclid'),
+            'ttp'              => request()->cookie('_ttp'),
             'landing_url'      => request()->headers->get('referer', url()->current()),
             'customer_name'    => $this->customer_name,
             'customer_phone'   => $this->customer_phone,

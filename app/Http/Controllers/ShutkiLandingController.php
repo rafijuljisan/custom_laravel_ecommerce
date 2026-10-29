@@ -344,6 +344,8 @@ class ShutkiLandingController extends Controller
             // exist. Purchase CAPI runs later from an admin browser.
             'fbc'              => $request->cookie('_fbc'),
             'fbp'              => $request->cookie('_fbp'),
+            'ttclid'           => $request->cookie('ttclid'),
+            'ttp'              => $request->cookie('_ttp'),
             'landing_url'      => $request->headers->get('referer'),
         ]);
 

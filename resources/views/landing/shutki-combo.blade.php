@@ -84,6 +84,17 @@ fbq('track', 'ViewContent', {
 }, { eventID: '{{ $viewContentEventId }}' });
 </script>
 
+{{-- TikTok Pixel: does nothing until a Pixel ID is saved in Admin → Settings --}}
+<x-tiktok-pixel />
+<script>
+ttqTrack('ViewContent', {
+    content_ids: @json(collect($catalog)->pluck('id')->map(fn ($id) => (string) $id)->all()),
+    content_type: 'product',
+    value: {{ $minPrice }},
+    currency: 'BDT'
+}, '{{ $viewContentEventId }}');
+</script>
+
 <style>
 :root {
   --sea: #0b3640; --sea-d: #06252c; --sea-l: #14505c;
@@ -814,6 +825,7 @@ function fireAddToCart(variantId) {
   if (typeof fbq !== 'undefined') {
     fbq('track', 'AddToCart', { content_ids: [String(v.product_id)], content_type: 'product', value: v.price, currency: 'BDT' }, { eventID: eventId });
   }
+  ttqTrack('AddToCart', { content_ids: [String(v.product_id)], content_type: 'product', value: v.price, currency: 'BDT' }, eventId);
   postJson('{{ route('shutki.add-to-cart') }}', { event_id: eventId, variant_id: variantId }).catch(() => {});
 }
 
@@ -829,12 +841,14 @@ function fireInitiateCheckout() {
   if (typeof fbq !== 'undefined') {
     fbq('track', 'InitiateCheckout', { content_ids: ids, content_type: 'product', value: t.subtotal, currency: 'BDT' }, { eventID: eventId });
   }
+  ttqTrack('InitiateCheckout', { content_ids: ids, content_type: 'product', value: t.subtotal, currency: 'BDT' }, eventId);
   postJson('{{ route('shutki.initiate-checkout') }}', { event_id: eventId, cart: t.lines }).catch(() => {});
 }
 document.getElementById('orderForm').addEventListener('input', fireInitiateCheckout, { once: true });
 
 document.querySelectorAll('.wa-btn, .wa-float, .btn-wa').forEach(el => {
   el.addEventListener('click', () => {
+    ttqTrack('Contact', { content_name: 'WhatsApp — Shutki Landing' });
     if (typeof fbq !== 'undefined') fbq('track', 'Contact', { content_name: 'WhatsApp — Shutki Landing' });
   });
 });
@@ -1136,5 +1150,7 @@ document.getElementById('orderForm').addEventListener('submit', function (e) {
 render(false);
 checkSticky();
 </script>
+{{-- Visitor activity tracking (same component the main shop layout uses) --}}
+<x-visitor-tracker />
 </body>
 </html>

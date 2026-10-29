@@ -405,6 +405,8 @@ class CollagenLandingController extends Controller
             // the original request's cookies/referer.
             'fbc'               => $request->cookie('_fbc'),
             'fbp'               => $request->cookie('_fbp'),
+            'ttclid'            => $request->cookie('ttclid'),
+            'ttp'               => $request->cookie('_ttp'),
             'landing_url'       => $request->headers->get('referer'),
         ]);
 

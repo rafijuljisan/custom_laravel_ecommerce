@@ -98,6 +98,12 @@ fbq('track', 'ViewContent', {
 }, { eventID: '{{ $viewContentEventId }}' });
 </script>
 
+{{-- TikTok Pixel: does nothing until a Pixel ID is saved in Admin → Settings --}}
+<x-tiktok-pixel />
+<script>
+ttqTrack('ViewContent', { content_ids: ['{{ $product->id }}'], content_type: 'product', value: {{ $price }}, currency: 'BDT' }, '{{ $viewContentEventId }}');
+</script>
+
 <style>
 :root {
   --p-50: {{ $c['50'] }}; --p-100: {{ $c['100'] }}; --p-500: {{ $c['500'] }};
@@ -894,6 +900,8 @@ function fireAddToCart() {
     }, { eventID: eventId });
   }
 
+  ttqTrack('AddToCart', { content_ids: ['{{ $product->id }}'], content_type: 'product', value: unitPrice, currency: 'BDT' }, eventId);
+
   fetch('{{ route('bodymist.add-to-cart') }}', {
     method: 'POST',
     headers: {
@@ -928,6 +936,8 @@ function fireInitiateCheckout() {
     }, { eventID: eventId });
   }
 
+  ttqTrack('InitiateCheckout', { content_ids: ['{{ $product->id }}'], content_type: 'product', value: unitPrice, currency: 'BDT' }, eventId);
+
   fetch('{{ route('bodymist.initiate-checkout') }}', {
     method: 'POST',
     headers: {
@@ -943,6 +953,7 @@ document.getElementById('orderForm').addEventListener('input', fireInitiateCheck
 // ── Facebook Pixel: Contact (WhatsApp clicks) ──
 document.querySelectorAll('.wa-btn, .wa-float').forEach(el => {
   el.addEventListener('click', () => {
+    ttqTrack('Contact', { content_name: 'WhatsApp — Zero Body Mist Combo' });
     if (typeof fbq !== 'undefined') {
       fbq('track', 'Contact', { content_name: 'WhatsApp — Zero Body Mist Combo' });
     }
@@ -1119,5 +1130,8 @@ document.getElementById('orderForm').addEventListener('submit', function (e) {
     submitOrder(null);
 });
 </script>
+
+{{-- Visitor activity tracking (same component the main shop layout uses) --}}
+<x-visitor-tracker />
 </body>
 </html>

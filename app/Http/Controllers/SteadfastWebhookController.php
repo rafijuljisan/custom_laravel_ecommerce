@@ -41,6 +41,22 @@ class SteadfastWebhookController extends Controller
 
         $payload          = $request->all();
         $notificationType = $payload['notification_type'] ?? null;
+
+        // Pickup events describe a pickup, not a parcel: they carry no consignment_id,
+        // so they must be handled before the consignment check below.
+        if ($notificationType === 'pickup_request') {
+            try {
+                \App\Services\SteadfastPickupWebhookHandler::handle($payload);
+            } catch (\Throwable $e) {
+                Log::warning('Steadfast webhook: pickup_request not saved — ' . $e->getMessage());
+            }
+
+            return response()->json([
+                'status'  => 'success',
+                'message' => 'Webhook received successfully.',
+            ]);
+        }
+
         $consignmentId    = $payload['consignment_id'] ?? null;
 
         if (! $consignmentId) {

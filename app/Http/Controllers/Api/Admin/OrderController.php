@@ -148,6 +148,44 @@ class OrderController extends Controller
         );
     }
 
+    /**
+     * IP geolocation + match verdict for the order page's "IP Location" card.
+     * Same service as the web card. Results are cached for 30 days per IP.
+     */
+    public function ipLocation(Order $order)
+    {
+        if (! $order->ip_address) {
+            return response()->json(['message' => 'No IP was recorded for this order.'], 422);
+        }
+
+        $service = app(\App\Services\IpGeolocationService::class);
+        $geo     = $service->lookup($order->ip_address);
+
+        if (($geo['status'] ?? '') !== 'success') {
+            return response()->json(['message' => $geo['message'] ?? 'Could not look up this IP.'], 422);
+        }
+
+        $verdict = $service->compare($geo, $order);
+
+        return response()->json(['data' => [
+            'ip'           => $order->ip_address,
+            'city'         => $geo['city'] ?? null,
+            'region'       => $geo['regionName'] ?? null,
+            'country'      => $geo['country'] ?? null,
+            'country_code' => $geo['countryCode'] ?? null,
+            'isp'          => $geo['isp'] ?? null,
+            'lat'          => (float) ($geo['lat'] ?? 0),
+            'lon'          => (float) ($geo['lon'] ?? 0),
+            'mobile'       => (bool) ($geo['mobile'] ?? false),
+            'proxy'        => (bool) ($geo['proxy'] ?? false),
+            'hosting'      => (bool) ($geo['hosting'] ?? false),
+            'level'        => $verdict['level'],
+            'label'        => $verdict['label'],
+            'notes'        => $verdict['notes'],
+            'map_url'      => $verdict['map_url'],
+        ]]);
+    }
+
     public function updateStatus(Request $request, Order $order)
     {
         $validated = $request->validate([

@@ -600,6 +600,8 @@ body { padding-bottom: 78px; }
   </button>
 </div>
 
+{{-- TikTok Pixel: does nothing until a Pixel ID is saved in Admin → Settings --}}
+<x-tiktok-pixel />
 <script>
 !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
 n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
@@ -614,6 +616,8 @@ fbq('track', 'ViewContent', {
     value: {{ $price }},
     currency: 'BDT'
 }, { eventID: '{{ $viewContentEventId }}' });
+
+ttqTrack('ViewContent', { content_ids: ['{{ $product->id }}'], content_type: 'product', value: {{ $price }}, currency: 'BDT' }, '{{ $viewContentEventId }}');
 
 function setGalleryImage(url, el) {
     document.getElementById('galleryMainImg').src = url;
@@ -639,6 +643,8 @@ function fireInitiateCheckout() {
       currency: 'BDT'
     }, { eventID: eventId });
   }
+
+  ttqTrack('InitiateCheckout', { content_ids: ['{{ $product->id }}'], content_type: 'product', value: {{ $price }}, currency: 'BDT' }, eventId);
 
   fetch(window.location.pathname + '/initiate-checkout', {
     method: 'POST',

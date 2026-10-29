@@ -22,7 +22,7 @@ class Order extends Model
         'courier', 'consignment_id', 'courier_status', 'fb_event_id',
         'ip_address', 'user_agent', 'is_flagged', 'flag_reasons',
         'fb_purchase_sent_at', 'purchase_confirmed_by',
-        'fbc', 'fbp', 'landing_url',
+        'fbc', 'fbp', 'ttclid', 'ttp', 'landing_url',
         'sales_channel', 'address_verified_at', 'warehouse_note',
         'call_confirmed_at', 'call_confirmed_by',
         'ship_after', 'hold_reason', 'previous_status',

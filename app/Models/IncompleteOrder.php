@@ -11,7 +11,7 @@ class IncompleteOrder extends Model
         'phone', 'name', 'email', 'shipping_address', 'city', 'postal_code',
         'shipping_zone_id', 'cart_snapshot', 'subtotal', 'shipping_cost', 'total',
         'source', 'landing_slug', 'status', 'attempts', 'failed_reason',
-        'ip_address', 'user_agent', 'fbc', 'fbp', 'landing_url', 'last_activity_at',
+        'ip_address', 'user_agent', 'fbc', 'fbp', 'ttclid', 'ttp', 'landing_url', 'last_activity_at',
         'call_status', 'call_status_updated_at', 'call_status_updated_by',
     ];
 

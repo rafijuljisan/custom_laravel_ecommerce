@@ -128,6 +128,12 @@ class Settings extends Component
     public string $current_og_image_path = '';   // storage path saved in seo_og_image_path
     public string $cf_worker_url = '';
 
+    // TikTok
+    public string $tiktok_pixel_id         = '';
+    public string $tiktok_pixel_enabled    = '1';
+    public string $tiktok_access_token     = '';
+    public string $tiktok_test_event_code  = '';
+
     // ── Helpers ────────────────────────────────────────────────────────────────
 
     private function stringKeys(): array
@@ -141,6 +147,7 @@ class Settings extends Component
             'facebook_pixel_enabled', 'facebook_conversions_api_token', 'fb_test_event_code',
             'seo_default_description', 'seo_home_description',
             'cf_worker_url',
+            'tiktok_pixel_id', 'tiktok_pixel_enabled', 'tiktok_access_token', 'tiktok_test_event_code',
             'carrybee_environment', 'carrybee_client_id', 'carrybee_client_secret',
             'carrybee_client_context', 'carrybee_webhook_secret',
             'steadfast_api_key', 'steadfast_secret_key', 'steadfast_webhook_token', 'steadfast_merchant_id',
@@ -260,6 +267,10 @@ class Settings extends Component
             'seo_home_description'           => 'nullable|string|max:300',
             'new_og_image'                   => 'nullable|image|mimes:jpg,jpeg,png|max:4096|dimensions:min_width=600,min_height=315',
             'cf_worker_url'                  => 'nullable|url|max:500',
+            'tiktok_pixel_id'                => 'nullable|string|max:50',
+            'tiktok_pixel_enabled'           => 'nullable|string',
+            'tiktok_access_token'            => 'nullable|string|max:500',
+            'tiktok_test_event_code'         => 'nullable|string|max:50',
 
             'carrybee_environment'    => 'required|in:sandbox,production',
             'carrybee_client_id'      => 'nullable|string|max:255',

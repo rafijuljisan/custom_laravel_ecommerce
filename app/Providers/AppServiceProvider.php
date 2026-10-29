@@ -29,6 +29,9 @@ class AppServiceProvider extends ServiceProvider
         // Finance: capture stock cost when a parcel leaves; block deleting costed orders.
         Order::observe(OrderFinanceObserver::class);
 
+        // Ad platforms: Shipped / Delivered / Returning / Returned custom events.
+        Order::observe(\App\Observers\OrderTrackingObserver::class);
+
         // Finance: every morning, turn due recurring templates into PENDING expenses.
         $this->app->booted(function () {
             $this->app->make(\Illuminate\Console\Scheduling\Schedule::class)

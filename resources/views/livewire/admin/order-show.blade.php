@@ -1361,7 +1361,82 @@
                 </div>
             </div>
 
-                        {{-- ── D. Steadfast Courier History (display only) ───────────────── --}}
+                        {{-- ── C.6 IP Location Check ─────────────────────────────────────── --}}
+<div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
+    <div class="flex items-center justify-between">
+        <h2 class="text-sm font-black text-gray-900 flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-gray-500 text-[18px]">location_on</span>
+            IP Location
+        </h2>
+        @if ($order->ip_address)
+            <button type="button" wire:click="toggleIpMap" wire:loading.attr="disabled" wire:target="toggleIpMap"
+                class="text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 disabled:opacity-60 px-3 py-1.5 rounded-lg transition">
+                <span wire:loading.remove wire:target="toggleIpMap">{{ $showIpMap ? 'Hide' : 'Check Location' }}</span>
+                <span wire:loading wire:target="toggleIpMap">Checking…</span>
+            </button>
+        @endif
+    </div>
+
+    @if (! $order->ip_address)
+        <p class="text-xs text-gray-400">No IP was recorded for this order (manual and admin-created orders have none).</p>
+    @else
+        <p class="text-xs text-gray-500">Customer IP: <span class="font-mono font-bold text-gray-800">{{ $order->ip_address }}</span></p>
+
+        @if ($showIpMap)
+            @if (($ipGeo['status'] ?? null) === 'success' && $ipVerdict)
+                @php
+                    $ipBox = match ($ipVerdict['level']) {
+                        'match'      => 'bg-emerald-50 border-emerald-200 text-emerald-800',
+                        'mismatch'   => 'bg-red-50 border-red-200 text-red-800',
+                        'suspicious' => 'bg-red-50 border-red-200 text-red-800',
+                        default      => 'bg-amber-50 border-amber-200 text-amber-800',
+                    };
+                    $addrQuery = collect([$order->shipping_address, $order->city, $order->postal_code])->filter()->implode(', ');
+                @endphp
+
+                <div class="rounded-xl border p-3.5 space-y-1 {{ $ipBox }}">
+                    <p class="text-xs font-black">{{ $ipVerdict['label'] }}</p>
+                    @foreach ($ipVerdict['notes'] as $ipNote)
+                        <p class="text-[11px]">• {{ $ipNote }}</p>
+                    @endforeach
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 text-[11px]">
+                    <div class="bg-gray-50 border border-gray-100 rounded-lg px-3 py-2">
+                        <p class="text-gray-400 font-bold uppercase text-[10px]">IP area</p>
+                        <p class="font-semibold text-gray-800">{{ $ipGeo['city'] ?? '—' }}, {{ $ipGeo['regionName'] ?? '—' }}</p>
+                        <p class="text-gray-500">{{ $ipGeo['country'] ?? '' }}</p>
+                    </div>
+                    <div class="bg-gray-50 border border-gray-100 rounded-lg px-3 py-2">
+                        <p class="text-gray-400 font-bold uppercase text-[10px]">Order address</p>
+                        <p class="font-semibold text-gray-800 break-words">{{ $order->city ?: '—' }}</p>
+                        <p class="text-gray-500 break-words">{{ $order->shipping_address }}</p>
+                    </div>
+                </div>
+
+                <p class="text-[11px] text-gray-500">ISP: <span class="font-semibold text-gray-700">{{ $ipGeo['isp'] ?? '—' }}</span></p>
+
+                <iframe src="{{ $ipVerdict['embed_url'] }}" loading="lazy" referrerpolicy="no-referrer"
+                    class="w-full h-56 rounded-xl border border-gray-200"></iframe>
+
+                <div class="flex flex-wrap gap-3 text-[11px] font-bold">
+                    <a href="{{ $ipVerdict['map_url'] }}" target="_blank" rel="noopener" class="text-primary-600 hover:underline">Open IP location ↗</a>
+                    @if ($addrQuery !== '')
+                        <a href="https://www.openstreetmap.org/search?query={{ urlencode($addrQuery) }}" target="_blank" rel="noopener" class="text-primary-600 hover:underline">Search order address ↗</a>
+                    @endif
+                </div>
+
+                <p class="text-[10px] text-gray-400">IP location is approximate (usually city level). Use it as a hint, not proof.</p>
+            @else
+                <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
+                    {{ $ipGeo['message'] ?? 'Could not look up this IP.' }}
+                </p>
+            @endif
+        @endif
+    @endif
+</div>
+
+{{-- ── D. Steadfast Courier History (display only) ───────────────── --}}
             @php
                 $sf          = is_array($order->steadfast_check_data) ? $order->steadfast_check_data : [];
                 $sfChecked   = $order->steadfast_checked_at !== null && $sf !== [];

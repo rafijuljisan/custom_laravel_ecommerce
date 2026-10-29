@@ -29,7 +29,20 @@ class FacebookConversionService
         $workerUrl = Setting::get('cf_worker_url');
         $enabled   = Setting::get('facebook_pixel_enabled', '1');
 
-        if (!$pixelId || !$workerUrl || $enabled !== '1') return false;
+        // Mirror to TikTok first. It is a no-op until a TikTok Pixel ID is saved,
+        // and it never throws, so Facebook sending below is unaffected.
+        $tiktokQueued = TikTokConversionService::send(
+            $eventName,
+            $eventId,
+            $customData,
+            $email,
+            $phone,
+            $orderId,
+            $extraUserData,
+            $context
+        );
+
+        if (!$pixelId || !$workerUrl || $enabled !== '1') return $tiktokQueued;
 
         $request = request();
 

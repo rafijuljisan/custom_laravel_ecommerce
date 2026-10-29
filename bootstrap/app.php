@@ -15,6 +15,16 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'is_admin' => \App\Http\Middleware\IsAdmin::class,
         ]);
+
+        // These cookies are set by JavaScript (Facebook / TikTok pixels and our
+        // fbclid / ttclid capture), so they are plain text. Without this exception
+        // Laravel cannot read them and server-side tracking loses its match data.
+        $middleware->encryptCookies(except: [
+            '_fbc',
+            '_fbp',
+            '_ttp',
+            'ttclid',
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

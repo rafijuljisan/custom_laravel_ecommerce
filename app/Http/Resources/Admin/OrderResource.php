@@ -101,6 +101,9 @@ class OrderResource extends JsonResource
 
             'is_direct_delivery' => $this->isDirectDelivery(),
 
+            // Shown in the app's IP Location card (null for manual / admin-created orders).
+            'ip_address' => $this->ip_address,
+
             // Same rules as the web order page's Return Request card.
             'return_request' => [
                 'is_steadfast' => $returns->isSteadfastParcel($this->resource),

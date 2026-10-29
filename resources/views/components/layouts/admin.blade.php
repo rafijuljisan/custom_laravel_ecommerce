@@ -181,7 +181,7 @@
                                 ['route' => 'admin.banners', 'label' => 'Sliders & Banners', 'can' => 'banners.view'],
                                 ['route' => 'admin.finance.campaigns', 'label' => 'Campaigns', 'can' => 'finance_marketing.view'],
                                 ['route' => 'admin.finance.ad-spend', 'label' => 'Ad Spend', 'can' => 'finance_marketing.view'],
-                                ['route' => 'admin.fb-capi-events', 'label' => 'Facebook Events', 'can' => 'dashboard.view'],
+                                ['route' => 'admin.fb-capi-events', 'label' => 'Tracking Events', 'can' => 'dashboard.view'],
                             ]
                         ],
                         [

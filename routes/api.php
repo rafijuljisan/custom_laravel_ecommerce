@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\Admin\OrderFormController;
 use App\Http\Controllers\Api\Admin\DeviceTokenController;
 use App\Http\Controllers\Api\Admin\NotificationController;
 use App\Http\Controllers\Api\Admin\ChatController;
+use App\Http\Controllers\Api\Admin\PickupController;
 
 /*
 |--------------------------------------------------------------------------
@@ -48,6 +49,7 @@ Route::prefix('v1')->group(function () {
                 ->middleware('can:orders.edit');
 
             Route::get('/{order}', [OrderController::class, 'show']);
+            Route::get('/{order}/ip-location', [OrderController::class, 'ipLocation']);
             Route::patch('/{order}/status', [OrderController::class, 'updateStatus'])
                 ->middleware('can:orders.edit');
             Route::patch('/{order}/payment-status', [OrderController::class, 'updatePaymentStatus'])
@@ -104,6 +106,13 @@ Route::prefix('v1')->group(function () {
             Route::post('/{order}/return-request', [OrderController::class, 'requestReturn'])
                 ->middleware('can:orders.edit');
             Route::post('/{order}/return-request/sync', [OrderController::class, 'syncReturnRequest'])
+                ->middleware('can:orders.edit');
+        });
+
+        // Steadfast pickup request + status
+        Route::prefix('pickup')->middleware('can:orders.view')->group(function () {
+            Route::get('/status', [PickupController::class, 'status']);
+            Route::post('/request', [PickupController::class, 'requestPickup'])
                 ->middleware('can:orders.edit');
         });
 

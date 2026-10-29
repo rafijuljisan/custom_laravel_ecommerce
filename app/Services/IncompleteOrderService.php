@@ -55,6 +55,8 @@ class IncompleteOrderService
             // A later save without the cookie never overwrites an existing value.
             'fbc'              => request()->cookie('_fbc') ?: ($existing->fbc ?? null),
             'fbp'              => request()->cookie('_fbp') ?: ($existing->fbp ?? null),
+            'ttclid'           => request()->cookie('ttclid') ?: ($existing->ttclid ?? null),
+            'ttp'              => request()->cookie('_ttp') ?: ($existing->ttp ?? null),
             'landing_url'      => ($ref = request()->headers->get('referer'))
                                     ? mb_substr($ref, 0, 500)
                                     : ($existing->landing_url ?? null),

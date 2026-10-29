@@ -673,6 +673,50 @@
                         </div>
                     </div>
 
+                    {{-- TikTok Pixel --}}
+                    <div class="border-t border-gray-100 pt-6">
+                        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">TikTok Pixel & Events API</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Pixel ID</label>
+                                <input type="text" wire:model="tiktok_pixel_id" placeholder="e.g. CXXXXXXXXXXXXXXXXXXX"
+                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                <p class="text-xs text-gray-400 mt-1">TikTok Events Manager → Web events → your pixel. Leave empty to keep TikTok fully off.</p>
+                                @error('tiktok_pixel_id') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Enable TikTok</label>
+                                <label class="relative inline-flex items-center cursor-pointer mt-1">
+                                    <input type="checkbox" wire:model="tiktok_pixel_enabled" value="1" class="sr-only peer">
+                                    <div class="w-10 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+                                    <span class="ml-3 text-sm font-medium text-gray-700">Active</span>
+                                </label>
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Events API Access Token</label>
+                                <input type="password" wire:model="tiktok_access_token" autocomplete="off"
+                                    placeholder="Server-side access token..."
+                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                <p class="text-xs text-gray-400 mt-1">TikTok Events Manager → your pixel → Settings → Web Events → Generate Access Token.</p>
+                                @error('tiktok_access_token') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Test Event Code (TikTok Test Events)</label>
+                                <input type="text" wire:model="tiktok_test_event_code" placeholder="e.g. TEST12345"
+                                    class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition font-mono">
+                                <p class="text-xs text-gray-400 mt-1">
+                                    Server-side events use the same Worker URL as Facebook. The token above is sent to the Worker with each event.
+                                </p>
+                                @if ($tiktok_test_event_code)
+                                    <div class="flex items-start gap-2.5 mt-3 px-4 py-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-xs font-bold">
+                                        <span>Test mode is ACTIVE. Server-side TikTok events are tagged as test events. Clear this field after testing.</span>
+                                    </div>
+                                @endif
+                                @error('tiktok_test_event_code') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                            </div>
+                        </div>
+                    </div>
+
                     {{-- Facebook Pixel --}}
                     <div class="border-t border-gray-100 pt-6">
                         <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Facebook Pixel & Conversions API</h3>

@@ -40,6 +40,9 @@
 </noscript>
 @endif
 
+{{-- ─── TikTok Pixel + ttclid capture + ttqTrack() helper ───────────────── --}}
+<x-tiktok-pixel />
+
 {{-- ─── fbclid → _fbc cookie capture (needed for CAPI match quality) ─────── --}}
 <script>
 (function() {
@@ -76,6 +79,20 @@ window.trackEvent = function(eventName, params = {}, eventId = null) {
         // Purchase is sent server-side only, after admin confirmation.
         if (fbEventName !== 'Purchase') {
             fbq('track', fbEventName, params, { eventID: eventId });
+        }
+    }
+
+    // TikTok: same event id, so the server-side Events API copy dedupes.
+    // Purchase is server-only (after admin confirmation), so it is not mapped.
+    if (typeof window.ttqTrack === 'function') {
+        const ttEventMap = {
+            'view_item': 'ViewContent',
+            'add_to_cart': 'AddToCart',
+            'begin_checkout': 'InitiateCheckout',
+        };
+        const ttEventName = ttEventMap[eventName];
+        if (ttEventName) {
+            window.ttqTrack(ttEventName, params, eventId);
         }
     }
 

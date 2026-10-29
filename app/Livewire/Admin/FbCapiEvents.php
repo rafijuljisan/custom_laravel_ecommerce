@@ -8,6 +8,7 @@ use Livewire\Attributes\Title;
 use Livewire\WithPagination;
 use App\Models\FbCapiEvent;
 use App\Jobs\SendFacebookConversionEvent;
+use App\Jobs\SendTikTokConversionEvent;
 
 #[Layout('components.layouts.admin')]
 #[Title('Facebook CAPI Events')]
@@ -19,6 +20,7 @@ class FbCapiEvents extends Component
     public string $search       = '';
     public string $statusFilter = '';
     public string $eventFilter  = '';
+    public string $platformFilter = '';
     public string $dateFrom     = '';
     public string $dateTo       = '';
 
@@ -35,6 +37,7 @@ class FbCapiEvents extends Component
     public function updatingSearch(): void       { $this->resetPage(); }
     public function updatingStatusFilter(): void { $this->resetPage(); }
     public function updatingEventFilter(): void  { $this->resetPage(); }
+    public function updatingPlatformFilter(): void { $this->resetPage(); }
     public function updatingDateFrom(): void     { $this->resetPage(); }
     public function updatingDateTo(): void       { $this->resetPage(); }
 
@@ -62,6 +65,7 @@ class FbCapiEvents extends Component
             )
             ->when($this->statusFilter, fn($q) => $q->where('status', $this->statusFilter))
             ->when($this->eventFilter, fn($q) => $q->where('event_name', $this->eventFilter))
+            ->when($this->platformFilter, fn($q) => $q->where('platform', $this->platformFilter))
             ->when($this->dateFrom, fn($q) => $q->whereDate('created_at', '>=', $this->dateFrom))
             ->when($this->dateTo, fn($q) => $q->whereDate('created_at', '<=', $this->dateTo))
             ->latest();
@@ -70,6 +74,15 @@ class FbCapiEvents extends Component
     // ---------------------------------------------------------------
     // Resend
     // ---------------------------------------------------------------
+
+    /** Queue the right sender for the event's platform. */
+    private function dispatchSend(FbCapiEvent $event): void
+    {
+        match ($event->platform) {
+            'tiktok' => SendTikTokConversionEvent::dispatch($event->id),
+            default  => SendFacebookConversionEvent::dispatch($event->id),
+        };
+    }
 
     public function resendEvent(int $id): void
     {
@@ -80,30 +93,30 @@ class FbCapiEvents extends Component
             'error_message' => null,
         ]);
 
-        SendFacebookConversionEvent::dispatch($event->id);
+        $this->dispatchSend($event);
 
         session()->flash('success', 'Event re-queued for sending.');
     }
 
     public function resendAllFailed(): void
     {
-        $failedIds = FbCapiEvent::failed()->pluck('id');
+        $failed = FbCapiEvent::failed()->get(['id', 'platform']);
 
-        if ($failedIds->isEmpty()) {
+        if ($failed->isEmpty()) {
             session()->flash('error', 'No failed events to resend.');
             return;
         }
 
-        FbCapiEvent::whereIn('id', $failedIds)->update([
+        FbCapiEvent::whereIn('id', $failed->pluck('id'))->update([
             'status'        => 'pending',
             'error_message' => null,
         ]);
 
-        foreach ($failedIds as $id) {
-            SendFacebookConversionEvent::dispatch($id);
+        foreach ($failed as $event) {
+            $this->dispatchSend($event);
         }
 
-        session()->flash('success', "{$failedIds->count()} failed events re-queued.");
+        session()->flash('success', "{$failed->count()} failed events re-queued.");
     }
 
     public function resendSelected(): void
@@ -113,13 +126,15 @@ class FbCapiEvents extends Component
             return;
         }
 
-        FbCapiEvent::whereIn('id', $this->selectedEvents)->update([
+        $events = FbCapiEvent::whereIn('id', $this->selectedEvents)->get(['id', 'platform']);
+
+        FbCapiEvent::whereIn('id', $events->pluck('id'))->update([
             'status'        => 'pending',
             'error_message' => null,
         ]);
 
-        foreach ($this->selectedEvents as $id) {
-            SendFacebookConversionEvent::dispatch($id);
+        foreach ($events as $event) {
+            $this->dispatchSend($event);
         }
 
         $count = count($this->selectedEvents);

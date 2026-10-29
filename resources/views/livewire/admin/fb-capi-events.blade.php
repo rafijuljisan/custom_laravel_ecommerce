@@ -59,6 +59,12 @@
                     class="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 focus:bg-white transition">
             </div>
 
+            <select wire:model.live="platformFilter" class="px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 sm:min-w-[140px]">
+                <option value="">All Platforms</option>
+                <option value="facebook">Facebook</option>
+                <option value="tiktok">TikTok</option>
+            </select>
+
             <select wire:model.live="eventFilter" class="px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 sm:min-w-[170px]">
                 <option value="">All Event Types</option>
                 @foreach ($eventNames as $name)
@@ -76,9 +82,9 @@
                 <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">To</label>
                 <input type="date" wire:model.live="dateTo" class="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500">
             </div>
-            @if ($search || $statusFilter || $eventFilter || $dateFrom || $dateTo)
+            @if ($search || $statusFilter || $eventFilter || $platformFilter || $dateFrom || $dateTo)
                 <div class="flex items-end">
-                    <button wire:click="$set('search',''); $set('statusFilter',''); $set('eventFilter',''); $set('dateFrom',''); $set('dateTo','')"
+                    <button wire:click="$set('search',''); $set('statusFilter',''); $set('eventFilter',''); $set('dateFrom',''); $set('dateTo',''); $set('platformFilter','')"
                         class="px-3 py-2 text-xs font-bold text-gray-500 bg-gray-100 hover:bg-gray-200 rounded-xl transition whitespace-nowrap">
                         Clear filters
                     </button>
@@ -120,7 +126,10 @@
                     <div class="min-w-0 flex-1">
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
-                                <p class="text-sm font-black text-gray-900">{{ $event->event_name }}</p>
+                                <p class="text-sm font-black text-gray-900 flex items-center gap-1.5">
+                                    {{ $event->event_name }}
+                                    <span class="text-[9px] font-bold px-1.5 py-0.5 rounded uppercase {{ ($event->platform ?? 'facebook') === 'tiktok' ? 'bg-gray-900 text-white' : 'bg-blue-100 text-blue-700' }}">{{ $event->platform ?? 'facebook' }}</span>
+                                </p>
                                 <p class="text-xs text-gray-400 font-mono truncate">{{ $event->event_id }}</p>
                             </div>
                             <span class="text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wide shrink-0
@@ -192,6 +201,7 @@
                             </td>
                             <td class="px-5 py-4">
                                 <span class="text-sm font-black text-gray-900">{{ $event->event_name }}</span>
+                                <span class="ml-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded uppercase {{ ($event->platform ?? 'facebook') === 'tiktok' ? 'bg-gray-900 text-white' : 'bg-blue-100 text-blue-700' }}">{{ $event->platform ?? 'facebook' }}</span>
                                 <p class="text-xs text-gray-400 font-mono mt-0.5 truncate max-w-[220px]">{{ $event->event_id }}</p>
                             </td>
                             <td class="px-5 py-4">

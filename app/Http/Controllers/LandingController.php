@@ -140,6 +140,11 @@ class LandingController extends Controller
             'payment_status'    => 'unpaid',
             'ip_address'        => $request->ip(),
             'user_agent'        => $request->userAgent(),
+            'fbc'               => $request->cookie('_fbc'),
+            'fbp'               => $request->cookie('_fbp'),
+            'ttclid'            => $request->cookie('ttclid'),
+            'ttp'               => $request->cookie('_ttp'),
+            'landing_url'       => $request->headers->get('referer'),
         ]);
 
         // ── Fraud check (non-blocking) ──────────────────────────────────

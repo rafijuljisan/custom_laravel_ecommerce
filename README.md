@@ -114,72 +114,117 @@ Laravel → Cloudflare Worker ───────┘
    **`worker.js`**
    ```js
    export default {
-     async fetch(request, env) {
-       // CORS headers so your storefront domain can call this Worker
-       const cors = {
-         'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',
-         'Access-Control-Allow-Methods': 'POST, OPTIONS',
-         'Access-Control-Allow-Headers': 'Content-Type',
-       };
+    async fetch(request, env) {
+        const cors = {
+        'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN || '*',
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type',
+        };
 
-       if (request.method === 'OPTIONS') {
-         return new Response(null, { headers: cors });
-       }
+        if (request.method === 'OPTIONS') {
+        return new Response(null, { headers: cors });
+        }
 
-       if (request.method !== 'POST') {
-         return new Response('Method not allowed', { status: 405, headers: cors });
-       }
+        if (request.method !== 'POST') {
+        return new Response('Method not allowed', { status: 405, headers: cors });
+        }
 
-       try {
-         const body = await request.json();
-         // Expected body shape (sent by FacebookConversionService::send() in Laravel):
-         // {
-         //   pixel_id, event_name, event_id, event_time,
-         //   event_source_url, user_data, custom_data
-         // }
+        try {
+        const body = await request.json();
 
-         const payload = {
-           data: [
-             {
-               event_name: body.event_name,
-               event_time: body.event_time || Math.floor(Date.now() / 1000),
-               event_id: body.event_id,
-               event_source_url: body.event_source_url,
-               action_source: 'website',
-               user_data: body.user_data,
-               custom_data: body.custom_data || {},
-             },
-           ],
-         };
+        // Requests without "platform" are Facebook (backward compatible).
+        if (body.platform === 'tiktok') {
+            return await sendToTikTok(body, env, cors);
+        }
 
-         // Optional: attach a test event code while testing in Events Manager
-         if (env.TEST_EVENT_CODE) {
-           payload.test_event_code = env.TEST_EVENT_CODE;
-         }
+        return await sendToFacebook(body, env, cors);
+        } catch (err) {
+        return json({ error: err.message }, 500, cors);
+        }
+    },
+    };
 
-         const fbRes = await fetch(
-           `https://graph.facebook.com/v20.0/${body.pixel_id}/events?access_token=${env.FB_CAPI_TOKEN}`,
-           {
-             method: 'POST',
-             headers: { 'Content-Type': 'application/json' },
-             body: JSON.stringify(payload),
-           }
-         );
+    function json(data, status, cors) {
+    return new Response(JSON.stringify(data), {
+        status,
+        headers: { ...cors, 'Content-Type': 'application/json' },
+    });
+    }
 
-         const fbData = await fbRes.json();
+    async function sendToFacebook(body, env, cors) {
+    const payload = {
+        data: [
+        {
+            event_name: body.event_name,
+            event_time: body.event_time || Math.floor(Date.now() / 1000),
+            event_id: body.event_id,
+            event_source_url: body.event_source_url,
+            action_source: 'website',
+            user_data: body.user_data,
+            custom_data: body.custom_data || {},
+        },
+        ],
+    };
 
-         return new Response(JSON.stringify(fbData), {
-           status: fbRes.status,
-           headers: { ...cors, 'Content-Type': 'application/json' },
-         });
-       } catch (err) {
-         return new Response(JSON.stringify({ error: err.message }), {
-           status: 500,
-           headers: { ...cors, 'Content-Type': 'application/json' },
-         });
-       }
-     },
-   };
+    // Prefer a per-request test_event_code from Laravel (admin-toggleable)
+    // over the static env var, so testing doesn't require redeploying the worker.
+    if (body.test_event_code) {
+        payload.test_event_code = body.test_event_code;
+    } else if (env.TEST_EVENT_CODE) {
+        payload.test_event_code = env.TEST_EVENT_CODE;
+    }
+
+    const fbRes = await fetch(
+        `https://graph.facebook.com/v20.0/${body.pixel_id}/events?access_token=${env.FB_CAPI_TOKEN}`,
+        {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        }
+    );
+
+    const fbData = await fbRes.json();
+    return json(fbData, fbRes.status, cors);
+    }
+
+    async function sendToTikTok(body, env, cors) {
+    // Fallback: no access token configured yet -> do nothing harmful.
+    // Laravel marks the row failed with this message; "Resend" works once the secret is set.
+    // Prefer the token sent by Laravel (admin settings); fall back to the worker secret.
+    const accessToken = body.access_token || env.TIKTOK_ACCESS_TOKEN;
+
+    if (!accessToken) {
+        return json(
+        { code: -1, message: 'TikTok access token is missing (not sent by the app and TIKTOK_ACCESS_TOKEN is not set on the worker); event not sent.' },
+        400,
+        cors
+        );
+    }
+
+    const payload = {
+        event_source: 'web',
+        event_source_id: body.pixel_id,
+        data: [body.event],
+    };
+
+    if (body.test_event_code) {
+        payload.test_event_code = body.test_event_code;
+    } else if (env.TIKTOK_TEST_EVENT_CODE) {
+        payload.test_event_code = env.TIKTOK_TEST_EVENT_CODE;
+    }
+
+    const ttRes = await fetch('https://business-api.tiktok.com/open_api/v1.3/event/track/', {
+        method: 'POST',
+        headers: {
+        'Content-Type': 'application/json',
+        'Access-Token': accessToken,
+        },
+        body: JSON.stringify(payload),
+    });
+
+    const ttData = await ttRes.json();
+    return json(ttData, ttRes.status, cors);
+    }
    ```
 
 3. Create a `wrangler.toml` next to it:

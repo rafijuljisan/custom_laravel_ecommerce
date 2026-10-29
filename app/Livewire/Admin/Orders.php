@@ -544,6 +544,26 @@ class Orders extends Component
             return;
         }
 
+        // Persist so the page can show "requested today / pending". A DB problem must never hide a successful request.
+        try {
+            \App\Models\SteadfastPickupRequest::upsertFromSteadfast(
+                array_merge([
+                    'user_address_id'   => $payload['address_id'],
+                    'police_station_id' => $payload['police_station_id'],
+                    'pickup_location'   => $payload['address'],
+                    'contact_number'    => $payload['contact_number'],
+                    'estim_qty'         => $payload['estim_qty'] ?? null,
+                    'note'              => $payload['note'] ?? null,
+                ], (array) ($result['data'] ?? [])),
+                [
+                    'requested_by'    => auth()->id(),
+                    'already_pending' => (bool) $result['already_pending'],
+                ]
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Could not save Steadfast pickup request locally: ' . $e->getMessage());
+        }
+
         Log::info('Steadfast pickup requested', [
             'by'              => auth()->id(),
             'payload'         => $payload,
@@ -814,6 +834,8 @@ class Orders extends Component
                     // Manual orders have none, and must never use the admin's session.
                     'fbc'              => $io?->fbc,
                     'fbp'              => $io?->fbp,
+                    'ttclid'           => $io?->ttclid,
+                    'ttp'              => $io?->ttp,
                     'landing_url'      => $io ? ($io->landing_url ?: $this->icFallbackUrl($io)) : route('home'),
                     'customer_name'    => trim($this->ic_name),
                     'customer_email'   => $this->ic_email ?: null,
@@ -2506,6 +2528,39 @@ class Orders extends Component
         return [$stats, $macroCounts];
     }
 
+    /**
+     * Steadfast reports no rider/acceptance info for pickups, so the state is derived:
+     *  idle      – no Steadfast parcels waiting in Processing
+     *  requested – parcels waiting and a pickup was requested in the last 24h
+     *  needed    – parcels waiting and no request in the last 24h
+     *
+     * @return array<string, mixed>
+     */
+    private function pickupOverview(): array
+    {
+        $waiting = Order::where('courier', 'steadfast')->where('status', 'processing')->count();
+        $latest  = \App\Models\SteadfastPickupRequest::orderByDesc('requested_at')->first();
+
+        $requestedAt    = $latest?->requested_at;
+        $requestedToday = $requestedAt
+            && $requestedAt->copy()->timezone('Asia/Dhaka')->isSameDay(now('Asia/Dhaka'));
+        $recent         = $requestedAt && $requestedAt->gte(now()->subHours(24));
+
+        return [
+            'state'           => match (true) {
+                $waiting === 0 => 'idle',
+                $recent        => 'requested',
+                default        => 'needed',
+            },
+            'waiting'         => $waiting,
+            'latest'          => $latest,
+            'requested_today' => $requestedToday,
+            // Green-button rule: a request made today (Dhaka time) at or after 9:00 AM.
+            'requested_after_nine' => (bool) ($requestedAt
+                && $requestedAt->gte(now('Asia/Dhaka')->startOfDay()->addHours(9))),
+        ];
+    }
+
     public function render()
     {
         $orders = $this->filteredOrdersQuery()
@@ -2566,6 +2621,7 @@ class Orders extends Component
 
         return view('livewire.admin.orders', [
             'productStats'        => $productStats,
+            'pickupOverview'      => $this->mainTab === 'orders' ? $this->pickupOverview() : null,
             'mainTab'             => $this->mainTab ?? 'orders',
             'macroFilters'        => $this->macroFilters,
             'macroCounts'         => $macroCounts,
