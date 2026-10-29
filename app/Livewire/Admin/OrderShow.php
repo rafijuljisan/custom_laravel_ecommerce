@@ -1372,6 +1372,35 @@ class OrderShow extends Component
     // Helpers
     // ---------------------------------------------------------------
 
+    public function updateTrafficSource(string $source): void
+    {
+        abort_unless(auth()->user()->can('orders.edit'), 403);
+
+        if (! array_key_exists($source, \App\Services\TrafficSource::SOURCES)) {
+            session()->flash('error', 'Invalid order source.');
+            return;
+        }
+
+        $order = $this->findOrder();
+
+        if ($order->traffic_source === $source) {
+            return;
+        }
+
+        $old = \App\Services\TrafficSource::label($order->traffic_source);
+
+        $order->update(['traffic_source' => $source]);
+
+        OrderStatusHistory::create([
+            'order_id'   => $order->id,
+            'status'     => $order->status,
+            'note'       => 'Order source changed by admin: ' . $old . ' → ' . \App\Services\TrafficSource::label($source),
+            'created_at' => now(),
+        ]);
+
+        session()->flash('success', 'Order source updated.');
+    }
+
     public function toggleIpMap(): void
     {
         $this->showIpMap = ! $this->showIpMap;

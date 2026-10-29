@@ -65,6 +65,15 @@ class IncompleteOrderService
 
         // Never let a routine live-autosave wipe out a previously recorded
         // failure reason — only a fresh failure should overwrite it.
+        // Marketing attribution. A later autosave that only sees "direct" never erases a real source.
+        $attribution = TrafficSource::fromRequest(request());
+
+        if ($existing && $existing->traffic_source && $attribution['traffic_source'] === 'direct') {
+            $attribution = $existing->only(TrafficSource::COLUMNS);
+        }
+
+        $payload = array_merge($payload, $attribution);
+
         $payload['failed_reason'] = $failedReason ?? ($existing->failed_reason ?? null);
 
         if ($existing) {

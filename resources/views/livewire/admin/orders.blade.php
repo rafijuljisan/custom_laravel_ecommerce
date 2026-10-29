@@ -421,7 +421,7 @@
     ============================================================ --}}
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 sm:p-4" x-data="{ filtersOpen: false }">
         @php
-            $activeFilterCount = collect([$dateStart, $dateEnd, $statusFilter, $orderLimitFilter, $methodFilter, $courierFilter, $channelFilter])->filter()->count()
+            $activeFilterCount = collect([$dateStart, $dateEnd, $statusFilter, $orderLimitFilter, $methodFilter, $courierFilter, $channelFilter, $sourceFilter])->filter()->count()
                 + (! empty($productFilter) ? 1 : 0)
                 + ($flaggedOnly ? 1 : 0)
                 + (! empty($macroFilters) ? 1 : 0);
@@ -531,6 +531,25 @@
                 </div>
             </x-admin.filter-dropdown>
 
+            <x-admin.filter-dropdown label="Source" :active="$sourceFilter !== ''">
+                <div class="space-y-1">
+                    <button type="button" wire:click="$set('sourceFilter', '')"
+                        class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $sourceFilter === '' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                        All Sources
+                    </button>
+                    @foreach (\App\Services\TrafficSource::SOURCES as $srcKey => $srcLabel)
+                        <button type="button" wire:click="$set('sourceFilter', '{{ $srcKey }}')"
+                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $sourceFilter === $srcKey ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                            {{ $srcLabel }}
+                        </button>
+                    @endforeach
+                    <button type="button" wire:click="$set('sourceFilter', 'unknown')"
+                        class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $sourceFilter === 'unknown' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                        Unknown (not tracked)
+                    </button>
+                </div>
+            </x-admin.filter-dropdown>
+
             <x-admin.filter-dropdown label="Product" :active="! empty($productFilter)"
                 :count="count($productFilter) ?: null" width="w-72" :closeOnSelect="false">
                 <div class="space-y-2">
@@ -583,7 +602,7 @@
                 <span class="text-sm font-semibold text-gray-700">🚩 Flagged</span>
             </label>
 
-            @if ($dateStart || $dateEnd || $statusFilter || $orderLimitFilter || $methodFilter || $courierFilter || $channelFilter || $flaggedOnly || $search || ! empty($macroFilters) || ! empty($productFilter))
+            @if ($dateStart || $dateEnd || $statusFilter || $orderLimitFilter || $methodFilter || $courierFilter || $channelFilter || $sourceFilter || $flaggedOnly || $search || ! empty($macroFilters) || ! empty($productFilter))
                 <button type="button" wire:click="resetFilters"
                     class="col-span-2 lg:col-span-1 px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-bold text-gray-500 hover:bg-gray-50 transition whitespace-nowrap">
                     Clear filters
@@ -592,6 +611,50 @@
             </div>
         </div>
     </div>
+
+    {{-- Orders by source (current filters) --}}
+    @if (! empty($sourceStats))
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm" x-data="{ open: false }">
+            <button type="button" @click="open = ! open" class="w-full flex items-center justify-between px-4 py-3 text-left">
+                <span class="text-xs font-black text-gray-800 uppercase tracking-wider">
+                    Orders by Source
+                    <span class="text-gray-400 normal-case font-semibold">· current filters</span>
+                </span>
+                <svg class="w-4 h-4 text-gray-400 transition-transform" :class="{ 'rotate-180': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+
+            <div x-show="open" x-cloak class="border-t border-gray-100 overflow-x-auto">
+                <table class="min-w-full text-xs">
+                    <thead>
+                        <tr class="bg-gray-50 text-gray-500 uppercase tracking-wider text-[10px]">
+                            <th class="px-4 py-2 text-left font-bold">Source</th>
+                            <th class="px-3 py-2 text-right font-bold">Orders</th>
+                            <th class="px-3 py-2 text-right font-bold">Delivered</th>
+                            <th class="px-3 py-2 text-right font-bold">Returned</th>
+                            <th class="px-3 py-2 text-right font-bold">Cancelled</th>
+                            <th class="px-3 py-2 text-right font-bold">Success</th>
+                            <th class="px-4 py-2 text-right font-bold">Revenue</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        @foreach ($sourceStats as $row)
+                            <tr wire:key="src-row-{{ $row['key'] }}" wire:click="$set('sourceFilter', '{{ $row['key'] }}')"
+                                class="cursor-pointer hover:bg-gray-50 transition-colors">
+                                <td class="px-4 py-2.5"><x-admin.source-badge :source="$row['key'] === 'unknown' ? null : $row['key']" /></td>
+                                <td class="px-3 py-2.5 text-right font-black text-gray-900">{{ number_format($row['count']) }}</td>
+                                <td class="px-3 py-2.5 text-right font-semibold text-emerald-700">{{ number_format($row['delivered']) }}</td>
+                                <td class="px-3 py-2.5 text-right font-semibold text-orange-700">{{ number_format($row['returned']) }}</td>
+                                <td class="px-3 py-2.5 text-right font-semibold text-rose-700">{{ number_format($row['cancelled']) }}</td>
+                                <td class="px-3 py-2.5 text-right font-bold text-gray-700">{{ $row['success_pct'] !== null ? $row['success_pct'] . '%' : '—' }}</td>
+                                <td class="px-4 py-2.5 text-right font-black font-mono text-gray-900">৳{{ number_format($row['amount'], 0) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+                <p class="px-4 py-2 text-[10px] text-gray-400">Click a row to filter the list by that source. Success = delivered ÷ (delivered + returned + cancelled).</p>
+            </div>
+        </div>
+    @endif
 
     {{-- Active product filter chips + stat cards (same line) --}}
     @if ($productFilterSelected->isNotEmpty())
@@ -673,6 +736,7 @@
                             <x-admin.status-pill :status="$order->status" />
                             <x-admin.status-pill :status="$order->payment_status" :map="['paid' => 'bg-green-100 text-green-800', 'unpaid' => 'bg-red-100 text-red-800', 'refunded' => 'bg-gray-200 text-gray-700']" />
                             <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">{{ $order->sales_channel_label }}</span>
+                            <x-admin.source-badge :source="$order->traffic_source" />
                             @if ($orderRank > 5)
                                 <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border border-amber-200 bg-amber-50 text-amber-800">VIP</span>
                             @else
@@ -796,6 +860,7 @@
                                 </a>
                                 <div class="flex items-center gap-1.5 mt-1 flex-wrap">
                                     <span class="text-[10px] font-medium bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">{{ $order->sales_channel_label }}</span>
+                                    <x-admin.source-badge :source="$order->traffic_source" />
                                     @if ($orderRank > 5)
                                         <span class="text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded">VIP</span>
                                     @else
@@ -946,6 +1011,7 @@
                             <p class="text-sm font-black text-gray-900 truncate">{{ $io->name }}</p>
                             <div class="flex items-center gap-1.5 flex-wrap mt-1">
                                 <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-gray-100 text-gray-600 uppercase">{{ str_replace('_', ' ', $io->source) }}</span>
+                                <x-admin.source-badge :source="$io->traffic_source" />
                                 @if ($io->attempts > 1)
                                     <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-700">{{ $io->attempts }}× attempts</span>
                                 @endif
@@ -1109,6 +1175,18 @@
                             </select>
                         </div>
                     </div>
+
+                    @if ($manualOrder)
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Order came from</label>
+                            <select wire:model="ic_traffic_source" class="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white">
+                                @foreach (\App\Services\TrafficSource::MANUAL_SOURCES as $manualKey)
+                                    <option value="{{ $manualKey }}">{{ \App\Services\TrafficSource::label($manualKey) }}</option>
+                                @endforeach
+                            </select>
+                            @error('ic_traffic_source') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                        </div>
+                    @endif
 
                     {{-- Items --}}
                     <div class="border-t border-gray-100 pt-5 space-y-3">

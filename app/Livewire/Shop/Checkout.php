@@ -432,6 +432,7 @@ class Checkout extends Component
             'payment_status'   => $this->payment_method === 'cod' ? 'unpaid' : 'paid',
             'ip_address'       => request()->ip(),
             'user_agent'       => request()->userAgent(),
+            ...\App\Services\TrafficSource::fromRequest(request()),
         ]);
 
         // ── Fraud check (non-blocking) ──────────────────────────────────────

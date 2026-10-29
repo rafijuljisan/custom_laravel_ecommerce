@@ -105,12 +105,13 @@ class AdminOrderCreationService
 
         $paymentMethod = $data['payment_method'];
         $zoneId        = ! empty($data['zone_id']) ? (int) $data['zone_id'] : null;
+        $manualSource  = $data['traffic_source'] ?? null;
 
         // Never fall back to the admin's id: the logged-in user is the ADMIN, not the buyer.
         $customerId = $this->resolveCustomerId($customer);
 
         [$order, $io] = DB::transaction(function () use (
-            $incomplete, $items, $subtotal, $shipping, $total, $customer, $paymentMethod, $zoneId, $customerId
+            $incomplete, $items, $subtotal, $shipping, $total, $customer, $paymentMethod, $zoneId, $customerId, $manualSource
         ) {
             $io = null;
 
@@ -152,6 +153,7 @@ class AdminOrderCreationService
                 // toward the "too many orders from this IP" fraud flag.
                 'ip_address'       => $io?->ip_address,
                 'user_agent'       => $io?->user_agent ? mb_substr($io->user_agent, 0, 255) : null,
+                ...($io ? TrafficSource::fromIncomplete($io) : TrafficSource::forManual($manualSource)),
             ]);
 
             foreach ($items as $item) {

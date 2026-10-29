@@ -335,6 +335,7 @@ public function mount(): void
             'payment_status'   => 'unpaid',
             'ip_address'       => request()->ip(),
             'user_agent'       => request()->userAgent(),
+            ...\App\Services\TrafficSource::fromRequest(request()),
         ]);
 
         // Fraud check (non-blocking)

@@ -16,6 +16,7 @@ use App\Services\CourierService;
 use App\Services\FraudCheckService;
 use App\Services\OrderNoteNotificationService;
 use App\Services\ReturnRequestService;
+use App\Services\TrafficSource;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -33,6 +34,7 @@ class OrderController extends Controller
             'method'         => 'nullable|string|max:50',
             'courier'        => 'nullable|string|max:50',
             'channel'        => 'nullable|string|max:50',
+            'source'         => 'nullable|string|max:40', // a TrafficSource key, or 'unknown'
             'date_start'     => 'nullable|date',
             'date_end'       => 'nullable|date|after_or_equal:date_start',
             'order_limit'    => ['nullable', Rule::in(['lt500', '500-1000', '1000-5000', 'gt5000'])],
@@ -230,6 +232,29 @@ class OrderController extends Controller
         }
 
         return new OrderResource($order->fresh(['items.product', 'statusHistory', 'shippingZone']));
+    }
+
+    /** Mirrors OrderShow::updateTrafficSource(). */
+    public function updateTrafficSource(Request $request, Order $order)
+    {
+        $validated = $request->validate([
+            'source' => ['required', Rule::in(array_keys(TrafficSource::SOURCES))],
+        ]);
+
+        if ($order->traffic_source !== $validated['source']) {
+            $old = TrafficSource::label($order->traffic_source);
+
+            $order->update(['traffic_source' => $validated['source']]);
+
+            OrderStatusHistory::create([
+                'order_id'   => $order->id,
+                'status'     => $order->status,
+                'note'       => 'Order source changed via mobile app: ' . $old . ' → ' . TrafficSource::label($validated['source']),
+                'created_at' => now(),
+            ]);
+        }
+
+        return new OrderResource($order->fresh(self::DETAIL_RELATIONS));
     }
 
     public function updatePaymentStatus(Request $request, Order $order)

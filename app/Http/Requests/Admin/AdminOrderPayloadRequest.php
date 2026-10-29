@@ -28,6 +28,8 @@ class AdminOrderPayloadRequest extends FormRequest
             'notes'               => 'nullable|string|max:1000',
             'zone_id'             => 'nullable|integer|exists:shipping_zones,id',
             'payment_method'      => 'required|in:cod,bkash,nagad,card',
+            // Manual orders only; ignored when confirming an incomplete order.
+            'traffic_source'      => 'nullable|in:' . implode(',', \App\Services\TrafficSource::MANUAL_SOURCES),
             'shipping_cost'       => 'required|numeric|min:0|max:9999999',
             'discount'            => 'nullable|numeric|min:0|max:9999999',
             'items'               => 'required|array|min:1|max:100',

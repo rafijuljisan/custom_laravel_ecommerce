@@ -24,6 +24,14 @@ return Application::configure(basePath: dirname(__DIR__))
             '_fbp',
             '_ttp',
             'ttclid',
+            // First-party marketing source cookies (plain JSON, read by TrafficSource).
+            'ts_first',
+            'ts_last',
+        ]);
+
+        // Records where each visitor came from (ads / organic / messenger ...) for order attribution.
+        $middleware->web(append: [
+            \App\Http\Middleware\CaptureTrafficSource::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

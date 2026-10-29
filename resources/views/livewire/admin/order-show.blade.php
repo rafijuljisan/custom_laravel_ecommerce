@@ -1068,6 +1068,9 @@
             </div>
 
             {{-- ── B. Internal Dispatch Notes / Team Chat ────────────────────── --}}
+            {{-- Order source (ads / organic / messenger ...) --}}
+            @include('livewire.admin.partials.traffic-source-card', ['order' => $order])
+
             @if ($canViewNotes)
                 <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
                     <div class="flex items-center justify-between">

@@ -18,6 +18,7 @@ use App\Services\CourierService;
 use App\Services\CarrybeeService;
 use App\Services\AnalyticsService;
 use App\Services\CustomerResolverService;
+use App\Services\TrafficSource;
 use App\Models\IncompleteOrder;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -112,6 +113,7 @@ class Orders extends Component
     public string $methodFilter     = '';
     public string $courierFilter    = ''; // '', 'steadfast', 'pathao', 'redx', 'carrybee'
     public string $channelFilter    = ''; // '', 'online_store', 'facebook_shop', 'manual'
+    public string $sourceFilter     = ''; // '', a TrafficSource key, or 'unknown'
 
     /** @var array<int, string> Product IDs (strings, as sent by the checkboxes). An order matches if it contains ANY of them. */
     public array  $productFilter    = [];
@@ -202,6 +204,7 @@ class Orders extends Component
     public $ic_discount         = 0;
     public $ic_add_product_id   = null;
     public string $ic_payment_method = 'cod';
+    public string $ic_traffic_source = 'messenger'; // manual orders only
     public bool   $manualOrder       = false; // true = "Create Order" modal (no incomplete order behind it)
 
     // Steadfast pickup request modal
@@ -236,6 +239,7 @@ class Orders extends Component
     public function updatingMethodFilter(): void       { $this->resetPage(); }
     public function updatingCourierFilter(): void      { $this->resetPage(); }
     public function updatingChannelFilter(): void      { $this->resetPage(); }
+    public function updatingSourceFilter(): void       { $this->resetPage(); }
     /**
      * Any filter change invalidates the current selection, otherwise bulk
      * actions could affect orders that are no longer visible.
@@ -244,7 +248,7 @@ class Orders extends Component
     {
         if (in_array($name, [
             'search', 'statusFilter', 'flaggedOnly', 'dateStart', 'dateEnd',
-            'orderLimitFilter', 'methodFilter', 'courierFilter', 'channelFilter',
+            'orderLimitFilter', 'methodFilter', 'courierFilter', 'channelFilter', 'sourceFilter',
         ], true)) {
             $this->clearSelection();
         }
@@ -310,7 +314,7 @@ class Orders extends Component
         $this->reset([
             'search', 'statusFilter', 'flaggedOnly', 'macroFilters',
             'dateStart', 'dateEnd', 'orderLimitFilter', 'methodFilter',
-            'courierFilter', 'channelFilter', 'productFilter', 'productSearch',
+            'courierFilter', 'channelFilter', 'sourceFilter', 'productFilter', 'productSearch',
         ]);
         $this->clearSelection();
         $this->resetPage();
@@ -342,6 +346,62 @@ class Orders extends Component
     private function productFilterIds(): array
     {
         return array_values(array_unique(array_filter(array_map('intval', $this->productFilter))));
+    }
+
+    /**
+     * Orders per traffic source for the current filters (status and source filters ignored,
+     * so every source stays visible). One grouped query.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function sourceStats(): array
+    {
+        $rows = $this->filteredOrdersQuery(true, true)
+            ->setEagerLoads([])
+            ->toBase()
+            ->selectRaw('traffic_source, status, count(*) as orders_count, coalesce(sum(total), 0) as amount')
+            ->groupBy('traffic_source', 'status')
+            ->get();
+
+        $grouped = [];
+
+        foreach ($rows as $row) {
+            $key = $row->traffic_source ?: 'unknown';
+
+            $grouped[$key] ??= [
+                'key'       => $key,
+                'label'     => TrafficSource::label($row->traffic_source),
+                'count'     => 0,
+                'delivered' => 0,
+                'returned'  => 0,
+                'cancelled' => 0,
+                'amount'    => 0.0,
+            ];
+
+            $count = (int) $row->orders_count;
+
+            $grouped[$key]['count']  += $count;
+            $grouped[$key]['amount'] += (float) $row->amount;
+
+            if ($row->status === 'delivered') {
+                $grouped[$key]['delivered'] += $count;
+            } elseif (in_array($row->status, ['returning', 'returned'], true)) {
+                $grouped[$key]['returned'] += $count;
+            } elseif (in_array($row->status, ['cancelled', 'lost'], true)) {
+                $grouped[$key]['cancelled'] += $count;
+            }
+        }
+
+        $list = array_map(function (array $g) {
+            $done = $g['delivered'] + $g['returned'] + $g['cancelled'];
+            $g['success_pct'] = $done > 0 ? round($g['delivered'] / $done * 100, 1) : null;
+
+            return $g;
+        }, array_values($grouped));
+
+        usort($list, fn ($a, $b) => $b['count'] <=> $a['count']);
+
+        return $list;
     }
 
     /** Remove a single product chip. */
@@ -397,7 +457,7 @@ class Orders extends Component
      * @param bool $ignoreStatus When true, the group tabs and the status dropdown are skipped
      *                           (used by the product stat cards so every status stays visible).
      */
-    private function filteredOrdersQuery(bool $ignoreStatus = false)
+    private function filteredOrdersQuery(bool $ignoreStatus = false, bool $ignoreSource = false)
     {
         return Order::with(['items', 'shippingZone', 'latestTrackingEvent'])
             ->when(! $ignoreStatus && ! empty($this->macroFilters), function ($q) {
@@ -426,6 +486,9 @@ class Orders extends Component
                 ? $q->where('delivery_method', Order::DELIVERY_DIRECT)
                 : $q->where('courier', $this->courierFilter))
             ->when($this->channelFilter, fn ($q) => $q->where('sales_channel', $this->channelFilter))
+            ->when(! $ignoreSource && $this->sourceFilter, fn ($q) => $this->sourceFilter === 'unknown'
+                ? $q->whereNull('traffic_source')
+                : $q->where('traffic_source', $this->sourceFilter))
             ->when(! empty($this->productFilter), fn ($q) =>
                 $q->whereHas('items', fn ($items) => $items->whereIn('product_id', $this->productFilterIds()))
             )
@@ -669,7 +732,7 @@ class Orders extends Component
         $this->reset([
             'confirmingIncomplete', 'manualOrder', 'ic_name', 'ic_phone', 'ic_email', 'ic_address',
             'ic_city', 'ic_postal', 'ic_notes', 'ic_zone_id', 'ic_items',
-            'ic_shipping_cost', 'ic_discount', 'ic_add_product_id', 'ic_payment_method',
+            'ic_shipping_cost', 'ic_discount', 'ic_add_product_id', 'ic_payment_method', 'ic_traffic_source',
         ]);
         $this->resetValidation();
     }
@@ -793,6 +856,7 @@ class Orders extends Component
             'ic_notes'                => 'nullable|string|max:1000',
             'ic_zone_id'              => 'nullable|exists:shipping_zones,id',
             'ic_payment_method'       => 'required|in:cod,bkash,nagad,card',
+            'ic_traffic_source'       => 'nullable|in:' . implode(',', TrafficSource::MANUAL_SOURCES),
             'ic_shipping_cost'        => 'required|numeric|min:0',
             'ic_discount'             => 'nullable|numeric|min:0',
             'ic_items'                => 'required|array|min:1',
@@ -857,6 +921,7 @@ class Orders extends Component
                     'ip_address'       => $io?->ip_address,
                     // orders.user_agent is varchar(255); some in-app browsers exceed it.
                     'user_agent'       => $io?->user_agent ? mb_substr($io->user_agent, 0, 255) : null,
+                    ...($io ? TrafficSource::fromIncomplete($io) : TrafficSource::forManual($this->ic_traffic_source)),
                 ]);
 
                 foreach ($items as $item) {
@@ -1594,7 +1659,7 @@ class Orders extends Component
 
             fputcsv($handle, [
                 'Invoice No', 'Order Time', 'Customer Name', 'Customer Email',
-                'Method', 'Amount', 'Status', 'Payment Status', 'Items',
+                'Method', 'Amount', 'Status', 'Payment Status', 'Items', 'Source', 'Campaign',
             ]);
 
             foreach ($orders as $order) {
@@ -1608,6 +1673,8 @@ class Orders extends Component
                     $order->status,
                     $order->payment_status,
                     $order->items->count(),
+                    TrafficSource::label($order->traffic_source),
+                    $order->utm_campaign,
                 ]);
             }
 
@@ -2621,6 +2688,7 @@ class Orders extends Component
 
         return view('livewire.admin.orders', [
             'productStats'        => $productStats,
+            'sourceStats'         => $this->mainTab === 'orders' ? $this->sourceStats() : [],
             'pickupOverview'      => $this->mainTab === 'orders' ? $this->pickupOverview() : null,
             'mainTab'             => $this->mainTab ?? 'orders',
             'macroFilters'        => $this->macroFilters,

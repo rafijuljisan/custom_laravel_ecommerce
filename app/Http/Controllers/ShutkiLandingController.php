@@ -347,6 +347,7 @@ class ShutkiLandingController extends Controller
             'ttclid'           => $request->cookie('ttclid'),
             'ttp'              => $request->cookie('_ttp'),
             'landing_url'      => $request->headers->get('referer'),
+            ...\App\Services\TrafficSource::fromRequest($request),
         ]);
 
         // ── Fraud check (non-blocking) ───────────────────────────────────────

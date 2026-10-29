@@ -13,6 +13,9 @@ class IncompleteOrder extends Model
         'source', 'landing_slug', 'status', 'attempts', 'failed_reason',
         'ip_address', 'user_agent', 'fbc', 'fbp', 'ttclid', 'ttp', 'landing_url', 'last_activity_at',
         'call_status', 'call_status_updated_at', 'call_status_updated_by',
+        'traffic_source', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term',
+        'utm_content', 'utm_id', 'fbclid', 'gclid', 'referrer_host',
+        'last_touch_source', 'last_touch',
     ];
 
     protected $casts = [
@@ -22,6 +25,7 @@ class IncompleteOrder extends Model
         'total'            => 'decimal:2',
         'last_activity_at'       => 'datetime',
         'call_status_updated_at' => 'datetime',
+        'last_touch'             => 'array',
     ];
 
     public function shippingZone(): BelongsTo

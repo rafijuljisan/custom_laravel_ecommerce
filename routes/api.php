@@ -66,6 +66,8 @@ Route::prefix('v1')->group(function () {
                 ->middleware('can:orders.edit');
             Route::patch('/{order}/delivery-note', [OrderController::class, 'updateDeliveryNote'])
                 ->middleware('can:orders.edit');
+            Route::patch('/{order}/traffic-source', [OrderController::class, 'updateTrafficSource'])
+                ->middleware('can:orders.edit');
             Route::post('/{order}/steadfast-check', [OrderController::class, 'recheckSteadfastHistory'])
                 ->middleware('can:orders.edit');
             Route::post('/{order}/fraud/check', [OrderController::class, 'runFraudCheck'])

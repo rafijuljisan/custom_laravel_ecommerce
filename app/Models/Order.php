@@ -29,6 +29,9 @@ class Order extends Model
         'courier_delivery_fee', 'courier_cod_fee', 'courier_collected_amount',
         'courier_payout_status', 'courier_invoice_id', 'courier_paid_at',
         'steadfast_check_data', 'steadfast_checked_at', 'steadfast_check_error',
+        'traffic_source', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term',
+        'utm_content', 'utm_id', 'fbclid', 'gclid', 'referrer_host',
+        'last_touch_source', 'last_touch',
         'delivery_method', 'cancel_reason',
     ];
 
@@ -50,6 +53,7 @@ class Order extends Model
         'courier_paid_at'          => 'datetime',
         'steadfast_check_data'     => 'array',
         'steadfast_checked_at'     => 'datetime',
+        'last_touch'               => 'array',
     ];
 
     /**
@@ -329,6 +333,7 @@ class Order extends Model
                 'status', 'payment_status', 'payment_method', 'total',
                 'tracking_number', 'courier', 'courier_status', 'consignment_id',
                 'fraud_status', 'is_flagged', 'hold_reason', 'delivery_method', 'cancel_reason',
+                'traffic_source',
             ])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
@@ -511,6 +516,9 @@ class Order extends Model
                 ? $q->where('delivery_method', self::DELIVERY_DIRECT)
                 : $q->where('courier', $courier))
             ->when($filters['channel'] ?? null, fn ($q, $channel) => $q->where('sales_channel', $channel))
+            ->when($filters['source'] ?? null, fn ($q, $source) => $source === 'unknown'
+                ? $q->whereNull('traffic_source')
+                : $q->where('traffic_source', $source))
             ->when($filters['date_start'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '>=', $date))
             ->when($filters['date_end'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '<=', $date))
             ->when($filters['created_from'] ?? null, fn ($q, $from) => $q->where('created_at', '>=', $from))
@@ -599,6 +607,11 @@ class Order extends Model
     public function suggestedCourier(): ?string
     {
         return $this->shippingZone?->default_courier ?? config('courier.default', 'steadfast');
+    }
+
+    public function getTrafficSourceLabelAttribute(): string
+    {
+        return \App\Services\TrafficSource::label($this->traffic_source);
     }
 
     public function getStatusColorAttribute(): string

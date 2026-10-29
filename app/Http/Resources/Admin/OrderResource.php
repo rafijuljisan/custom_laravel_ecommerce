@@ -34,6 +34,27 @@ class OrderResource extends JsonResource
             'payment_status' => $this->payment_status,
             'payment_method' => $this->payment_method,
             'sales_channel'  => $this->sales_channel_label,
+
+            // Where the order came from (ads / organic / messenger ...). Null = not tracked.
+            'source' => [
+                'key'                => $this->traffic_source,
+                'label'              => $this->traffic_source_label,
+                'campaign'           => $this->utm_campaign,
+                'ad_set'             => $this->utm_term,
+                'ad'                 => $this->utm_content,
+                'campaign_id'        => $this->utm_id,
+                'utm_source'         => $this->utm_source,
+                'utm_medium'         => $this->utm_medium,
+                'referrer_host'      => $this->referrer_host,
+                'last_touch_source'  => $this->last_touch_source,
+                'last_touch_label'   => $this->last_touch_source
+                    ? \App\Services\TrafficSource::label($this->last_touch_source)
+                    : null,
+                'landing_url'        => $this->landing_url,
+                'has_facebook_click' => (bool) ($this->fbclid || $this->fbc),
+                'has_tiktok_click'   => (bool) $this->ttclid,
+                'has_google_click'   => (bool) $this->gclid,
+            ],
             'is_flagged'     => (bool) $this->is_flagged,
             'flag_reasons'   => $this->flag_reasons ?? [],
 
