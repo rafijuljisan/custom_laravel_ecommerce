@@ -387,6 +387,14 @@
                 ↻ Sync Courier
             </button>
 
+            <button type="button" wire:click="applyBulkConfirmPurchase"
+                wire:confirm="Send the Meta Purchase event for {{ count($selectedOrders) }} selected order(s)? Flagged, fraud, cancelled and already-sent orders are skipped."
+                wire:loading.attr="disabled" wire:target="applyBulkConfirmPurchase"
+                class="bg-amber-50 hover:bg-amber-100 text-amber-800 px-3 py-1.5 rounded-lg border border-amber-300 font-bold text-xs shadow-xs transition whitespace-nowrap disabled:opacity-60">
+                <span wire:loading.remove wire:target="applyBulkConfirmPurchase">📣 Confirm Meta</span>
+                <span wire:loading wire:target="applyBulkConfirmPurchase">Sending…</span>
+            </button>
+
             <span class="text-gray-300 hidden sm:inline">|</span>
 
             <select wire:model="bulkStatus"
@@ -784,23 +792,27 @@
                             <span>{{ $order->items->count() }} item(s) · {{ $order->created_at->format('d M, h:i A') }}</span>
                         </div>
 
-                        <div class="grid grid-cols-3 gap-1.5 mt-3">
-                            <button type="button" wire:click="openQuickView({{ $order->id }})"
-                                class="flex flex-col items-center justify-center gap-1 py-2 rounded-xl text-[11px] font-bold whitespace-nowrap text-gray-700 bg-gray-100 active:bg-gray-200 transition">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                Quick
-                            </button>
-                            <a href="{{ route('orders.invoice', $order->id) }}" target="_blank"
-                                class="flex flex-col items-center justify-center gap-1 py-2 rounded-xl text-[11px] font-bold whitespace-nowrap text-indigo-700 bg-indigo-50 active:bg-indigo-100 transition">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
-                                Invoice
-                            </a>
-                            <a href="{{ route('admin.orders.thermal-labels', ['ids' => $order->id, 'size' => '2x3']) }}" target="_blank"
-                                class="flex flex-col items-center justify-center gap-1 py-2 rounded-xl text-[11px] font-bold whitespace-nowrap text-gray-700 bg-gray-100 active:bg-gray-200 transition">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                                Label
-                            </a>
-                        </div>
+                        <div class="grid grid-cols-4 gap-1.5 mt-3">
+                        <x-admin.meta-purchase-button :order="$order" :icon-only="true" />
+
+                        <button type="button" wire:click="openQuickView({{ $order->id }})"
+                            title="Quick view" aria-label="Quick view"
+                            class="flex items-center justify-center h-10 rounded-xl text-gray-700 bg-gray-100 active:bg-gray-200 transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                        </button>
+
+                        <a href="{{ route('orders.invoice', $order->id) }}" target="_blank"
+                            title="Invoice" aria-label="Invoice"
+                            class="flex items-center justify-center h-10 rounded-xl text-indigo-700 bg-indigo-50 active:bg-indigo-100 transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+                        </a>
+
+                        <a href="{{ route('admin.orders.thermal-labels', ['ids' => $order->id, 'size' => '2x3']) }}" target="_blank"
+                            title="Print label" aria-label="Print label"
+                            class="flex items-center justify-center h-10 rounded-xl text-gray-700 bg-gray-100 active:bg-gray-200 transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                        </a>
+                    </div>
                     </div>
                 </div>
             </div>
@@ -823,8 +835,7 @@
                             <input type="checkbox" wire:model.live="selectAll"
                                 class="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 cursor-pointer">
                         </th>
-                        <x-admin.th-sort field="order_number" label="Invoice No" :sortField="$sortField" :sortDirection="$sortDirection" />
-                        <x-admin.th-sort field="created_at" label="Order Time" :sortField="$sortField" :sortDirection="$sortDirection" />
+                        <x-admin.th-sort field="created_at" label="Invoice No / Time" :sortField="$sortField" :sortDirection="$sortDirection" />
                         <x-admin.th-sort field="customer_name" label="Customer Name" :sortField="$sortField" :sortDirection="$sortDirection" />
                         <x-admin.th-sort field="payment_method" label="Method" :sortField="$sortField" :sortDirection="$sortDirection" />
                         <th class="px-5 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Courier &amp; Tracking</th>
@@ -858,6 +869,9 @@
                                 <a href="{{ route('admin.orders.show', $order->id) }}" class="text-sm font-black text-gray-900 hover:text-primary-600 transition">
                                     {{ $order->order_number ?? str_pad($order->id, 6, '0', STR_PAD_LEFT) }}
                                 </a>
+                                <p class="text-[11px] text-gray-500 mt-0.5 whitespace-nowrap">
+                                    {{ $order->created_at->format('M j, Y g:i A') }}
+                                </p>
                                 <div class="flex items-center gap-1.5 mt-1 flex-wrap">
                                     <span class="text-[10px] font-medium bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">{{ $order->sales_channel_label }}</span>
                                     <x-admin.source-badge :source="$order->traffic_source" />
@@ -868,12 +882,14 @@
                                     @endif
                                 </div>
                             </td>
-                            <td class="px-5 py-3.5 text-sm text-gray-600 whitespace-nowrap">
-                                {{ $order->created_at->format('M j, Y g:i A') }}
-                            </td>
                             <td class="px-5 py-3.5">
-                                <p class="text-sm font-bold text-gray-800">{{ $order->customer_name }}</p>
-                                <p class="text-xs text-gray-500">{{ $order->customer_phone }}</p>
+                                <div class="flex items-center gap-2.5">
+                                    <x-admin.courier-history-circle :order="$order" />
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-bold text-gray-800">{{ $order->customer_name }}</p>
+                                        <p class="text-xs text-gray-500">{{ $order->customer_phone }}</p>
+                                    </div>
+                                </div>
                             </td>
                             <td class="px-5 py-3.5 text-sm font-semibold text-gray-700 capitalize">
                                 {{ $order->payment_method ?: '—' }}
@@ -890,7 +906,19 @@
                                                 <svg wire:loading wire:target="syncCourierStatus({{ $order->id }})" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
                                             </button>
                                         </div>
-                                        @if ($order->tracking_number)
+                                        @if ($order->consignment_id)
+                                            <div x-data="{ copied: false }" class="flex items-center gap-1">
+                                                <span class="text-[11px] text-gray-400 font-semibold">CID</span>
+                                                <span class="text-[11px] font-mono font-bold text-gray-800 select-all">{{ $order->consignment_id }}</span>
+                                                <button type="button" title="Copy consignment ID" aria-label="Copy consignment ID"
+                                                    x-on:click="navigator.clipboard.writeText(@js((string) $order->consignment_id)); copied = true; setTimeout(() => copied = false, 1500)"
+                                                    class="text-gray-400 hover:text-primary-600 transition">
+                                                    <svg x-show="! copied" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                                    <svg x-show="copied" x-cloak class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
+                                                </button>
+                                            </div>
+                                        @endif
+                                        @if ($order->tracking_number && $order->tracking_number !== $order->consignment_id)
                                             <p class="text-[11px] font-mono text-indigo-700 font-medium">{{ $order->tracking_number }}</p>
                                         @endif
                                         @if ($order->latestTrackingEvent)
@@ -923,6 +951,9 @@
                             </td>
                             <td class="px-5 py-3.5">
                                 <x-admin.status-pill :status="$order->status" />
+                                <div class="mt-1.5">
+                                    <x-admin.meta-purchase-button :order="$order" />
+                                </div>
                                 @if ($order->status === 'cancelled' && $order->cancel_reason)
                                     <p class="mt-1 text-[10px] font-medium text-rose-600 leading-snug max-w-[180px] line-clamp-2"
                                        title="{{ $order->cancel_reason }}">{{ $order->cancel_reason }}</p>
@@ -955,7 +986,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10" class="px-6 py-16 text-center text-gray-500 font-medium">No orders match your filters.</td>
+                            <td colspan="9" class="px-6 py-16 text-center text-gray-500 font-medium">No orders match your filters.</td>
                         </tr>
                     @endforelse
                 </tbody>

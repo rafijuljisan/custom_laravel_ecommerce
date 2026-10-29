@@ -2299,6 +2299,73 @@ class Orders extends Component
         );
     }
 
+    /**
+     * Bulk "Confirm Meta Purchase". Only clean, unsent, active orders are sent;
+     * flagged / fraud / cancelled / lost / already-sent ones are skipped and reported.
+     */
+    public function applyBulkConfirmPurchase(): void
+    {
+        abort_unless(auth()->user()->can('orders.edit'), 403);
+
+        if (empty($this->selectedOrders)) {
+            session()->flash('error', 'Select at least one order first.');
+            return;
+        }
+
+        $sent    = [];
+        $skipped = [];
+
+        foreach (Order::with('items')->whereIn('id', $this->selectedOrders)->get() as $order) {
+            $label = '#' . ($order->order_number ?? $order->id);
+
+            if (! empty($order->fb_purchase_sent_at)) {
+                $skipped[] = "{$label} (already sent)";
+                continue;
+            }
+
+            if (in_array($order->status, ['cancelled', 'lost'], true)) {
+                $skipped[] = "{$label} ({$order->status})";
+                continue;
+            }
+
+            if ($order->is_flagged || $order->fraud_status === 'fraud') {
+                $skipped[] = "{$label} (flagged / fraud, confirm it individually)";
+                continue;
+            }
+
+            try {
+                $didSend = DB::transaction(function () use ($order) {
+                    // Row lock: a double tap or second admin tab can never send twice.
+                    $locked = Order::with('items')->lockForUpdate()->findOrFail($order->id);
+
+                    if (! empty($locked->fb_purchase_sent_at)) {
+                        return false;
+                    }
+
+                    AnalyticsService::trackPurchase($locked, force: false, confirmedByUserId: auth()->id());
+
+                    return true;
+                });
+
+                $didSend ? $sent[] = $label : $skipped[] = "{$label} (already sent)";
+            } catch (\Throwable $e) {
+                Log::error('Bulk purchase confirm failed', ['order' => $order->id, 'error' => $e->getMessage()]);
+                $skipped[] = "{$label} (failed: " . \Illuminate\Support\Str::limit($e->getMessage(), 80) . ')';
+            }
+        }
+
+        $this->selectedOrders = [];
+        $this->selectAll      = false;
+
+        if (! empty($sent)) {
+            session()->flash('success', count($sent) . ' Purchase event(s) sent to Meta: ' . implode(', ', $sent));
+        }
+
+        if (! empty($skipped)) {
+            session()->flash('error', count($skipped) . ' skipped: ' . implode('; ', $skipped));
+        }
+    }
+
     public function resendPurchase(int $orderId): void
     {
         $order = Order::with('items')->findOrFail($orderId);
@@ -2631,6 +2698,7 @@ class Orders extends Component
     public function render()
     {
         $orders = $this->filteredOrdersQuery()
+            ->with('purchaseConfirmedBy:id,name')
             ->orderBy($this->sortField, $this->sortDirection)
             ->paginate($this->perPage);
 
