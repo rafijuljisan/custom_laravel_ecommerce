@@ -200,6 +200,14 @@ Route::prefix('admin')
         Route::get('/products',                   Products::class)->name('admin.products')->middleware('can:products.view');
         Route::get('/products/create',            ProductForm::class)->name('admin.products.create')->middleware('can:products.create');
         Route::get('/products/{product}/edit',    ProductForm::class)->name('admin.products.edit')->middleware('can:products.edit');
+
+        // ── Vue/PrimeVue pilot: Products table (v2) ──
+        Route::get('/products-v2', [\App\Http\Controllers\Admin\ProductTableController::class, 'index'])->name('admin.products-v2')->middleware('can:products.view');
+        Route::get('/products-v2/data', [\App\Http\Controllers\Admin\ProductTableController::class, 'data'])->name('admin.products-v2.data')->middleware('can:products.view');
+        Route::post('/products-v2/bulk', [\App\Http\Controllers\Admin\ProductTableController::class, 'bulk'])->name('admin.products-v2.bulk')->middleware('can:products.edit');
+        Route::post('/products-v2/{product}/toggle-active', [\App\Http\Controllers\Admin\ProductTableController::class, 'toggleActive'])->name('admin.products-v2.toggle-active')->middleware('can:products.edit');
+        Route::post('/products-v2/{product}/toggle-featured', [\App\Http\Controllers\Admin\ProductTableController::class, 'toggleFeatured'])->name('admin.products-v2.toggle-featured')->middleware('can:products.edit');
+        Route::delete('/products-v2/{product}', [\App\Http\Controllers\Admin\ProductTableController::class, 'destroy'])->name('admin.products-v2.destroy')->middleware('can:products.edit');
         Route::get('/faq-library',                 FaqLibraryManager::class)->name('admin.faq-library')->middleware('can:dashboard.view');
         Route::get('/orders',                     Orders::class)->name('admin.orders')->middleware('can:orders.view');
         Route::get('/orders/thermal-labels',      [InvoiceController::class, 'thermalLabels'])->name('admin.orders.thermal-labels')->middleware('can:orders.view');

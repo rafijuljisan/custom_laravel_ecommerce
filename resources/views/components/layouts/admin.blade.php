@@ -21,6 +21,7 @@
         <link rel="icon" href="/favicon.ico">
     @endif
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('vite')
     <link href="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.snow.min.css" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>

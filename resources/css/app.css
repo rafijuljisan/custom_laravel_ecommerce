@@ -17,3 +17,43 @@
     );
     animation: skShimmer 1.6s ease-in-out infinite;
 }
+
+/* ── Admin form primitives (shared by product form and future admin forms) ── */
+@layer components {
+    .admin-card {
+        @apply rounded-xl border border-gray-200 bg-white p-5;
+    }
+    .admin-card-title {
+        @apply text-sm font-semibold text-gray-900;
+    }
+    .admin-card-sub {
+        @apply mt-0.5 text-xs text-gray-500;
+    }
+    .admin-label {
+        @apply mb-1.5 block text-xs font-medium text-gray-600;
+    }
+    .admin-input {
+        @apply block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-400 shadow-none transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 disabled:bg-gray-50 disabled:text-gray-400;
+    }
+    .admin-input-error {
+        @apply border-red-400 bg-red-50/40 focus:border-red-500 focus:ring-red-500;
+    }
+    .admin-hint {
+        @apply mt-1.5 text-xs text-gray-500;
+    }
+    .admin-error {
+        @apply mt-1.5 text-xs font-medium text-red-600;
+    }
+    .admin-btn {
+        @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:opacity-60;
+    }
+    .admin-btn-primary {
+        @apply bg-primary-600 text-white hover:bg-primary-700;
+    }
+    .admin-btn-secondary {
+        @apply border border-gray-300 bg-white text-gray-700 hover:bg-gray-50;
+    }
+    .admin-btn-dashed {
+        @apply flex-1 rounded-lg border border-dashed border-gray-300 py-2 text-sm font-medium text-gray-500 transition hover:border-primary-400 hover:text-primary-600;
+    }
+}
