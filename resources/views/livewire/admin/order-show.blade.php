@@ -91,6 +91,15 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2 shrink-0">
+            @can('orders.edit')
+                <a href="{{ route('admin.orders', ['reorder' => $order->id]) }}"
+                   title="Open the Create Order form pre-filled from this order"
+                   class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg border border-primary-200 bg-primary-50 hover:bg-primary-100 text-primary-700 text-xs font-bold transition-colors">
+                    <span class="material-symbols-outlined text-[16px]">content_copy</span>
+                    Reorder
+                </a>
+            @endcan
+
             {{-- Newer --}}
             @if ($newerId)
                 <a href="{{ route('admin.orders.show', $newerId) }}"
@@ -181,6 +190,28 @@
     {{-- ============================================================
          Main Layout: 2-column grid (8/4 on lg+)
     ============================================================ --}}
+    @if ($duplicates->isNotEmpty())
+        <div class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+            <span class="material-symbols-outlined text-[18px] shrink-0">content_copy</span>
+            <div class="min-w-0">
+                <p class="font-bold">
+                    Possible duplicate: {{ $duplicates->count() }} other {{ \Illuminate\Support\Str::plural('order', $duplicates->count()) }}
+                    from the same phone or address within {{ \App\Services\DuplicateOrderFinder::WINDOW_DAYS }} days
+                </p>
+                <div class="flex flex-wrap gap-1.5 mt-1.5">
+                    @foreach ($duplicates as $d)
+                        <a href="{{ route('admin.orders.show', $d->id) }}"
+                           class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white border border-amber-200 hover:bg-amber-100 transition">
+                            <span class="font-mono font-bold">#{{ $d->order_number ?? str_pad($d->id, 6, '0', STR_PAD_LEFT) }}</span>
+                            <span class="text-[10px] text-amber-700">{{ $d->created_at->format('d M') }} · {{ $d->dup_reason }}</span>
+                            <x-admin.status-pill :status="$d->status" />
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    @endif
+
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
         {{-- ══════════════ LEFT COLUMN ══════════════ --}}
@@ -382,6 +413,96 @@
                     </div>
                 </div>
 
+                {{-- Posted courier settlement (source of truth for charges, payout and profit) --}}
+                @if ($settlement)
+                    @php
+                        $sl = $settlement['line'];
+                        $ss = $settlement['settlement'];
+                    @endphp
+                    <div class="bg-emerald-50/50 border border-emerald-200 rounded-xl px-4 py-3.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                            <h4 class="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Courier Settlement</h4>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                                @if ($ss)
+                                    @can('finance_settlements.view')
+                                        <a href="{{ route('admin.finance.settlements', ['open' => $ss->id]) }}" class="hover:underline" title="Open this settlement">{{ $ss->number }} ↗</a>
+                                    @else
+                                        {{ $ss->number }}
+                                    @endcan
+                                @endif
+                                · {{ config('finance.settlement_outcomes.' . $sl->outcome, ucfirst($sl->outcome)) }}
+                            </span>
+                        </div>
+
+                        <div class="space-y-1.5 text-xs">
+                            <div class="flex justify-between text-gray-600">
+                                <span>Collected from customer</span>
+                                <span class="font-mono font-bold text-gray-800">৳{{ number_format($settlement['collected'], 2) }}</span>
+                            </div>
+                            <div class="flex justify-between text-gray-600">
+                                <span>Delivery fee</span>
+                                <span class="font-mono font-bold text-gray-800">−৳{{ number_format($settlement['delivery'], 2) }}</span>
+                            </div>
+                            <div class="flex justify-between text-gray-600">
+                                <span>COD fee</span>
+                                <span class="font-mono font-bold text-gray-800">−৳{{ number_format($settlement['cod'], 2) }}</span>
+                            </div>
+                            <div class="flex justify-between text-gray-600">
+                                <span>Return fee</span>
+                                <span class="font-mono font-bold text-gray-800">−৳{{ number_format($settlement['return'], 2) }}</span>
+                            </div>
+                            <div class="flex justify-between pt-1.5 border-t border-emerald-200 text-gray-700">
+                                <span class="font-bold">Net payout</span>
+                                <span class="font-mono font-black text-gray-900">৳{{ number_format($settlement['net'], 2) }}</span>
+                            </div>
+
+                            @foreach ($settlement['costs'] as $c)
+                                <div class="flex justify-between text-gray-500">
+                                    <span class="truncate pr-2">Cost: {{ $c['qty'] }} × {{ $c['name'] }}</span>
+                                    <span class="font-mono">−৳{{ number_format($c['cost'], 2) }}</span>
+                                </div>
+                            @endforeach
+
+                            <div class="flex justify-between text-gray-600">
+                                <span>Product cost (total)</span>
+                                <span class="font-mono font-bold text-gray-800">−৳{{ number_format($settlement['cogs'], 2) }}</span>
+                            </div>
+                            <div class="flex justify-between pt-1.5 border-t border-emerald-200">
+                                <span class="font-bold text-gray-800">Profit on this order</span>
+                                <span class="font-mono font-black {{ $settlement['profit'] < 0 ? 'text-red-600' : 'text-emerald-700' }}">৳{{ number_format($settlement['profit'], 2) }}</span>
+                            </div>
+
+                            @if ($settlement['others']->isNotEmpty())
+                                <div class="pt-2 mt-1 border-t border-emerald-200">
+                                    <p class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider mb-1">
+                                        Other orders in this payout ({{ $settlement['others_total'] }})
+                                    </p>
+                                    <div class="flex flex-wrap gap-1">
+                                        @foreach ($settlement['others'] as $o)
+                                            <a href="{{ route('admin.orders.show', $o->order_id) }}"
+                                               class="px-1.5 py-0.5 rounded bg-white border border-emerald-200 text-[10px] font-mono font-bold text-emerald-800 hover:bg-emerald-100">#{{ $o->order_number }}</a>
+                                        @endforeach
+                                        @if ($settlement['others_total'] > $settlement['others']->count())
+                                            <span class="px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">+{{ $settlement['others_total'] - $settlement['others']->count() }} more</span>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endif
+
+                            <div class="flex justify-between text-gray-500 pt-1">
+                                <span>Paid on</span>
+                                <span>{{ $ss?->settlement_date?->format('d M Y') }}</span>
+                            </div>
+                            @if ($ss?->statement_ref)
+                                <div class="flex justify-between text-gray-500">
+                                    <span>Payout ref.</span>
+                                    <span class="font-mono">{{ $ss->statement_ref }}</span>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                @endif
+
                 @if ($order->isDirectDelivery())
                     {{-- Direct delivery (no courier) --}}
                     <div class="bg-gradient-to-r from-violet-50/70 via-gray-50 to-transparent rounded-xl p-4 border border-violet-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -449,7 +570,8 @@
                         </button>
                     </div>
 
-                    {{-- Courier charges & payout --}}
+                    {{-- Courier charges & payout (hidden once a posted settlement covers this order) --}}
+                    @unless ($settlement)
                     @php
                         $cFee       = $order->courier_delivery_fee;
                         $cCod       = $order->courier_cod_fee;
@@ -510,6 +632,7 @@
                             </p>
                         @endif
                     </div>
+                    @endunless
 
                     {{-- Cancel parcel (Carrybee only) --}}
                     @if ($order->courier === 'carrybee' && $canCancelCarrybee)
@@ -1036,6 +1159,28 @@
                         </div>
                     @elseif ($history)
                         <p class="text-[11px] text-gray-400 pt-2 border-t border-gray-100">First order from this phone number.</p>
+                    @endif
+
+                    @if ($previousOrders->isNotEmpty())
+                        <div class="pt-2 border-t border-gray-100 space-y-1">
+                            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Previous orders</p>
+                            @foreach ($previousOrders as $prev)
+                                <a href="{{ route('admin.orders.show', $prev->id) }}" wire:key="prev-order-{{ $prev->id }}"
+                                   class="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-gray-50 transition-colors">
+                                    <span class="min-w-0">
+                                        <span class="block text-xs font-mono font-bold text-gray-800">#{{ $prev->order_number ?? str_pad($prev->id, 6, '0', STR_PAD_LEFT) }}</span>
+                                        <span class="block text-[10px] text-gray-400">{{ $prev->created_at->format('d M Y') }}</span>
+                                    </span>
+                                    <span class="flex flex-col items-end gap-0.5 shrink-0">
+                                        <x-admin.status-pill :status="$prev->status" />
+                                        <span class="text-[11px] font-mono font-bold text-gray-700">৳{{ number_format($prev->total, 2) }}</span>
+                                    </span>
+                                </a>
+                            @endforeach
+                            @if ($history && $history['total'] > $previousOrders->count())
+                                <p class="text-[10px] text-gray-400 px-2">Showing the latest {{ $previousOrders->count() }} of {{ $history['total'] }}.</p>
+                            @endif
+                        </div>
                     @endif
 
                     @if ($order->user_id)

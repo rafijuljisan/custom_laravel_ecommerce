@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use Livewire\Component;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\Attributes\Title;
 use Livewire\WithPagination;
 use App\Models\Order;
@@ -21,6 +22,13 @@ use App\Services\CustomerResolverService;
 use App\Services\TrafficSource;
 use App\Models\IncompleteOrder;
 use App\Models\OrderItem;
+use App\Models\Finance\CourierSettlement;
+use App\Models\Finance\CourierSettlementLine;
+use App\Services\Finance\CourierSettlementService;
+use App\Models\Finance\FinanceSetting;
+use App\Models\Finance\OrderFinance;
+use App\Models\Finance\OrderFinanceItem;
+use App\Services\DuplicateOrderFinder;
 use App\Models\Product;
 use App\Models\ShippingZone;
 use App\Models\User;
@@ -46,6 +54,7 @@ class Orders extends Component
         $this->resetPage('incompletePage');
     }
 
+    #[Url(as: 'tab', except: 'orders', history: true)]
     public string $mainTab = 'orders';
 
     /**
@@ -66,6 +75,7 @@ class Orders extends Component
     public const SORTABLE_FIELDS = ['order_number', 'created_at', 'customer_name', 'payment_method', 'total', 'status'];
 
     /** Multi-select group tabs. Empty array = "All Orders". */
+    #[Url(as: 'groups', history: true)]
     public array $macroFilters = [];
 
     /**
@@ -97,8 +107,11 @@ class Orders extends Component
         'not_interested'   => ['label' => 'Not Interested',    'color' => 'rose',   'group' => 'Result',   'attempt' => false],
         'already_ordered'  => ['label' => 'Already Ordered',   'color' => 'teal',   'group' => 'Result',   'attempt' => false],
     ];
+    #[Url(as: 'q', except: '')]
     public string $search        = '';
+    #[Url(as: 'status', except: '', history: true)]
     public string $statusFilter  = '';
+    #[Url(as: 'flagged', except: false, history: true)]
     public bool   $flaggedOnly   = false;
     public ?int   $viewingOrder  = null;
 
@@ -106,16 +119,65 @@ class Orders extends Component
     public ?int   $quickViewOrderId = null;
     public string $quickViewWarehouseNote = '';
 
-    // Table filters (new)
+    // Table filters. They live in the URL so a refresh keeps them and links can be shared.
+    #[Url(as: 'from', except: '', history: true)]
     public string $dateStart        = '';
+    #[Url(as: 'to', except: '', history: true)]
     public string $dateEnd          = '';
+    #[Url(as: 'amount', except: '', history: true)]
     public string $orderLimitFilter = ''; // '', 'lt500', '500-1000', '1000-5000', 'gt5000'
+    #[Url(as: 'method', except: '', history: true)]
     public string $methodFilter     = '';
+    #[Url(as: 'courier', except: '', history: true)]
     public string $courierFilter    = ''; // '', 'steadfast', 'pathao', 'redx', 'carrybee'
+    #[Url(as: 'channel', except: '', history: true)]
     public string $channelFilter    = ''; // '', 'online_store', 'facebook_shop', 'manual'
+    #[Url(as: 'source', except: '', history: true)]
     public string $sourceFilter     = ''; // '', a TrafficSource key, or 'unknown'
 
+    #[Url(as: 'payment', except: '', history: true)]
+    public string $paymentStatusFilter = ''; // '', 'unpaid', 'paid', 'refunded'
+    #[Url(as: 'settlement', except: '', history: true)]
+    public string $settlementFilter    = ''; // '', 'settled', 'unsettled', 'reversed'
+    #[Url(as: 'fraud', except: '', history: true)]
+    public string $fraudFilter         = ''; // '', 'fraud', 'suspicious', 'safe', 'unchecked'
+    #[Url(as: 'meta', except: '', history: true)]
+    public string $metaFilter          = ''; // '', 'sent', 'not_sent'
+    #[Url(as: 'stuck', except: '', history: true)]
+    public string $stuckFilter         = ''; // '', 'any', or a STUCK_RULES key
+
+    #[Url(as: 'cstatus', except: '', history: true)]
+    public string $courierStatusFilter = ''; // '', '__unbooked', or a raw courier status
+    #[Url(as: 'zone', except: '', history: true)]
+    public string $zoneFilter          = ''; // '', or a shipping zone id
+    #[Url(as: 'city', except: '', history: true)]
+    public string $cityFilter          = '';
+    public string $citySearch          = ''; // search box inside the City dropdown (not a filter)
+    #[Url(as: 'dfrom', except: '', history: true)]
+    public string $deliveredFrom       = '';
+    #[Url(as: 'dto', except: '', history: true)]
+    public string $deliveredTo         = '';
+    #[Url(as: 'sfrom', except: '', history: true)]
+    public string $settledFrom         = '';
+    #[Url(as: 'sto', except: '', history: true)]
+    public string $settledTo           = '';
+    #[Url(as: 'customer', except: '', history: true)]
+    public string $customerTypeFilter  = ''; // '', 'new', 'repeat', 'vip', 'had_return', 'had_cancel'
+
+    /**
+     * "Stuck" = an order has been in one of these statuses longer than `hours`.
+     * Time in status comes from the status history (falls back to created_at).
+     * Change the numbers here to tune the rules.
+     */
+    public const STUCK_RULES = [
+        'pending'    => ['label' => 'Pending > 24 hours',     'statuses' => ['pending'],                            'hours' => 24],
+        'processing' => ['label' => 'Processing > 2 days',    'statuses' => ['processing'],                         'hours' => 48],
+        'transit'    => ['label' => 'In transit > 5 days',    'statuses' => ['shipped', 'assigned_for_delivery'],   'hours' => 120],
+        'returning'  => ['label' => 'Returning > 7 days',     'statuses' => ['returning'],                          'hours' => 168],
+    ];
+
     /** @var array<int, string> Product IDs (strings, as sent by the checkboxes). An order matches if it contains ANY of them. */
+    #[Url(as: 'products', history: true)]
     public array  $productFilter    = [];
     public string $productSearch    = ''; // search box inside the Product dropdown; not a filter itself
 
@@ -240,6 +302,11 @@ class Orders extends Component
     public function updatingCourierFilter(): void      { $this->resetPage(); }
     public function updatingChannelFilter(): void      { $this->resetPage(); }
     public function updatingSourceFilter(): void       { $this->resetPage(); }
+    public function updatingPaymentStatusFilter(): void { $this->resetPage(); }
+    public function updatingSettlementFilter(): void   { $this->resetPage(); }
+    public function updatingFraudFilter(): void        { $this->resetPage(); }
+    public function updatingMetaFilter(): void         { $this->resetPage(); }
+    public function updatingStuckFilter(): void        { $this->resetPage(); }
     /**
      * Any filter change invalidates the current selection, otherwise bulk
      * actions could affect orders that are no longer visible.
@@ -249,8 +316,12 @@ class Orders extends Component
         if (in_array($name, [
             'search', 'statusFilter', 'flaggedOnly', 'dateStart', 'dateEnd',
             'orderLimitFilter', 'methodFilter', 'courierFilter', 'channelFilter', 'sourceFilter',
+            'paymentStatusFilter', 'settlementFilter', 'fraudFilter', 'metaFilter', 'stuckFilter',
+            'courierStatusFilter', 'zoneFilter', 'cityFilter', 'deliveredFrom', 'deliveredTo',
+            'settledFrom', 'settledTo', 'customerTypeFilter',
         ], true)) {
             $this->clearSelection();
+            $this->resetPage();
         }
 
         // Covers 'productFilter' and nested keys like 'productFilter.0'.
@@ -315,6 +386,9 @@ class Orders extends Component
             'search', 'statusFilter', 'flaggedOnly', 'macroFilters',
             'dateStart', 'dateEnd', 'orderLimitFilter', 'methodFilter',
             'courierFilter', 'channelFilter', 'sourceFilter', 'productFilter', 'productSearch',
+            'paymentStatusFilter', 'settlementFilter', 'fraudFilter', 'metaFilter', 'stuckFilter',
+            'courierStatusFilter', 'zoneFilter', 'cityFilter', 'citySearch', 'deliveredFrom', 'deliveredTo',
+            'settledFrom', 'settledTo', 'customerTypeFilter',
         ]);
         $this->clearSelection();
         $this->resetPage();
@@ -445,12 +519,131 @@ class Orders extends Component
         ];
 
         return [
-            'total'     => $bucket($rows->keys()->all()),
-            'delivered' => $bucket(['delivered']),
-            'pending'   => $bucket(['pending', 'processing', 'scheduled', 'on_hold', 'shipped', 'assigned_for_delivery']),
-            'returned'  => $bucket(['returning', 'returned']),
-            'cancelled' => $bucket(['cancelled']),
+            'total'      => $bucket($rows->keys()->all()),
+            'delivered'  => $bucket(['delivered']),
+            'pending'    => $bucket(['pending', 'processing', 'scheduled', 'on_hold', 'shipped', 'assigned_for_delivery']),
+            'returned'   => $bucket(['returning', 'returned']),
+            'cancelled'  => $bucket(['cancelled']),
+            'settlement' => $this->productSettlementStats(),
         ];
+    }
+
+    /**
+     * Courier settlement figures for the orders matching the current filters
+     * (status filters ignored), limited to the SELECTED products.
+     *
+     * - Collected cash and delivery / COD / return fees belong to the parcel, so each
+     *   order's share is its selected-product line value ÷ the whole order's line value.
+     * - Product cost is exact: delivered qty × unit cost of the selected products only.
+     * - "Unsettled" = delivered orders with no posted settlement line yet.
+     *
+     * Settlement-level "other deductions" are not tied to a parcel, so they are not included.
+     *
+     * @return array<string, int|float>
+     */
+    private function productSettlementStats(): array
+    {
+        $stats = [
+            'settled_orders'   => 0,
+            'collected'        => 0.0,
+            'delivery'         => 0.0,
+            'cod'              => 0.0,
+            'return'           => 0.0,
+            'charges'          => 0.0,
+            'net'              => 0.0,
+            'cogs'             => 0.0,
+            'profit'           => 0.0,
+            'unsettled_orders' => 0,
+            'unsettled_amount' => 0.0,
+        ];
+
+        $selected = array_flip($this->productFilterIds());
+
+        if (empty($selected)) {
+            return $stats;
+        }
+
+        $orders = $this->filteredOrdersQuery(true)
+            ->setEagerLoads([])
+            ->toBase()
+            ->select('id', 'status', 'total', 'created_at')
+            ->get()
+            ->keyBy('id');
+
+        if ($orders->isEmpty()) {
+            return $stats;
+        }
+
+        $start   = FinanceSetting::get('orders_start_date');
+        $startAt = $start ? \Illuminate\Support\Carbon::parse($start)->startOfDay() : null;
+
+        foreach ($orders->keys()->chunk(500) as $chunk) {
+            $lines = CourierSettlementLine::where('status', 'posted')
+                ->whereIn('order_id', $chunk)
+                ->get()
+                ->keyBy('order_id');
+
+            $items = OrderItem::whereIn('order_id', $chunk)
+                ->get(['order_id', 'product_id', 'subtotal'])
+                ->groupBy('order_id');
+
+            $financeItemIds = $lines
+                ->flatMap(fn ($l) => collect((array) $l->delivered_items)->pluck('finance_item_id'))
+                ->unique()
+                ->values()
+                ->all();
+
+            $financeItems = empty($financeItemIds)
+                ? collect()
+                : OrderFinanceItem::whereIn('id', $financeItemIds)->get(['id', 'product_id', 'unit_cost'])->keyBy('id');
+
+            foreach ($chunk as $orderId) {
+                $order      = $orders[$orderId];
+                $orderItems = $items->get($orderId, collect());
+                $whole      = (float) $orderItems->sum('subtotal');
+                $mine       = (float) $orderItems
+                    ->filter(fn ($i) => isset($selected[(int) $i->product_id]))
+                    ->sum('subtotal');
+                $ratio      = $whole > 0 ? $mine / $whole : 0.0;
+                $line       = $lines->get($orderId);
+
+                if ($line) {
+                    $stats['settled_orders']++;
+                    $stats['collected'] += (float) $line->collected_amount * $ratio;
+                    $stats['delivery']  += (float) $line->delivery_charge * $ratio;
+                    $stats['cod']       += (float) $line->cod_fee * $ratio;
+                    $stats['return']    += (float) $line->return_charge * $ratio;
+
+                    foreach ((array) $line->delivered_items as $row) {
+                        $fi = $financeItems->get((int) ($row['finance_item_id'] ?? 0));
+
+                        if ($fi && isset($selected[(int) $fi->product_id])) {
+                            $stats['cogs'] += (int) ($row['qty'] ?? 0) * (float) $fi->unit_cost;
+                        }
+                    }
+
+                    continue;
+                }
+
+                if (
+                    $order->status === 'delivered'
+                    && (! $startAt || \Illuminate\Support\Carbon::parse($order->created_at)->gte($startAt))
+                ) {
+                    $stats['unsettled_orders']++;
+                    $stats['unsettled_amount'] += (float) $order->total * $ratio;
+                }
+            }
+        }
+
+        $stats['charges'] = $stats['delivery'] + $stats['cod'] + $stats['return'];
+        $stats['net']     = $stats['collected'] - $stats['charges'];
+        $stats['profit']  = $stats['net'] - $stats['cogs'];
+
+        foreach (['collected', 'delivery', 'cod', 'return', 'charges', 'net', 'cogs', 'profit', 'unsettled_amount'] as $k) {
+            $stats[$k] = round($stats[$k], 2);
+        }
+
+        return $stats;
     }
 
     /**
@@ -471,14 +664,7 @@ class Orders extends Component
 
                 $q->whereIn('status', $statuses);
             })
-            ->when($this->search, fn ($q) =>
-                $q->where(fn ($q2) =>
-                    $q2->where('order_number', 'like', "%{$this->search}%")
-                       ->orWhere('customer_name', 'like', "%{$this->search}%")
-                       ->orWhere('customer_email', 'like', "%{$this->search}%")
-                       ->orWhere('customer_phone', 'like', "%{$this->search}%")
-                )
-            )
+            ->when(trim($this->search) !== '', fn ($q) => $this->applySearch($q))
             ->when(! $ignoreStatus && $this->statusFilter, fn ($q) => $q->where('status', $this->statusFilter))
             ->when($this->flaggedOnly, fn ($q) => $q->where('is_flagged', true))
             ->when($this->methodFilter, fn ($q) => $q->where('payment_method', $this->methodFilter))
@@ -486,6 +672,30 @@ class Orders extends Component
                 ? $q->where('delivery_method', Order::DELIVERY_DIRECT)
                 : $q->where('courier', $this->courierFilter))
             ->when($this->channelFilter, fn ($q) => $q->where('sales_channel', $this->channelFilter))
+            ->when(
+                in_array($this->paymentStatusFilter, ['unpaid', 'paid', 'refunded'], true),
+                fn ($q) => $q->where('payment_status', $this->paymentStatusFilter)
+            )
+            ->when($this->fraudFilter !== '', fn ($q) => match ($this->fraudFilter) {
+                'unchecked'                   => $q->whereNull('fraud_status'),
+                'fraud', 'suspicious', 'safe' => $q->where('fraud_status', $this->fraudFilter),
+                default                       => $q,
+            })
+            ->when($this->metaFilter !== '', fn ($q) => match ($this->metaFilter) {
+                'sent'     => $q->whereNotNull('fb_purchase_sent_at'),
+                'not_sent' => $q->whereNull('fb_purchase_sent_at')->whereNotIn('status', ['cancelled', 'lost']),
+                default    => $q,
+            })
+            ->when($this->settlementFilter !== '', fn ($q) => $this->applySettlementFilter($q))
+            ->when($this->stuckFilter !== '', fn ($q) => $this->applyStuckFilter($q))
+            ->when($this->courierStatusFilter !== '', fn ($q) => $this->courierStatusFilter === '__unbooked'
+                ? $this->applyUnbookedFilter($q)
+                : $q->where('courier_status', $this->courierStatusFilter))
+            ->when(ctype_digit($this->zoneFilter), fn ($q) => $q->where('shipping_zone_id', (int) $this->zoneFilter))
+            ->when($this->cityFilter !== '', fn ($q) => $q->where('city', $this->cityFilter))
+            ->when($this->deliveredFrom !== '' || $this->deliveredTo !== '', fn ($q) => $this->applyDeliveredRange($q))
+            ->when($this->settledFrom !== '' || $this->settledTo !== '', fn ($q) => $this->applySettledRange($q))
+            ->when($this->customerTypeFilter !== '', fn ($q) => $this->applyCustomerTypeFilter($q))
             ->when(! $ignoreSource && $this->sourceFilter, fn ($q) => $this->sourceFilter === 'unknown'
                 ? $q->whereNull('traffic_source')
                 : $q->where('traffic_source', $this->sourceFilter))
@@ -1642,46 +1852,6 @@ class Orders extends Component
         session()->flash('success', "{$count} order(s) deleted.");
     }
 
-    // ---------------------------------------------------------------
-    // CSV export (respects current filters)
-    // ---------------------------------------------------------------
-
-    public function downloadAllOrders()
-    {
-        $orders = $this->filteredOrdersQuery()
-            ->orderBy($this->sortField, $this->sortDirection)
-            ->get();
-
-        $fileName = 'orders-' . now()->format('Y-m-d-His') . '.csv';
-
-        return response()->streamDownload(function () use ($orders) {
-            $handle = fopen('php://output', 'w');
-
-            fputcsv($handle, [
-                'Invoice No', 'Order Time', 'Customer Name', 'Customer Email',
-                'Method', 'Amount', 'Status', 'Payment Status', 'Items', 'Source', 'Campaign',
-            ]);
-
-            foreach ($orders as $order) {
-                fputcsv($handle, [
-                    $order->order_number ?? str_pad($order->id, 6, '0', STR_PAD_LEFT),
-                    $order->created_at->format('Y-m-d H:i:s'),
-                    $order->customer_name,
-                    $order->customer_email,
-                    $order->payment_method,
-                    number_format($order->total, 2, '.', ''),
-                    $order->status,
-                    $order->payment_status,
-                    $order->items->count(),
-                    TrafficSource::label($order->traffic_source),
-                    $order->utm_campaign,
-                ]);
-            }
-
-            fclose($handle);
-        }, $fileName, ['Content-Type' => 'text/csv']);
-    }
-
     /**
      * CSV export for the Incomplete tab (respects the current incompleteSearch).
      */
@@ -2695,6 +2865,612 @@ class Orders extends Component
         ];
     }
 
+    // ---------------------------------------------------------------
+    // Search, settlement and stuck filters + row helpers
+    // ---------------------------------------------------------------
+
+    /**
+     * Order no., customer, courier references, address, plus the settlement the order
+     * is on (statement / payment ref or the SET-00012 number).
+     */
+    private function applySearch($q)
+    {
+        $term = trim($this->search);
+        $like = "%{$term}%";
+
+        return $q->where(function ($w) use ($term, $like) {
+            $w->where('order_number', 'like', $like)
+              ->orWhere('customer_name', 'like', $like)
+              ->orWhere('customer_email', 'like', $like)
+              ->orWhere('customer_phone', 'like', $like)
+              ->orWhere('consignment_id', 'like', $like)
+              ->orWhere('tracking_number', 'like', $like)
+              ->orWhere('courier_invoice_id', 'like', $like)
+              ->orWhere('shipping_address', 'like', $like)
+              ->orWhere('city', 'like', $like)
+              ->orWhereIn('id', CourierSettlementLine::query()
+                  ->select('order_id')
+                  ->whereIn('courier_settlement_id', CourierSettlement::query()
+                      ->select('id')
+                      ->where('statement_ref', 'like', $like)));
+
+            if (preg_match('/^SET-?0*(\d+)$/i', $term, $m)) {
+                $w->orWhereIn('id', CourierSettlementLine::query()
+                    ->select('order_id')
+                    ->where('courier_settlement_id', (int) $m[1]));
+            }
+        });
+    }
+
+    /** No courier booked and not direct delivery, still waiting to be booked (pending / processing). */
+    private function applyUnbookedFilter($q)
+    {
+        return $q->whereIn('status', ['pending', 'processing'])
+            ->where(fn ($w) => $w->whereNull('courier')->orWhere('courier', ''))
+            ->where(fn ($w) => $w->whereNull('delivery_method')->orWhere('delivery_method', '!=', Order::DELIVERY_DIRECT));
+    }
+
+    /**
+     * Delivered between two dates. The delivered date is the latest "delivered" entry in the
+     * status history, and the order must still be Delivered.
+     */
+    private function applyDeliveredRange($q)
+    {
+        $history = DB::table((new OrderStatusHistory)->getTable())
+            ->select('order_id')
+            ->where('status', 'delivered')
+            ->groupBy('order_id');
+
+        if ($this->deliveredFrom !== '') {
+            $history->havingRaw('DATE(MAX(created_at)) >= ?', [$this->deliveredFrom]);
+        }
+
+        if ($this->deliveredTo !== '') {
+            $history->havingRaw('DATE(MAX(created_at)) <= ?', [$this->deliveredTo]);
+        }
+
+        return $q->where('status', 'delivered')->whereIn('id', $history);
+    }
+
+    /** Orders on a posted settlement whose settlement date is in the range. */
+    private function applySettledRange($q)
+    {
+        $settlements = CourierSettlement::query()
+            ->select('id')
+            ->where('status', CourierSettlement::STATUS_POSTED)
+            ->when($this->settledFrom !== '', fn ($s) => $s->whereDate('settlement_date', '>=', $this->settledFrom))
+            ->when($this->settledTo !== '', fn ($s) => $s->whereDate('settlement_date', '<=', $this->settledTo));
+
+        return $q->whereIn('id', CourierSettlementLine::query()
+            ->select('order_id')
+            ->where('status', 'posted')
+            ->whereIn('courier_settlement_id', $settlements));
+    }
+
+    /**
+     * Same rule as the "Nth order" / VIP badge: counted by total orders on the phone number.
+     * new = 1 order, repeat = 2 to 5, VIP = more than 5.
+     */
+    private function applyCustomerTypeFilter($q)
+    {
+        $table = (new Order)->getTable();
+
+        $phones = fn (string $having) => fn ($sub) => $sub->from($table)
+            ->select('customer_phone')
+            ->whereNotNull('customer_phone')
+            ->where('customer_phone', '!=', '')
+            ->groupBy('customer_phone')
+            ->havingRaw($having);
+
+        return match ($this->customerTypeFilter) {
+            'new'        => $q->whereIn('customer_phone', $phones('COUNT(*) = 1')),
+            'repeat'     => $q->whereIn('customer_phone', $phones('COUNT(*) BETWEEN 2 AND 5')),
+            'vip'        => $q->whereIn('customer_phone', $phones('COUNT(*) > 5')),
+            'had_return' => $this->hasOtherOrderWithStatus($q, ['returned', 'returning']),
+            'had_cancel' => $this->hasOtherOrderWithStatus($q, ['cancelled']),
+            default      => $q,
+        };
+    }
+
+    /** The same phone number has ANOTHER order in one of these statuses. */
+    private function hasOtherOrderWithStatus($q, array $statuses)
+    {
+        $table = (new Order)->getTable();
+
+        return $q->whereExists(function ($sub) use ($table, $statuses) {
+            $sub->from("{$table} as prev")
+                ->selectRaw('1')
+                ->whereColumn('prev.customer_phone', "{$table}.customer_phone")
+                ->whereColumn('prev.id', '<>', "{$table}.id")
+                ->whereIn('prev.status', $statuses);
+        });
+    }
+
+    /** Click a row in "Orders by Area" to filter by that city. */
+    public function filterByCity(string $city): void
+    {
+        $this->cityFilter = $city;
+        $this->clearSelection();
+        $this->resetPage();
+    }
+
+    /**
+     * Orders per city for the current filters (status filters ignored), top 15.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function areaStats(): array
+    {
+        $rows = $this->filteredOrdersQuery(true)
+            ->setEagerLoads([])
+            ->toBase()
+            ->selectRaw("COALESCE(NULLIF(TRIM(city), ''), 'Unknown') as area, status, count(*) as orders_count, coalesce(sum(total), 0) as amount")
+            ->groupBy('area', 'status')
+            ->get();
+
+        $grouped = [];
+
+        foreach ($rows as $row) {
+            $key = (string) $row->area;
+
+            $grouped[$key] ??= [
+                'area' => $key, 'count' => 0, 'delivered' => 0, 'returned' => 0, 'cancelled' => 0, 'amount' => 0.0,
+            ];
+
+            $count = (int) $row->orders_count;
+
+            $grouped[$key]['count']  += $count;
+            $grouped[$key]['amount'] += (float) $row->amount;
+
+            if ($row->status === 'delivered') {
+                $grouped[$key]['delivered'] += $count;
+            } elseif (in_array($row->status, ['returning', 'returned'], true)) {
+                $grouped[$key]['returned'] += $count;
+            } elseif (in_array($row->status, ['cancelled', 'lost'], true)) {
+                $grouped[$key]['cancelled'] += $count;
+            }
+        }
+
+        $list = array_map(function (array $g) {
+            $done = $g['delivered'] + $g['returned'] + $g['cancelled'];
+
+            $g['success_pct'] = $done > 0 ? round($g['delivered'] / $done * 100, 1) : null;
+            $g['rto_pct']     = $done > 0 ? round($g['returned'] / $done * 100, 1) : null;
+
+            return $g;
+        }, array_values($grouped));
+
+        usort($list, fn ($a, $b) => $b['count'] <=> $a['count']);
+
+        return array_slice($list, 0, 15);
+    }
+
+    /** Dropdown options for the Courier status, Zone and City filters. */
+    private function filterOptions(): array
+    {
+        if ($this->mainTab !== 'orders') {
+            return ['courierStatuses' => collect(), 'zoneOptions' => collect(), 'cityOptions' => collect()];
+        }
+
+        $term = trim($this->citySearch);
+
+        return [
+            'courierStatuses' => Order::query()
+                ->whereNotNull('courier_status')
+                ->where('courier_status', '!=', '')
+                ->distinct()
+                ->orderBy('courier_status')
+                ->pluck('courier_status'),
+            'zoneOptions'     => ShippingZone::orderBy('name')->get(['id', 'name']),
+            'cityOptions'     => Order::query()
+                ->whereNotNull('city')
+                ->where('city', '!=', '')
+                ->when($term !== '', fn ($q) => $q->where('city', 'like', "%{$term}%"))
+                ->selectRaw('city, COUNT(*) as total')
+                ->groupBy('city')
+                ->orderByDesc('total')
+                ->limit(40)
+                ->get(),
+        ];
+    }
+
+    // ---------------------------------------------------------------
+    // Reorder (opened from the order page: /admin/orders?reorder=ID)
+    // ---------------------------------------------------------------
+
+    public function mount(): void
+    {
+        $id = (int) request()->query('reorder');
+
+        if ($id > 0) {
+            $this->reorderFrom($id);
+        }
+    }
+
+    /**
+     * Pre-fills the "Create Order" popup from an existing order. Nothing is saved
+     * until you press Create Order. Prices come from the current product price
+     * (variant items keep their old price) because prices may have changed.
+     */
+    public function reorderFrom(int $orderId): void
+    {
+        if (! auth()->user()->can('orders.edit')) {
+            session()->flash('error', 'You do not have permission to create orders.');
+            return;
+        }
+
+        $source = Order::with('items')->find($orderId);
+
+        if (! $source) {
+            session()->flash('error', 'The order to duplicate was not found.');
+            return;
+        }
+
+        $products = Product::whereIn('id', $source->items->pluck('product_id')->filter()->all())
+            ->get()
+            ->keyBy('id');
+
+        $items   = [];
+        $skipped = [];
+
+        foreach ($source->items as $item) {
+            $product = $item->product_id ? $products->get($item->product_id) : null;
+
+            if ($item->product_id && (! $product || ! $product->is_active)) {
+                $skipped[] = $item->product_name;
+                continue;
+            }
+
+            $items[] = [
+                'product_id'       => $item->product_id,
+                'name'             => $item->product_name,
+                'variant'          => $item->variant_name,
+                'price'            => ($product && ! $item->variant_name) ? (float) $product->effective_price : (float) $item->unit_price,
+                'quantity'         => max(1, (int) $item->quantity),
+                'is_free_shipping' => $product ? (bool) $product->is_free_shipping : false,
+            ];
+        }
+
+        if (empty($items)) {
+            session()->flash('error', 'None of the products in this order are available any more, so it cannot be duplicated.');
+            return;
+        }
+
+        $this->closeConfirmIncomplete(); // clears any stale state
+
+        $this->mainTab           = 'orders';
+        $this->manualOrder       = true;
+        $this->ic_name           = (string) $source->customer_name;
+        $this->ic_phone          = (string) $source->customer_phone;
+        $this->ic_email          = (string) $source->customer_email;
+        $this->ic_address        = (string) $source->shipping_address;
+        $this->ic_city           = (string) $source->city;
+        $this->ic_postal         = (string) $source->postal_code;
+        $this->ic_notes          = 'Reorder of #' . ($source->order_number ?? $source->id);
+        $this->ic_zone_id        = $source->shipping_zone_id ? (int) $source->shipping_zone_id : null;
+        $this->ic_payment_method = in_array($source->payment_method, ['cod', 'bkash', 'nagad', 'card'], true) ? $source->payment_method : 'cod';
+        $this->ic_items          = $this->icWithFreeShippingFlags($items);
+        $this->ic_shipping_cost  = (float) $source->shipping_cost;
+        $this->ic_discount       = 0;
+
+        if ($this->ic_zone_id) {
+            $this->icRecalculateShipping();
+        }
+
+        if (! empty($skipped)) {
+            session()->flash('error', 'Not added (product missing or inactive): ' . implode(', ', $skipped) . '.');
+        }
+    }
+
+    // ---------------------------------------------------------------
+    // Profit per row
+    // ---------------------------------------------------------------
+
+    /**
+     * Profit for the orders on a page (a few batched queries, no N+1).
+     *
+     * actual   = posted settlement: collected − charges − product cost of delivered units
+     * estimate = order total − quoted courier fees − product cost recorded at dispatch
+     *            (only when every item has a recorded cost; never for cancelled / lost / returned orders)
+     *
+     * @return array<int, array{kind: string, value: float}>
+     */
+    private function profitFor($orders): array
+    {
+        $ids = $orders->pluck('id')->all();
+
+        if (empty($ids)) {
+            return [];
+        }
+
+        $lines   = CourierSettlementLine::where('status', 'posted')->whereIn('order_id', $ids)->get()->keyBy('order_id');
+        $finance = OrderFinance::with('items')->whereIn('order_id', $ids)->get()->keyBy('order_id');
+        $byId    = $finance->flatMap(fn ($f) => $f->items)->keyBy('id');
+
+        $profit = [];
+
+        foreach ($orders as $order) {
+            if ($line = $lines->get($order->id)) {
+                $cogs = 0.0;
+
+                foreach ((array) $line->delivered_items as $row) {
+                    $fi = $byId->get((int) ($row['finance_item_id'] ?? 0));
+
+                    if ($fi) {
+                        $cogs += (int) ($row['qty'] ?? 0) * (float) $fi->unit_cost;
+                    }
+                }
+
+                $profit[$order->id] = [
+                    'kind'  => 'actual',
+                    'value' => round((float) $line->collected_amount - (float) $line->charges - $cogs, 2),
+                ];
+
+                continue;
+            }
+
+            if (in_array($order->status, ['cancelled', 'lost', 'returned', 'returning'], true) || $order->items->isEmpty()) {
+                continue;
+            }
+
+            $byOrderItem = optional($finance->get($order->id))->items?->keyBy('order_item_id');
+
+            if (! $byOrderItem) {
+                continue;
+            }
+
+            $cogs  = 0.0;
+            $known = true;
+
+            foreach ($order->items as $item) {
+                $fi = $byOrderItem->get($item->id);
+
+                if (! $fi) {
+                    $known = false;
+                    break;
+                }
+
+                $cogs += (int) $item->quantity * (float) $fi->unit_cost;
+            }
+
+            if (! $known) {
+                continue;
+            }
+
+            $profit[$order->id] = [
+                'kind'  => 'estimate',
+                'value' => round((float) $order->total - (float) $order->courier_delivery_fee - (float) $order->courier_cod_fee - $cogs, 2),
+            ];
+        }
+
+        return $profit;
+    }
+
+    // ---------------------------------------------------------------
+    // CSV export (respects current filters)
+    // ---------------------------------------------------------------
+
+    /** Stops spreadsheet formula injection (cells starting with = + - @). */
+    private function csvSafe($value)
+    {
+        if (is_string($value) && $value !== '' && preg_match('/^[=+\-@\t\r]/', $value)) {
+            return "'" . $value;
+        }
+
+        return $value;
+    }
+
+    public function downloadAllOrders()
+    {
+        $query = $this->filteredOrdersQuery()
+            ->orderBy($this->sortField, $this->sortDirection)
+            ->orderBy('id');
+
+        $fileName = 'orders-' . now()->format('Y-m-d-His') . '.csv';
+
+        return response()->streamDownload(function () use ($query) {
+            $handle = fopen('php://output', 'w');
+
+            fwrite($handle, "\xEF\xBB\xBF"); // UTF-8 BOM so Excel shows Bangla text correctly
+
+            fputcsv($handle, [
+                'Invoice No', 'Order Time', 'Customer Name', 'Phone', 'Email', 'Address', 'City', 'Zone',
+                'Products', 'Items', 'Method', 'Amount', 'Status', 'Payment Status', 'Delivered Date',
+                'Courier', 'Courier Status', 'Consignment ID', 'Tracking No',
+                'Settlement No', 'Settlement Date', 'Collected', 'Delivery Fee', 'COD Fee', 'Return Fee', 'Net Payout',
+                'Profit', 'Profit Type', 'Source', 'Campaign',
+            ]);
+
+            $query->chunk(500, function ($orders) use ($handle) {
+                $ids = $orders->pluck('id')->all();
+
+                $lines = CourierSettlementLine::with('settlement')
+                    ->where('status', 'posted')
+                    ->whereIn('order_id', $ids)
+                    ->get()
+                    ->keyBy('order_id');
+
+                $deliveredAt = OrderStatusHistory::whereIn('order_id', $ids)
+                    ->where('status', 'delivered')
+                    ->selectRaw('order_id, MAX(created_at) as at')
+                    ->groupBy('order_id')
+                    ->pluck('at', 'order_id');
+
+                $profit = $this->profitFor($orders);
+
+                foreach ($orders as $order) {
+                    $line = $lines->get($order->id);
+                    $set  = $line?->settlement;
+                    $p    = $profit[$order->id] ?? null;
+
+                    $products = $order->items
+                        ->map(fn ($i) => $i->product_name . ($i->variant_name ? ' (' . $i->variant_name . ')' : '') . ' x' . $i->quantity)
+                        ->implode(' | ');
+
+                    $row = [
+                        $order->order_number ?? str_pad($order->id, 6, '0', STR_PAD_LEFT),
+                        $order->created_at->format('Y-m-d H:i:s'),
+                        $order->customer_name,
+                        $order->customer_phone,
+                        $order->customer_email,
+                        $order->shipping_address,
+                        $order->city,
+                        $order->shippingZone?->name,
+                        $products,
+                        $order->items->sum('quantity'),
+                        $order->payment_method,
+                        number_format((float) $order->total, 2, '.', ''),
+                        $order->status,
+                        $order->payment_status,
+                        isset($deliveredAt[$order->id]) ? \Illuminate\Support\Carbon::parse($deliveredAt[$order->id])->format('Y-m-d') : '',
+                        $order->courier ?: ($order->isDirectDelivery() ? 'direct' : ''),
+                        $order->courier_status,
+                        $order->consignment_id,
+                        $order->tracking_number,
+                        $set?->number,
+                        $set?->settlement_date?->format('Y-m-d'),
+                        $line ? number_format((float) $line->collected_amount, 2, '.', '') : '',
+                        $line ? number_format((float) $line->delivery_charge, 2, '.', '') : '',
+                        $line ? number_format((float) $line->cod_fee, 2, '.', '') : '',
+                        $line ? number_format((float) $line->return_charge, 2, '.', '') : '',
+                        $line ? number_format($line->net, 2, '.', '') : '',
+                        $p ? number_format($p['value'], 2, '.', '') : '',
+                        $p['kind'] ?? '',
+                        TrafficSource::label($order->traffic_source),
+                        $order->utm_campaign,
+                    ];
+
+                    fputcsv($handle, array_map(fn ($v) => $this->csvSafe($v), $row));
+                }
+            });
+
+            fclose($handle);
+        }, $fileName, ['Content-Type' => 'text/csv']);
+    }
+
+    private function applySettlementFilter($q)
+    {
+        $posted = CourierSettlementLine::query()->select('order_id')->where('status', 'posted');
+
+        return match ($this->settlementFilter) {
+            'settled'   => $q->whereIn('id', $posted),
+            // Same rule as the "Delivered, awaiting payout" card on the settlements page.
+            'unsettled' => $q->whereIn('id', app(CourierSettlementService::class)->unsettledDeliveredQuery()->select('id')),
+            'reversed'  => $q->whereIn('id', CourierSettlementLine::query()->select('order_id')->where('status', 'reversed'))
+                              ->whereNotIn('id', $posted),
+            default     => $q,
+        };
+    }
+
+    private function applyStuckFilter($q)
+    {
+        $rules = $this->stuckFilter === 'any'
+            ? self::STUCK_RULES
+            : array_intersect_key(self::STUCK_RULES, [$this->stuckFilter => true]);
+
+        if (empty($rules)) {
+            return $q;
+        }
+
+        $orders  = (new Order)->getTable();
+        $history = (new OrderStatusHistory)->getTable();
+
+        return $q->where(function ($w) use ($rules, $orders, $history) {
+            foreach ($rules as $rule) {
+                $w->orWhere(function ($r) use ($rule, $orders, $history) {
+                    $r->whereIn("{$orders}.status", $rule['statuses'])
+                      ->whereRaw(
+                          "COALESCE((SELECT MAX(h.created_at) FROM {$history} h WHERE h.order_id = {$orders}.id AND h.status = {$orders}.status), {$orders}.created_at) < ?",
+                          [now()->subHours($rule['hours'])->toDateTimeString()]
+                      );
+                });
+            }
+        });
+    }
+
+    /**
+     * Settlement badge data for the orders on the current page (one query).
+     *
+     * @return array<int, array{state: string, number?: string}>
+     */
+    private function settlementInfoFor($orders): array
+    {
+        $ids = $orders->pluck('id')->all();
+
+        if (empty($ids)) {
+            return [];
+        }
+
+        $lines   = CourierSettlementLine::whereIn('order_id', $ids)
+            ->get(['order_id', 'courier_settlement_id', 'status'])
+            ->groupBy('order_id');
+        $start   = FinanceSetting::get('orders_start_date');
+        $startAt = $start ? \Illuminate\Support\Carbon::parse($start)->startOfDay() : null;
+
+        $info = [];
+
+        foreach ($orders as $order) {
+            $rows = $lines->get($order->id, collect());
+
+            if ($posted = $rows->firstWhere('status', 'posted')) {
+                $info[$order->id] = [
+                    'state'  => 'settled',
+                    'id'     => (int) $posted->courier_settlement_id,
+                    'number' => 'SET-' . str_pad((string) $posted->courier_settlement_id, 5, '0', STR_PAD_LEFT),
+                ];
+            } elseif ($rows->isNotEmpty()) {
+                $info[$order->id] = ['state' => 'reversed'];
+            } elseif ($order->status === 'delivered' && (! $startAt || $order->created_at->gte($startAt))) {
+                $info[$order->id] = ['state' => 'awaiting'];
+            }
+        }
+
+        return $info;
+    }
+
+    /**
+     * "2d in this status" + stuck flag for the orders on the current page (one query).
+     * Only statuses that have a stuck rule are tracked.
+     *
+     * @return array<int, array{label: string, stuck: bool}>
+     */
+    private function statusAgeFor($orders): array
+    {
+        $ids = $orders->pluck('id')->all();
+
+        if (empty($ids)) {
+            return [];
+        }
+
+        $since = OrderStatusHistory::query()
+            ->whereIn('order_id', $ids)
+            ->selectRaw('order_id, status, MAX(created_at) as since')
+            ->groupBy('order_id', 'status')
+            ->get()
+            ->groupBy('order_id');
+
+        $age = [];
+
+        foreach ($orders as $order) {
+            $rule = collect(self::STUCK_RULES)->first(fn ($r) => in_array($order->status, $r['statuses'], true));
+
+            if (! $rule) {
+                continue;
+            }
+
+            $row   = $since->get($order->id)?->firstWhere('status', $order->status);
+            $from  = $row ? \Illuminate\Support\Carbon::parse($row->since) : $order->created_at;
+            $hours = max(0, (int) floor($from->diffInHours(now())));
+
+            $age[$order->id] = [
+                'label' => $hours < 1 ? '<1h' : ($hours < 48 ? "{$hours}h" : intdiv($hours, 24) . 'd'),
+                'stuck' => $hours >= $rule['hours'],
+            ];
+        }
+
+        return $age;
+    }
+
     public function render()
     {
         $orders = $this->filteredOrdersQuery()
@@ -2766,6 +3542,12 @@ class Orders extends Component
             'icProducts'          => $icProducts,
             'orders'              => $orders,
             'customerOrderCounts' => $customerOrderCounts,
+            'settlementInfo'      => $this->settlementInfoFor($orders),
+            'areaStats'           => $this->mainTab === 'orders' ? $this->areaStats() : [],
+            'profitInfo'          => $this->mainTab === 'orders' ? $this->profitFor($orders) : [],
+            'duplicateCounts'     => $this->mainTab === 'orders' ? app(DuplicateOrderFinder::class)->countsFor($orders->getCollection()) : [],
+            ...$this->filterOptions(),
+            'statusAge'           => $this->statusAgeFor($orders),
             'selectedOrder'       => $selectedOrder,
             'quickViewOrder'      => $quickViewOrder,
             'incompleteOrders'    => $incompleteOrders,

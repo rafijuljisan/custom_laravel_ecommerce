@@ -10,6 +10,9 @@ use App\Models\BdUpazila;
 use App\Models\FraudList;
 use App\Models\Order;
 use App\Models\OrderNote;
+use App\Models\Finance\CourierSettlementLine;
+use App\Models\Finance\OrderFinanceItem;
+use App\Services\DuplicateOrderFinder;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
 use App\Models\Product;
@@ -1401,6 +1404,77 @@ class OrderShow extends Component
         session()->flash('success', 'Order source updated.');
     }
 
+    /**
+     * The posted courier settlement line for this order (null when not settled yet,
+     * or when its settlement was reversed). Includes product cost and profit.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function settlementSummary(Order $order): ?array
+    {
+        $line = CourierSettlementLine::with('settlement')
+            ->where('order_id', $order->id)
+            ->where('status', 'posted')
+            ->latest('id')
+            ->first();
+
+        if (! $line) {
+            return null;
+        }
+
+        $delivered = collect((array) $line->delivered_items);
+
+        $financeItems = $delivered->isEmpty()
+            ? collect()
+            : OrderFinanceItem::whereIn('id', $delivered->pluck('finance_item_id')->all())
+                ->get(['id', 'product_name', 'unit_cost'])
+                ->keyBy('id');
+
+        $cogs  = 0.0;
+        $costs = [];
+
+        foreach ($delivered as $row) {
+            $fi  = $financeItems->get((int) ($row['finance_item_id'] ?? 0));
+            $qty = (int) ($row['qty'] ?? 0);
+
+            if (! $fi || $qty <= 0) {
+                continue;
+            }
+
+            $cost  = round($qty * (float) $fi->unit_cost, 2);
+            $cogs += $cost;
+
+            $costs[] = ['name' => $fi->product_name, 'qty' => $qty, 'cost' => $cost];
+        }
+
+        $othersQuery = CourierSettlementLine::where('courier_settlement_id', $line->courier_settlement_id)
+            ->where('status', 'posted')
+            ->where('order_id', '!=', $order->id);
+
+        $othersTotal = (clone $othersQuery)->count();
+        $others      = $othersQuery->orderBy('id')->limit(15)->get(['order_id', 'order_number']);
+
+        $collected = (float) $line->collected_amount;
+        $charges   = (float) $line->charges;
+        $net       = $collected - $charges;
+
+        return [
+            'line'      => $line,
+            'settlement'=> $line->settlement,
+            'others'       => $others,
+            'others_total' => $othersTotal,
+            'collected' => $collected,
+            'delivery'  => (float) $line->delivery_charge,
+            'cod'       => (float) $line->cod_fee,
+            'return'    => (float) $line->return_charge,
+            'charges'   => $charges,
+            'net'       => round($net, 2),
+            'cogs'      => round($cogs, 2),
+            'costs'     => $costs,
+            'profit'    => round($net - $cogs, 2),
+        ];
+    }
+
     public function toggleIpMap(): void
     {
         $this->showIpMap = ! $this->showIpMap;
@@ -1494,6 +1568,15 @@ class OrderShow extends Component
             'ipVerdict'     => $ipVerdict,
             'orderStatuses' => Order::STATUS_META,
             'canEditItems'  => $this->canEditItems($order),
+            'settlement'    => $this->settlementSummary($order),
+            'previousOrders' => $order->customer_phone
+                ? Order::where('customer_phone', $order->customer_phone)
+                    ->where('id', '!=', $order->id)
+                    ->latest()
+                    ->limit(10)
+                    ->get(['id', 'order_number', 'created_at', 'status', 'total'])
+                : collect(),
+            'duplicates'    => app(DuplicateOrderFinder::class)->forOrder($order),
             'canCancelCarrybee' => $this->canCancelCarrybeeParcel($order),
             'returnRequest'    => app(ReturnRequestService::class)->current($order),
             'canRequestReturn' => auth()->user()->can('orders.edit')

@@ -429,12 +429,12 @@
     ============================================================ --}}
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 sm:p-4" x-data="{ filtersOpen: false }">
         @php
-            $activeFilterCount = collect([$dateStart, $dateEnd, $statusFilter, $orderLimitFilter, $methodFilter, $courierFilter, $channelFilter, $sourceFilter])->filter()->count()
+            $activeFilterCount = collect([$dateStart, $dateEnd, $statusFilter, $orderLimitFilter, $methodFilter, $courierFilter, $channelFilter, $sourceFilter, $paymentStatusFilter, $settlementFilter, $fraudFilter, $metaFilter, $stuckFilter, $courierStatusFilter, $zoneFilter, $cityFilter, $deliveredFrom, $deliveredTo, $settledFrom, $settledTo, $customerTypeFilter])->filter()->count()
                 + (! empty($productFilter) ? 1 : 0)
                 + ($flaggedOnly ? 1 : 0)
                 + (! empty($macroFilters) ? 1 : 0);
         @endphp
-        <div class="flex flex-col lg:flex-row gap-3 lg:items-end">
+        <div class="flex flex-col lg:flex-row lg:flex-wrap gap-3 lg:items-end">
 
             {{-- Dates: collapsed on mobile, inline on desktop --}}
             <div class="grid-cols-2 gap-2 lg:contents" :class="filtersOpen ? 'grid' : 'hidden'">
@@ -456,7 +456,7 @@
                     <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                     </svg>
-                    <input type="text" wire:model.live.debounce.300ms="search" placeholder="Search order #, name, or email"
+                    <input type="text" wire:model.live.debounce.300ms="search" placeholder="Search order #, name, phone, CID, tracking, address, SET-…"
                         class="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 focus:bg-white transition">
                 </div>
                 <button type="button" @click="filtersOpen = !filtersOpen"
@@ -558,6 +558,161 @@
                 </div>
             </x-admin.filter-dropdown>
 
+            <x-admin.filter-dropdown label="Payment" :active="$paymentStatusFilter !== ''">
+                <div class="space-y-1">
+                    @foreach (['' => 'Any payment status', 'unpaid' => 'Unpaid', 'paid' => 'Paid', 'refunded' => 'Refunded'] as $val => $label)
+                        <button type="button" wire:click="$set('paymentStatusFilter', '{{ $val }}')"
+                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $paymentStatusFilter === $val ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                            {{ $label }}
+                        </button>
+                    @endforeach
+                </div>
+            </x-admin.filter-dropdown>
+
+            <x-admin.filter-dropdown label="Settlement" :active="$settlementFilter !== ''">
+                <div class="space-y-1">
+                    @foreach (['' => 'Any', 'settled' => 'Settled', 'unsettled' => 'Delivered, awaiting payout', 'reversed' => 'Settlement reversed'] as $val => $label)
+                        <button type="button" wire:click="$set('settlementFilter', '{{ $val }}')"
+                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $settlementFilter === $val ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                            {{ $label }}
+                        </button>
+                    @endforeach
+                </div>
+            </x-admin.filter-dropdown>
+
+            <x-admin.filter-dropdown label="Stuck" :active="$stuckFilter !== ''">
+                @php
+                    $stuckOptions = ['' => 'Not filtered', 'any' => 'All stuck orders']
+                        + collect(\App\Livewire\Admin\Orders::STUCK_RULES)->map(fn ($r) => $r['label'])->all();
+                @endphp
+                <div class="space-y-1">
+                    @foreach ($stuckOptions as $val => $label)
+                        <button type="button" wire:click="$set('stuckFilter', '{{ $val }}')"
+                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $stuckFilter === (string) $val ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                            {{ $label }}
+                        </button>
+                    @endforeach
+                </div>
+            </x-admin.filter-dropdown>
+
+            <x-admin.filter-dropdown label="Fraud" :active="$fraudFilter !== ''">
+                <div class="space-y-1">
+                    @foreach (['' => 'Any', 'fraud' => 'Fraud', 'suspicious' => 'Suspicious', 'safe' => 'Safe', 'unchecked' => 'Not checked'] as $val => $label)
+                        <button type="button" wire:click="$set('fraudFilter', '{{ $val }}')"
+                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $fraudFilter === $val ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                            {{ $label }}
+                        </button>
+                    @endforeach
+                </div>
+            </x-admin.filter-dropdown>
+
+            <x-admin.filter-dropdown label="Meta" :active="$metaFilter !== ''">
+                <div class="space-y-1">
+                    @foreach (['' => 'Any', 'sent' => 'Purchase sent', 'not_sent' => 'Purchase not sent'] as $val => $label)
+                        <button type="button" wire:click="$set('metaFilter', '{{ $val }}')"
+                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $metaFilter === $val ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                            {{ $label }}
+                        </button>
+                    @endforeach
+                </div>
+            </x-admin.filter-dropdown>
+
+            <x-admin.filter-dropdown label="Courier status" :active="$courierStatusFilter !== ''">
+                <div class="space-y-1 max-h-72 overflow-y-auto">
+                    <button type="button" wire:click="$set('courierStatusFilter', '')"
+                        class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $courierStatusFilter === '' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                        Any
+                    </button>
+                    <button type="button" wire:click="$set('courierStatusFilter', '__unbooked')"
+                        class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $courierStatusFilter === '__unbooked' ? 'bg-amber-50 text-amber-800' : 'text-amber-700 hover:bg-amber-50' }}">
+                        ⚠ Unbooked (needs a courier)
+                    </button>
+                    @foreach ($courierStatuses as $cs)
+                        <button type="button" wire:key="cs-opt-{{ $loop->index }}" wire:click="$set('courierStatusFilter', @js($cs))"
+                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $courierStatusFilter === $cs ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                            {{ ucfirst(str_replace(['_', '-'], ' ', $cs)) }}
+                        </button>
+                    @endforeach
+                </div>
+            </x-admin.filter-dropdown>
+
+            <x-admin.filter-dropdown label="Zone" :active="$zoneFilter !== ''">
+                <div class="space-y-1 max-h-72 overflow-y-auto">
+                    <button type="button" wire:click="$set('zoneFilter', '')"
+                        class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $zoneFilter === '' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                        All zones
+                    </button>
+                    @foreach ($zoneOptions as $zone)
+                        <button type="button" wire:key="zone-opt-{{ $zone->id }}" wire:click="$set('zoneFilter', '{{ $zone->id }}')"
+                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $zoneFilter === (string) $zone->id ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                            {{ $zone->name }}
+                        </button>
+                    @endforeach
+                </div>
+            </x-admin.filter-dropdown>
+
+            <x-admin.filter-dropdown label="City" :active="$cityFilter !== ''" width="w-64" :closeOnSelect="false">
+                <div class="space-y-2">
+                    <input type="text" wire:model.live.debounce.300ms="citySearch"
+                        placeholder="Search city…" autocomplete="off"
+                        class="w-full text-xs rounded-lg border border-gray-200 px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white">
+
+                    <div class="space-y-0.5 max-h-64 overflow-y-auto">
+                        <button type="button" wire:click="$set('cityFilter', '')"
+                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $cityFilter === '' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                            All cities
+                        </button>
+                        @foreach ($cityOptions as $c)
+                            <button type="button" wire:key="city-opt-{{ $loop->index }}" wire:click="$set('cityFilter', @js($c->city))"
+                                class="w-full flex items-center justify-between gap-2 text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $cityFilter === $c->city ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                                <span class="truncate">{{ $c->city }}</span>
+                                <span class="text-[10px] text-gray-400 shrink-0">{{ number_format($c->total) }}</span>
+                            </button>
+                        @endforeach
+                        @if ($cityOptions->count() >= 40)
+                            <p class="px-2 pt-1 text-[10px] text-gray-400">Showing the top 40. Type to narrow down.</p>
+                        @endif
+                    </div>
+                </div>
+            </x-admin.filter-dropdown>
+
+            <x-admin.filter-dropdown label="Delivered / Settled" :active="($deliveredFrom !== '' || $deliveredTo !== '' || $settledFrom !== '' || $settledTo !== '')" width="w-72" :closeOnSelect="false">
+                <div class="space-y-4">
+                    <div>
+                        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">Delivered between</p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="date" wire:model.live="deliveredFrom" class="w-full px-2 py-2 rounded-lg border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500">
+                            <input type="date" wire:model.live="deliveredTo" class="w-full px-2 py-2 rounded-lg border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500">
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">Settled between</p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="date" wire:model.live="settledFrom" class="w-full px-2 py-2 rounded-lg border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500">
+                            <input type="date" wire:model.live="settledTo" class="w-full px-2 py-2 rounded-lg border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500">
+                        </div>
+                    </div>
+                </div>
+            </x-admin.filter-dropdown>
+
+            <x-admin.filter-dropdown label="Customer" :active="$customerTypeFilter !== ''">
+                <div class="space-y-1">
+                    @foreach ([
+                        ''           => 'Any customer',
+                        'new'        => 'New (1 order)',
+                        'repeat'     => 'Repeat (2 to 5 orders)',
+                        'vip'        => 'VIP (more than 5 orders)',
+                        'had_return' => 'Has a previous return',
+                        'had_cancel' => 'Has a previous cancellation',
+                    ] as $val => $label)
+                        <button type="button" wire:click="$set('customerTypeFilter', '{{ $val }}')"
+                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $customerTypeFilter === $val ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
+                            {{ $label }}
+                        </button>
+                    @endforeach
+                </div>
+            </x-admin.filter-dropdown>
+
             <x-admin.filter-dropdown label="Product" :active="! empty($productFilter)"
                 :count="count($productFilter) ?: null" width="w-72" :closeOnSelect="false">
                 <div class="space-y-2">
@@ -610,7 +765,7 @@
                 <span class="text-sm font-semibold text-gray-700">🚩 Flagged</span>
             </label>
 
-            @if ($dateStart || $dateEnd || $statusFilter || $orderLimitFilter || $methodFilter || $courierFilter || $channelFilter || $sourceFilter || $flaggedOnly || $search || ! empty($macroFilters) || ! empty($productFilter))
+            @if ($dateStart || $dateEnd || $statusFilter || $orderLimitFilter || $methodFilter || $courierFilter || $channelFilter || $sourceFilter || $paymentStatusFilter || $settlementFilter || $fraudFilter || $metaFilter || $stuckFilter || $courierStatusFilter || $zoneFilter || $cityFilter || $deliveredFrom || $deliveredTo || $settledFrom || $settledTo || $customerTypeFilter || $flaggedOnly || $search || ! empty($macroFilters) || ! empty($productFilter))
                 <button type="button" wire:click="resetFilters"
                     class="col-span-2 lg:col-span-1 px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-bold text-gray-500 hover:bg-gray-50 transition whitespace-nowrap">
                     Clear filters
@@ -664,6 +819,53 @@
         </div>
     @endif
 
+    {{-- Orders by area (current filters) --}}
+    @if (! empty($areaStats))
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm" x-data="{ open: false }">
+            <button type="button" @click="open = ! open" class="w-full flex items-center justify-between px-4 py-3 text-left">
+                <span class="text-xs font-black text-gray-800 uppercase tracking-wider">
+                    Orders by Area
+                    <span class="text-gray-400 normal-case font-semibold">· top 15 cities, current filters</span>
+                </span>
+                <svg class="w-4 h-4 text-gray-400 transition-transform" :class="{ 'rotate-180': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+
+            <div x-show="open" x-cloak class="border-t border-gray-100 overflow-x-auto">
+                <table class="min-w-full text-xs">
+                    <thead>
+                        <tr class="bg-gray-50 text-gray-500 uppercase tracking-wider text-[10px]">
+                            <th class="px-4 py-2 text-left font-bold">City</th>
+                            <th class="px-3 py-2 text-right font-bold">Orders</th>
+                            <th class="px-3 py-2 text-right font-bold">Delivered</th>
+                            <th class="px-3 py-2 text-right font-bold">Returned</th>
+                            <th class="px-3 py-2 text-right font-bold">Cancelled</th>
+                            <th class="px-3 py-2 text-right font-bold">RTO %</th>
+                            <th class="px-3 py-2 text-right font-bold">Success</th>
+                            <th class="px-4 py-2 text-right font-bold">Revenue</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        @foreach ($areaStats as $row)
+                            <tr wire:key="area-row-{{ $loop->index }}"
+                                @if ($row['area'] !== 'Unknown') wire:click="filterByCity(@js($row['area']))" @endif
+                                class="{{ $row['area'] !== 'Unknown' ? 'cursor-pointer hover:bg-gray-50' : '' }} transition-colors">
+                                <td class="px-4 py-2.5 font-bold text-gray-800">{{ $row['area'] }}</td>
+                                <td class="px-3 py-2.5 text-right font-black text-gray-900">{{ number_format($row['count']) }}</td>
+                                <td class="px-3 py-2.5 text-right font-semibold text-emerald-700">{{ number_format($row['delivered']) }}</td>
+                                <td class="px-3 py-2.5 text-right font-semibold text-orange-700">{{ number_format($row['returned']) }}</td>
+                                <td class="px-3 py-2.5 text-right font-semibold text-rose-700">{{ number_format($row['cancelled']) }}</td>
+                                <td class="px-3 py-2.5 text-right font-black {{ ($row['rto_pct'] ?? 0) >= 30 ? 'text-red-600' : 'text-gray-700' }}">{{ $row['rto_pct'] !== null ? $row['rto_pct'] . '%' : '—' }}</td>
+                                <td class="px-3 py-2.5 text-right font-bold text-gray-700">{{ $row['success_pct'] !== null ? $row['success_pct'] . '%' : '—' }}</td>
+                                <td class="px-4 py-2.5 text-right font-black font-mono text-gray-900">৳{{ number_format($row['amount'], 0) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+                <p class="px-4 py-2 text-[10px] text-gray-400">Click a city to filter the list. RTO % = returned ÷ (delivered + returned + cancelled). Red at 30% or more.</p>
+            </div>
+        </div>
+    @endif
+
     {{-- Active product filter chips + stat cards (same line) --}}
     @if ($productFilterSelected->isNotEmpty())
         @php
@@ -703,6 +905,46 @@
                 </div>
             @endif
         </div>
+
+        {{-- Courier settlement figures for the selected products --}}
+        @if (! empty($productStats['settlement']))
+            @php
+                $st = $productStats['settlement'];
+                $settleCards = [
+                    ['Collected',     $st['collected'], 'text-gray-900'],
+                    ['Delivery fee',  $st['delivery'],  'text-gray-900'],
+                    ['COD fee',       $st['cod'],       'text-gray-900'],
+                    ['Return fee',    $st['return'],    'text-gray-900'],
+                    ['Total charges', $st['charges'],   'text-rose-700'],
+                    ['Net payout',    $st['net'],       'text-gray-900'],
+                    ['Product cost',  $st['cogs'],      'text-gray-900'],
+                    ['Profit',        $st['profit'],    $st['profit'] < 0 ? 'text-red-600' : 'text-emerald-700'],
+                ];
+            @endphp
+            <div class="bg-white border border-gray-100 rounded-2xl shadow-sm px-3 py-3 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                        Courier settlements · {{ number_format($st['settled_orders']) }} settled {{ \Illuminate\Support\Str::plural('order', $st['settled_orders']) }}
+                    </span>
+                    <span class="text-[10px] text-gray-400">Charges are split across products by line value</span>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-9 gap-2">
+                    @foreach ($settleCards as [$label, $value, $valueClass])
+                        <div wire:key="pf-settle-{{ $label }}" class="rounded-xl border border-gray-100 bg-gray-50 px-3 py-1.5">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400">{{ $label }}</p>
+                            <p class="text-sm font-black font-mono leading-tight {{ $valueClass }}">৳{{ number_format($value, 2) }}</p>
+                        </div>
+                    @endforeach
+
+                    <div class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5">
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-amber-600">Unsettled</p>
+                        <p class="text-sm font-black font-mono leading-tight text-amber-800">৳{{ number_format($st['unsettled_amount'], 2) }}</p>
+                        <p class="text-[10px] font-semibold text-amber-600">{{ number_format($st['unsettled_orders']) }} {{ \Illuminate\Support\Str::plural('order', $st['unsettled_orders']) }}</p>
+                    </div>
+                </div>
+            </div>
+        @endif
     @endif
 
     {{-- ============================================================
@@ -743,13 +985,17 @@
                                     </div>
                                 </div>
                             </div>
-                            <span class="text-sm font-bold text-primary-600 shrink-0">৳{{ number_format($order->total, 2) }}</span>
+                            <div class="text-right shrink-0">
+                                <span class="text-sm font-bold text-primary-600">৳{{ number_format($order->total, 2) }}</span>
+                                @include('livewire.admin.partials.profit-badge', ['profit' => $profitInfo[$order->id] ?? null])
+                            </div>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-1.5 mt-2">
                             <x-admin.status-pill :status="$order->status" />
                             <x-admin.status-pill :status="$order->payment_status" :map="['paid' => 'bg-green-100 text-green-800', 'unpaid' => 'bg-red-100 text-red-800', 'refunded' => 'bg-gray-200 text-gray-700']" />
                             <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">{{ $order->sales_channel_label }}</span>
+                            @include('livewire.admin.partials.duplicate-badge', ['count' => $duplicateCounts[$order->id] ?? 0])
                             <x-admin.source-badge :source="$order->traffic_source" />
                             @if ($orderRank > 5)
                                 <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border border-amber-200 bg-amber-50 text-amber-800">VIP</span>
@@ -759,6 +1005,8 @@
                             @if ($order->is_flagged)
                                 <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-red-50 text-red-600 border border-red-200">🚩 Flagged</span>
                             @endif
+                            @include('livewire.admin.partials.settlement-badge', ['info' => $settlementInfo[$order->id] ?? null])
+                            @include('livewire.admin.partials.status-age', ['age' => $statusAge[$order->id] ?? null])
                             @if ($order->courier)
                                 <div class="inline-flex items-center gap-1 bg-indigo-100 text-indigo-700 px-2 py-1 rounded-md border border-indigo-200">
                                     <span class="text-[10px] font-bold uppercase">{{ $order->courier }}</span>
@@ -800,6 +1048,8 @@
                                 <span class="text-gray-400">· {{ $order->latestTrackingEvent->event_at?->diffForHumans() }}</span>
                             </p>
                         @endif
+
+                        @include('livewire.admin.partials.order-items-summary', ['order' => $order])
 
                         <div class="flex items-center justify-between mt-3 text-xs text-gray-400 font-medium">
                             <span>{{ $order->items->count() }} item(s) · {{ $order->created_at->format('d M, h:i A') }}</span>
@@ -887,6 +1137,7 @@
                                 </p>
                                 <div class="flex items-center gap-1.5 mt-1 flex-wrap">
                                     <span class="text-[10px] font-medium bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">{{ $order->sales_channel_label }}</span>
+                                    @include('livewire.admin.partials.duplicate-badge', ['count' => $duplicateCounts[$order->id] ?? 0])
                                     <x-admin.source-badge :source="$order->traffic_source" />
                                     @if ($orderRank > 5)
                                         <span class="text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded">VIP</span>
@@ -901,6 +1152,7 @@
                                     <div class="min-w-0">
                                         <p class="text-sm font-bold text-gray-800">{{ $order->customer_name }}</p>
                                         <x-admin.copy-text :text="$order->customer_phone" class="text-xs text-gray-500" />
+                                        @include('livewire.admin.partials.order-items-summary', ['order' => $order])
                                     </div>
                                 </div>
                             </td>
@@ -952,12 +1204,17 @@
                             </td>
                             <td class="px-5 py-3.5">
                                 <span class="text-sm font-black text-gray-900">৳{{ number_format($order->total, 2) }}</span>
+                                @include('livewire.admin.partials.profit-badge', ['profit' => $profitInfo[$order->id] ?? null])
                                 <div class="mt-1">
                                     <x-admin.status-pill :status="$order->payment_status" :map="['paid' => 'bg-green-100 text-green-800', 'unpaid' => 'bg-red-100 text-red-800', 'refunded' => 'bg-gray-200 text-gray-700']" />
+                                </div>
+                                <div class="mt-1">
+                                    @include('livewire.admin.partials.settlement-badge', ['info' => $settlementInfo[$order->id] ?? null])
                                 </div>
                             </td>
                             <td class="px-5 py-3.5">
                                 <x-admin.status-pill :status="$order->status" />
+                                @include('livewire.admin.partials.status-age', ['age' => $statusAge[$order->id] ?? null])
                                 <div class="mt-1.5">
                                     <x-admin.meta-purchase-button :order="$order" />
                                 </div>

@@ -17,6 +17,7 @@ use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -46,6 +47,7 @@ class Settlements extends Component
     public array   $lines           = [];
 
     // ── Details / reverse ─────────────────────────────────────
+    #[Url(as: 'open', except: null)]
     public ?int    $viewId        = null;
     public ?int    $reversingId   = null;
     public string  $reverseReason = '';
