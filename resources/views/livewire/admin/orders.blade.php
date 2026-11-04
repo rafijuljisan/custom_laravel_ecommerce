@@ -735,7 +735,13 @@
                                 <p class="text-sm font-black text-gray-900 truncate">
                                     #{{ $order->order_number ?? str_pad($order->id, 6, '0', STR_PAD_LEFT) }}
                                 </p>
-                                <p class="text-xs text-gray-500 truncate">{{ $order->customer_name }}</p>
+                                <div class="flex items-center gap-2 mt-1.5">
+                                    <x-admin.courier-history-circle :order="$order" />
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-bold text-gray-700 truncate">{{ $order->customer_name }}</p>
+                                        <x-admin.copy-text :text="$order->customer_phone" class="text-xs font-mono text-gray-500" />
+                                    </div>
+                                </div>
                             </div>
                             <span class="text-sm font-bold text-primary-600 shrink-0">৳{{ number_format($order->total, 2) }}</span>
                         </div>
@@ -778,6 +784,13 @@
                         @if ($order->courier && $order->courier_status)
                             <div class="mt-2">
                                 <x-admin.courier-status :status="$order->courier_status" />
+                            </div>
+                        @endif
+
+                        @if ($order->courier && $order->consignment_id)
+                            <div class="flex items-center gap-1.5 mt-2">
+                                <span class="text-[11px] text-gray-400 font-semibold">CID</span>
+                                <x-admin.copy-text :text="$order->consignment_id" class="text-[11px] font-mono font-bold text-gray-800" />
                             </div>
                         @endif
 
@@ -887,7 +900,7 @@
                                     <x-admin.courier-history-circle :order="$order" />
                                     <div class="min-w-0">
                                         <p class="text-sm font-bold text-gray-800">{{ $order->customer_name }}</p>
-                                        <p class="text-xs text-gray-500">{{ $order->customer_phone }}</p>
+                                        <x-admin.copy-text :text="$order->customer_phone" class="text-xs text-gray-500" />
                                     </div>
                                 </div>
                             </td>
@@ -907,15 +920,9 @@
                                             </button>
                                         </div>
                                         @if ($order->consignment_id)
-                                            <div x-data="{ copied: false }" class="flex items-center gap-1">
+                                            <div class="flex items-center gap-1">
                                                 <span class="text-[11px] text-gray-400 font-semibold">CID</span>
-                                                <span class="text-[11px] font-mono font-bold text-gray-800 select-all">{{ $order->consignment_id }}</span>
-                                                <button type="button" title="Copy consignment ID" aria-label="Copy consignment ID"
-                                                    x-on:click="navigator.clipboard.writeText(@js((string) $order->consignment_id)); copied = true; setTimeout(() => copied = false, 1500)"
-                                                    class="text-gray-400 hover:text-primary-600 transition">
-                                                    <svg x-show="! copied" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                                                    <svg x-show="copied" x-cloak class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
-                                                </button>
+                                                <x-admin.copy-text :text="$order->consignment_id" class="text-[11px] font-mono font-bold text-gray-800" />
                                             </div>
                                         @endif
                                         @if ($order->tracking_number && $order->tracking_number !== $order->consignment_id)
