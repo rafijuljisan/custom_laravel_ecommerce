@@ -116,7 +116,7 @@
     {{-- Inter Font --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     {{-- Favicon --}}
     @php $favicon = \App\Models\Setting::get('store_favicon'); @endphp
@@ -201,7 +201,56 @@
             }
         @endif
 
-        body { font-family: 'Inter', sans-serif; }
+        body { font-family: 'Inter', 'Hind Siliguri', system-ui, sans-serif; }
+
+        /* ── Header (premium redesign) ───────────────────────────── */
+        .hd-accent {
+            height: 3px;
+            background: linear-gradient(90deg, var(--color-primary-500), var(--color-primary-700) 55%, #f97316);
+        }
+
+        /* Nav link with animated underline */
+        .hd-link {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            height: 100%;
+            font-size: 15px;
+            font-weight: 600;
+            white-space: nowrap;
+            transition: color .2s ease;
+        }
+        .hd-link::after {
+            content: "";
+            position: absolute;
+            left: 0; right: 0; bottom: 0;
+            height: 3px;
+            border-radius: 3px 3px 0 0;
+            background: var(--color-primary-600);
+            transform: scaleX(0);
+            transition: transform .25s ease;
+        }
+        .hd-link:hover::after,
+        .hd-link.is-active::after { transform: scaleX(1); }
+
+        /* Flash sale pill */
+        .hd-flash { background: linear-gradient(135deg, #f97316, #ef4444); }
+        .hd-flash svg { animation: hd-bolt 1.6s ease-in-out infinite; }
+        @keyframes hd-bolt {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            50%      { transform: scale(1.18) rotate(-8deg); }
+        }
+
+        /* Call button pulse */
+        .hd-ring { animation: hd-ring 2.2s ease-out infinite; }
+        @keyframes hd-ring {
+            0%   { box-shadow: 0 0 0 0 rgba(16,185,129,.55); }
+            70%  { box-shadow: 0 0 0 10px rgba(16,185,129,0); }
+            100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .hd-ring, .hd-flash svg { animation: none; }
+        }
 
         /* Shop name beside the logo image (sizes come from Admin → Settings) */
         :root {
@@ -232,8 +281,8 @@
             .shop-name--header { max-width: 42vw; }
             .shop-name--header.is-scrolled { font-size: calc(var(--sn-m) * .85); }
             .shop-name--no-mobile { display: none; }
-            /* Centered mobile logo must never run under the hamburger / cart buttons */
-            .shop-logo-link.has-name { max-width: calc(100vw - 160px); }
+            /* Mobile logo is left-aligned in a flex row: let it shrink instead of overflowing */
+            .shop-logo-link { min-width: 0; }
         }
         .sidebar-scroll::-webkit-scrollbar { width: 4px; }
         .sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
@@ -402,127 +451,210 @@
     {{-- Page loader: per-page skeletons (initial load + wire:navigate transitions) --}}
     @include('components.layouts.partials.page-skeleton')
 
-    {{-- Top Bar Utility --}}
-    <div class="bg-gray-100 text-gray-600 text-[11px] font-medium py-1.5 border-b border-gray-200 hidden sm:block">
-        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center">
-            <div class="flex gap-4">
-                <span>📞 {{ $storePhone }}</span>
-                <span>✉️ {{ $storeEmail }}</span>
+        @php
+        $whatsappNum = preg_replace('/\D/', '', (string) \App\Models\Setting::get('whatsapp', ''));
+        $freeAbove   = (float) \App\Models\Setting::get('free_shipping_above', 999);
+        $isOcean     = $theme === 'ocean';
+        $accountUrl  = auth()->check()
+            ? (auth()->user()->is_admin ? route('admin.dashboard') : route('customer.dashboard'))
+            : route('login');
+    @endphp
+
+    {{-- ══ Trust bar ═════════════════════════════════════════════════ --}}
+    <div class="{{ $isOcean ? 'glass-water-subtle !border-x-0 !border-t-0' : 'bg-primary-800' }} text-white text-[13px] font-medium">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-between gap-4">
+
+            {{-- Mobile: one short message --}}
+            <p class="sm:hidden w-full text-center truncate">
+                @if ($freeAbove > 0)
+                    🚚 ৳{{ number_format($freeAbove) }}+ অর্ডারে ফ্রি ডেলিভারি
+                @else
+                    💵 ক্যাশ অন ডেলিভারি
+                @endif
+            </p>
+
+            {{-- Tablet / desktop --}}
+            <ul class="hidden sm:flex items-center gap-5 lg:gap-8 min-w-0 truncate">
+                <li>🚚 সারা বাংলাদেশে হোম ডেলিভারি</li>
+                <li>💵 ক্যাশ অন ডেলিভারি</li>
+                @if ($freeAbove > 0)
+                    <li class="hidden md:block">🎁 ৳{{ number_format($freeAbove) }}+ অর্ডারে ফ্রি ডেলিভারি</li>
+                @endif
+            </ul>
+
+            <div class="hidden sm:flex items-center gap-5 shrink-0">
+                <a href="{{ route('orders.track') }}" class="hover:underline">📦 অর্ডার ট্র্যাক করুন</a>
+                @if ($storeEmail)
+                    <a href="mailto:{{ $storeEmail }}" class="hidden lg:inline hover:underline">✉️ {{ $storeEmail }}</a>
+                @endif
             </div>
-            <span>Free shipping on orders over ৳{{ \App\Models\Setting::get('free_shipping_above', '999') }}</span>
         </div>
     </div>
 
-    {{-- Main Header --}}
-    <header class="{{ $theme === 'ocean' ? 'glass-water !border-x-0 !border-t-0' : 'bg-white border-b border-gray-200' }} sticky top-0 z-40 shadow-sm">
-        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-            {{-- ADD 'relative' class to this wrapper --}}
-            <div class="flex items-center justify-between gap-4 lg:gap-8 relative" :class="scrolled ? 'h-16' : 'h-20'">
+    {{-- ══ Main header ═══════════════════════════════════════════════ --}}
+    <header class="{{ $isOcean ? 'glass-water !border-x-0 !border-t-0' : 'bg-white/95 backdrop-blur-md border-b border-gray-200' }} sticky top-0 z-40 transition-shadow duration-300"
+            :class="scrolled ? 'shadow-lg' : 'shadow-sm'">
 
-                {{-- Mobile Hamburger --}}
-                <button @click="sidebarOpen = true" class="lg:hidden p-2 -ml-2 text-gray-600 hover:text-primary-600">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <div class="hd-accent"></div>
+
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+
+            {{-- Row 1: menu · logo · search · actions --}}
+            <div class="flex items-center gap-3 lg:gap-6 transition-all duration-300"
+                 :class="scrolled ? 'h-16' : 'h-[68px] lg:h-[88px]'">
+
+                {{-- Mobile hamburger --}}
+                <button type="button" @click="sidebarOpen = true"
+                        class="lg:hidden -ml-2 w-11 h-11 shrink-0 flex items-center justify-center rounded-xl text-gray-800 hover:bg-primary-500/10 hover:text-primary-600 transition"
+                        aria-label="Open menu">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h10M4 18h16"/></svg>
                 </button>
 
-                {{-- Dynamic Logo: Replaced mx-auto with absolute centering classes --}}
-                <a href="{{ route('home') }}" class="shop-logo-link {{ $showHeaderName ? 'has-name' : '' }} flex-shrink-0 flex items-center gap-2 absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0">
-                    @if($storeLogo)
-                        <img src="{{ Storage::url($storeLogo) }}" alt="{{ $storeName }}" class="object-contain transition-all duration-300 {{ $showHeaderName ? 'shrink-0' : '' }}" :class="scrolled ? 'h-8' : 'h-10'">
-                        @if($showHeaderName)
+                {{-- Desktop: categories button (only while scrolled, when the menu row is collapsed) --}}
+                <button type="button" @click="sidebarOpen = true"
+                        x-show="scrolled" x-cloak style="display: none;"
+                        class="hidden lg:inline-flex items-center gap-2 h-11 px-4 rounded-full bg-primary-600 hover:bg-primary-700 text-white text-[15px] font-bold shadow-sm transition shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                    Categories
+                </button>
+
+                {{-- Logo (+ optional shop name from Admin → Settings) --}}
+                <a href="{{ route('home') }}"
+                   class="shop-logo-link {{ $showHeaderName ? 'has-name' : '' }} flex items-center gap-2.5 min-w-0 shrink">
+                    @if ($storeLogo)
+                        <img src="{{ Storage::url($storeLogo) }}" alt="{{ $storeName }}"
+                             class="object-contain shrink-0 transition-all duration-300"
+                             :class="scrolled ? 'h-8 lg:h-9' : 'h-9 sm:h-11 lg:h-12'">
+                        @if ($showHeaderName)
                             <span class="shop-name shop-name--header text-gray-800 {{ $nameDesktop ? '' : 'shop-name--no-desktop' }} {{ $nameMobile ? '' : 'shop-name--no-mobile' }}"
                                   :class="{ 'is-scrolled': scrolled }">{{ $storeName }}</span>
                         @endif
                     @else
-                        <span class="font-bold text-primary-600 italic tracking-tight" :class="scrolled ? 'text-2xl' : 'text-3xl'">{{ $storeName }}</span>
+                        <span class="font-extrabold tracking-tight text-primary-700 truncate transition-all duration-300"
+                              :class="scrolled ? 'text-xl lg:text-2xl' : 'text-2xl lg:text-3xl'">{{ $storeName }}</span>
                     @endif
                 </a>
 
-                {{-- Desktop Search Bar (Hidden on scroll) --}}
-                <div class="hidden lg:flex flex-1 justify-center items-center px-4 lg:px-8" x-show="!scrolled" style="display: none;" wire:ignore>
-                    @livewire('shop.global-search')
+                {{-- Desktop search (always visible, stays while scrolling) --}}
+                <div class="hidden lg:flex flex-1 justify-center items-center px-2 xl:px-6" wire:ignore>
+                    <div class="w-full max-w-3xl">
+                        @livewire('shop.global-search')
+                    </div>
                 </div>
 
-                {{-- Navigation Links (Shown in top bar ONLY on scroll) --}}
-                <nav class="hidden lg:flex items-center gap-6" x-show="scrolled" style="display: none;">
-                    <a href="{{ route('home') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('home') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Home</a>
-                    <a href="{{ route('flash-sale') }}" class="text-[14px] font-bold text-orange-500 hover:opacity-80 transition">Flash Sale</a>
-                    <a href="{{ route('shop') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('shop') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Shop</a>
-                    <a href="{{ route('orders.track') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('orders.track') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Track Order</a>
-                    <button @click="sidebarOpen = true" class="text-[14px] font-semibold text-gray-600 hover:text-primary-600 transition flex items-center gap-1">
-                        All Categories <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                    </button>
-                </nav>
+                {{-- Actions --}}
+                <div class="ml-auto flex items-center gap-2 sm:gap-3 shrink-0">
 
-                {{-- Right Actions --}}
-                <div class="flex items-center gap-3 lg:gap-5 shrink-0 ml-auto">
-                    {{-- Search Icon (Shown on mobile OR on desktop when scrolled) --}}
-                    <button @click="mobileSearchOpen = !mobileSearchOpen" class="hidden p-2 text-gray-600 hover:text-primary-600">
-                        <svg class="w-5 h-5 lg:w-6 lg:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                    </button>
-
-                   {{-- Account Icon (Desktop) --}}
-                    <a href="{{ auth()->check() ? (auth()->user()->is_admin ? route('admin.dashboard') : route('customer.dashboard')) : route('login') }}"
-                       class="hidden lg:flex items-center justify-center w-10 h-10 rounded-full text-gray-600 hover:text-primary-600 hover:bg-primary-50 transition"
-                       title="{{ auth()->check() ? 'My Dashboard' : 'Login' }}">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                    </a>
-
-                    {{-- Cart Button --}}
-                    <div class="relative inline-block">
-                        <a href="{{ $fullCheckout ? route('cart') : '#' }}"
-                           @unless ($fullCheckout) @click.prevent="quickCheckoutOpen = true" @endunless
-                           class="flex items-center gap-2 bg-primary-600 text-white px-3 lg:px-4 py-2 lg:py-2.5 rounded-md hover:bg-primary-700 transition group">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
-                            <span class="font-medium text-sm hidden sm:block">Cart</span>
-                            <span class="font-medium text-sm hidden sm:block" x-show="scrolled" x-cloak style="display: none;">
-                                (@livewire('shop.cart-count'))
+                    {{-- Call to order (icon only on mobile / laptop, full pill on xl screens) --}}
+                    @if ($storePhone)
+                        <a href="tel:{{ $storePhone }}" aria-label="Call {{ $storePhone }}"
+                           class="flex items-center gap-3 shrink-0 rounded-full xl:pr-5 xl:border xl:border-gray-200 xl:hover:border-emerald-400 xl:hover:bg-emerald-500/10 transition">
+                            <span class="hd-ring flex items-center justify-center w-11 h-11 rounded-full bg-emerald-500 text-white shadow-sm">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
+                            </span>
+                            <span class="hidden xl:block leading-tight">
+                                <span class="block text-[12px] font-medium text-gray-600">অর্ডার করতে কল করুন</span>
+                                <span class="block text-[16px] font-extrabold tracking-tight text-gray-800">{{ $storePhone }}</span>
                             </span>
                         </a>
-                        <div :class="{ 'sm:hidden': scrolled }" class="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center border border-white px-1 shadow-sm">
+                    @endif
+
+                    {{-- WhatsApp (only if a number is saved in Settings) --}}
+                    @if ($whatsappNum)
+                        <a href="https://wa.me/{{ $whatsappNum }}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp"
+                           class="hidden lg:flex w-11 h-11 items-center justify-center rounded-full bg-[#25D366] text-white shadow-sm hover:brightness-110 transition shrink-0">
+                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 00-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
+                        </a>
+                    @endif
+
+                    {{-- Account (desktop; mobile uses the bottom bar) --}}
+                    <a href="{{ $accountUrl }}"
+                       class="hidden lg:flex items-center gap-3 shrink-0 rounded-full xl:pr-3 hover:bg-primary-500/10 transition"
+                       title="{{ auth()->check() ? 'My Dashboard' : 'Login' }}">
+                        <span class="flex items-center justify-center w-11 h-11 rounded-full border border-gray-200 text-gray-800">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                        </span>
+                        <span class="hidden xl:block leading-tight">
+                            <span class="block text-[12px] font-medium text-gray-600">{{ auth()->check() ? 'Welcome back' : 'Hello, Guest' }}</span>
+                            <span class="block text-[15px] font-bold text-gray-800">{{ auth()->check() ? 'My Account' : 'Login' }}</span>
+                        </span>
+                    </a>
+
+                    {{-- Cart --}}
+                    <a href="{{ $fullCheckout ? route('cart') : '#' }}"
+                       @unless ($fullCheckout) @click.prevent="quickCheckoutOpen = true" @endunless
+                       aria-label="Cart"
+                       class="flex items-center gap-2 h-11 px-3 sm:px-5 rounded-full bg-primary-600 hover:bg-primary-700 text-white text-[15px] font-bold shadow-sm hover:shadow-md transition shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
+                        <span class="hidden sm:inline">Cart</span>
+                        <span class="min-w-[22px] h-[22px] px-1 rounded-full bg-white text-primary-700 text-[12px] font-extrabold flex items-center justify-center">
                             @livewire('shop.cart-count')
-                        </div>
-                    </div>
+                        </span>
+                    </a>
                 </div>
             </div>
 
-            {{-- Mobile Search Dropdown --}}
-            <div x-show="mobileSearchOpen" class="pb-4 lg:hidden" x-cloak wire:ignore>
+            {{-- Row 2 (mobile): search bar. Visible at top of page; reopened by the bottom-bar Search button --}}
+            <div x-show="!scrolled || mobileSearchOpen"
+                 x-transition.opacity.duration.200ms
+                 class="lg:hidden pb-3"
+                 wire:ignore>
                 @livewire('shop.global-search', ['key' => 'mobile-search'])
             </div>
         </div>
 
-        {{-- Desktop Secondary Menu Bar (Hidden on scroll) --}}
-        <div class="hidden lg:block border-t border-gray-100 {{ $theme === 'ocean' ? '' : 'bg-white' }}" x-show="!scrolled">
+        {{-- Row 2 (desktop): category menu. Collapses while scrolled --}}
+        <div class="hidden lg:block border-t border-gray-100"
+             x-show="!scrolled"
+             x-transition.opacity.duration.200ms>
             <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-                <nav class="flex items-center gap-8 h-[46px]">
-                    <button @click="sidebarOpen = true" class="flex items-center gap-2 text-[14px] font-bold text-gray-800 hover:text-primary-600 transition">
+                <nav class="flex items-stretch gap-7 h-[52px]" aria-label="Main">
+
+                    <button type="button" @click="sidebarOpen = true"
+                            class="self-center inline-flex items-center gap-2.5 h-10 px-5 rounded-full bg-primary-600 hover:bg-primary-700 text-white text-[15px] font-bold shadow-sm transition shrink-0">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
                         All Categories
                     </button>
-                    <div class="h-4 w-px bg-gray-300"></div>
-                    <a href="{{ route('home') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('home') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Home</a>
 
-                    {{-- Dynamic menu categories (Admin → Categories → Show on Menu) --}}
-                    @foreach($menuCategories as $menuCat)
-                        @if($menuCat->menuChildren->isNotEmpty())
-                            <div class="relative"
+                    <a href="{{ route('home') }}"
+                       class="hd-link {{ request()->routeIs('home') ? 'is-active text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Home</a>
+
+                    {{-- Menu categories (Admin → Categories → Show on Menu) --}}
+                    @foreach ($menuCategories as $menuCat)
+                        @php $catActive = request()->is('category/' . $menuCat->slug); @endphp
+
+                        @if ($menuCat->menuChildren->isNotEmpty())
+                            <div class="relative flex items-stretch"
                                  x-data="{ open: false }"
                                  @mouseenter="open = true"
                                  @mouseleave="open = false"
                                  @click.outside="open = false"
                                  @keydown.escape="open = false">
+
                                 <a href="{{ route('category', $menuCat->slug) }}"
-                                   class="flex items-center gap-1 text-[14px] font-semibold transition {{ request()->is('category/' . $menuCat->slug) ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">
+                                   class="hd-link {{ $catActive ? 'is-active text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">
                                     {{ $menuCat->name }}
-                                    <svg class="w-3.5 h-3.5 transition-transform duration-150" :class="{ 'rotate-180': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                 </a>
-                                <div x-show="open" x-cloak x-transition.opacity.duration.150ms style="display: none;"
-                                     class="absolute left-0 top-full pt-3 z-50">
-                                    <ul class="min-w-[200px] py-2 rounded-xl shadow-lg {{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-200' }}">
-                                        @foreach($menuCat->menuChildren as $menuSub)
+                                <button type="button" @click.prevent="open = !open"
+                                        class="self-center -mr-1 ml-1 p-1 text-gray-600 hover:text-primary-600 transition"
+                                        :aria-expanded="open ? 'true' : 'false'"
+                                        aria-label="Show {{ $menuCat->name }} subcategories">
+                                    <svg class="w-4 h-4 transition-transform duration-200" :class="{ 'rotate-180': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                                </button>
+
+                                <div x-show="open" x-cloak style="display: none;"
+                                     x-transition:enter="transition ease-out duration-150"
+                                     x-transition:enter-start="opacity-0 translate-y-1"
+                                     x-transition:enter-end="opacity-100 translate-y-0"
+                                     x-transition:leave="transition ease-in duration-100"
+                                     x-transition:leave-start="opacity-100"
+                                     x-transition:leave-end="opacity-0"
+                                     class="absolute left-0 top-full z-50">
+                                    <ul class="min-w-[240px] py-2 rounded-2xl shadow-xl {{ $isOcean ? 'glass-water' : 'bg-white border border-gray-100' }}">
+                                        @foreach ($menuCat->menuChildren as $menuSub)
                                             <li>
                                                 <a href="{{ route('category', $menuSub->slug) }}"
-                                                   class="block px-4 py-2 text-[13px] font-medium text-gray-600 transition {{ $theme === 'ocean' ? 'hover:bg-white/10' : 'hover:bg-gray-50 hover:text-primary-600' }}">
+                                                   class="flex items-center gap-2 mx-2 px-3 py-2.5 rounded-xl text-[15px] font-medium text-gray-600 transition {{ $isOcean ? 'hover:bg-white/10' : 'hover:bg-primary-50 hover:text-primary-700' }}">
                                                     {{ $menuSub->name }}
                                                 </a>
                                             </li>
@@ -532,150 +664,261 @@
                             </div>
                         @else
                             <a href="{{ route('category', $menuCat->slug) }}"
-                               class="text-[14px] font-semibold transition {{ request()->is('category/' . $menuCat->slug) ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">
+                               class="hd-link {{ $catActive ? 'is-active text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">
                                 {{ $menuCat->name }}
                             </a>
                         @endif
                     @endforeach
-                    <a href="{{ route('flash-sale') }}" class="text-[14px] font-bold text-orange-500 hover:opacity-80 transition">Flash Sale</a>
-                    <a href="{{ route('shop') }}" class="text-[14px] font-semibold transition {{ request()->routeIs('shop') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Shop</a>
-                    <a href="{{ route('orders.track') }}" class="text-[14px] font-semibold text-gray-600 hover:text-primary-600 transition">Track Order</a>
+
+                    <a href="{{ route('shop') }}"
+                       class="hd-link {{ request()->routeIs('shop') ? 'is-active text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Shop</a>
+
+                    {{-- Right side --}}
+                    <div class="ml-auto flex items-stretch gap-6">
+                        <a href="{{ route('orders.track') }}"
+                           class="hd-link {{ request()->routeIs('orders.track') ? 'is-active text-primary-600' : 'text-gray-600 hover:text-primary-600' }}">Track Order</a>
+
+                        <a href="{{ route('flash-sale') }}"
+                           class="hd-flash self-center inline-flex items-center gap-1.5 h-10 px-5 rounded-full text-white text-[15px] font-bold shadow-sm hover:shadow-md hover:-translate-y-px transition">
+                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                            Flash Sale
+                        </a>
+                    </div>
                 </nav>
             </div>
         </div>
     </header>
 
-    {{-- Dynamic Slide-out Sidebar (Desktop & Mobile) --}}
-    <div x-show="sidebarOpen" style="display: none;">
+        {{-- ══ Category drawer ═══════════════════════════════════════════ --}}
+    @php
+        $sidebarCategories = \App\Models\Category::parents()
+            ->active()
+            ->with(['children' => fn ($q) => $q->active()])
+            ->get();
+    @endphp
+
+    <div x-show="sidebarOpen" style="display: none;"
+         x-effect="document.body.classList.toggle('overflow-hidden', sidebarOpen)"
+         @keydown.escape.window="sidebarOpen = false"
+         role="dialog" aria-modal="true" aria-label="Categories">
+
         {{-- Backdrop --}}
         <div x-show="sidebarOpen"
-             x-transition:enter="transition-opacity ease-linear duration-300"
+             x-transition:enter="transition-opacity ease-out duration-300"
              x-transition:enter-start="opacity-0"
              x-transition:enter-end="opacity-100"
-             x-transition:leave="transition-opacity ease-linear duration-300"
+             x-transition:leave="transition-opacity ease-in duration-200"
              x-transition:leave-start="opacity-100"
              x-transition:leave-end="opacity-0"
-             class="fixed inset-0 bg-black/50 z-50 backdrop-blur-sm"
+             class="fixed inset-0 z-[54] bg-black/55 backdrop-blur-sm"
              @click="sidebarOpen = false"></div>
 
-        {{-- Sidebar Panel --}}
-        <div x-show="sidebarOpen"
-             id="site-sidebar"
-             x-transition:enter="transition ease-in-out duration-300 transform"
-             x-transition:enter-start="-translate-x-full"
-             x-transition:enter-end="translate-x-0"
-             x-transition:leave="transition ease-in-out duration-300 transform"
-             x-transition:leave-start="translate-x-0"
-             x-transition:leave-end="-translate-x-full"
-             class="fixed inset-y-0 left-0 w-[300px] {{ $theme === 'ocean' ? 'glass-water' : 'bg-white' }} z-50 flex flex-col shadow-2xl">
+        {{-- Panel --}}
+        <aside x-show="sidebarOpen"
+               id="site-sidebar"
+               x-transition:enter="transition ease-out duration-300 transform"
+               x-transition:enter-start="-translate-x-full"
+               x-transition:enter-end="translate-x-0"
+               x-transition:leave="transition ease-in duration-200 transform"
+               x-transition:leave-start="translate-x-0"
+               x-transition:leave-end="-translate-x-full"
+               class="fixed inset-y-0 left-0 z-[55] flex w-[88vw] max-w-[360px] flex-col shadow-2xl {{ $isOcean ? 'glass-water' : 'bg-white' }}">
 
-            {{-- Sidebar Header --}}
-            <div class="bg-primary-600 px-5 py-4 flex items-center justify-between text-white shrink-0">
-                <span class="text-2xl font-bold italic tracking-tight">{{ $storeName }}</span>
-                <button @click="sidebarOpen = false" class="p-1.5 hover:bg-white/20 rounded-lg transition">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-            </div>
+            {{-- Header: brand + close + account --}}
+            <div class="shrink-0 bg-gradient-to-br from-primary-800 via-primary-700 to-primary-600 px-5 pt-5 pb-5 text-white">
+                <div class="flex items-center justify-between gap-3">
+                    <a href="{{ route('home') }}" class="min-w-0" @click="sidebarOpen = false">
+                        @if ($storeLogo)
+                            <span class="inline-flex items-center rounded-xl bg-white px-3 py-1.5 shadow-sm">
+                                <img src="{{ Storage::url($storeLogo) }}" alt="{{ $storeName }}" class="h-8 max-w-[170px] object-contain">
+                            </span>
+                        @else
+                            <span class="block truncate text-2xl font-extrabold tracking-tight">{{ $storeName }}</span>
+                        @endif
+                    </a>
+                    <button type="button" @click="sidebarOpen = false"
+                            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 transition hover:bg-white/25"
+                            aria-label="Close menu">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
 
-            <div class="flex-1 overflow-y-auto sidebar-scroll pb-6">
-                {{-- Auth Buttons --}}
-                <div class="p-5 grid grid-cols-2 gap-3 border-b border-gray-100">
+                {{-- Account card --}}
+                <div class="mt-4 rounded-2xl bg-white/12 p-3 ring-1 ring-white/20">
                     @auth
-                        <a href="{{ auth()->user()->is_admin ? route('admin.dashboard') : route('customer.dashboard') }}"
-                           class="col-span-2 flex items-center justify-center gap-2 bg-primary-600 text-white text-center py-2.5 rounded-md font-semibold text-sm hover:bg-primary-700 shadow-sm transition">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
-                            Dashboard
+                        <a href="{{ $accountUrl }}" class="flex items-center gap-3" @click="sidebarOpen = false">
+                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-lg font-extrabold text-primary-700">
+                                {{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr(auth()->user()->name ?? 'U', 0, 1)) }}
+                            </span>
+                            <span class="min-w-0 flex-1 leading-tight">
+                                <span class="block text-[13px] text-white/80">স্বাগতম</span>
+                                <span class="block truncate text-[16px] font-bold">{{ auth()->user()->name }}</span>
+                            </span>
+                            <svg class="h-5 w-5 shrink-0 text-white/80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
                         </a>
                     @else
-                        <a href="{{ route('login') }}" class="flex items-center justify-center gap-1.5 bg-primary-600 text-white text-center py-2.5 rounded-md font-semibold text-sm hover:bg-primary-700 shadow-sm transition">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/></svg>
-                            Login
-                        </a>
-                        <a href="{{ route('register') }}" class="flex items-center justify-center gap-1.5 bg-white border border-primary-600 text-primary-600 text-center py-2.5 rounded-md font-semibold text-sm hover:bg-primary-50 transition">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
-                            Register
-                        </a>
+                        <p class="mb-2.5 text-[14px] font-medium text-white/90">লগইন করে অর্ডার ট্র্যাক করুন ও দ্রুত কেনাকাটা করুন</p>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <a href="{{ route('login') }}" @click="sidebarOpen = false"
+                               class="flex h-11 items-center justify-center rounded-xl bg-white text-[15px] font-bold text-primary-700 transition hover:bg-primary-50">
+                                লগইন
+                            </a>
+                            <a href="{{ route('register') }}" @click="sidebarOpen = false"
+                               class="flex h-11 items-center justify-center rounded-xl border border-white/60 text-[15px] font-bold text-white transition hover:bg-white/15">
+                                রেজিস্টার
+                            </a>
+                        </div>
                     @endauth
                 </div>
+            </div>
 
-                {{-- Quick Links --}}
-                <ul class="py-2 border-b border-gray-100">
-                    <li><a href="{{ route('home') }}" class="flex items-center gap-3 px-5 py-3 text-gray-600 hover:bg-gray-50 transition text-sm font-medium"><span class="text-gray-400 w-5 flex justify-center">🏠</span> Home</a></li>
-                    <li><a href="{{ route('flash-sale') }}" class="flex items-center gap-3 px-5 py-3 text-orange-500 hover:bg-orange-50 transition text-sm font-bold"><span class="w-5 flex justify-center">⚡</span> Flash Sale</a></li>
-                </ul>
+            {{-- Scrollable body --}}
+            <div class="sidebar-scroll flex-1 overflow-y-auto"
+                 x-data="{
+                     q: '',
+                     get none() {
+                         const t = this.q.trim().toLowerCase();
+                         if (!t) return false;
+                         return ![...this.$refs.list.children].some(li => (li.dataset.name || '').includes(t));
+                     }
+                 }"
+                 x-init="$watch('sidebarOpen', v => { if (!v) q = '' })">
+
+                {{-- Quick tiles --}}
+                <div class="grid grid-cols-2 gap-3 p-4">
+                    <a href="{{ route('home') }}" @click="sidebarOpen = false"
+                       class="flex items-center gap-3 rounded-2xl border border-gray-100 bg-gray-50 px-3 py-3 transition hover:border-primary-200 hover:bg-primary-50">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-xl shadow-sm">🏠</span>
+                        <span class="text-[15px] font-bold text-gray-800">Home</span>
+                    </a>
+                    <a href="{{ route('flash-sale') }}" @click="sidebarOpen = false"
+                       class="flex items-center gap-3 rounded-2xl bg-gradient-to-br from-orange-500 to-red-500 px-3 py-3 text-white shadow-sm transition hover:shadow-md">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/25 text-xl">⚡</span>
+                        <span class="text-[15px] font-bold">Flash Sale</span>
+                    </a>
+                    <a href="{{ route('shop') }}" @click="sidebarOpen = false"
+                       class="flex items-center gap-3 rounded-2xl border border-gray-100 bg-gray-50 px-3 py-3 transition hover:border-primary-200 hover:bg-primary-50">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-xl shadow-sm">🛍️</span>
+                        <span class="text-[15px] font-bold text-gray-800">All Products</span>
+                    </a>
+                    <a href="{{ route('orders.track') }}" @click="sidebarOpen = false"
+                       class="flex items-center gap-3 rounded-2xl border border-gray-100 bg-gray-50 px-3 py-3 transition hover:border-primary-200 hover:bg-primary-50">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-xl shadow-sm">📦</span>
+                        <span class="text-[15px] font-bold text-gray-800">Track Order</span>
+                    </a>
+                </div>
 
                 {{-- Categories --}}
-                <div class="py-5">
-                    <p class="px-5 text-[11px] font-bold text-gray-400 mb-3 uppercase tracking-widest">Categories</p>
-                    <ul class="space-y-0.5">
-                        {{-- 1. Use your scopes and eager load 'children' to prevent N+1 performance issues --}}
-                        @php
-                            $categories = \App\Models\Category::parents()
-                                            ->active()
-                                            ->with(['children' => function($query) {
-                                                $query->active();
-                                            }])
-                                            ->get();
-                        @endphp
+                <div class="px-4 pb-6">
+                    <div class="mb-3 flex items-baseline justify-between">
+                        <h3 class="text-[17px] font-extrabold text-gray-800">ক্যাটেগরি</h3>
+                        <span class="text-[13px] font-semibold text-gray-500">{{ $sidebarCategories->count() }} টি</span>
+                    </div>
 
-                        @foreach($categories as $cat)
-                        {{-- 2. Use Alpine.js (x-data) to handle the dropdown state --}}
-                        <li x-data="{ expanded: false }">
-                            <div class="flex items-center justify-between px-5 py-2.5 text-gray-600 hover:bg-gray-50 hover:text-primary-600 transition text-[14px] font-medium group">
+                    {{-- Live filter --}}
+                    <div class="relative mb-3">
+                        <svg class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        <input type="search" x-model="q" placeholder="ক্যাটেগরি খুঁজুন..."
+                               class="h-12 w-full rounded-xl border border-gray-200 bg-gray-50 pl-11 pr-4 text-[16px] text-gray-800 placeholder-gray-400 transition focus:border-primary-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/30">
+                    </div>
 
-                                {{-- Category Link & Image --}}
-                                <a href="{{ route('category', $cat->slug) }}" class="flex items-center gap-3 flex-1">
-                                    {{-- 3. Dynamic Image --}}
-                                    @if($cat->image)
-                                        {{-- Assuming images are stored in public/storage --}}
-                                        <img src="{{ asset('storage/' . $cat->image) }}" alt="{{ $cat->name }}" class="w-5 h-5 object-contain rounded">
+                    <ul x-ref="list" class="space-y-1.5">
+                        @foreach ($sidebarCategories as $cat)
+                            @php
+                                $hasChildren = $cat->children->isNotEmpty();
+                                $childActive = $cat->children->contains(fn ($c) => request()->is('category/' . $c->slug));
+                                $isActive    = request()->is('category/' . $cat->slug);
+                                $searchText  = \Illuminate\Support\Str::lower($cat->name . ' ' . $cat->children->pluck('name')->implode(' '));
+                            @endphp
+
+                            <li x-data="{ expanded: {{ $childActive || $isActive ? 'true' : 'false' }} }"
+                                data-name="{{ $searchText }}"
+                                x-show="!q.trim() || $el.dataset.name.includes(q.trim().toLowerCase())"
+                                class="overflow-hidden rounded-2xl border transition {{ $isActive || $childActive ? 'border-primary-200 bg-primary-50/70' : 'border-gray-100 bg-white' }}">
+
+                                <div class="flex items-center">
+                                    <a href="{{ route('category', $cat->slug) }}" @click="sidebarOpen = false"
+                                       class="group flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5">
+                                        @if ($cat->image)
+                                            <img src="{{ asset('storage/' . $cat->image) }}" alt="{{ $cat->name }}" loading="lazy"
+                                                 class="h-11 w-11 shrink-0 rounded-xl border border-gray-100 bg-white object-cover">
+                                        @else
+                                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-100 text-[17px] font-extrabold text-primary-700">
+                                                {{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($cat->name, 0, 1)) }}
+                                            </span>
+                                        @endif
+                                        <span class="min-w-0">
+                                            <span class="block truncate text-[16px] font-semibold leading-snug {{ $isActive ? 'text-primary-700' : 'text-gray-800 group-hover:text-primary-600' }} transition">{{ $cat->name }}</span>
+                                            @if ($hasChildren)
+                                                <span class="block text-[12px] font-medium text-gray-500">{{ $cat->children->count() }} টি সাব-ক্যাটেগরি</span>
+                                            @endif
+                                        </span>
+                                    </a>
+
+                                    @if ($hasChildren)
+                                        <button type="button" @click.prevent="expanded = !expanded"
+                                                class="mr-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-500 transition hover:bg-primary-500/10 hover:text-primary-600"
+                                                :aria-expanded="(expanded || q.trim()) ? 'true' : 'false'"
+                                                aria-label="Toggle {{ $cat->name }} subcategories">
+                                            <svg class="h-5 w-5 transition-transform duration-200" :class="{ 'rotate-180': expanded || q.trim() }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                                        </button>
                                     @else
-                                        {{-- Fallback icon if no image exists --}}
-                                        <span class="text-gray-400 group-hover:text-primary-600 w-5 flex justify-center transition">📁</span>
+                                        <span class="mr-4 text-gray-300">
+                                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                                        </span>
                                     @endif
+                                </div>
 
-                                    <span>{{ $cat->name }}</span>
-                                </a>
-
-                                {{-- 4. Dropdown Toggle Button (Only show if children exist) --}}
-                                @if($cat->children->isNotEmpty())
-                                    <button @click.prevent="expanded = !expanded" class="p-1 ml-2 text-gray-300 hover:text-primary-600 transition focus:outline-none">
-                                        <svg :class="{'rotate-90': expanded}" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-                                        </svg>
-                                    </button>
+                                @if ($hasChildren)
+                                    <ul x-show="expanded || q.trim()" x-collapse x-cloak style="display: none;"
+                                        class="mx-4 mb-3 space-y-0.5 border-l-2 border-primary-200 pl-3">
+                                        <li>
+                                            <a href="{{ route('category', $cat->slug) }}" @click="sidebarOpen = false"
+                                               class="flex min-h-[44px] items-center rounded-lg px-3 text-[15px] font-bold text-primary-600 transition hover:bg-primary-500/10">
+                                                সব দেখুন →
+                                            </a>
+                                        </li>
+                                        @foreach ($cat->children as $sub)
+                                            @php $subActive = request()->is('category/' . $sub->slug); @endphp
+                                            <li>
+                                                <a href="{{ route('category', $sub->slug) }}" @click="sidebarOpen = false"
+                                                   class="flex min-h-[44px] items-center rounded-lg px-3 text-[15px] font-medium transition {{ $subActive ? 'bg-primary-500/10 font-bold text-primary-700' : 'text-gray-600 hover:bg-primary-500/10 hover:text-primary-700' }}">
+                                                    {{ $sub->name }}
+                                                </a>
+                                            </li>
+                                        @endforeach
+                                    </ul>
                                 @endif
-                            </div>
-
-                            {{-- 5. Subcategories Dropdown --}}
-                            @if($cat->children->isNotEmpty())
-                                <ul x-show="expanded"
-                                    x-collapse
-                                    x-cloak
-                                    style="display: none;"
-                                    class="bg-gray-50/50 py-1 border-l-2 border-gray-100 ml-7 space-y-0.5">
-
-                                    @foreach($cat->children as $subcat)
-                                    <li>
-                                        <a href="{{ route('category', $subcat->slug) }}" class="flex items-center pl-6 pr-5 py-2 text-gray-500 hover:text-primary-600 hover:bg-gray-100 transition text-[13px]">
-                                            {{ $subcat->name }}
-                                        </a>
-                                    </li>
-                                    @endforeach
-                                </ul>
-                            @endif
-                        </li>
+                            </li>
                         @endforeach
                     </ul>
+
+                    <p x-show="none" x-cloak style="display: none;" class="py-8 text-center text-[15px] font-medium text-gray-500">
+                        কিছু পাওয়া যায়নি। অন্য নামে খুঁজুন।
+                    </p>
                 </div>
             </div>
 
-            {{-- Sidebar Footer --}}
-            <div class="p-5 border-t border-gray-200 {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-gray-50' }} shrink-0">
-                <p class="text-sm font-medium text-gray-700 mb-1">Phone: <span class="font-normal text-gray-600">{{ $storePhone }}</span></p>
-                <p class="text-sm font-medium text-gray-700">Email: <span class="font-normal text-gray-600">{{ $storeEmail }}</span></p>
+            {{-- Footer: contact --}}
+            <div class="shrink-0 border-t border-gray-200 p-4 {{ $isOcean ? 'glass-water-subtle' : 'bg-gray-50' }}">
+                <p class="mb-2.5 text-[13px] font-semibold text-gray-500">সাহায্য লাগলে যোগাযোগ করুন</p>
+                <div class="flex gap-2.5">
+                    @if ($storePhone)
+                        <a href="tel:{{ $storePhone }}"
+                           class="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 text-[15px] font-bold text-white shadow-sm transition hover:bg-emerald-600">
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
+                            <span class="truncate">{{ $storePhone }}</span>
+                        </a>
+                    @endif
+                    @if ($whatsappNum)
+                        <a href="https://wa.me/{{ $whatsappNum }}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp"
+                           class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#25D366] text-white shadow-sm transition hover:brightness-110">
+                            <svg class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 00-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
+                        </a>
+                    @endif
+                </div>
             </div>
-        </div>
+        </aside>
     </div>
 
     {{-- Floating Quick Checkout Button (always visible, all pages, reactive) --}}
