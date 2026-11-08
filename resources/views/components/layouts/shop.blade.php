@@ -21,6 +21,9 @@
         $storeLogo    = \App\Models\Setting::get('store_logo');
         $storeFavicon = \App\Models\Setting::get('store_favicon');
 
+        // Admin → Settings → Checkout Fields: full Cart/Checkout pages on or off
+        $fullCheckout = (bool) (int) \App\Models\Setting::get('full_checkout_enabled', '1');
+
         // Categories flagged "Show on Menu" in Admin → Categories (priority order)
         $menuCategories = \App\Models\Category::parents()
             ->active()
@@ -420,7 +423,9 @@
 
                     {{-- Cart Button --}}
                     <div class="relative inline-block">
-                        <a href="{{ route('cart') }}" class="flex items-center gap-2 bg-primary-600 text-white px-3 lg:px-4 py-2 lg:py-2.5 rounded-md hover:bg-primary-700 transition group">
+                        <a href="{{ $fullCheckout ? route('cart') : '#' }}"
+                           @unless ($fullCheckout) @click.prevent="quickCheckoutOpen = true" @endunless
+                           class="flex items-center gap-2 bg-primary-600 text-white px-3 lg:px-4 py-2 lg:py-2.5 rounded-md hover:bg-primary-700 transition group">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
                             <span class="font-medium text-sm hidden sm:block">Cart</span>
                             <span class="font-medium text-sm hidden sm:block" x-show="scrolled" x-cloak style="display: none;">
@@ -756,7 +761,9 @@
                     <ul class="space-y-3 text-sm font-medium">
                         <li><a href="{{ auth()->check() ? (auth()->user()->is_admin ? route('admin.dashboard') : route('customer.dashboard')) : route('login') }}" class="hover:text-primary-600 transition-colors">My Dashboard</a></li>
                         <li><a href="#" class="hover:text-primary-600 transition-colors">My Orders</a></li>
-                        <li><a href="{{ route('cart') }}" class="hover:text-primary-600 transition-colors">Shopping Cart</a></li>
+                        @if ($fullCheckout)
+                            <li><a href="{{ route('cart') }}" class="hover:text-primary-600 transition-colors">Shopping Cart</a></li>
+                        @endif
                         @guest
                             <li><a href="{{ route('login') }}" class="hover:text-primary-600 transition-colors">Login</a></li>
                             <li><a href="{{ route('register') }}" class="hover:text-primary-600 transition-colors">Register</a></li>
@@ -882,7 +889,9 @@
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
                 <span class="text-[10px] mt-1 font-semibold tracking-wide">MENU</span>
             </button>
-            <a href="{{ route('cart') }}" class="flex flex-col items-center justify-center w-full py-2 hover:bg-white/10 rounded-lg transition relative">
+            <a href="{{ $fullCheckout ? route('cart') : '#' }}"
+               @unless ($fullCheckout) @click.prevent="quickCheckoutOpen = true" @endunless
+               class="flex flex-col items-center justify-center w-full py-2 hover:bg-white/10 rounded-lg transition relative">
                 <div class="relative">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
                     <div class="absolute -top-1.5 -right-2.5 bg-gray-900 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center border border-primary-500 px-1">

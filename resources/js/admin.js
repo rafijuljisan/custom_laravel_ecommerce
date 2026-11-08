@@ -58,6 +58,7 @@ const AdminPreset = definePreset(Aura, {
  */
 const islands = {
     'products-table': () => import('./admin/pages/ProductsTable.vue'),
+    'product-form': () => import('./admin/pages/ProductForm.vue'),
 };
 
 document.querySelectorAll('[data-vue-island]').forEach(async (el) => {

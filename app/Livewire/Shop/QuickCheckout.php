@@ -40,6 +40,10 @@ class QuickCheckout extends Component
     public function refreshCart(): void
     {
         $this->recalculateShipping();
+
+        // Every cart change (add, quantity, remove, from anywhere on the page)
+        // refreshes the saved cart and totals.
+        $this->saveIncompleteOrder();
     }
 
     // ---------------------------------------------------------------
@@ -126,15 +130,18 @@ public function mount(): void
         ];
     }
 
+    protected function ioTrackedProperties(): array
+    {
+        return ['customer_name', 'customer_phone', 'shipping_address', 'selectedZoneId'];
+    }
+
     public function updated($propertyName): void
     {
         if ($this->selectedZoneId !== null) {
             $this->recalculateShipping();
         }
 
-        if (in_array($propertyName, ['customer_name', 'customer_phone', 'shipping_address'], true)) {
-            $this->saveIncompleteOrder();
-        }
+        $this->ioHandleUpdated($propertyName);
     }
 
     public function updatedSelectedZoneId(): void

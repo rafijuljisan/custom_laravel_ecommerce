@@ -100,11 +100,23 @@ class Checkout extends Component
      * Debounced client-side (see checkout.blade.php) so this doesn't
      * fire on every keystroke.
      */
+    protected function ioTrackedProperties(): array
+    {
+        return [
+            'customer_name', 'customer_phone', 'customer_email',
+            'shipping_address', 'city', 'postal_code',
+            'selectedZoneId', 'weightKg',
+        ];
+    }
+
     public function updated($propertyName): void
     {
-        if (in_array($propertyName, ['customer_name', 'customer_phone', 'customer_email', 'shipping_address', 'city'], true)) {
-            $this->saveIncompleteOrder();
+        // Make sure the saved shipping/total reflects the new zone or weight.
+        if (in_array($propertyName, ['selectedZoneId', 'weightKg'], true)) {
+            $this->recalculateShipping();
         }
+
+        $this->ioHandleUpdated($propertyName);
     }
 
     private function loadFieldSettings(): void
@@ -237,6 +249,7 @@ class Checkout extends Component
         app(CartService::class)->update($key, $item['quantity'] + 1);
         $this->recalculateShipping();
         $this->dispatch('cart-updated');
+        $this->saveIncompleteOrder();
     }
 
     public function decrementQty(string $key): void
@@ -256,6 +269,7 @@ class Checkout extends Component
         app(CartService::class)->update($key, $newQty);
         $this->recalculateShipping();
         $this->dispatch('cart-updated');
+        $this->saveIncompleteOrder();
     }
 
     public function removeItem(string $key): void
@@ -263,6 +277,7 @@ class Checkout extends Component
         app(CartService::class)->remove($key);
         $this->recalculateShipping();
         $this->dispatch('cart-updated');
+        $this->saveIncompleteOrder();
 
         if (app(CartService::class)->count() === 0) {
             redirect()->route('cart');
@@ -289,6 +304,8 @@ class Checkout extends Component
 
         // Shipping might become free after coupon changes effective subtotal
         $this->recalculateShipping();
+
+        $this->saveIncompleteOrder();
     }
 
     // ---------------------------------------------------------------

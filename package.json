@@ -21,6 +21,12 @@
     },
     "dependencies": {
         "@primeuix/themes": "2.0.3",
+        "@tiptap/extension-link": "^2.27.3",
+        "@tiptap/extension-placeholder": "^2.27.3",
+        "@tiptap/extension-underline": "^2.27.3",
+        "@tiptap/pm": "^2.27.3",
+        "@tiptap/starter-kit": "^2.27.3",
+        "@tiptap/vue-3": "^2.27.3",
         "axios": "^1.16.0",
         "primeicons": "^8.0.2",
         "primevue": "4.5.5",

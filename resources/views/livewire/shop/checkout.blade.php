@@ -1,4 +1,4 @@
-<div class="ocean-page max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+<div id="checkout-root" class="ocean-page max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
 
     {{-- Layer 6: Honeypot --}}
     <div style="position:absolute; left:-9999px; top:-9999px;" aria-hidden="true">
@@ -26,7 +26,7 @@
                     <div class="sm:col-span-2 sm:grid sm:grid-cols-2 sm:gap-3.5 contents sm:block">
                         <div>
                             <label class="block text-xs font-semibold text-gray-500 mb-1.5">আপনার নাম <span class="text-red-500">*</span></label>
-                            <input type="text" wire:model.live.debounce.1500ms="customer_name" placeholder="আপনার পূর্ণ নাম লিখুন"
+                            <input type="text" wire:model.live.debounce.700ms="customer_name" wire:blur="captureLead" placeholder="আপনার পূর্ণ নাম লিখুন"
                                    class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition bg-gray-50 focus:bg-white">
                             @error('customer_name') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                         </div>
@@ -34,7 +34,7 @@
                         @if($fieldPhoneVisible)
                         <div>
                             <label class="block text-xs font-semibold text-gray-500 mb-1.5">মোবাইল নম্বর @if($fieldPhoneRequired)<span class="text-red-500">*</span>@endif</label>
-                            <input type="text" wire:model.live.debounce.1500ms="customer_phone" placeholder="০১XXXXXXXXX"
+                            <input type="text" inputmode="tel" wire:model.live.debounce.500ms="customer_phone" wire:blur="captureLead" placeholder="০১XXXXXXXXX"
                                    class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition bg-gray-50 focus:bg-white">
                             @error('customer_phone') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                         </div>
@@ -44,7 +44,7 @@
                     @if($fieldEmailVisible)
                     <div class="sm:col-span-2">
                         <label class="block text-xs font-semibold text-gray-500 mb-1.5">Email @if($fieldEmailRequired)<span class="text-red-500">*</span>@else<span class="text-gray-400 font-normal">(optional)</span>@endif</label>
-                        <input type="email" wire:model.live.debounce.1500ms="customer_email"
+                        <input type="email" wire:model.live.debounce.700ms="customer_email" wire:blur="captureLead"
                                class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition bg-gray-50 focus:bg-white">
                         @error('customer_email') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
@@ -53,7 +53,7 @@
                     @if($fieldAddressVisible)
                     <div class="sm:col-span-2">
                         <label class="block text-xs font-semibold text-gray-500 mb-1.5">বিস্তারিত ঠিকানা @if($fieldAddressRequired)<span class="text-red-500">*</span>@endif</label>
-                        <textarea wire:model.live.debounce.1500ms="shipping_address" rows="2" placeholder="বাড়ি নং, রোড, এলাকা...থানা, জেলা"
+                        <textarea wire:model.live.debounce.700ms="shipping_address" wire:blur="captureLead" rows="2" placeholder="বাড়ি নং, রোড, এলাকা...থানা, জেলা"
                                   class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition bg-gray-50 focus:bg-white resize-none"></textarea>
                         @error('shipping_address') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
@@ -62,7 +62,7 @@
                     @if($fieldCityVisible)
                     <div>
                         <label class="block text-xs font-semibold text-gray-500 mb-1.5">জেলা @if($fieldCityRequired)<span class="text-red-500">*</span>@endif</label>
-                        <input type="text" wire:model.live.debounce.1500ms="city" placeholder="যেমনঃ ঢাকা"
+                        <input type="text" wire:model.live.debounce.700ms="city" wire:blur="captureLead" placeholder="যেমনঃ ঢাকা"
                                class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition bg-gray-50 focus:bg-white">
                         @error('city') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
@@ -340,4 +340,21 @@
         </div>
     </div>
     @endif
+
+    {{-- Page-leave lead save (Livewire already saves while typing) --}}
+    <script>
+    window.IC_CONFIGS = window.IC_CONFIGS || [];
+    window.IC_CONFIGS.push({
+        id: 'checkout',
+        url: @js(route('track.incomplete')),
+        source: 'checkout',
+        liveSave: false,
+        scope: '#checkout-root',
+        fields: {
+            name: 'customer_name', phone: 'customer_phone', email: 'customer_email',
+            address: 'shipping_address', city: 'city', postal_code: 'postal_code'
+        }
+    });
+    </script>
+    <script src="{{ asset('js/incomplete-capture.js') }}" defer></script>
 </div>

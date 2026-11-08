@@ -129,6 +129,14 @@ class CourierSettlementService
                     $finance = $this->costing->ensureForSettlement($order);
                     $finance->load('items');
 
+                    // A "partial delivery" where nothing was handed over is really a returned
+                    // parcel for which the courier only collected a fee. Post it as returned:
+                    // no product revenue, no cost of goods, and the cash offsets the return cost.
+                    if ($outcome === 'partial'
+                        && collect((array) ($line['delivered_items'] ?? []))->sum(fn ($qty) => max(0, (int) $qty)) <= 0) {
+                        $outcome = 'returned';
+                    }
+
                     $delivered = $this->deliveredMap($order, $finance, $outcome, (array) ($line['delivered_items'] ?? []));
 
                     $prepared[] = compact('order', 'finance', 'outcome', 'collected', 'delivery', 'cod', 'returnFee', 'delivered');

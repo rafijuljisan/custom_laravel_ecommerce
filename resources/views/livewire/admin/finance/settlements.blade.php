@@ -15,12 +15,61 @@
 
     <x-admin.flash-toast />
 
-    <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5">
-        <p class="text-xs font-bold text-gray-500">Delivered, awaiting payout</p>
-        <p class="text-2xl font-black {{ $amountOwed > 0 ? 'text-amber-600' : 'text-gray-900' }}">{{ $symbol }}{{ number_format($amountOwed, 2) }}</p>
-        <p class="text-[11px] text-gray-400">{{ $parcelsOwed }} {{ \Illuminate\Support\Str::plural('parcel', $parcelsOwed) }} delivered but not on any settlement yet</p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5">
+            <p class="text-xs font-bold text-gray-500">Steadfast current balance</p>
+            @if ($steadfastBalance !== null)
+                <p class="text-2xl font-black text-emerald-700">{{ $symbol }}{{ number_format($steadfastBalance, 2) }}</p>
+                <p class="text-[11px] text-gray-400">Live balance from Steadfast, after its fees.</p>
+            @else
+                <p class="text-sm font-bold text-red-600">Balance unavailable</p>
+                <p class="text-[11px] text-red-500">{{ $steadfastBalanceError }}</p>
+            @endif
+        </div>
+        <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-5">
+            <p class="text-xs font-bold text-gray-500">Local delivered parcels awaiting settlement</p>
+            <p class="text-2xl font-black {{ $amountOwed > 0 ? 'text-amber-600' : 'text-gray-900' }}">{{ $symbol }}{{ number_format($amountOwed, 2) }}</p>
+            <p class="text-[11px] text-gray-400">Gross order total for {{ $parcelsOwed }} delivered parcel(s) not on a posted settlement.</p>
+        </div>
     </div>
-
+    <div class="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-gray-100">
+            <h2 class="text-sm font-bold text-gray-900">Recent Steadfast payouts</h2>
+            <p class="text-[11px] text-gray-500 mt-1">First page from Steadfast (10 payments). Import a paid payout to reconcile its parcels.</p>
+        </div>
+        @if ($steadfastPaymentsError)
+            <p class="px-5 py-4 text-xs text-red-600">Payments unavailable: {{ $steadfastPaymentsError }}</p>
+        @elseif (count($steadfastPayments))
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-50">
+                    <thead class="bg-gray-50/50"><tr>
+                        <th class="px-5 py-3 text-left text-[11px] font-bold text-gray-400 uppercase">Payment</th>
+                        <th class="px-5 py-3 text-right text-[11px] font-bold text-gray-400 uppercase">Total</th>
+                        <th class="px-5 py-3 text-left text-[11px] font-bold text-gray-400 uppercase">Status</th>
+                        <th class="px-5 py-3 text-left text-[11px] font-bold text-gray-400 uppercase">Paid at</th>
+                        <th class="px-5 py-3"></th>
+                    </tr></thead>
+                    <tbody class="divide-y divide-gray-50">
+                        @foreach ($steadfastPayments as $payment)
+                            <tr wire:key="steadfast-payment-{{ $payment['payment_id'] ?? $loop->index }}">
+                                <td class="px-5 py-3 text-sm font-semibold text-gray-800">{{ $payment['payment_id'] ?? '—' }}</td>
+                                <td class="px-5 py-3 text-sm text-right">{{ $symbol }}{{ number_format((float) ($payment['total'] ?? $payment['amount'] ?? 0), 2) }}</td>
+                                <td class="px-5 py-3 text-sm">{{ $payment['status_label'] ?? '—' }}</td>
+                                <td class="px-5 py-3 text-xs text-gray-500">{{ $payment['paid_at'] ?? '—' }}</td>
+                                <td class="px-5 py-3 text-right">
+                                    @if (strtolower((string) ($payment['status_label'] ?? '')) === 'paid')
+                                        <button type="button" wire:click="importSteadfastPayout('{{ addslashes((string) ($payment['payment_id'] ?? '')) }}')" wire:loading.attr="disabled" class="text-xs font-bold text-primary-600 hover:text-primary-800">Reconcile</button>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @else
+            <p class="px-5 py-4 text-xs text-gray-500">No payout records returned.</p>
+        @endif
+    </div>
     {{-- New settlement form --}}
     @if ($showForm)
         <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
@@ -87,7 +136,7 @@
                         </button>
                     </div>
                     <p class="text-[11px] text-gray-500 mt-2">
-                        Fills every parcel, the collected amounts and the charges from a paid Steadfast payout. Steadfast reports charges per payout, so they are split across the parcels; the net still matches their total. Nothing is posted until you press Post Settlement.
+                        Imports each parcel’s invoice and COD amount. Steadfast reports delivery and collection charges on the payout, so those actual aggregate deductions are recorded once at settlement level and checked against the payout total. No charges are invented or split across parcels.
                     </p>
                 </div>
             @endif
@@ -154,7 +203,7 @@
                                     <tr wire:key="sline-items-{{ $line['order_id'] }}">
                                         <td colspan="7" class="pb-3">
                                             <div class="p-3 rounded-xl bg-gray-50 space-y-2">
-                                                <p class="text-[11px] font-bold text-gray-500">How many of each item were delivered? (the rest are treated as returned)</p>
+                                                <p class="text-[11px] font-bold text-gray-500">How many of each item were delivered? The rest are treated as returned. Enter 0 if the whole parcel came back and only the courier charge was collected.</p>
                                                 @foreach ($line['items'] as $j => $item)
                                                     <div class="flex items-center gap-3" wire:key="sline-item-{{ $line['order_id'] }}-{{ $j }}">
                                                         <span class="text-xs text-gray-700 flex-1">{{ \Illuminate\Support\Str::limit($item['name'], 60) }} (sent {{ $item['qty'] }})</span>
@@ -176,10 +225,10 @@
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
                 <div>
-                    <label class="block text-xs font-bold text-gray-600 mb-1">Other deductions ({{ $symbol }})</label>
+                    <label class="block text-xs font-bold text-gray-600 mb-1">Payout-level deductions ({{ $symbol }})</label>
                     <input type="number" step="0.01" min="0" wire:model.live.debounce.500ms="other_charge"
                            class="w-full rounded-xl border-gray-200 text-sm focus:border-primary-500 focus:ring-primary-500">
-                    <p class="text-[11px] text-gray-400 mt-1">Anything deducted from the payout that is not tied to one parcel.</p>
+                    <p class="text-[11px] text-gray-400 mt-1">Steadfast due_bills plus charges; kept at payout level because the API does not provide parcel-level charges.</p>
                     @error('other_charge') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
                 </div>
                 <div class="md:col-span-2">

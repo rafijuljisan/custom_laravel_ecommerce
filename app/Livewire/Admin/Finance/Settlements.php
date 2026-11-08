@@ -11,6 +11,7 @@ use App\Models\Finance\OrderFinance;
 use App\Models\Order;
 use App\Services\Finance\CourierPayoutImporter;
 use App\Services\Finance\CourierSettlementService;
+use App\Services\SteadfastService;
 use DomainException;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -45,6 +46,8 @@ class Settlements extends Component
     public string  $orderSearch     = '';
     public string  $payoutId        = '';
     public array   $lines           = [];
+    public bool    $payoutImportIncomplete = false;
+    public ?float   $payoutExpectedTotal = null;
 
     // ── Details / reverse ─────────────────────────────────────
     #[Url(as: 'open', except: null)]
@@ -160,13 +163,14 @@ class Settlements extends Component
             : 'No unpaid delivered parcels found for this courier.');
     }
 
-    /** Prefill the whole form from one Steadfast payout. Nothing is posted until you press Save. */
-    public function importSteadfastPayout(CourierPayoutImporter $importer): void
+    /** Prefill the whole form from one Steadfast payout; posting requires a complete reconciliation. */
+    public function importSteadfastPayout(CourierPayoutImporter $importer, ?string $paymentId = null): void
     {
         $this->authorizeFinance('finance_settlements.create');
         $this->resetErrorBag('payoutId');
 
-        $id = trim($this->payoutId);
+        $id = trim($paymentId ?? $this->payoutId);
+        $this->payoutId = $id;
 
         if ($id === '') {
             $this->addError('payoutId', 'Enter the Steadfast payout ID, e.g. SFC-32295295.');
@@ -196,24 +200,42 @@ class Settlements extends Component
         $this->courier         = 'steadfast';
         $this->statement_ref   = $data['payment_id'];
         $this->settlement_date = min($paidOn, now()->toDateString());
-        $this->other_charge    = '';
+        $this->other_charge    = number_format($data['payout_deductions'], 2, '.', '');
+        $this->notes           = sprintf('Steadfast payout deductions: due_bills %s; collection charges %s.', number_format($data['due_bills'], 2, '.', ''), number_format($data['cod_charges'], 2, '.', ''));
+        $this->payoutExpectedTotal = (float) $data['total'];
         $this->lines           = [];
+        $this->payoutImportIncomplete = false;
 
-        $added  = 0;
-        $issues = [];
+         $added    = 0;
+        $partials = 0;
+        $issues   = [];
 
         foreach ($data['rows'] as $row) {
+            $label = $row['invoice'] !== ''
+                ? $row['invoice']
+                : trim("CN {$row['consignment_id']} ({$row['recipient']}, {$row['phone']}, {$row['cod_amount']})");
+
             if ($row['outcome'] === null) {
-                $issues[] = "{$row['invoice']} is \"{$row['status']}\" — add it by hand (courier collected {$row['cod_amount']}, charge {$row['est_charge']})";
+                $issues[] = "{$label} is \"{$row['status']}\" — add it by hand (courier collected {$row['cod_amount']}; parcel charges unavailable)";
                 continue;
             }
 
             $order = Order::with('items')
-                ->where(fn ($q) => $q->where('order_number', $row['invoice'])->orWhere('consignment_id', $row['consignment_id']))
+                ->where(function ($q) use ($row) {
+                    if ($row['invoice'] !== '') {
+                        $q->orWhere('order_number', $row['invoice']);
+                    }
+
+                    if ($row['consignment_id'] !== '') {
+                        $q->orWhere('consignment_id', $row['consignment_id']);
+                    }
+                })
                 ->first();
 
             if (! $order) {
-                $issues[] = "{$row['invoice']} was not found in your orders";
+                $issues[] = $row['invoice'] === ''
+                    ? "{$label} is not linked to any order — open the order, use \"Link Steadfast parcel\", then import again"
+                    : "{$row['invoice']} was not found in your orders";
                 continue;
             }
 
@@ -230,9 +252,27 @@ class Settlements extends Component
             $this->lines[$i]['cod_fee']          = number_format($row['cod_fee'], 2, '.', '');
             $this->lines[$i]['return_charge']    = number_format($row['return_charge'] ?? 0, 2, '.', '');
 
+            // Steadfast only reports the COD amount for a partial delivery, not
+            // which items arrived, so the quantities must be confirmed by hand.
+            if ($row['outcome'] === 'partial') {
+                $units = collect($this->lines[$i]['items'])->sum(fn ($it) => (int) $it['qty']);
+
+                // One unit: a partial can only mean it came back and just the courier
+                // charge was collected, so 0 delivered is certain. With several units
+                // Steadfast does not say which arrived, so leave blank to be confirmed.
+                foreach ($this->lines[$i]['items'] as $j => $item) {
+                    $this->lines[$i]['items'][$j]['delivered'] = $units === 1 ? '0' : '';
+                }
+
+                if ($units > 1) {
+                    $partials++;
+                }
+            }
+
             $added++;
         }
 
+        $this->payoutImportIncomplete = ! empty($issues);
         $net     = $this->formTotals()['net'];
         $message = "Imported {$added} parcel(s) from {$data['payment_id']}. Net {$net} vs Steadfast total {$data['total']}.";
 
@@ -240,15 +280,17 @@ class Settlements extends Component
             $message .= ' The two do not match — check the skipped parcels before saving.';
         }
 
-        if (($data['charge_source'] ?? 'statement') === 'estimated') {
-            $message .= ' Steadfast only reports the payout total, so per-parcel charges are estimated from delivery zones and scaled to match it. Check them against the statement.';
+
+
+        if ($partials > 0) {
+            $message .= " {$partials} partial delivery parcel(s) need the delivered item quantities confirmed before posting.";
         }
 
         if (! empty($issues)) {
             $message .= ' Skipped: ' . implode('; ', $issues) . '.';
         }
 
-        session()->flash($added > 0 ? 'success' : 'error', $message);
+        session()->flash($added > 0 && empty($issues) ? 'success' : 'error', $message);
     }
 
     public function removeLine(int $index): void
@@ -260,6 +302,16 @@ class Settlements extends Component
     public function save(CourierSettlementService $service): void
     {
         $this->authorizeFinance('finance_settlements.create');
+
+        if ($this->payoutImportIncomplete) {
+            session()->flash('error', 'This payout has unmatched or unsupported parcels. Cancel this form and reconcile every parcel before posting.');
+            return;
+        }
+
+        if ($this->payoutExpectedTotal !== null && abs($this->formTotals()['net'] - $this->payoutExpectedTotal) >= 0.5) {
+            session()->flash('error', 'Settlement net does not match the Steadfast payout total. Adjust the aggregate deduction only after checking the payout statement.');
+            return;
+        }
 
         $this->validate([
             'courier'                        => ['required', Rule::in(array_keys(config('finance.couriers')))],
@@ -279,6 +331,26 @@ class Settlements extends Component
         ], [
             'lines.required' => 'Add at least one parcel.',
         ]);
+
+        foreach ($this->lines as $line) {
+            if (($line['outcome'] ?? null) !== 'partial') {
+                continue;
+            }
+
+            foreach ($line['items'] ?? [] as $item) {
+                $raw = trim((string) ($item['delivered'] ?? ''));
+
+                if ($raw === '') {
+                    $this->addError('lines', "{$line['order_number']}: enter how many of \"{$item['name']}\" were delivered (0 if it came back).");
+                    return;
+                }
+
+                if ((int) $raw > (int) $item['qty']) {
+                    $this->addError('lines', "{$line['order_number']}: delivered quantity for \"{$item['name']}\" cannot exceed {$item['qty']}.");
+                    return;
+                }
+            }
+        }
 
         if (abs($this->formTotals()['net']) >= 0.005 && $this->account_id === '') {
             $this->addError('account_id', 'Choose the account that received the payout.');
@@ -461,7 +533,7 @@ class Settlements extends Component
     private function resetForm(): void
     {
         $this->reset([
-            'showForm', 'token', 'courier', 'settlement_date', 'account_id', 'statement_ref',
+            'showForm', 'token', 'courier', 'settlement_date', 'account_id', 'statement_ref', 'payoutImportIncomplete', 'payoutExpectedTotal',
             'other_charge', 'notes', 'orderSearch', 'lines',
         ]);
         $this->resetValidation();
@@ -478,14 +550,36 @@ class Settlements extends Component
             ->orderByDesc('id')
             ->paginate($this->perPage);
 
+        $steadfastPayments = [];
+        $steadfastPaymentsError = null;
+
+        try {
+            $steadfastPayments = app(SteadfastService::class)->payments(1);
+        } catch (\Throwable $e) {
+            $steadfastPaymentsError = $e->getMessage();
+        }
+
         $owed = $service->unsettledDeliveredQuery()
             ->selectRaw('COUNT(*) AS parcels, COALESCE(SUM(total), 0) AS amount')
             ->first();
+
+        $steadfastBalance = null;
+        $steadfastBalanceError = null;
+
+        try {
+            $steadfastBalance = app(SteadfastService::class)->getBalance();
+        } catch (\Throwable $e) {
+            $steadfastBalanceError = $e->getMessage();
+        }
 
         return view('livewire.admin.finance.settlements', [
             'settlements' => $settlements,
             'parcelsOwed' => (int) ($owed->parcels ?? 0),
             'amountOwed'  => (float) ($owed->amount ?? 0),
+            'steadfastPayments' => $steadfastPayments,
+            'steadfastPaymentsError' => $steadfastPaymentsError,
+            'steadfastBalance' => $steadfastBalance,
+            'steadfastBalanceError' => $steadfastBalanceError,
             'totals'      => $this->showForm ? $this->formTotals() : null,
             'accounts'    => FinancialAccount::active()->orderBy('name')->get(['id', 'name']),
             'viewing'     => $this->viewId ? CourierSettlement::with(['lines', 'account', 'creator'])->find($this->viewId) : null,

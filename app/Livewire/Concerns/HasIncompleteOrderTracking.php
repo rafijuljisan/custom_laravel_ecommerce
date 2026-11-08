@@ -30,8 +30,21 @@ trait HasIncompleteOrderTracking
         return [];
     }
 
+    /**
+     * Properties whose change triggers a lead save. Override to extend.
+     */
+    protected function ioTrackedProperties(): array
+    {
+        return ['customer_name', 'customer_phone'];
+    }
+
     public function saveIncompleteOrder(?string $failedReason = null): void
     {
+        // Cheap exit before collecting cart data: no valid phone, no lead yet.
+        if (! IncompleteOrderService::isValidPhone((string) ($this->customer_phone ?? ''))) {
+            return;
+        }
+
         app(IncompleteOrderService::class)->save(
             source: $this->ioSource(),
             data: array_merge($this->ioCollectData(), [
@@ -41,6 +54,24 @@ trait HasIncompleteOrderTracking
             failedReason: $failedReason,
             landingSlug: $this->ioLandingSlug(),
         );
+    }
+
+    /**
+     * Instant save, called from wire:blur on the contact inputs.
+     */
+    public function captureLead(): void
+    {
+        $this->saveIncompleteOrder();
+    }
+
+    /**
+     * Call from the component's updated() hook.
+     */
+    protected function ioHandleUpdated(string $property): void
+    {
+        if (in_array($property, $this->ioTrackedProperties(), true)) {
+            $this->saveIncompleteOrder();
+        }
     }
 
     public function markIncompleteOrderRecovered(): void

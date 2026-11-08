@@ -4,212 +4,172 @@ namespace App\Services\Finance;
 
 use App\Models\Order;
 use App\Services\SteadfastService;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
 
-/**
- * Turns Steadfast payouts into (a) prefill data for the Settlements form and
- * (b) paid/unpaid flags on orders. Nothing here posts to the ledger.
- */
+/** Imports Steadfast payout parcel details without estimating financial amounts. */
 class CourierPayoutImporter
 {
-    /**
-     * Steadfast delivery charge per parcel by destination, matched against the
-     * end of the consignment's recipient_address. Used only as weights: the
-     * payout's own "due_bills" total is always what gets split.
-     */
-    private const RATE_CARD = [
-        'dhaka city'      => 65.0,
-        'dhaka sub-urban' => 95.0,
-    ];
-
-    private const RATE_DEFAULT = 115.0;
-
     public function __construct(protected SteadfastService $steadfast)
     {
     }
 
     /**
-     * Prefill data for one Steadfast payout.
+     * Build prefill data from parcel rows plus the payout-level charges.
+     * Parcel COD amounts are combined with payout-level due_bills and charges;
+     * no charge is invented or allocated to individual parcels.
      *
-     * Steadfast's API gives only payout-level totals (due_bills = all delivery and
-     * return charges, charges = COD fee), not a charge per parcel. So:
-     *   due_bills -> split across parcels weighted by the zone rate (Dhaka City 65,
-     *                Dhaka Sub-Urban 95, elsewhere 115), so it adds up exactly
-     *   charges   -> COD fee, shared in proportion to each delivered parcel's COD amount
-     * A delivered parcel's charge goes to delivery_charge; a cancelled (returned)
-     * parcel's charge goes to return_charge.
-     *
-     * charge_source is "statement" when the zone rates add up exactly to due_bills
-     * (the per-parcel figures match the Steadfast page), otherwise "estimated".
-     *
-     * @return array{payment_id:string, status:string, paid_at:?string, total:float, charge_source:string, rows:array<int,array>}
+     * @return array{payment_id:string,status:string,paid_at:?string,total:float,due_bills:float,cod_charges:float,payout_deductions:float,charge_source:string,rows:array<int,array>}
      */
     public function steadfastPrefill(string $paymentId): array
     {
-        $payment      = $this->steadfast->payment($paymentId);
+        $payment = $this->steadfast->payment($paymentId);
         $consignments = collect($payment['consignments'] ?? [])->values();
 
         if ($consignments->isEmpty()) {
-            throw new \RuntimeException('That payout has no parcels.');
+            throw new \RuntimeException('That payout has no parcel details.');
         }
-
-        $dueBills = round((float) ($payment['due_bills'] ?? 0), 2);
-        $charges  = round((float) ($payment['charges'] ?? 0), 2);
-
-        $rates          = $consignments->map(fn ($c) => $this->zoneRate((array) $c))->all();
-        $chargeShares   = $this->split($dueBills, $rates);
-        $matchesRates   = abs(array_sum($rates) - $dueBills) < 0.005;
-
-        $deliveredWeights = [];
-
-        foreach ($consignments as $i => $c) {
-            if (strtolower((string) ($c['status'] ?? '')) === 'delivered') {
-                $deliveredWeights[$i] = max((float) ($c['cod_amount'] ?? 0), 0.0);
-            }
-        }
-
-        $codShares = $this->split($charges, $deliveredWeights);
 
         $rows = [];
 
-        foreach ($consignments as $i => $c) {
-            $status  = strtolower((string) ($c['status'] ?? ''));
+        foreach ($consignments as $position => $consignment) {
+            $consignment = (array) $consignment;
+            $invoice = trim((string) ($consignment['invoice'] ?? ''));
+            $status = strtolower(trim((string) ($consignment['status'] ?? '')));
+
+            $consignmentId = trim((string) ($consignment['consignment_id'] ?? ''));
+
+            if ($invoice === '' && $consignmentId === '') {
+                $details = collect([
+                    'consignment' => $consignment['consignment_id'] ?? null,
+                    'tracking'    => $consignment['tracking_code'] ?? null,
+                    'recipient'   => $consignment['recipient_name'] ?? null,
+                    'phone'       => $consignment['recipient_phone'] ?? null,
+                    'COD'         => $consignment['cod_amount'] ?? null,
+                ])
+                    ->filter(fn ($value) => $value !== null && $value !== '')
+                    ->map(fn ($value, $label) => "{$label} {$value}")
+                    ->implode(', ');
+
+                throw new \RuntimeException(sprintf(
+                    'Payout parcel #%d is missing its invoice (%s); nothing was imported.',
+                    $position + 1,
+                    $details !== '' ? $details : 'fields received: ' . implode(', ', array_keys($consignment))
+                ));
+            }
+
+            // Steadfast exposes delivery and COD charges on the payout, not per parcel.
+
+            $codAmount = $consignment['cod_amount'] ?? null;
+            if (! is_numeric($codAmount)) {
+                throw new \RuntimeException("Payout parcel {$invoice} has no numeric cod_amount; nothing was imported.");
+            }
+
             $outcome = match ($status) {
                 'delivered' => 'delivered',
+                'partial_delivered' => 'partial',
                 'cancelled' => 'returned',
-                default     => null, // partial_delivered etc. must be entered by hand
+                default => null,
             };
-
-            $charge = $chargeShares[$i] ?? 0.0;
+            $collected = $outcome === 'returned' ? 0.0 : round((float) $codAmount, 2);
 
             $rows[] = [
-                'invoice'         => (string) ($c['invoice'] ?? ''),
-                'consignment_id'  => (string) ($c['consignment_id'] ?? ''),
-                'status'          => $status,
-                'outcome'         => $outcome,
-                'cod_amount'      => round((float) ($c['cod_amount'] ?? 0), 2),
-                'est_charge'      => $charge,
-                'collected'       => $outcome === 'delivered' ? round((float) ($c['cod_amount'] ?? 0), 2) : 0.0,
-                'delivery_charge' => $outcome === 'delivered' ? $charge : 0.0,
-                'cod_fee'         => $codShares[$i] ?? 0.0,
-                'return_charge'   => $outcome === 'returned' ? $charge : 0.0,
+                'invoice' => $invoice,
+                'consignment_id' => $consignmentId,
+                'recipient' => trim((string) ($consignment['recipient_name'] ?? '')),
+                'phone' => trim((string) ($consignment['recipient_phone'] ?? '')),
+                'status' => $status,
+                'outcome' => $outcome,
+                'cod_amount' => round((float) $codAmount, 2),
+                'collected' => $collected,
+                'delivery_charge' => 0.0,
+                'cod_fee' => 0.0,
+                'return_charge' => 0.0,
             ];
         }
 
+        $dueBills = $payment['due_bills'] ?? null;
+        $codCharges = $payment['charges'] ?? null;
+        if (! is_numeric($dueBills) || ! is_numeric($codCharges)) {
+            throw new \RuntimeException('Steadfast payout detail is missing numeric payout-level due_bills or charges; nothing was imported.');
+        }
+        $total = $payment['total'] ?? $payment['amount'] ?? null;
+        if (! is_numeric($total)) {
+            throw new \RuntimeException('Steadfast payout is missing its numeric total; nothing was imported.');
+        }
+
         return [
-            'payment_id'    => (string) ($payment['payment_id'] ?? $paymentId),
-            'status'        => strtolower((string) ($payment['status_label'] ?? '')),
-            'paid_at'       => $payment['paid_at'] ?? null,
-            'total'         => round((float) ($payment['total'] ?? 0), 2),
-            'charge_source' => $matchesRates ? 'statement' : 'estimated',
-            'rows'          => $rows,
+            'payment_id' => (string) ($payment['payment_id'] ?? $paymentId),
+            'status' => strtolower((string) ($payment['status_label'] ?? '')),
+            'paid_at' => $payment['paid_at'] ?? null,
+            'total' => round((float) $total, 2),
+            'due_bills' => round((float) $dueBills, 2),
+            'cod_charges' => round((float) $codCharges, 2),
+            'payout_deductions' => round((float) $dueBills + (float) $codCharges, 2),
+            'charge_source' => 'payout_totals',
+            'rows' => $rows,
         ];
     }
 
-    /** Steadfast's delivery charge for one parcel, judged by where it was sent. */
-    private function zoneRate(array $consignment): float
-    {
-        $address = strtolower(trim((string) ($consignment['recipient_address'] ?? '')));
-
-        foreach (self::RATE_CARD as $suffix => $rate) {
-            if (str_ends_with($address, $suffix)) {
-                return $rate;
-            }
-        }
-
-        return self::RATE_DEFAULT;
-    }
-
-    /**
-     * Mark parcels on paid Steadfast payouts as paid. Returns how many orders were updated.
-     */
+    /** Mark orders on confirmed paid payouts as paid; retrying is idempotent. */
     public function syncSteadfastPaid(int $maxPages = 3): int
     {
         $updated = 0;
 
         for ($page = 1; $page <= max(1, $maxPages); $page++) {
             $list = $this->steadfast->payments($page);
-
             if (empty($list)) {
                 break;
             }
 
             foreach ($list as $row) {
                 $paymentId = (string) ($row['payment_id'] ?? '');
-
-                if ($paymentId === ''
-                    || strtolower((string) ($row['status_label'] ?? '')) !== 'paid'
-                    || Cache::has("steadfast_payout_synced:{$paymentId}")) {
+                if ($paymentId === '' || strtolower((string) ($row['status_label'] ?? '')) !== 'paid') {
                     continue;
                 }
 
                 $payment = $this->steadfast->payment($paymentId);
+                if (strtolower((string) ($payment['status_label'] ?? '')) !== 'paid') {
+                    continue;
+                }
 
                 foreach ($payment['consignments'] ?? [] as $c) {
+                    $c = (array) $c;
+                    $invoice = trim((string) ($c['invoice'] ?? ''));
+                    $consignmentId = trim((string) ($c['consignment_id'] ?? ''));
+                    if ($invoice === '' && $consignmentId === '') {
+                        continue;
+                    }
+
                     $order = Order::where('courier', 'steadfast')
                         ->where(fn ($q) => $q
-                            ->where('order_number', (string) ($c['invoice'] ?? ''))
-                            ->orWhere('consignment_id', (string) ($c['consignment_id'] ?? '')))
+                            ->when($invoice !== '', fn ($q) => $q->where('order_number', $invoice))
+                            ->when($consignmentId !== '', fn ($q) => $q->orWhere('consignment_id', $consignmentId)))
                         ->first();
 
                     if (! $order) {
                         continue;
                     }
 
+                    $status = strtolower((string) ($c['status'] ?? ''));
+                    if (! in_array($status, ['delivered', 'partial_delivered'], true)) {
+                        continue;
+                    }
+
                     $fields = [
                         'courier_payout_status' => 'paid',
-                        'courier_invoice_id'    => substr($paymentId, 0, 100),
-                        'courier_paid_at'       => $payment['paid_at'] ?? now(),
+                        'courier_invoice_id' => substr($paymentId, 0, 100),
+                        'courier_paid_at' => $payment['paid_at'] ?? now(),
                     ];
-
-                    if (strtolower((string) ($c['status'] ?? '')) === 'delivered' && isset($c['cod_amount']) && is_numeric($c['cod_amount'])) {
+                    if (isset($c['cod_amount']) && is_numeric($c['cod_amount'])) {
                         $fields['courier_collected_amount'] = round((float) $c['cod_amount'], 2);
                     }
 
                     $order->update($fields);
-
-                    // Steadfast has actually paid this payout out, so delivered COD cash is received.
-                    if (in_array(strtolower((string) ($c['status'] ?? '')), ['delivered', 'partial_delivered'], true)) {
-                        $order->markPaidByCourierPayout("Steadfast payout {$paymentId}");
-                    }
-
+                    $order->markPaidByCourierPayout("Steadfast payout {$paymentId}");
                     $updated++;
                 }
-
-                Cache::forever("steadfast_payout_synced:{$paymentId}", true);
             }
         }
 
         return $updated;
-    }
-
-    /**
-     * Split $total across $weights (keys preserved) so the parts add up to exactly $total.
-     *
-     * @param  array<int, int|float>  $weights
-     * @return array<int, float>
-     */
-    private function split(float $total, array $weights): array
-    {
-        if (empty($weights)) {
-            return [];
-        }
-
-        $sum      = array_sum($weights);
-        $count    = count($weights);
-        $out      = [];
-        $assigned = 0.0;
-
-        foreach ($weights as $i => $w) {
-            $amount   = $sum > 0 ? round($total * $w / $sum, 2) : round($total / $count, 2);
-            $out[$i]  = $amount;
-            $assigned += $amount;
-        }
-
-        $last       = array_key_last($out);
-        $out[$last] = round($out[$last] + ($total - $assigned), 2);
-
-        return $out;
     }
 }

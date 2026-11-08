@@ -536,7 +536,22 @@
                     x-transition:enter-end="opacity-100"
                     class="space-y-4" style="display: none;">
 
-                    <p class="text-xs text-gray-500">Control which fields appear on the customer checkout page and whether they are required.</p>
+                    {{-- Checkout mode --}}
+                    <div class="flex items-start justify-between gap-4 bg-gray-50 border border-gray-100 rounded-2xl px-5 py-4">
+                        <div class="min-w-0">
+                            <p class="text-sm font-bold text-gray-800">Enable full Cart &amp; Checkout pages</p>
+                            <p class="text-xs text-gray-500 mt-1 leading-relaxed">
+                                <strong>ON:</strong> customers can use the Cart page, the Checkout page and Quick Checkout.<br>
+                                <strong>OFF:</strong> Quick Checkout is the only way to order. The Cart button opens the Quick Checkout drawer, and <code class="bg-gray-100 px-1 rounded">/cart</code> and <code class="bg-gray-100 px-1 rounded">/checkout</code> redirect to the shop.
+                            </p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-0.5">
+                            <input type="checkbox" wire:model="full_checkout_enabled" value="1" class="sr-only peer">
+                            <div class="w-10 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+                        </label>
+                    </div>
+
+                    <p class="text-xs text-gray-500">Control which fields appear on the customer checkout page and whether they are required. These also apply to the landing pages.</p>
 
                     {{-- Helper blade: one row per field --}}
                     @php

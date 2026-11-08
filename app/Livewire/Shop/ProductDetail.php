@@ -211,7 +211,20 @@ class ProductDetail extends Component
             currency: 'BDT'
         );
 
+        if (! $this->fullCheckoutEnabled()) {
+            // Quick-checkout-only mode: open the drawer instead of redirecting.
+            $this->isAddingToCart = false;
+            $this->dispatch('buy-now-clicked');
+
+            return null;
+        }
+
         return redirect()->route('cart');
+    }
+
+    private function fullCheckoutEnabled(): bool
+    {
+        return (bool) (int) Setting::get('full_checkout_enabled', '1');
     }
 
     /**
@@ -274,6 +287,12 @@ class ProductDetail extends Component
             quantity: 1,
             currency: 'BDT'
         );
+
+        if (! $this->fullCheckoutEnabled()) {
+            $this->dispatch('buy-now-clicked');
+
+            return null;
+        }
 
         return redirect()->route('cart');
     }

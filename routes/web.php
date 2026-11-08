@@ -42,6 +42,7 @@ use App\Http\Controllers\LandingController;
 Route::prefix('lp')->name('lp.')->group(function () {
     Route::get('/{slug}', [LandingController::class, 'show'])->name('show');
     Route::post('/{slug}/initiate-checkout', [LandingController::class, 'initiateCheckout'])->name('initiate-checkout');
+    Route::post('/{slug}/autosave', [LandingController::class, 'autosave'])->middleware('throttle:120,1')->name('autosave');
     Route::post('/{slug}/order', [LandingController::class, 'placeOrder'])->name('order');
     Route::get('/{slug}/thank-you/{order}', [LandingController::class, 'thankYou'])->name('thanks');
 });
@@ -54,7 +55,7 @@ Route::get('/',                    Home::class)->name('home');
 Route::get('/shop',                ProductList::class)->name('shop');
 Route::get('/shop/{slug}',         ProductDetail::class)->name('product.detail');
 Route::get('/category/{slug}',     ProductList::class)->name('category');
-Route::get('/cart',                CartPage::class)->name('cart');
+Route::get('/cart',                CartPage::class)->middleware(\App\Http\Middleware\RequireFullCheckout::class)->name('cart');
 
 // ── Dedicated hardcoded landing page: Collagen Mix Beetroot Juice ──
 Route::get('/collagen-mix-beetroot-juice', [\App\Http\Controllers\CollagenLandingController::class, 'show'])->name('collagen.show');
@@ -79,7 +80,7 @@ Route::post('/shutki/initiate-checkout', [\App\Http\Controllers\ShutkiLandingCon
 Route::post('/shutki/shipping-quote', [\App\Http\Controllers\ShutkiLandingController::class, 'shippingQuote'])->middleware('throttle:60,1')->name('shutki.shipping-quote');
 
 // REMOVED: ->middleware('auth') so guests can access these!
-Route::get('/checkout',            Checkout::class)->name('checkout');
+Route::get('/checkout',            Checkout::class)->middleware(\App\Http\Middleware\RequireFullCheckout::class)->name('checkout');
 Route::get('/order/success/{order}', OrderSuccess::class)->name('order.success');
 Route::get('/flash-sale', \App\Livewire\Shop\FlashSale::class)->name('flash-sale');
 Route::get('/track-order/{orderNumber?}', OrderTracking::class)->name('orders.track');
@@ -95,6 +96,12 @@ Route::post('/_t/ping', [\App\Http\Controllers\VisitorTrackController::class, 'p
     ->middleware('throttle:300,1')
     ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class])
     ->name('track.ping');
+
+// Page-leave save for the cart checkout / quick checkout (sent by public/js/incomplete-capture.js)
+Route::post('/_t/ic', \App\Http\Controllers\IncompleteOrderBeaconController::class)
+    ->middleware('throttle:60,1')
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class])
+    ->name('track.incomplete');
 
 // ── MyKhata app pages (public; used for Google OAuth branding verification) ──
 Route::view('/mykhata', 'mykhata.home')->name('mykhata.home');
@@ -208,6 +215,13 @@ Route::prefix('admin')
         Route::post('/products-v2/{product}/toggle-active', [\App\Http\Controllers\Admin\ProductTableController::class, 'toggleActive'])->name('admin.products-v2.toggle-active')->middleware('can:products.edit');
         Route::post('/products-v2/{product}/toggle-featured', [\App\Http\Controllers\Admin\ProductTableController::class, 'toggleFeatured'])->name('admin.products-v2.toggle-featured')->middleware('can:products.edit');
         Route::delete('/products-v2/{product}', [\App\Http\Controllers\Admin\ProductTableController::class, 'destroy'])->name('admin.products-v2.destroy')->middleware('can:products.edit');
+
+        // ── Vue/PrimeVue pilot: Product form (v2) ──
+        Route::get('/products-v2/create', [\App\Http\Controllers\Admin\ProductFormController::class, 'create'])->name('admin.products-v2.create')->middleware('can:products.create');
+        Route::post('/products-v2/check-sku', [\App\Http\Controllers\Admin\ProductFormController::class, 'checkSku'])->name('admin.products-v2.check-sku')->middleware('can:products.view');
+        Route::post('/products-v2', [\App\Http\Controllers\Admin\ProductFormController::class, 'store'])->name('admin.products-v2.store')->middleware('can:products.create');
+        Route::get('/products-v2/{product}/edit', [\App\Http\Controllers\Admin\ProductFormController::class, 'edit'])->name('admin.products-v2.edit')->whereNumber('product')->middleware('can:products.edit');
+        Route::post('/products-v2/{product}', [\App\Http\Controllers\Admin\ProductFormController::class, 'update'])->name('admin.products-v2.update')->whereNumber('product')->middleware('can:products.edit');
         Route::get('/faq-library',                 FaqLibraryManager::class)->name('admin.faq-library')->middleware('can:dashboard.view');
         Route::get('/orders',                     Orders::class)->name('admin.orders')->middleware('can:orders.view');
         Route::get('/orders/thermal-labels',      [InvoiceController::class, 'thermalLabels'])->name('admin.orders.thermal-labels')->middleware('can:orders.view');

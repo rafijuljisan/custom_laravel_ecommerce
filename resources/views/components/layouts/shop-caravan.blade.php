@@ -14,6 +14,9 @@
     $whatsapp     = (string) $s('whatsapp', '');
     $freeAbove    = (float) $s('free_shipping_above', 0);
 
+    // Admin → Settings → Checkout Fields: full Cart/Checkout pages on or off
+    $fullCheckout = (bool) (int) $s('full_checkout_enabled', '1');
+
     // ── Caravan options (Admin → Settings → Appearance) ────────────────
     $logoSubtitle = (string) $s('caravan_logo_subtitle', '');
     $topbarText   = (string) ($s('caravan_topbar_text') ?: ($freeAbove > 0 ? 'Free delivery on orders over ৳ ' . number_format($freeAbove) : ''));
@@ -173,7 +176,9 @@
                     <svg viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 14a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7z"/></svg>
                     <span class="cv-lbl">{{ auth()->check() ? 'Account' : 'Login' }}</span>
                 </a>
-                <a href="{{ route('cart') }}" aria-label="Cart">
+                <a href="{{ $fullCheckout ? route('cart') : '#' }}"
+                   @unless ($fullCheckout) @click.prevent="quickCheckoutOpen = true" @endunless
+                   aria-label="Cart">
                     <svg viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h10L20 7H6.5M9 20a1 1 0 1 0 0 .1M17 20a1 1 0 1 0 0 .1"/></svg>
                     <span class="cv-lbl">Cart</span>
                     <div class="cv-cnt">@livewire('shop.cart-count')</div>
@@ -353,7 +358,8 @@
     <nav class="cv-mb" aria-label="Quick navigation">
         <a href="{{ route('home') }}">Home</a>
         <a href="{{ route('shop') }}">Shop</a>
-        <a href="{{ route('cart') }}">Cart (<span class="cv-mb-count">@livewire('shop.cart-count')</span>)</a>
+        <a href="{{ $fullCheckout ? route('cart') : '#' }}"
+           @unless ($fullCheckout) @click.prevent="quickCheckoutOpen = true" @endunless>Cart (<span class="cv-mb-count">@livewire('shop.cart-count')</span>)</a>
         @if ($storePhone !== '')
             <a href="tel:{{ $storePhone }}">Call</a>
         @else

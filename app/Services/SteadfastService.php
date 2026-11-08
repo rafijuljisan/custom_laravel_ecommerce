@@ -164,9 +164,19 @@ class SteadfastService
     // Balance
     // ---------------------------------------------------------------
 
-    public function getBalance(): int
+    public function getBalance(): float
     {
-        return (int) ($this->request('get', '/get_balance')['current_balance'] ?? 0);
+        if (! $this->isConfigured()) {
+            throw new \RuntimeException('Steadfast is not configured yet. Add your API credentials in Settings.');
+        }
+
+        $body = $this->request('get', '/get_balance');
+
+        if (! array_key_exists('current_balance', $body) || ! is_numeric($body['current_balance'])) {
+            throw new \RuntimeException('Steadfast returned an invalid balance response (missing numeric current_balance).');
+        }
+
+        return round((float) $body['current_balance'], 2);
     }
 
     // ---------------------------------------------------------------
@@ -434,7 +444,13 @@ class SteadfastService
             throw new \RuntimeException('Steadfast is not configured yet. Add your API credentials in Settings.');
         }
 
-        $body = $this->request('get', '/payments/' . rawurlencode(trim($paymentId)));
+        $numericId = preg_replace('/\\D+/', '', trim($paymentId));
+
+        if ($numericId === '') {
+            throw new \InvalidArgumentException('Enter a valid numeric Steadfast payout ID.');
+        }
+
+        $body = $this->request('get', '/payments/' . $numericId);
 
         if (empty($body['payment']) || ! is_array($body['payment'])) {
             throw new \RuntimeException("Steadfast: payout {$paymentId} was not found.");

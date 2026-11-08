@@ -36,7 +36,7 @@ class ProductRowResource extends JsonResource
             'status'         => $this->status,
             'created_at'     => $this->created_at?->format('M j, Y'),
 
-            'edit_url'       => route('admin.products.edit', $this->id),
+            'edit_url'       => route('admin.products-v2.edit', $this->id),
             'view_url'       => route('product.detail', $this->slug),
         ];
     }

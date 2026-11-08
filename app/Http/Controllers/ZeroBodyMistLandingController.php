@@ -121,7 +121,7 @@ class ZeroBodyMistLandingController extends Controller
         $name  = trim((string) $request->input('name', ''));
         $phone = trim((string) $request->input('phone', ''));
 
-        if ($name === '' || $phone === '') {
+        if (! IncompleteOrderService::isValidPhone($phone)) {
             return response()->json(['ok' => false]);
         }
 

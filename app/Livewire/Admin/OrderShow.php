@@ -1177,6 +1177,74 @@ class OrderShow extends Component
     }
 
     /**
+     * Link a parcel that was booked directly on the Steadfast website to this order,
+     * so payout imports can match it by consignment ID. Nothing is sent to Steadfast.
+     */
+    public function linkSteadfastParcel(string $consignmentId, string $trackingCode = ''): void
+    {
+        abort_unless(auth()->user()->can('orders.edit'), 403);
+
+        $consignmentId = trim($consignmentId);
+        $trackingCode  = trim($trackingCode);
+
+        if (! preg_match('/^\d{1,20}$/', $consignmentId)) {
+            session()->flash('error', 'Enter the Steadfast consignment ID (digits only).');
+            return;
+        }
+
+        if (mb_strlen($trackingCode) > 100) {
+            session()->flash('error', 'Tracking code must be 100 characters or fewer.');
+            return;
+        }
+
+        try {
+            DB::transaction(function () use ($consignmentId, $trackingCode) {
+                $order = Order::lockForUpdate()->findOrFail($this->orderId);
+
+                if ($order->courier) {
+                    throw new \DomainException('This order is already booked with ' . ucfirst($order->courier) . '.');
+                }
+
+                if ($order->isDirectDelivery()) {
+                    throw new \DomainException('This order is set to Direct Delivery. Undo it first.');
+                }
+
+                $takenBy = Order::where('consignment_id', $consignmentId)
+                    ->where('id', '!=', $order->id)
+                    ->value('order_number');
+
+                if ($takenBy) {
+                    throw new \DomainException("Consignment {$consignmentId} is already linked to order #{$takenBy}.");
+                }
+
+                $order->update([
+                    'courier'         => 'steadfast',
+                    'consignment_id'  => $consignmentId,
+                    'tracking_number' => $trackingCode !== '' ? $trackingCode : $order->tracking_number,
+                ]);
+
+                OrderStatusHistory::create([
+                    'order_id'   => $order->id,
+                    'status'     => $order->status,
+                    'note'       => "Linked to Steadfast consignment {$consignmentId} (booked outside the system) by " . (auth()->user()->name ?? 'admin'),
+                    'created_at' => now(),
+                ]);
+            });
+        } catch (\DomainException $e) {
+            session()->flash('error', $e->getMessage());
+            return;
+        } catch (\Throwable $e) {
+            Log::error('Steadfast parcel link failed', ['order' => $this->orderId, 'error' => $e->getMessage()]);
+            session()->flash('error', 'Could not link the parcel: ' . $e->getMessage());
+            return;
+        }
+
+        $this->fillTrackingFields($this->findOrder());
+
+        session()->flash('success', 'Steadfast parcel linked. Use Sync Status to pull its current status.');
+    }
+
+    /**
      * Undo direct delivery (only before it has been shipped) so a courier can be booked.
      */
     public function revertDirectDelivery(): void

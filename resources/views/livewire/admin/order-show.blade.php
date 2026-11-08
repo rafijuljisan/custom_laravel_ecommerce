@@ -944,7 +944,36 @@
                             </button>
                         </div>
                     </div>
-                @endif
+
+                    {{-- Link a parcel booked directly on the Steadfast website --}}
+                    @can('orders.edit')
+                        <div x-data="{ open: false }" class="space-y-2">
+                            <button type="button" x-on:click="open = ! open"
+                                class="w-full py-2.5 bg-white hover:bg-gray-50 text-indigo-700 border border-indigo-200 text-xs font-bold rounded-xl transition flex items-center justify-center gap-2">
+                                <span class="material-symbols-outlined text-[16px]">link</span>
+                                Link Steadfast parcel (booked on their website)
+                            </button>
+
+                            <div x-show="open" x-cloak class="space-y-2 bg-indigo-50/50 border border-indigo-100 rounded-xl p-3.5">
+                                <p class="text-[11px] text-gray-500">
+                                    Use this when the parcel was entered directly in Steadfast. It only saves the IDs on this order; nothing is sent to Steadfast.
+                                </p>
+                                <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider">Consignment ID</label>
+                                <input type="text" x-ref="linkConsignment" inputmode="numeric" maxlength="20" placeholder="e.g. 313500723"
+                                    class="w-full text-xs font-mono rounded-lg border border-gray-200 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider">Tracking code (optional)</label>
+                                <input type="text" x-ref="linkTracking" maxlength="100" placeholder="e.g. SFR261027ST44AE70DBD"
+                                    class="w-full text-xs font-mono rounded-lg border border-gray-200 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <button type="button"
+                                    wire:loading.attr="disabled" wire:target="linkSteadfastParcel"
+                                    x-on:click="$wire.linkSteadfastParcel($refs.linkConsignment.value, $refs.linkTracking.value); open = false"
+                                    class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-bold rounded-lg transition">
+                                    <span wire:loading.remove wire:target="linkSteadfastParcel">Link Parcel</span>
+                                    <span wire:loading wire:target="linkSteadfastParcel">Linking…</span>
+                                </button>
+                            </div>
+                        </div>
+                    @endcan                @endif
             </div>
 
             {{-- ── C. Shipment Tracking ──────────────────────────────────────── --}}

@@ -425,444 +425,365 @@
     @endif
 
     {{-- ============================================================
-         Filters
+         Filters: toolbar row + right-side drawer
     ============================================================ --}}
-    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 sm:p-4" x-data="{ filtersOpen: false }">
-        @php
-            $activeFilterCount = collect([$dateStart, $dateEnd, $statusFilter, $orderLimitFilter, $methodFilter, $courierFilter, $channelFilter, $sourceFilter, $paymentStatusFilter, $settlementFilter, $fraudFilter, $metaFilter, $stuckFilter, $courierStatusFilter, $zoneFilter, $cityFilter, $deliveredFrom, $deliveredTo, $settledFrom, $settledTo, $customerTypeFilter])->filter()->count()
-                + (! empty($productFilter) ? 1 : 0)
-                + ($flaggedOnly ? 1 : 0)
-                + (! empty($macroFilters) ? 1 : 0);
-        @endphp
-        <div class="flex flex-col lg:flex-row lg:flex-wrap gap-3 lg:items-end">
+    @php
+        // ---- Drawer option lists ------------------------------------------------
+        $stuckOptions = ['' => 'Not filtered', 'any' => 'All stuck orders']
+            + collect(\App\Livewire\Admin\Orders::STUCK_RULES)->map(fn ($r) => $r['label'])->all();
 
-            {{-- Dates: collapsed on mobile, inline on desktop --}}
-            <div class="grid-cols-2 gap-2 lg:contents" :class="filtersOpen ? 'grid' : 'hidden'">
-                <div>
-                    <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Start Date</label>
-                    <input type="date" wire:model.live="dateStart"
-                        class="w-full lg:w-auto px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
-                </div>
-                <div>
-                    <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">End Date</label>
-                    <input type="date" wire:model.live="dateEnd"
-                        class="w-full lg:w-auto px-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
-                </div>
+        $courierOpts = ['' => 'All couriers']
+            + collect($couriers)->mapWithKeys(fn ($c) => [$c => ucfirst($c)])->all();
+
+        $courierStatusOpts = ['' => 'Any', '__unbooked' => 'Unbooked (needs a courier)']
+            + $courierStatuses->mapWithKeys(fn ($cs) => [$cs => ucfirst(str_replace(['_', '-'], ' ', $cs))])->all();
+
+        $amountOpts = [
+            ''          => 'Any amount',
+            'lt500'     => 'Under ৳500',
+            '500-1000'  => '৳500 – ৳1,000',
+            '1000-5000' => '৳1,000 – ৳5,000',
+            'gt5000'    => 'Over ৳5,000',
+        ];
+
+        $methodOpts = ['' => 'All methods']
+            + $paymentMethods->mapWithKeys(fn ($m) => [$m => ucfirst($m)])->all();
+
+        $zoneOpts = ['' => 'All zones']
+            + $zoneOptions->mapWithKeys(fn ($z) => [(string) $z->id => $z->name])->all();
+
+        $cityOpts = ['' => 'All cities']
+            + $cityOptions->mapWithKeys(fn ($c) => [$c->city => $c->city . ' (' . number_format($c->total) . ')'])->all();
+
+        $sourceOpts = ['' => 'All sources']
+            + \App\Services\TrafficSource::SOURCES
+            + ['unknown' => 'Unknown (not tracked)'];
+
+        // ---- Drawer layout: section => fields ------------------------------------
+        // type 'select' = [label, model, options] | type 'dates' = [label, fromModel, toModel]
+        $drawerSections = [
+            'Fulfilment' => [
+                ['type' => 'select', 'label' => 'Courier',        'model' => 'courierFilter',       'options' => $courierOpts],
+                ['type' => 'select', 'label' => 'Courier status', 'model' => 'courierStatusFilter', 'options' => $courierStatusOpts],
+                ['type' => 'select', 'label' => 'Stuck orders',   'model' => 'stuckFilter',         'options' => $stuckOptions],
+                ['type' => 'dates',  'label' => 'Delivered between', 'from' => 'deliveredFrom', 'to' => 'deliveredTo'],
+            ],
+            'Payment' => [
+                ['type' => 'select', 'label' => 'Order amount',       'model' => 'orderLimitFilter',    'options' => $amountOpts],
+                ['type' => 'select', 'label' => 'Payment method',     'model' => 'methodFilter',        'options' => $methodOpts],
+                ['type' => 'select', 'label' => 'Payment status',     'model' => 'paymentStatusFilter', 'options' => ['' => 'Any', 'unpaid' => 'Unpaid', 'paid' => 'Paid', 'refunded' => 'Refunded']],
+                ['type' => 'select', 'label' => 'Courier settlement', 'model' => 'settlementFilter',    'options' => ['' => 'Any', 'settled' => 'Settled', 'unsettled' => 'Delivered, awaiting payout', 'reversed' => 'Settlement reversed']],
+                ['type' => 'dates',  'label' => 'Settled between', 'from' => 'settledFrom', 'to' => 'settledTo'],
+            ],
+            'Customer & location' => [
+                ['type' => 'select', 'label' => 'Customer', 'model' => 'customerTypeFilter', 'options' => [
+                    ''           => 'Any customer',
+                    'new'        => 'New (1 order)',
+                    'repeat'     => 'Repeat (2 to 5 orders)',
+                    'vip'        => 'VIP (more than 5 orders)',
+                    'had_return' => 'Has a previous return',
+                    'had_cancel' => 'Has a previous cancellation',
+                ]],
+                ['type' => 'select', 'label' => 'Zone', 'model' => 'zoneFilter', 'options' => $zoneOpts],
+                ['type' => 'select', 'label' => 'City', 'model' => 'cityFilter', 'options' => $cityOpts],
+            ],
+            'Source & risk' => [
+                ['type' => 'select', 'label' => 'Sales channel', 'model' => 'channelFilter', 'options' => ['' => 'All channels', 'online_store' => 'Online Store', 'facebook_shop' => 'Facebook Shop', 'manual' => 'Manual Order']],
+                ['type' => 'select', 'label' => 'Traffic source', 'model' => 'sourceFilter',  'options' => $sourceOpts],
+                ['type' => 'select', 'label' => 'Fraud check',    'model' => 'fraudFilter',   'options' => ['' => 'Any', 'fraud' => 'Fraud', 'suspicious' => 'Suspicious', 'safe' => 'Safe', 'unchecked' => 'Not checked']],
+                ['type' => 'select', 'label' => 'Meta purchase',  'model' => 'metaFilter',    'options' => ['' => 'Any', 'sent' => 'Purchase sent', 'not_sent' => 'Purchase not sent']],
+            ],
+        ];
+
+        $selectClass = 'w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500';
+        $dateClass   = 'w-full h-10 px-2.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500';
+
+        // Only filters that live INSIDE the drawer count toward the badge.
+        $drawerFilterCount = collect([
+            $courierFilter, $courierStatusFilter, $stuckFilter, $deliveredFrom, $deliveredTo,
+            $orderLimitFilter, $methodFilter, $paymentStatusFilter, $settlementFilter, $settledFrom, $settledTo,
+            $customerTypeFilter, $zoneFilter, $cityFilter,
+            $channelFilter, $sourceFilter, $fraudFilter, $metaFilter,
+        ])->filter(fn ($v) => $v !== '' && $v !== null)->count() + (! empty($productFilter) ? 1 : 0);
+    @endphp
+
+    <div x-data="{ filtersOpen: false }"
+         x-on:keydown.escape.window="filtersOpen = false"
+         x-effect="document.body.classList.toggle('overflow-hidden', filtersOpen)">
+
+        {{-- ================= Toolbar row ================= --}}
+        <div class="flex flex-wrap items-center gap-2">
+
+            {{-- Search --}}
+            <div class="relative flex-1 min-w-[220px]">
+                <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                </svg>
+                <input type="text" wire:model.live.debounce.300ms="search"
+                    placeholder="Search order, name, phone, tracking, address…"
+                    class="w-full h-10 pl-10 pr-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
             </div>
 
-            {{-- Search (always visible) + Filters toggle (mobile only) --}}
-            <div class="order-first lg:order-none flex items-center gap-2 lg:flex-1 lg:min-w-[200px]">
-                <div class="relative flex-1 min-w-0">
-                    <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                    </svg>
-                    <input type="text" wire:model.live.debounce.300ms="search" placeholder="Search order #, name, phone, CID, tracking, address, SET-…"
-                        class="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 focus:bg-white transition">
-                </div>
-                <button type="button" @click="filtersOpen = !filtersOpen"
-                    class="lg:hidden shrink-0 inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-sm font-bold transition"
-                    :class="filtersOpen ? 'border-primary-300 bg-primary-50 text-primary-700' : 'border-gray-200 bg-white text-gray-700'">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h18M6 12h12M10 20h4"/></svg>
-                    Filters
-                    @if ($activeFilterCount > 0)
-                        <span class="min-w-[18px] h-[18px] px-1 rounded-full bg-primary-600 text-white text-[10px] font-black inline-flex items-center justify-center">{{ $activeFilterCount }}</span>
-                    @endif
-                </button>
+            {{-- Date range --}}
+            <div class="flex items-center gap-2">
+                <input type="date" wire:model.live="dateStart"
+                    class="h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                <span class="text-xs text-slate-400">to</span>
+                <input type="date" wire:model.live="dateEnd"
+                    class="h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
             </div>
 
-            {{-- Dropdown filters: 2-column grid on mobile, inline on desktop --}}
-            <div class="grid-cols-2 gap-2 lg:contents" :class="filtersOpen ? 'grid' : 'hidden'">
-            <x-admin.filter-dropdown label="Status" :active="$statusFilter !== ''">
-                <div class="space-y-1">
-                    <button type="button" wire:click="$set('statusFilter', '')"
-                        class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $statusFilter === '' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                        All
-                    </button>
-                    @foreach ($orderStatuses as $val => $meta)
-                        <button type="button" wire:click="$set('statusFilter', '{{ $val }}')"
-                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $statusFilter === $val ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                            {{ $meta['label'] }}
-                        </button>
-                    @endforeach
-                </div>
-            </x-admin.filter-dropdown>
+            {{-- Status --}}
+            <select wire:model.live="statusFilter"
+                class="h-10 pl-3 pr-8 rounded-lg border border-slate-200 bg-white text-sm text-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 cursor-pointer">
+                <option value="">All statuses</option>
+                @foreach ($orderStatuses as $val => $meta)
+                    <option value="{{ $val }}">{{ $meta['label'] }}</option>
+                @endforeach
+            </select>
 
-            <x-admin.filter-dropdown label="Order Limits" :active="$orderLimitFilter !== ''">
-                <div class="space-y-1">
-                    @foreach (['' => 'Any amount', 'lt500' => 'Under ৳500', '500-1000' => '৳500 – ৳1,000', '1000-5000' => '৳1,000 – ৳5,000', 'gt5000' => 'Over ৳5,000'] as $val => $label)
-                        <button type="button" wire:click="$set('orderLimitFilter', '{{ $val }}')"
-                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $orderLimitFilter === $val ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                            {{ $label }}
-                        </button>
-                    @endforeach
-                </div>
-            </x-admin.filter-dropdown>
+            {{-- Flagged toggle --}}
+            <button type="button" wire:click="$toggle('flaggedOnly')"
+                class="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-lg border text-sm font-medium transition
+                       {{ $flaggedOnly ? 'border-red-300 bg-red-50 text-red-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50' }}">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21V5m0 0h13l-2 4 2 4H3"/></svg>
+                Flagged
+            </button>
 
-            <x-admin.filter-dropdown label="Method" :active="$methodFilter !== ''">
-                <div class="space-y-1">
-                    <button type="button" wire:click="$set('methodFilter', '')"
-                        class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $methodFilter === '' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                        All Methods
-                    </button>
-                    @foreach ($paymentMethods as $method)
-                        <button type="button" wire:click="$set('methodFilter', '{{ $method }}')"
-                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold capitalize {{ $methodFilter === $method ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                            {{ $method }}
-                        </button>
-                    @endforeach
-                </div>
-            </x-admin.filter-dropdown>
+            {{-- Filters (opens drawer) --}}
+            <button type="button" @click="filtersOpen = true"
+                class="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-lg border text-sm font-medium transition
+                       {{ $drawerFilterCount > 0 ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50' }}">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M7 12h10M10 18h4"/></svg>
+                Filters
+                @if ($drawerFilterCount > 0)
+                    <span class="min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold inline-flex items-center justify-center">{{ $drawerFilterCount }}</span>
+                @endif
+            </button>
 
-            <x-admin.filter-dropdown label="Courier" :active="$courierFilter !== ''">
-                <div class="space-y-1">
-                    <button type="button" wire:click="$set('courierFilter', '')"
-                        class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $courierFilter === '' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                        All Couriers
-                    </button>
-                    @foreach ($couriers as $courier)
-                        <button type="button" wire:click="$set('courierFilter', '{{ $courier }}')"
-                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold capitalize {{ $courierFilter === $courier ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                            {{ ucfirst($courier) }}
-                        </button>
-                    @endforeach
-                </div>
-            </x-admin.filter-dropdown>
+            {{-- Export (right) --}}
+            <button type="button" wire:click="downloadAllOrders"
+                wire:loading.attr="disabled" wire:target="downloadAllOrders"
+                class="ml-auto inline-flex items-center gap-1.5 h-10 px-3 text-sm font-medium text-slate-600 hover:text-slate-900 transition disabled:opacity-60">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+                <span wire:loading.remove wire:target="downloadAllOrders">Export</span>
+                <span wire:loading wire:target="downloadAllOrders">Exporting…</span>
+            </button>
+        </div>
 
-            <x-admin.filter-dropdown label="Channel" :active="$channelFilter !== ''">
-                <div class="space-y-1">
-                    @foreach (['' => 'All Channels', 'online_store' => 'Online Store', 'facebook_shop' => 'Facebook Shop', 'manual' => 'Manual Order'] as $val => $label)
-                        <button type="button" wire:click="$set('channelFilter', '{{ $val }}')"
-                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $channelFilter === $val ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                            {{ $label }}
-                        </button>
-                    @endforeach
-                </div>
-            </x-admin.filter-dropdown>
+        {{-- ================= Drawer ================= --}}
+        <div x-show="filtersOpen" x-cloak class="fixed inset-0 z-50">
+            {{-- Backdrop --}}
+            <div x-show="filtersOpen"
+                 x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+                 x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+                 class="absolute inset-0 bg-slate-900/50" @click="filtersOpen = false"></div>
 
-            <x-admin.filter-dropdown label="Source" :active="$sourceFilter !== ''">
-                <div class="space-y-1">
-                    <button type="button" wire:click="$set('sourceFilter', '')"
-                        class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $sourceFilter === '' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                        All Sources
-                    </button>
-                    @foreach (\App\Services\TrafficSource::SOURCES as $srcKey => $srcLabel)
-                        <button type="button" wire:click="$set('sourceFilter', '{{ $srcKey }}')"
-                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $sourceFilter === $srcKey ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                            {{ $srcLabel }}
-                        </button>
-                    @endforeach
-                    <button type="button" wire:click="$set('sourceFilter', 'unknown')"
-                        class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $sourceFilter === 'unknown' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                        Unknown (not tracked)
+            {{-- Panel --}}
+            <aside x-show="filtersOpen"
+                   x-transition:enter="transition ease-out duration-200" x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0"
+                   x-transition:leave="transition ease-in duration-150" x-transition:leave-start="translate-x-0" x-transition:leave-end="translate-x-full"
+                   class="absolute right-0 top-0 h-full w-full sm:w-[380px] bg-white shadow-2xl flex flex-col">
+
+                {{-- Header --}}
+                <div class="flex items-center justify-between px-6 pt-6 pb-4 shrink-0">
+                    <h2 class="text-2xl font-bold text-slate-700 tracking-tight">Filters</h2>
+                    <button type="button" @click="filtersOpen = false" class="text-slate-400 hover:text-slate-700 transition" aria-label="Close filters">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                     </button>
                 </div>
-            </x-admin.filter-dropdown>
 
-            <x-admin.filter-dropdown label="Payment" :active="$paymentStatusFilter !== ''">
-                <div class="space-y-1">
-                    @foreach (['' => 'Any payment status', 'unpaid' => 'Unpaid', 'paid' => 'Paid', 'refunded' => 'Refunded'] as $val => $label)
-                        <button type="button" wire:click="$set('paymentStatusFilter', '{{ $val }}')"
-                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $paymentStatusFilter === $val ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                            {{ $label }}
-                        </button>
+                {{-- Body --}}
+                <div class="flex-1 overflow-y-auto px-6 pb-6">
+                    @foreach ($drawerSections as $sectionTitle => $fields)
+                        <section wire:key="drawer-sec-{{ \Illuminate\Support\Str::slug($sectionTitle) }}"
+                                 class="{{ $loop->first ? '' : 'border-t border-slate-100 mt-6 pt-6' }}">
+                            <h3 class="text-sm font-bold text-slate-800 mb-3">{{ $sectionTitle }}</h3>
+
+                            <div class="space-y-3.5">
+                                @foreach ($fields as $field)
+                                    @if ($field['type'] === 'select')
+                                        <div>
+                                            <label class="block text-xs text-slate-500 mb-1">{{ $field['label'] }}</label>
+                                            <select wire:model.live="{{ $field['model'] }}" class="{{ $selectClass }}">
+                                                @foreach ($field['options'] as $optVal => $optLabel)
+                                                    <option value="{{ $optVal }}">{{ $optLabel }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    @else
+                                        <div>
+                                            <label class="block text-xs text-slate-500 mb-1">{{ $field['label'] }}</label>
+                                            <div class="grid grid-cols-2 gap-2">
+                                                <input type="date" wire:model.live="{{ $field['from'] }}" class="{{ $dateClass }}">
+                                                <input type="date" wire:model.live="{{ $field['to'] }}" class="{{ $dateClass }}">
+                                            </div>
+                                        </div>
+                                    @endif
+                                @endforeach
+                            </div>
+                        </section>
                     @endforeach
-                </div>
-            </x-admin.filter-dropdown>
 
-            <x-admin.filter-dropdown label="Settlement" :active="$settlementFilter !== ''">
-                <div class="space-y-1">
-                    @foreach (['' => 'Any', 'settled' => 'Settled', 'unsettled' => 'Delivered, awaiting payout', 'reversed' => 'Settlement reversed'] as $val => $label)
-                        <button type="button" wire:click="$set('settlementFilter', '{{ $val }}')"
-                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $settlementFilter === $val ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                            {{ $label }}
-                        </button>
-                    @endforeach
-                </div>
-            </x-admin.filter-dropdown>
-
-            <x-admin.filter-dropdown label="Stuck" :active="$stuckFilter !== ''">
-                @php
-                    $stuckOptions = ['' => 'Not filtered', 'any' => 'All stuck orders']
-                        + collect(\App\Livewire\Admin\Orders::STUCK_RULES)->map(fn ($r) => $r['label'])->all();
-                @endphp
-                <div class="space-y-1">
-                    @foreach ($stuckOptions as $val => $label)
-                        <button type="button" wire:click="$set('stuckFilter', '{{ $val }}')"
-                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $stuckFilter === (string) $val ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                            {{ $label }}
-                        </button>
-                    @endforeach
-                </div>
-            </x-admin.filter-dropdown>
-
-            <x-admin.filter-dropdown label="Fraud" :active="$fraudFilter !== ''">
-                <div class="space-y-1">
-                    @foreach (['' => 'Any', 'fraud' => 'Fraud', 'suspicious' => 'Suspicious', 'safe' => 'Safe', 'unchecked' => 'Not checked'] as $val => $label)
-                        <button type="button" wire:click="$set('fraudFilter', '{{ $val }}')"
-                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $fraudFilter === $val ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                            {{ $label }}
-                        </button>
-                    @endforeach
-                </div>
-            </x-admin.filter-dropdown>
-
-            <x-admin.filter-dropdown label="Meta" :active="$metaFilter !== ''">
-                <div class="space-y-1">
-                    @foreach (['' => 'Any', 'sent' => 'Purchase sent', 'not_sent' => 'Purchase not sent'] as $val => $label)
-                        <button type="button" wire:click="$set('metaFilter', '{{ $val }}')"
-                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $metaFilter === $val ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                            {{ $label }}
-                        </button>
-                    @endforeach
-                </div>
-            </x-admin.filter-dropdown>
-
-            <x-admin.filter-dropdown label="Courier status" :active="$courierStatusFilter !== ''">
-                <div class="space-y-1 max-h-72 overflow-y-auto">
-                    <button type="button" wire:click="$set('courierStatusFilter', '')"
-                        class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $courierStatusFilter === '' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                        Any
-                    </button>
-                    <button type="button" wire:click="$set('courierStatusFilter', '__unbooked')"
-                        class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $courierStatusFilter === '__unbooked' ? 'bg-amber-50 text-amber-800' : 'text-amber-700 hover:bg-amber-50' }}">
-                        ⚠ Unbooked (needs a courier)
-                    </button>
-                    @foreach ($courierStatuses as $cs)
-                        <button type="button" wire:key="cs-opt-{{ $loop->index }}" wire:click="$set('courierStatusFilter', @js($cs))"
-                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $courierStatusFilter === $cs ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                            {{ ucfirst(str_replace(['_', '-'], ' ', $cs)) }}
-                        </button>
-                    @endforeach
-                </div>
-            </x-admin.filter-dropdown>
-
-            <x-admin.filter-dropdown label="Zone" :active="$zoneFilter !== ''">
-                <div class="space-y-1 max-h-72 overflow-y-auto">
-                    <button type="button" wire:click="$set('zoneFilter', '')"
-                        class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $zoneFilter === '' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                        All zones
-                    </button>
-                    @foreach ($zoneOptions as $zone)
-                        <button type="button" wire:key="zone-opt-{{ $zone->id }}" wire:click="$set('zoneFilter', '{{ $zone->id }}')"
-                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $zoneFilter === (string) $zone->id ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                            {{ $zone->name }}
-                        </button>
-                    @endforeach
-                </div>
-            </x-admin.filter-dropdown>
-
-            <x-admin.filter-dropdown label="City" :active="$cityFilter !== ''" width="w-64" :closeOnSelect="false">
-                <div class="space-y-2">
-                    <input type="text" wire:model.live.debounce.300ms="citySearch"
-                        placeholder="Search city…" autocomplete="off"
-                        class="w-full text-xs rounded-lg border border-gray-200 px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white">
-
-                    <div class="space-y-0.5 max-h-64 overflow-y-auto">
-                        <button type="button" wire:click="$set('cityFilter', '')"
-                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $cityFilter === '' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                            All cities
-                        </button>
-                        @foreach ($cityOptions as $c)
-                            <button type="button" wire:key="city-opt-{{ $loop->index }}" wire:click="$set('cityFilter', @js($c->city))"
-                                class="w-full flex items-center justify-between gap-2 text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $cityFilter === $c->city ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                                <span class="truncate">{{ $c->city }}</span>
-                                <span class="text-[10px] text-gray-400 shrink-0">{{ number_format($c->total) }}</span>
-                            </button>
-                        @endforeach
-                        @if ($cityOptions->count() >= 40)
-                            <p class="px-2 pt-1 text-[10px] text-gray-400">Showing the top 40. Type to narrow down.</p>
-                        @endif
-                    </div>
-                </div>
-            </x-admin.filter-dropdown>
-
-            <x-admin.filter-dropdown label="Delivered / Settled" :active="($deliveredFrom !== '' || $deliveredTo !== '' || $settledFrom !== '' || $settledTo !== '')" width="w-72" :closeOnSelect="false">
-                <div class="space-y-4">
-                    <div>
-                        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">Delivered between</p>
-                        <div class="grid grid-cols-2 gap-2">
-                            <input type="date" wire:model.live="deliveredFrom" class="w-full px-2 py-2 rounded-lg border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500">
-                            <input type="date" wire:model.live="deliveredTo" class="w-full px-2 py-2 rounded-lg border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500">
+                    {{-- Products (multi-select with search) --}}
+                    <section class="border-t border-slate-100 mt-6 pt-6">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-sm font-bold text-slate-800">Products</h3>
+                            @if ($productFilterSelected->isNotEmpty())
+                                <button type="button" wire:click="clearProductFilter" class="text-xs font-semibold text-red-500 hover:text-red-700">Clear</button>
+                            @endif
                         </div>
-                    </div>
-                    <div>
-                        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">Settled between</p>
-                        <div class="grid grid-cols-2 gap-2">
-                            <input type="date" wire:model.live="settledFrom" class="w-full px-2 py-2 rounded-lg border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500">
-                            <input type="date" wire:model.live="settledTo" class="w-full px-2 py-2 rounded-lg border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500">
-                        </div>
-                    </div>
-                </div>
-            </x-admin.filter-dropdown>
 
-            <x-admin.filter-dropdown label="Customer" :active="$customerTypeFilter !== ''">
-                <div class="space-y-1">
-                    @foreach ([
-                        ''           => 'Any customer',
-                        'new'        => 'New (1 order)',
-                        'repeat'     => 'Repeat (2 to 5 orders)',
-                        'vip'        => 'VIP (more than 5 orders)',
-                        'had_return' => 'Has a previous return',
-                        'had_cancel' => 'Has a previous cancellation',
-                    ] as $val => $label)
-                        <button type="button" wire:click="$set('customerTypeFilter', '{{ $val }}')"
-                            class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold {{ $customerTypeFilter === $val ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-50' }}">
-                            {{ $label }}
-                        </button>
-                    @endforeach
-                </div>
-            </x-admin.filter-dropdown>
+                        <input type="text" wire:model.live.debounce.300ms="productSearch"
+                            placeholder="Search product name…" autocomplete="off"
+                            class="w-full h-10 px-3 mb-2 rounded-lg border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
 
-            <x-admin.filter-dropdown label="Product" :active="! empty($productFilter)"
-                :count="count($productFilter) ?: null" width="w-72" :closeOnSelect="false">
-                <div class="space-y-2">
-                    <input type="text" wire:model.live.debounce.300ms="productSearch"
-                        placeholder="Search product name…" autocomplete="off"
-                        class="w-full text-xs rounded-lg border border-gray-200 px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white">
-
-                    @if ($productFilterSelected->isNotEmpty())
-                        <div class="flex items-center justify-between px-1">
-                            <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Selected</span>
-                            <button type="button" wire:click="clearProductFilter"
-                                class="text-[10px] font-bold text-red-500 hover:text-red-700">Clear</button>
-                        </div>
-                        <div class="space-y-0.5">
+                        <div class="max-h-56 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
                             @foreach ($productFilterSelected as $p)
-                                <label wire:key="pf-sel-{{ $p->id }}"
-                                    class="flex items-start gap-2 px-2 py-1.5 rounded-lg bg-primary-50 cursor-pointer">
+                                <label wire:key="drawer-pf-sel-{{ $p->id }}" class="flex items-start gap-2.5 px-3 py-2 bg-emerald-50 cursor-pointer">
                                     <input type="checkbox" wire:model.live="productFilter" value="{{ $p->id }}"
-                                        class="mt-0.5 w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 shrink-0">
-                                    <span class="text-xs font-semibold text-primary-700 break-words">{{ $p->name }}</span>
+                                        class="mt-0.5 w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0">
+                                    <span class="text-sm font-medium text-emerald-800 break-words">{{ $p->name }}</span>
                                 </label>
                             @endforeach
-                        </div>
-                    @endif
 
-                    <div class="space-y-0.5">
-                        @forelse ($productFilterOptions as $p)
-                            <label wire:key="pf-opt-{{ $p->id }}"
-                                class="flex items-start gap-2 px-2 py-1.5 rounded-lg hover:bg-gray-50 cursor-pointer">
-                                <input type="checkbox" wire:model.live="productFilter" value="{{ $p->id }}"
-                                    class="mt-0.5 w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 shrink-0">
-                                <span class="text-xs font-semibold text-gray-600 break-words">{{ $p->name }}</span>
-                            </label>
-                        @empty
-                            <p class="px-2 py-2 text-xs text-gray-400">
-                                {{ trim($productSearch) !== '' ? 'No products match your search.' : 'No other products.' }}
-                            </p>
-                        @endforelse
+                            @forelse ($productFilterOptions as $p)
+                                <label wire:key="drawer-pf-opt-{{ $p->id }}" class="flex items-start gap-2.5 px-3 py-2 hover:bg-slate-50 cursor-pointer">
+                                    <input type="checkbox" wire:model.live="productFilter" value="{{ $p->id }}"
+                                        class="mt-0.5 w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0">
+                                    <span class="text-sm text-slate-600 break-words">{{ $p->name }}</span>
+                                </label>
+                            @empty
+                                @if ($productFilterSelected->isEmpty())
+                                    <p class="px-3 py-3 text-xs text-slate-400">
+                                        {{ trim($productSearch) !== '' ? 'No products match your search.' : 'No products found.' }}
+                                    </p>
+                                @endif
+                            @endforelse
+                        </div>
 
                         @if ($productFilterOptions->count() >= 40)
-                            <p class="px-2 pt-1 text-[10px] text-gray-400">Showing the first 40. Type to narrow down.</p>
+                            <p class="mt-1.5 text-[11px] text-slate-400">Showing the first 40. Type to narrow down.</p>
                         @endif
-                    </div>
+                    </section>
                 </div>
-            </x-admin.filter-dropdown>
 
-            <label class="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-gray-200 bg-gray-50 cursor-pointer whitespace-nowrap">
-                <input type="checkbox" wire:model.live="flaggedOnly"
-                       class="w-4 h-4 rounded border-gray-300 text-red-600 focus:ring-red-500">
-                <span class="text-sm font-semibold text-gray-700">🚩 Flagged</span>
-            </label>
-
-            @if ($dateStart || $dateEnd || $statusFilter || $orderLimitFilter || $methodFilter || $courierFilter || $channelFilter || $sourceFilter || $paymentStatusFilter || $settlementFilter || $fraudFilter || $metaFilter || $stuckFilter || $courierStatusFilter || $zoneFilter || $cityFilter || $deliveredFrom || $deliveredTo || $settledFrom || $settledTo || $customerTypeFilter || $flaggedOnly || $search || ! empty($macroFilters) || ! empty($productFilter))
-                <button type="button" wire:click="resetFilters"
-                    class="col-span-2 lg:col-span-1 px-3 py-2.5 rounded-xl border border-gray-200 text-sm font-bold text-gray-500 hover:bg-gray-50 transition whitespace-nowrap">
-                    Clear filters
-                </button>
-            @endif
-            </div>
+                {{-- Footer --}}
+                <div class="shrink-0 flex items-center justify-between px-6 py-4 border-t border-slate-100 bg-white">
+                    <button type="button" wire:click="resetFilters"
+                        class="text-sm font-medium text-slate-500 hover:text-slate-800 transition">
+                        Clear all
+                    </button>
+                    <button type="button" @click="filtersOpen = false"
+                        class="h-10 px-5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold shadow-sm transition">
+                        Show results
+                    </button>
+                </div>
+            </aside>
         </div>
     </div>
 
-    {{-- Orders by source (current filters) --}}
-    @if (! empty($sourceStats))
-        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm" x-data="{ open: false }">
-            <button type="button" @click="open = ! open" class="w-full flex items-center justify-between px-4 py-3 text-left">
-                <span class="text-xs font-black text-gray-800 uppercase tracking-wider">
-                    Orders by Source
-                    <span class="text-gray-400 normal-case font-semibold">· current filters</span>
-                </span>
-                <svg class="w-4 h-4 text-gray-400 transition-transform" :class="{ 'rotate-180': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-            </button>
+        {{-- Orders by source + Orders by area (current filters): two buttons in one row, details open full width below --}}
+    @if (! empty($sourceStats) || ! empty($areaStats))
+        <div x-data="{ panel: null }" class="space-y-2">
 
-            <div x-show="open" x-cloak class="border-t border-gray-100 overflow-x-auto">
-                <table class="min-w-full text-xs">
-                    <thead>
-                        <tr class="bg-gray-50 text-gray-500 uppercase tracking-wider text-[10px]">
-                            <th class="px-4 py-2 text-left font-bold">Source</th>
-                            <th class="px-3 py-2 text-right font-bold">Orders</th>
-                            <th class="px-3 py-2 text-right font-bold">Delivered</th>
-                            <th class="px-3 py-2 text-right font-bold">Returned</th>
-                            <th class="px-3 py-2 text-right font-bold">Cancelled</th>
-                            <th class="px-3 py-2 text-right font-bold">Success</th>
-                            <th class="px-4 py-2 text-right font-bold">Revenue</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-100">
-                        @foreach ($sourceStats as $row)
-                            <tr wire:key="src-row-{{ $row['key'] }}" wire:click="$set('sourceFilter', '{{ $row['key'] }}')"
-                                class="cursor-pointer hover:bg-gray-50 transition-colors">
-                                <td class="px-4 py-2.5"><x-admin.source-badge :source="$row['key'] === 'unknown' ? null : $row['key']" /></td>
-                                <td class="px-3 py-2.5 text-right font-black text-gray-900">{{ number_format($row['count']) }}</td>
-                                <td class="px-3 py-2.5 text-right font-semibold text-emerald-700">{{ number_format($row['delivered']) }}</td>
-                                <td class="px-3 py-2.5 text-right font-semibold text-orange-700">{{ number_format($row['returned']) }}</td>
-                                <td class="px-3 py-2.5 text-right font-semibold text-rose-700">{{ number_format($row['cancelled']) }}</td>
-                                <td class="px-3 py-2.5 text-right font-bold text-gray-700">{{ $row['success_pct'] !== null ? $row['success_pct'] . '%' : '—' }}</td>
-                                <td class="px-4 py-2.5 text-right font-black font-mono text-gray-900">৳{{ number_format($row['amount'], 0) }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-                <p class="px-4 py-2 text-[10px] text-gray-400">Click a row to filter the list by that source. Success = delivered ÷ (delivered + returned + cancelled).</p>
+            {{-- Toggle buttons (same row) --}}
+            <div class="grid grid-cols-2 gap-2">
+                @if (! empty($sourceStats))
+                    <button type="button" @click="panel = panel === 'source' ? null : 'source'"
+                        :class="panel === 'source' ? 'border-primary-300 bg-primary-50' : 'border-gray-100 bg-white hover:bg-gray-50'"
+                        class="flex items-center justify-between gap-2 px-4 py-3 rounded-2xl border shadow-sm text-left transition min-w-0">
+                        <span class="text-xs font-black text-gray-800 uppercase tracking-wider truncate">
+                            Orders by Source
+                            <span class="hidden sm:inline text-gray-400 normal-case font-semibold">· current filters</span>
+                        </span>
+                        <svg class="w-4 h-4 text-gray-400 shrink-0 transition-transform" :class="{ 'rotate-180': panel === 'source' }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+                @endif
+
+                @if (! empty($areaStats))
+                    <button type="button" @click="panel = panel === 'area' ? null : 'area'"
+                        :class="panel === 'area' ? 'border-primary-300 bg-primary-50' : 'border-gray-100 bg-white hover:bg-gray-50'"
+                        class="flex items-center justify-between gap-2 px-4 py-3 rounded-2xl border shadow-sm text-left transition min-w-0">
+                        <span class="text-xs font-black text-gray-800 uppercase tracking-wider truncate">
+                            Orders by Area
+                            <span class="hidden sm:inline text-gray-400 normal-case font-semibold">· top 15 cities, current filters</span>
+                        </span>
+                        <svg class="w-4 h-4 text-gray-400 shrink-0 transition-transform" :class="{ 'rotate-180': panel === 'area' }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+                @endif
             </div>
-        </div>
-    @endif
 
-    {{-- Orders by area (current filters) --}}
-    @if (! empty($areaStats))
-        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm" x-data="{ open: false }">
-            <button type="button" @click="open = ! open" class="w-full flex items-center justify-between px-4 py-3 text-left">
-                <span class="text-xs font-black text-gray-800 uppercase tracking-wider">
-                    Orders by Area
-                    <span class="text-gray-400 normal-case font-semibold">· top 15 cities, current filters</span>
-                </span>
-                <svg class="w-4 h-4 text-gray-400 transition-transform" :class="{ 'rotate-180': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-            </button>
-
-            <div x-show="open" x-cloak class="border-t border-gray-100 overflow-x-auto">
-                <table class="min-w-full text-xs">
-                    <thead>
-                        <tr class="bg-gray-50 text-gray-500 uppercase tracking-wider text-[10px]">
-                            <th class="px-4 py-2 text-left font-bold">City</th>
-                            <th class="px-3 py-2 text-right font-bold">Orders</th>
-                            <th class="px-3 py-2 text-right font-bold">Delivered</th>
-                            <th class="px-3 py-2 text-right font-bold">Returned</th>
-                            <th class="px-3 py-2 text-right font-bold">Cancelled</th>
-                            <th class="px-3 py-2 text-right font-bold">RTO %</th>
-                            <th class="px-3 py-2 text-right font-bold">Success</th>
-                            <th class="px-4 py-2 text-right font-bold">Revenue</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-100">
-                        @foreach ($areaStats as $row)
-                            <tr wire:key="area-row-{{ $loop->index }}"
-                                @if ($row['area'] !== 'Unknown') wire:click="filterByCity(@js($row['area']))" @endif
-                                class="{{ $row['area'] !== 'Unknown' ? 'cursor-pointer hover:bg-gray-50' : '' }} transition-colors">
-                                <td class="px-4 py-2.5 font-bold text-gray-800">{{ $row['area'] }}</td>
-                                <td class="px-3 py-2.5 text-right font-black text-gray-900">{{ number_format($row['count']) }}</td>
-                                <td class="px-3 py-2.5 text-right font-semibold text-emerald-700">{{ number_format($row['delivered']) }}</td>
-                                <td class="px-3 py-2.5 text-right font-semibold text-orange-700">{{ number_format($row['returned']) }}</td>
-                                <td class="px-3 py-2.5 text-right font-semibold text-rose-700">{{ number_format($row['cancelled']) }}</td>
-                                <td class="px-3 py-2.5 text-right font-black {{ ($row['rto_pct'] ?? 0) >= 30 ? 'text-red-600' : 'text-gray-700' }}">{{ $row['rto_pct'] !== null ? $row['rto_pct'] . '%' : '—' }}</td>
-                                <td class="px-3 py-2.5 text-right font-bold text-gray-700">{{ $row['success_pct'] !== null ? $row['success_pct'] . '%' : '—' }}</td>
-                                <td class="px-4 py-2.5 text-right font-black font-mono text-gray-900">৳{{ number_format($row['amount'], 0) }}</td>
+            {{-- Source details (full width) --}}
+            @if (! empty($sourceStats))
+                <div x-show="panel === 'source'" x-cloak class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-x-auto">
+                    <table class="min-w-full text-xs">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-500 uppercase tracking-wider text-[10px]">
+                                <th class="px-4 py-2 text-left font-bold">Source</th>
+                                <th class="px-3 py-2 text-right font-bold">Orders</th>
+                                <th class="px-3 py-2 text-right font-bold">Delivered</th>
+                                <th class="px-3 py-2 text-right font-bold">Returned</th>
+                                <th class="px-3 py-2 text-right font-bold">Cancelled</th>
+                                <th class="px-3 py-2 text-right font-bold">Success</th>
+                                <th class="px-4 py-2 text-right font-bold">Revenue</th>
                             </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-                <p class="px-4 py-2 text-[10px] text-gray-400">Click a city to filter the list. RTO % = returned ÷ (delivered + returned + cancelled). Red at 30% or more.</p>
-            </div>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            @foreach ($sourceStats as $row)
+                                <tr wire:key="src-row-{{ $row['key'] }}" wire:click="$set('sourceFilter', '{{ $row['key'] }}')"
+                                    class="cursor-pointer hover:bg-gray-50 transition-colors">
+                                    <td class="px-4 py-2.5"><x-admin.source-badge :source="$row['key'] === 'unknown' ? null : $row['key']" /></td>
+                                    <td class="px-3 py-2.5 text-right font-black text-gray-900">{{ number_format($row['count']) }}</td>
+                                    <td class="px-3 py-2.5 text-right font-semibold text-emerald-700">{{ number_format($row['delivered']) }}</td>
+                                    <td class="px-3 py-2.5 text-right font-semibold text-orange-700">{{ number_format($row['returned']) }}</td>
+                                    <td class="px-3 py-2.5 text-right font-semibold text-rose-700">{{ number_format($row['cancelled']) }}</td>
+                                    <td class="px-3 py-2.5 text-right font-bold text-gray-700">{{ $row['success_pct'] !== null ? $row['success_pct'] . '%' : '—' }}</td>
+                                    <td class="px-4 py-2.5 text-right font-black font-mono text-gray-900">৳{{ number_format($row['amount'], 0) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                    <p class="px-4 py-2 text-[10px] text-gray-400">Click a row to filter the list by that source. Success = delivered ÷ (delivered + returned + cancelled).</p>
+                </div>
+            @endif
+
+            {{-- Area details (full width) --}}
+            @if (! empty($areaStats))
+                <div x-show="panel === 'area'" x-cloak class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-x-auto">
+                    <table class="min-w-full text-xs">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-500 uppercase tracking-wider text-[10px]">
+                                <th class="px-4 py-2 text-left font-bold">City</th>
+                                <th class="px-3 py-2 text-right font-bold">Orders</th>
+                                <th class="px-3 py-2 text-right font-bold">Delivered</th>
+                                <th class="px-3 py-2 text-right font-bold">Returned</th>
+                                <th class="px-3 py-2 text-right font-bold">Cancelled</th>
+                                <th class="px-3 py-2 text-right font-bold">RTO %</th>
+                                <th class="px-3 py-2 text-right font-bold">Success</th>
+                                <th class="px-4 py-2 text-right font-bold">Revenue</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            @foreach ($areaStats as $row)
+                                <tr wire:key="area-row-{{ $loop->index }}"
+                                    @if ($row['area'] !== 'Unknown') wire:click="filterByCity(@js($row['area']))" @endif
+                                    class="{{ $row['area'] !== 'Unknown' ? 'cursor-pointer hover:bg-gray-50' : '' }} transition-colors">
+                                    <td class="px-4 py-2.5 font-bold text-gray-800">{{ $row['area'] }}</td>
+                                    <td class="px-3 py-2.5 text-right font-black text-gray-900">{{ number_format($row['count']) }}</td>
+                                    <td class="px-3 py-2.5 text-right font-semibold text-emerald-700">{{ number_format($row['delivered']) }}</td>
+                                    <td class="px-3 py-2.5 text-right font-semibold text-orange-700">{{ number_format($row['returned']) }}</td>
+                                    <td class="px-3 py-2.5 text-right font-semibold text-rose-700">{{ number_format($row['cancelled']) }}</td>
+                                    <td class="px-3 py-2.5 text-right font-black {{ ($row['rto_pct'] ?? 0) >= 30 ? 'text-red-600' : 'text-gray-700' }}">{{ $row['rto_pct'] !== null ? $row['rto_pct'] . '%' : '—' }}</td>
+                                    <td class="px-3 py-2.5 text-right font-bold text-gray-700">{{ $row['success_pct'] !== null ? $row['success_pct'] . '%' : '—' }}</td>
+                                    <td class="px-4 py-2.5 text-right font-black font-mono text-gray-900">৳{{ number_format($row['amount'], 0) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                    <p class="px-4 py-2 text-[10px] text-gray-400">Click a city to filter the list. RTO % = returned ÷ (delivered + returned + cancelled). Red at 30% or more.</p>
+                </div>
+            @endif
         </div>
     @endif
 

@@ -11,7 +11,7 @@
             </div>
 
             @can('products.create')
-                <a href="{{ route('admin.products.create') }}"
+                <a href="{{ route('admin.products-v2.create') }}"
                    class="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                     <span class="hidden sm:inline">Add product</span>
@@ -19,6 +19,8 @@
                 </a>
             @endcan
         </div>
+
+        <x-admin.flash-toast />
 
         <div data-vue-island="products-table" data-props="{{ json_encode($props) }}">
             {{-- Shown until Vue mounts --}}

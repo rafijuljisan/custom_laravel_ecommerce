@@ -73,6 +73,11 @@ class Settings extends Component
     public string $youtube   = ''; // NEW
     public string $tiktok    = ''; // NEW
 
+    // ── Checkout Mode ──────────────────────────────────────────────────────────
+    // ON  = full /cart and /checkout pages + quick checkout
+    // OFF = quick checkout drawer only
+    public bool $full_checkout_enabled = true;
+
     // ── Checkout Field Controls ────────────────────────────────────────────────
     public bool $checkout_email_visible    = true;
     public bool $checkout_email_required   = true;
@@ -163,6 +168,7 @@ class Settings extends Component
     private function boolKeys(): array
     {
         return [
+            'full_checkout_enabled',
             'checkout_email_visible',   'checkout_email_required',
             'checkout_phone_visible',   'checkout_phone_required',
             'checkout_address_visible', 'checkout_address_required',

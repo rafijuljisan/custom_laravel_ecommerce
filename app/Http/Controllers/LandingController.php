@@ -10,6 +10,7 @@ use App\Services\AnalyticsService;
 use App\Services\FraudCheckService;
 use App\Services\OrderFraudGuardService;
 use App\Services\OrderNotificationService;
+use App\Services\IncompleteOrderService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Cache;
@@ -62,6 +63,56 @@ class LandingController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /**
+     * Debounced autosave of the order form (and page-leave beacon).
+     * Saves as soon as the phone is a complete valid mobile number.
+     */
+    public function autosave(Request $request, string $slug)
+    {
+        $phone = trim((string) $request->input('phone', ''));
+
+        if (! IncompleteOrderService::isValidPhone($phone)) {
+            return response()->json(['ok' => false]);
+        }
+
+        $product = Product::where('slug', $slug)
+            ->where('is_active', true)
+            ->where('has_landing_page', true)
+            ->first();
+
+        if (! $product) {
+            return response()->json(['ok' => false], 404);
+        }
+
+        $quantity  = min(20, max(1, (int) $request->input('quantity', 1)));
+        $unitPrice = (float) $product->effective_price;
+        $subtotal  = $unitPrice * $quantity;
+
+        app(IncompleteOrderService::class)->save(
+            source: 'landing',
+            data: [
+                'name'          => (string) $request->input('name', ''),
+                'phone'         => $phone,
+                'email'         => $request->input('email'),
+                'address'       => $request->input('address'),
+                'city'          => $request->input('city'),
+                'postal_code'   => $request->input('thana'),
+                'cart_snapshot' => [[
+                    'product_id' => $product->id,
+                    'name'       => $product->name,
+                    'quantity'   => $quantity,
+                    'price'      => $unitPrice,
+                ]],
+                'subtotal'      => $subtotal,
+                'shipping_cost' => 0,
+                'total'         => $subtotal,
+            ],
+            landingSlug: $slug,
+        );
+
+        return response()->json(['ok' => true]);
+    }
+
     public function placeOrder(Request $request, string $slug)
     {
         // ── Honeypot ─────────────────────────────────────────────────────
@@ -107,7 +158,24 @@ class LandingController extends Controller
             'notes'    => 'nullable|string|max:1000',
         ];
 
-        $validated = $request->validate($rules);
+        try {
+            $validated = $request->validate($rules);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            app(IncompleteOrderService::class)->save(
+                source: 'landing',
+                data: [
+                    'name'        => (string) $request->input('name', ''),
+                    'phone'       => (string) $request->input('phone', ''),
+                    'email'       => $request->input('email'),
+                    'address'     => $request->input('address'),
+                    'city'        => $request->input('city'),
+                    'postal_code' => $request->input('thana'),
+                ],
+                failedReason: 'Validation failed: ' . collect($e->errors())->flatten()->first(),
+                landingSlug: $slug,
+            );
+            throw $e;
+        }
 
         // ── Layer 1: Basic gibberish validation (no external API) ──────
         $guardService = app(OrderFraudGuardService::class);
@@ -196,6 +264,8 @@ class LandingController extends Controller
         $order->load('items');
 
         app(OrderNotificationService::class)->afterOrderPlaced($order);
+
+        app(IncompleteOrderService::class)->markRecovered($validated['phone']);
 
         session()->put('guest_order_id', $order->id);
 

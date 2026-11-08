@@ -717,5 +717,20 @@ document.getElementById('orderForm').addEventListener('submit', async function (
     }
 });
 </script>
+
+{{-- Lead capture: saves while typing, on blur, and when the customer leaves the page --}}
+<script>
+window.IC_CONFIG = {
+    url: @js(route('lp.autosave', $product->slug)),
+    token: @js(csrf_token()),
+    liveSave: true,
+    scope: '#orderForm',
+    fields: {
+        name: 'name', phone: 'phone', email: 'email', address: 'address',
+        city: 'city', thana: 'thana', quantity: 'quantity'
+    }
+};
+</script>
+<script src="{{ asset('js/incomplete-capture.js') }}" defer></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-<div class="ocean-page flex flex-col h-full">
+<div id="quick-checkout-root" class="ocean-page flex flex-col h-full">
 
     {{-- Header --}}
     <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
@@ -102,14 +102,14 @@
 
                 <div>
                     <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-1.5">আপনার নাম *</label>
-                    <input type="text" wire:model.live.debounce.1500ms="customer_name" placeholder="আপনার পূর্ণ নাম লিখুন"
+                    <input type="text" wire:model.live.debounce.700ms="customer_name" wire:blur="captureLead" placeholder="আপনার পূর্ণ নাম লিখুন"
                            class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50/50 focus:bg-white transition">
                     @error('customer_name') <p class="text-red-500 text-xs mt-1 font-medium">{{ $message }}</p> @enderror
                 </div>
 
                 <div>
                     <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-1.5">মোবাইল নম্বর *</label>
-                    <input type="text" wire:model.live.debounce.1500ms="customer_phone" placeholder="০১XXXXXXXXX"
+                    <input type="text" inputmode="tel" wire:model.live.debounce.500ms="customer_phone" wire:blur="captureLead" placeholder="০১XXXXXXXXX"
                            class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50/50 focus:bg-white transition">
                     @error('customer_phone') <p class="text-red-500 text-xs mt-1 font-medium">{{ $message }}</p> @enderror
                     <p class="text-[11px] text-amber-600 font-semibold mt-1.5">📞 আপনার অর্ডার নিশ্চিত করতে আমরা কল করব। সঠিক নম্বর দিন।</p>
@@ -117,7 +117,7 @@
 
                 <div>
                     <label class="block text-xs font-bold tracking-wide text-gray-700 uppercase mb-1.5">বিস্তারিত ঠিকানা *</label>
-                    <textarea wire:model.live.debounce.1500ms="shipping_address" rows="2" placeholder="বাড়ি নং, রোড, এলাকা...থানা, জেলা"
+                    <textarea wire:model.live.debounce.700ms="shipping_address" wire:blur="captureLead" rows="2" placeholder="বাড়ি নং, রোড, এলাকা...থানা, জেলা"
                               class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50/50 focus:bg-white transition resize-none"></textarea>
                     @error('shipping_address') <p class="text-red-500 text-xs mt-1 font-medium">{{ $message }}</p> @enderror
                 </div>
@@ -150,9 +150,11 @@
                     </span>
                 </button>
 
-                <p class="text-center text-[11px] text-gray-400 pt-1">
-                    Prefer the full form? <a href="{{ route('checkout') }}" class="font-bold text-primary-600 hover:text-primary-700">Go to full checkout →</a>
-                </p>
+                @if ((bool) (int) \App\Models\Setting::get('full_checkout_enabled', '1'))
+                    <p class="text-center text-[11px] text-gray-400 pt-1">
+                        Prefer the full form? <a href="{{ route('checkout') }}" class="font-bold text-primary-600 hover:text-primary-700">Go to full checkout →</a>
+                    </p>
+                @endif
             </form>
         @endif
     </div>
@@ -184,4 +186,18 @@
         </div>
     </div>
     @endif
+
+    {{-- Page-leave lead save (Livewire already saves while typing) --}}
+    <script>
+    window.IC_CONFIGS = window.IC_CONFIGS || [];
+    window.IC_CONFIGS.push({
+        id: 'quick-checkout',
+        url: @js(route('track.incomplete')),
+        source: 'quick_checkout',
+        liveSave: false,
+        scope: '#quick-checkout-root',
+        fields: { name: 'customer_name', phone: 'customer_phone', address: 'shipping_address' }
+    });
+    </script>
+    <script src="{{ asset('js/incomplete-capture.js') }}" defer></script>
 </div>

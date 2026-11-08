@@ -16,12 +16,6 @@ use App\Livewire\Concerns\HasCartActions;
 class Home extends Component
 {
     use HasCartActions;
-    public function addToCart(int $productId): void
-    {
-        app(CartService::class)->add($productId, 1);
-        $this->dispatch('cart-updated');
-        session()->flash('cart_success', 'Added to cart!');
-    }
 
     /**
      * Extra data used only by the Ocean Caravan home page.
@@ -34,7 +28,7 @@ class Home extends Component
         }
 
         return [
-            'flashProducts' => Product::with(['images', 'category'])
+            'flashProducts' => Product::with(['images', 'category', 'variants'])
                 ->activeFlashSale()
                 ->where('is_active', true)
                 ->take(10)
@@ -73,8 +67,8 @@ class Home extends Component
         return view('livewire.shop.home', [
             'banners'    => Banner::where('is_active', true)->orderBy('sort_order')->get(),
             'categories' => Category::whereNull('parent_id')->where('is_active', true)->withCount('products')->with(['children' => fn($q) => $q->withCount('products')])->get(),
-            'featured'   => Product::where('is_active', true)->where('is_featured', true)->with('category')->latest()->take(10)->get(),
-            'newest'     => Product::where('is_active', true)->with('category')->latest()->take(10)->get(),
+            'featured'   => Product::where('is_active', true)->where('is_featured', true)->with(['category', 'images', 'variants'])->latest()->take(10)->get(),
+            'newest'     => Product::where('is_active', true)->with(['category', 'images', 'variants'])->latest()->take(10)->get(),
             ...$this->caravanData(),
         ])->layout('components.layouts.shop', ['seo' => $seo]);
     }
