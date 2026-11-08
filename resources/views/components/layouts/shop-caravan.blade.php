@@ -22,6 +22,15 @@
     $topbarText   = (string) ($s('caravan_topbar_text') ?: ($freeAbove > 0 ? 'Free delivery on orders over ৳ ' . number_format($freeAbove) : ''));
     $hotlineHours = (string) $s('caravan_hotline_hours', '');
     $tradeLicense = (string) $s('caravan_trade_license', '');
+
+    // Shop name beside the logo image
+    $nameDesktop     = (bool) (int) $s('caravan_name_show_desktop', '0');
+    $nameMobile      = (bool) (int) $s('caravan_name_show_mobile', '0');
+    $nameFooter      = (bool) (int) $s('caravan_name_show_footer', '0');
+    $nameSizeDesktop = max(12, min(48, (int) $s('caravan_name_size_desktop', 22)));
+    $nameSizeMobile  = max(10, min(32, (int) $s('caravan_name_size_mobile', 16)));
+    $showHeaderName  = $storeLogo && ($nameDesktop || $nameMobile);
+    $showFooterName  = $storeLogo && $nameFooter;
     $payments     = collect(explode(',', (string) $s('caravan_payment_methods', 'bKash,Nagad,Rocket,VISA,COD')))
                         ->map(fn ($m) => trim($m))->filter()->values();
 
@@ -98,6 +107,31 @@
             --color-primary-600: #0A5BC4;
             --color-primary-700: #084A9F;
             --color-primary-800: #052A5E;
+            --cv-name-size-d: {{ $nameSizeDesktop }}px;
+            --cv-name-size-m: {{ $nameSizeMobile }}px;
+        }
+
+        /* Shop name beside logo image: logo first, then name */
+        .cv-logo.has-name { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+        .cv-logo.has-name img { flex-shrink: 0; }
+        .cv-logo-name {
+            font-size: var(--cv-name-size-d);
+            font-weight: 700;
+            line-height: 1.15;
+            color: inherit;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            min-width: 0;
+            max-width: min(100%, 320px);
+        }
+        @media (min-width: 769px) {
+            .cv-logo-name--no-desktop { display: none; }
+        }
+        @media (max-width: 768px) {
+            .cv-logo.has-name { gap: 8px; }
+            .cv-logo-name { font-size: var(--cv-name-size-m); max-width: 42vw; }
+            .cv-logo-name--no-mobile { display: none; }
         }
 
         /* Menu dropdown (subcategories) */
@@ -150,9 +184,12 @@
              x-data="{ searchOpen: false }"
              @keydown.escape.window="searchOpen = false"
              @click.outside="searchOpen = false">
-            <a class="cv-logo" href="{{ route('home') }}">
+            <a class="cv-logo {{ $showHeaderName ? 'has-name' : '' }}" href="{{ route('home') }}">
                 @if ($storeLogo)
                     <img src="{{ \Illuminate\Support\Facades\Storage::url($storeLogo) }}" alt="{{ $storeName }}">
+                    @if ($showHeaderName)
+                        <span class="cv-logo-name {{ $nameDesktop ? '' : 'cv-logo-name--no-desktop' }} {{ $nameMobile ? '' : 'cv-logo-name--no-mobile' }}">{{ $storeName }}</span>
+                    @endif
                 @else
                     {{ $storeName }}
                     @if ($logoSubtitle !== '')<small>{{ $logoSubtitle }}</small>@endif
@@ -283,9 +320,12 @@
         <div class="cv-w">
             <div class="cv-fg">
                 <div>
-                    <a class="cv-logo" href="{{ route('home') }}">
+                    <a class="cv-logo {{ $showFooterName ? 'has-name' : '' }}" href="{{ route('home') }}">
                         @if ($storeLogo)
                             <img src="{{ \Illuminate\Support\Facades\Storage::url($storeLogo) }}" alt="{{ $storeName }}">
+                            @if ($showFooterName)
+                                <span class="cv-logo-name">{{ $storeName }}</span>
+                            @endif
                         @else
                             {{ $storeName }}
                         @endif

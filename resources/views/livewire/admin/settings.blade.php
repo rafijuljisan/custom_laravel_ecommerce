@@ -367,6 +367,87 @@
                             </div>
                         </div>
 
+                    </div> {{-- end Ocean Caravan options (part 1) --}}
+
+                    {{-- Shop name beside logo (all themes) --}}
+                    <div class="pt-8 border-t border-gray-100"
+                             x-data="{
+                                sizeD: $wire.$entangle('caravan_name_size_desktop'),
+                                sizeM: $wire.$entangle('caravan_name_size_mobile')
+                             }">
+                            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1.5">Shop Name Next to Logo</h3>
+                            <p class="text-xs text-gray-500 mb-4">Shows the store name after the logo image on every theme. Applies only when a logo image is uploaded (without one, the store name is already shown as the text logo).</p>
+
+                            {{-- Toggles --}}
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                                <div class="flex items-center justify-between gap-4 bg-gray-50 border border-gray-100 rounded-2xl px-5 py-4">
+                                    <div>
+                                        <p class="text-sm font-bold text-gray-800">Header — Desktop</p>
+                                        <p class="text-xs text-gray-500 mt-0.5">Screens wider than 768px</p>
+                                    </div>
+                                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                        <input type="checkbox" wire:model="caravan_name_show_desktop" value="1" class="sr-only peer">
+                                        <div class="w-10 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+                                    </label>
+                                </div>
+
+                                <div class="flex items-center justify-between gap-4 bg-gray-50 border border-gray-100 rounded-2xl px-5 py-4">
+                                    <div>
+                                        <p class="text-sm font-bold text-gray-800">Header — Mobile</p>
+                                        <p class="text-xs text-gray-500 mt-0.5">Screens 768px and below</p>
+                                    </div>
+                                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                        <input type="checkbox" wire:model="caravan_name_show_mobile" value="1" class="sr-only peer">
+                                        <div class="w-10 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+                                    </label>
+                                </div>
+
+                                <div class="flex items-center justify-between gap-4 bg-gray-50 border border-gray-100 rounded-2xl px-5 py-4">
+                                    <div>
+                                        <p class="text-sm font-bold text-gray-800">Footer</p>
+                                        <p class="text-xs text-gray-500 mt-0.5">All screen sizes</p>
+                                    </div>
+                                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                        <input type="checkbox" wire:model="caravan_name_show_footer" value="1" class="sr-only peer">
+                                        <div class="w-10 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            {{-- Sizes --}}
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <div class="flex items-center justify-between mb-2">
+                                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider">Text Size — Desktop</label>
+                                        <span class="text-xs font-bold text-primary-600" x-text="sizeD + 'px'"></span>
+                                    </div>
+                                    <input type="range" min="12" max="48" step="1" x-model="sizeD" class="w-full accent-primary-600">
+                                    <div class="mt-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 overflow-hidden">
+                                        <span class="font-bold text-gray-800 whitespace-nowrap" :style="'font-size:' + sizeD + 'px'">{{ $store_name ?: 'Shop Name' }}</span>
+                                    </div>
+                                    <p class="text-xs text-gray-400 mt-2">12–48px.</p>
+                                    @error('caravan_name_size_desktop') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                </div>
+
+                                <div>
+                                    <div class="flex items-center justify-between mb-2">
+                                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider">Text Size — Mobile</label>
+                                        <span class="text-xs font-bold text-primary-600" x-text="sizeM + 'px'"></span>
+                                    </div>
+                                    <input type="range" min="10" max="32" step="1" x-model="sizeM" class="w-full accent-primary-600">
+                                    <div class="mt-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 overflow-hidden">
+                                        <span class="font-bold text-gray-800 whitespace-nowrap" :style="'font-size:' + sizeM + 'px'">{{ $store_name ?: 'Shop Name' }}</span>
+                                    </div>
+                                    <p class="text-xs text-gray-400 mt-2">10–32px. Long names are shortened with "…" automatically on small screens. Click "Save All Settings" to apply.</p>
+                                    @error('caravan_name_size_mobile') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                </div>
+                            </div>
+                        </div>
+
+                    </div> {{-- end shop name section --}}
+
+                    <div x-show="$wire.store_theme === 'caravan'" x-cloak x-transition class="space-y-8">
+
                         {{-- Home page content --}}
                         <div class="border-t border-gray-100 pt-6">
                             <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1.5">Ocean Caravan — Home Page Content</h3>

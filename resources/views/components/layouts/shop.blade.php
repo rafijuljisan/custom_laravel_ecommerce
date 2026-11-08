@@ -21,6 +21,15 @@
         $storeLogo    = \App\Models\Setting::get('store_logo');
         $storeFavicon = \App\Models\Setting::get('store_favicon');
 
+        // Shop name beside the logo image (Admin → Settings → Appearance)
+        $nameDesktop     = (bool) (int) \App\Models\Setting::get('caravan_name_show_desktop', '0');
+        $nameMobile      = (bool) (int) \App\Models\Setting::get('caravan_name_show_mobile', '0');
+        $nameFooter      = (bool) (int) \App\Models\Setting::get('caravan_name_show_footer', '0');
+        $nameSizeDesktop = max(12, min(48, (int) \App\Models\Setting::get('caravan_name_size_desktop', 22)));
+        $nameSizeMobile  = max(10, min(32, (int) \App\Models\Setting::get('caravan_name_size_mobile', 16)));
+        $showHeaderName  = $storeLogo && ($nameDesktop || $nameMobile);
+        $showFooterName  = $storeLogo && $nameFooter;
+
         // Admin → Settings → Checkout Fields: full Cart/Checkout pages on or off
         $fullCheckout = (bool) (int) \App\Models\Setting::get('full_checkout_enabled', '1');
 
@@ -193,6 +202,39 @@
         @endif
 
         body { font-family: 'Inter', sans-serif; }
+
+        /* Shop name beside the logo image (sizes come from Admin → Settings) */
+        :root {
+            --sn-d: {{ $nameSizeDesktop }}px;
+            --sn-m: {{ $nameSizeMobile }}px;
+        }
+        .shop-name {
+            font-size: var(--sn-d);
+            font-weight: 700;
+            line-height: 1.15;
+            min-width: 0;
+            transition: font-size .3s ease;
+        }
+        .shop-name--header {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: min(100%, 320px);
+        }
+        .shop-name--header.is-scrolled { font-size: calc(var(--sn-d) * .85); }
+        .shop-name--footer { overflow-wrap: anywhere; }
+
+        @media (min-width: 769px) {
+            .shop-name--no-desktop { display: none; }
+        }
+        @media (max-width: 768px) {
+            .shop-name { font-size: var(--sn-m); }
+            .shop-name--header { max-width: 42vw; }
+            .shop-name--header.is-scrolled { font-size: calc(var(--sn-m) * .85); }
+            .shop-name--no-mobile { display: none; }
+            /* Centered mobile logo must never run under the hamburger / cart buttons */
+            .shop-logo-link.has-name { max-width: calc(100vw - 160px); }
+        }
         .sidebar-scroll::-webkit-scrollbar { width: 4px; }
         .sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
         .sidebar-scroll::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 4px; }
@@ -383,9 +425,13 @@
                 </button>
 
                 {{-- Dynamic Logo: Replaced mx-auto with absolute centering classes --}}
-                <a href="{{ route('home') }}" class="flex-shrink-0 flex items-center gap-2 absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0">
+                <a href="{{ route('home') }}" class="shop-logo-link {{ $showHeaderName ? 'has-name' : '' }} flex-shrink-0 flex items-center gap-2 absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0">
                     @if($storeLogo)
-                        <img src="{{ Storage::url($storeLogo) }}" alt="{{ $storeName }}" class="object-contain transition-all duration-300" :class="scrolled ? 'h-8' : 'h-10'">
+                        <img src="{{ Storage::url($storeLogo) }}" alt="{{ $storeName }}" class="object-contain transition-all duration-300 {{ $showHeaderName ? 'shrink-0' : '' }}" :class="scrolled ? 'h-8' : 'h-10'">
+                        @if($showHeaderName)
+                            <span class="shop-name shop-name--header text-gray-800 {{ $nameDesktop ? '' : 'shop-name--no-desktop' }} {{ $nameMobile ? '' : 'shop-name--no-mobile' }}"
+                                  :class="{ 'is-scrolled': scrolled }">{{ $storeName }}</span>
+                        @endif
                     @else
                         <span class="font-bold text-primary-600 italic tracking-tight" :class="scrolled ? 'text-2xl' : 'text-3xl'">{{ $storeName }}</span>
                     @endif
@@ -710,9 +756,12 @@
 
                 {{-- Column 1: Brand & About --}}
                 <div class="lg:col-span-1">
-                    <a href="{{ route('home') }}" class="inline-flex items-center gap-2 mb-4 group">
+                    <a href="{{ route('home') }}" class="inline-flex items-center gap-2 mb-4 group max-w-full">
                         @if($storeLogo)
-                            <img src="{{ Storage::url($storeLogo) }}" alt="{{ $storeName }}" class="h-10 object-contain transition-transform group-hover:scale-105">
+                            <img src="{{ Storage::url($storeLogo) }}" alt="{{ $storeName }}" class="h-10 object-contain shrink-0 transition-transform group-hover:scale-105">
+                            @if($showFooterName)
+                                <span class="shop-name shop-name--footer line-clamp-2 text-primary-800 group-hover:text-primary-600 transition-colors">{{ $storeName }}</span>
+                            @endif
                         @else
                             <span class="text-primary-800 font-extrabold text-3xl italic tracking-tight group-hover:text-primary-600 transition-colors">{{ $storeName }}</span>
                         @endif

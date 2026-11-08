@@ -53,6 +53,13 @@ class Settings extends Component
     public string $caravan_story_text       = '';
     public string $caravan_story_points     = ''; // one point per line
 
+    // Shop name next to the logo image (header / footer)
+    public bool   $caravan_name_show_desktop = false;
+    public bool   $caravan_name_show_mobile  = false;
+    public bool   $caravan_name_show_footer  = false;
+    public string $caravan_name_size_desktop = '22'; // px
+    public string $caravan_name_size_mobile  = '16'; // px
+
     public $new_caravan_bg_image;
     public $new_caravan_hero_image;
     public $new_caravan_story_image;
@@ -162,6 +169,7 @@ class Settings extends Component
             'caravan_payment_methods', 'caravan_trade_license',
             'caravan_hero_title', 'caravan_hero_text', 'caravan_hero_btn_primary', 'caravan_hero_btn_secondary',
             'caravan_story_title', 'caravan_story_text', 'caravan_story_points',
+            'caravan_name_size_desktop', 'caravan_name_size_mobile',
         ];
     }
 
@@ -177,6 +185,7 @@ class Settings extends Component
             'checkout_notes_visible',
             'checkout_weight_visible',  'checkout_weight_required',
             'checkout_zone_visible',    'checkout_zone_required',
+            'caravan_name_show_desktop', 'caravan_name_show_mobile', 'caravan_name_show_footer',
         ];
     }
 
@@ -249,6 +258,11 @@ class Settings extends Component
             'new_caravan_bg_image'       => 'nullable|image|max:4096',
             'new_caravan_hero_image'     => 'nullable|image|max:4096',
             'new_caravan_story_image'    => 'nullable|image|max:4096',
+            'caravan_name_show_desktop'  => 'boolean',
+            'caravan_name_show_mobile'   => 'boolean',
+            'caravan_name_show_footer'   => 'boolean',
+            'caravan_name_size_desktop'  => 'required|integer|min:12|max:48',
+            'caravan_name_size_mobile'   => 'required|integer|min:10|max:32',
 
             // Orders
             'shipping_cost'       => 'required|numeric|min:0',
