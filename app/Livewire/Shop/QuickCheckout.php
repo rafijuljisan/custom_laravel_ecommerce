@@ -19,12 +19,16 @@ use App\Notifications\NewOrderNotification;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use App\Livewire\Concerns\HasCartActions;
 use App\Livewire\Concerns\HasIncompleteOrderTracking;
+use App\Models\Product;
+use Illuminate\Support\Collection;
 use App\Services\CustomerResolverService;
 
 class QuickCheckout extends Component
 {
     use HasIncompleteOrderTracking;
+    use HasCartActions;
 
     // --- Guest customer auto-create / merge ---
     public string $customerChoice          = ''; // '', 'email', 'new'
@@ -95,6 +99,66 @@ class QuickCheckout extends Component
     public bool  $freeShippingActive   = false;
     public bool  $submitting           = false;
     public string $hp_website          = '';
+
+    /** false = cart step, true = order form step */
+    public bool $showForm = false;
+
+    public function openForm(): void
+    {
+        if (app(CartService::class)->count() === 0) {
+            return;
+        }
+
+        $this->showForm = true;
+    }
+
+    public function backToCart(): void
+    {
+        $this->showForm = false;
+    }
+
+    /**
+     * "You May Also Like": active, in-stock products from the same categories
+     * as the items currently in the cart (primary + extra categories),
+     * excluding products already in the cart.
+     */
+    private function recommendedProducts(Collection $cart): Collection
+    {
+        $cartProductIds = $cart->pluck('product_id')->filter()->unique()->values();
+
+        if ($cartProductIds->isEmpty()) {
+            return collect();
+        }
+
+        $categoryIds = Product::with('categories')
+            ->whereIn('id', $cartProductIds)
+            ->get()
+            ->flatMap(fn ($p) => $p->categories->pluck('id')->push($p->category_id))
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($categoryIds->isEmpty()) {
+            return collect();
+        }
+
+        return Product::query()
+            ->where('is_active', true)
+            ->whereNotIn('id', $cartProductIds)
+            ->where(fn ($q) => $q
+                ->whereIn('category_id', $categoryIds)
+                ->orWhereHas('categories', fn ($q2) => $q2->whereIn('categories.id', $categoryIds))
+            )
+            ->with(['category', 'images', 'variants', 'media'])
+            ->latest()
+            ->take(12)
+            ->get()
+            ->reject(fn ($p) => $p->hasVariants()
+                ? $p->variants->every(fn ($v) => $v->isOutOfStock())
+                : $p->isOutOfStock())
+            ->take(8)
+            ->values();
+    }
 
 public function mount(): void
     {
@@ -453,6 +517,9 @@ public function mount(): void
         $total    = max(0, $subtotal + $this->shippingCharge);
         $zones    = ShippingZone::active()->get();
 
-        return view('livewire.shop.quick-checkout', compact('cart', 'subtotal', 'total', 'zones'));
+        // Skipped on the form step so typing in the form never triggers this query
+        $recommended = $this->showForm ? collect() : $this->recommendedProducts($cart);
+
+        return view('livewire.shop.quick-checkout', compact('cart', 'subtotal', 'total', 'zones', 'recommended'));
     }
 }
