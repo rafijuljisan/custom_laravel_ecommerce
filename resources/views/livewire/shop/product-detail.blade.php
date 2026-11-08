@@ -362,20 +362,24 @@
                 <div class="flex flex-col gap-2 mt-1">
 
                     {{-- Row 1: Add to Cart + Buy Now --}}
-                    <div class="grid grid-cols-2 gap-2">
+                    <div class="grid grid-cols-2 gap-2 sm:gap-3">
                         <button wire:click="addToCart"
                                 wire:loading.attr="disabled"
                                 wire:target="addToCart"
                                 @if ($product->isOutOfStock()) disabled @endif
-                                class="flex items-center justify-center gap-2 bg-primary-600 hover:bg-primary-700
-                                       active:bg-primary-800 disabled:opacity-50 disabled:cursor-not-allowed
-                                       text-white font-semibold px-4 py-3 rounded-xl transition-all text-sm shadow-sm">
-                            <span wire:loading.remove wire:target="addToCart" class="flex items-center gap-2">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
+                                 class="flex min-h-[48px] min-w-0 items-center justify-center gap-1.5 whitespace-nowrap border-2 bg-transparent
+                                       font-semibold px-3 py-2 rounded-[4px] text-[15px] sm:min-h-[52px] sm:gap-2 sm:text-base
+                                       transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0
+                                       disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none
+                                       {{ $theme === 'ocean'
+                                            ? 'border-white/50 text-white hover:bg-white hover:text-primary-700'
+                                            : 'border-primary-600 text-primary-600 hover:bg-primary-600 hover:text-white' }}">
+                            <span wire:loading.remove wire:target="addToCart" class="flex items-center gap-1.5 sm:gap-2">
+                                <svg class="hidden min-[360px]:block w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.25" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                                 ADD TO CART
                             </span>
                             <span wire:loading wire:target="addToCart" class="flex items-center gap-2">
-                                <svg class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                                <svg class="animate-spin w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
                                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
                                 </svg>
@@ -387,18 +391,19 @@
                                 wire:loading.attr="disabled"
                                 wire:target="buyNow"
                                 @if ($product->isOutOfStock()) disabled @endif
-                                class="relative flex items-center justify-center gap-2
-                                    bg-orange-500 hover:bg-orange-600 active:bg-orange-700
-                                    disabled:opacity-50 disabled:cursor-not-allowed
-                                    text-white font-semibold px-4 py-3 rounded-xl
-                                    transition-colors text-sm overflow-hidden">
+                                class="relative flex items-center justify-center gap-2 border-2 border-orange-500
+                                    bg-orange-500 hover:bg-orange-600 hover:border-orange-600 active:bg-orange-700
+                                    text-white font-semibold px-3 py-2 rounded-[4px] text-[15px] sm:text-base overflow-hidden
+                                    min-h-[48px] sm:min-h-[52px] min-w-0 whitespace-nowrap
+                                    transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-orange-500/30 active:translate-y-0
+                                    disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none">
 
                             <span class="buy-now-shimmer absolute inset-0 w-1/3
                                         bg-gradient-to-r from-transparent via-white/25 to-transparent
                                         pointer-events-none">
                             </span>
 
-                            <svg class="buy-now-bolt w-4 h-4 shrink-0"
+                            <svg class="buy-now-bolt hidden min-[360px]:block w-5 h-5 shrink-0"
                                 fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
                                     d="M13 10V3L4 14h7v7l9-11h-7z"/>
@@ -409,23 +414,29 @@
                     </div>
 
                     {{-- Row 2: WhatsApp + Call --}}
-                    <div class="grid grid-cols-2 gap-2">
+                    <div class="grid grid-cols-2 gap-2 sm:gap-3">
                         <a href="https://wa.me/{{ preg_replace('/\D/', '', $whatsappNumber) }}?text={{ urlencode('I want to order: ' . $product->name) }}"
                         target="_blank"
-                        class="flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1ebe5d]
-                                text-white font-semibold px-4 py-3 rounded-xl transition-all text-sm shadow-sm">
-                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                        class="flex min-h-[48px] min-w-0 items-center justify-center gap-1.5 whitespace-nowrap border-2 border-[#25D366]
+                                bg-[#25D366] hover:bg-[#1ebe5d] hover:border-[#1ebe5d]
+                                text-white font-semibold px-3 py-2 rounded-[4px] text-[15px] sm:min-h-[52px] sm:gap-2 sm:text-base
+                                transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[#25D366]/30 active:translate-y-0">
+                            <svg class="hidden min-[360px]:block w-5 h-5 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
                             <span class="hidden sm:inline">Order On</span> WhatsApp
                         </a>
 
                         <a href="tel:{{ $storePhone }}"
-                        class="flex flex-col items-center justify-center gap-0.5 bg-indigo-600 hover:bg-indigo-700
-                                text-white font-semibold px-4 py-2 rounded-xl transition-all shadow-sm">
-                            <span class="flex items-center gap-2">
-                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.948V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 7V5z"/></svg>
-                                <span class="text-sm sm:text-base font-bold tracking-wide truncate max-w-[9rem] sm:max-w-none">{{ $storePhone }}</span>
+                        class="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0 border-2 bg-transparent
+                                font-semibold px-3 py-1.5 rounded-[4px] sm:min-h-[52px]
+                                transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0
+                                {{ $theme === 'ocean'
+                                     ? 'border-white/50 text-white hover:bg-white hover:text-indigo-700'
+                                     : 'border-indigo-600 text-indigo-600 hover:bg-indigo-600 hover:text-white' }}">
+                            <span class="flex max-w-full items-center gap-1.5 sm:gap-2">
+                                <svg class="hidden sm:block w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.25" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.948V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 7V5z"/></svg>
+                                <span class="min-w-0 truncate text-[14px] sm:text-lg font-bold leading-tight tracking-normal sm:tracking-wide">{{ $storePhone }}</span>
                             </span>
-                            <span class="text-[10px] font-medium text-indigo-100 uppercase tracking-wider">Call for Order</span>
+                            <span class="text-[10px] sm:text-xs font-medium leading-tight opacity-80 uppercase tracking-wider">Call for Order</span>
                         </a>
                     </div>
 
@@ -487,14 +498,58 @@
                     </div>
                 @endif
 
-                {{-- Trust badges --}}
-                <div class="{{ $theme === 'ocean' ? 'border-t border-white/15' : 'border-t border-gray-100' }} pt-3 mt-auto grid grid-cols-3 gap-2">
-                    @foreach ([['🚚', 'Fast Delivery'], ['🔒', 'Secure Payment'], ['🔄', 'Easy Returns']] as [$icon, $label])
-                        <div class="text-center {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-gray-50 border border-gray-100' }} rounded-xl p-2">
-                            <span class="text-base block mb-0.5">{{ $icon }}</span>
-                            <span class="text-[10px] font-semibold {{ $theme === 'ocean' ? 'text-white/50' : 'text-gray-400' }} uppercase tracking-wide leading-tight block">{{ $label }}</span>
-                        </div>
-                    @endforeach
+                {{-- Trust badges (premium) --}}
+                @php
+                    $trustItems = [
+                        [
+                            'title' => 'Fast Delivery',
+                            'sub'   => 'Across Bangladesh',
+                            'path'  => 'M3 7h11v10H3zM14 10h4l3 3v4h-7M7.5 19.25a1.75 1.75 0 100-3.5 1.75 1.75 0 000 3.5zM17.5 19.25a1.75 1.75 0 100-3.5 1.75 1.75 0 000 3.5z',
+                        ],
+                        [
+                            'title' => 'Secure Payment',
+                            'sub'   => '100% Protected',
+                            'path'  => 'M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6l8-3zM9 12l2 2 4-4',
+                        ],
+                        [
+                            'title' => 'Easy Returns',
+                            'sub'   => '7-Day Policy',
+                            'path'  => 'M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15',
+                        ],
+                    ];
+                @endphp
+
+                <div class="mt-auto pt-3">
+                    <div class="grid grid-cols-3 overflow-hidden rounded-md border-t-2 border-t-primary-500
+                                {{ $theme === 'ocean'
+                                    ? 'glass-water-subtle divide-x divide-white/15'
+                                    : 'border border-gray-200 bg-gradient-to-b from-primary-50/60 to-white shadow-sm divide-x divide-gray-200' }}">
+
+                        @foreach ($trustItems as $item)
+                            <div class="group flex flex-col items-center gap-1.5 px-1.5 py-3 text-center transition-colors
+                                        sm:flex-row sm:items-center sm:gap-3 sm:px-3 sm:text-left
+                                        {{ $theme === 'ocean' ? 'hover:bg-white/5' : 'hover:bg-primary-50/70' }}">
+
+                                {{-- Icon tile --}}
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] transition-transform duration-200 group-hover:scale-105 sm:h-10 sm:w-10
+                                             {{ $theme === 'ocean'
+                                                ? 'bg-white/10 text-white ring-1 ring-white/25'
+                                                : 'bg-primary-600 text-white shadow-sm shadow-primary-600/30' }}">
+                                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="{{ $item['path'] }}"/>
+                                    </svg>
+                                </span>
+
+                                {{-- Text --}}
+                                <span class="min-w-0">
+                                    <span class="block text-[11px] font-bold leading-tight sm:text-[13px]
+                                                 {{ $theme === 'ocean' ? 'text-white' : 'text-gray-900' }}">{{ $item['title'] }}</span>
+                                    <span class="mt-0.5 block text-[10px] font-medium leading-tight sm:text-[11px]
+                                                 {{ $theme === 'ocean' ? 'text-white/60' : 'text-gray-500' }}">{{ $item['sub'] }}</span>
+                                </span>
+                            </div>
+                        @endforeach
+                    </div>
                 </div>
 
             </div>{{-- /info column --}}

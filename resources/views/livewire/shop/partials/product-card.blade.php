@@ -6,7 +6,8 @@
 @php
     // Drives glass vs. solid-white card styling — same setting the layout
     // (components/layouts/shop.blade.php) uses for the Ocean Glass theme.
-    $theme = \App\Models\Setting::get('store_theme', 'indigo');
+    $theme   = \App\Models\Setting::get('store_theme', 'indigo');
+    $isOcean = $theme === 'ocean';
 
     // Try Spatie Media Library first (has WebP conversions)
     $mediaImages = $product->getMedia('images');
@@ -91,6 +92,11 @@
 }
 JS
     );
+
+    // Shared helpers
+    $hasDiscount = $product->discount_price && $product->discount_price < $product->base_price;
+    $priceColor  = $product->isActiveFlashSale() ? 'text-red-600' : 'text-primary-600';
+    $oldPrice    = $isOcean ? 'text-white/50' : 'text-gray-400';
 @endphp
 
 @if ($theme === 'caravan')
@@ -103,164 +109,149 @@ JS
     @media (prefers-reduced-motion: reduce) { .vp-shake { animation: none; } }
 </style>
 @endonce
-<div x-data="{{ $pickerData }}" class="group {{ $theme === 'ocean' ? 'glass-water-subtle' : 'bg-white border-gray-100' }} rounded-2xl border shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 overflow-hidden flex flex-col h-full relative">
+
+<div x-data="{{ $pickerData }}"
+     class="group relative flex h-full flex-col overflow-hidden rounded-md border transition duration-200 hover:shadow-md
+            {{ $isOcean ? 'glass-water-subtle' : 'bg-white border-gray-200 hover:border-gray-300' }}">
 
     {{-- ── Image ──────────────────────────────────────────────────────────── --}}
     <a href="{{ route('product.detail', $product->slug) }}"
-       class="block relative overflow-hidden aspect-square {{ $theme === 'ocean' ? 'bg-white/5' : 'bg-gray-50/50' }} flex-shrink-0">
+       class="relative block aspect-square shrink-0 overflow-hidden {{ $isOcean ? 'bg-white/5' : 'bg-gray-50' }}">
 
         @if ($thumb)
             <picture>
-                @if($thumbWebp ?? null)
+                @if ($thumbWebp ?? null)
                     <source type="image/webp" srcset="{{ $thumbWebp }}">
                 @endif
                 <img src="{{ $thumb }}"
-                    alt="{{ $product->name }}"
-                    loading="lazy"
-                    decoding="async"
-                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out">
+                     alt="{{ $product->name }}"
+                     loading="lazy"
+                     decoding="async"
+                     class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105">
             </picture>
         @else
-            <div class="w-full h-full flex items-center justify-center {{ $theme === 'ocean' ? 'text-white/30 bg-white/5' : 'text-gray-300 bg-gray-100/50' }}">
-                <svg class="w-12 h-12 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div class="flex h-full w-full items-center justify-center {{ $isOcean ? 'bg-white/5 text-white/30' : 'bg-gray-100 text-gray-300' }}">
+                <svg class="h-10 w-10 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
                           d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                 </svg>
             </div>
         @endif
 
-        {{-- Subtle hover overlay --}}
-        <div class="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors duration-300"></div>
-
-        {{-- ── Badges top-left ──────────────────────────────────────────── --}}
-        {{-- ── Badges: TOP-LEFT — max 1 badge, priority order ─────────────── --}}
-        <div class="absolute top-2.5 left-2.5 z-10">
+        {{-- Badge: TOP-LEFT — max 1 badge, priority order --}}
+        <div class="absolute left-1.5 top-1.5 z-10">
             @if ($product->isActiveFlashSale())
-                <span class="inline-flex items-center gap-1 bg-red-500 text-white
-                            text-[10px] font-bold px-2 py-0.5 rounded-full
-                            shadow-md tracking-wide">
+                <span class="inline-flex items-center gap-0.5 rounded-[3px] bg-red-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
                     ⚡ {{ $flashPct }}% OFF
                 </span>
             @elseif ($product->discount_price && ($product->discount_percent ?? 0) > 0)
-                <span class="inline-flex items-center bg-red-500 text-white
-                            text-[10px] font-bold px-2 py-0.5 rounded-full
-                            shadow-md tracking-wide">
+                <span class="inline-flex items-center rounded-[3px] bg-red-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
                     −{{ $product->discount_percent }}%
                 </span>
             @elseif ($product->is_featured)
-                <span class="inline-flex items-center gap-1 bg-amber-400 text-amber-900
-                            text-[10px] font-bold px-2 py-0.5 rounded-full
-                            shadow-md tracking-wide uppercase">
+                <span class="inline-flex items-center gap-0.5 rounded-[3px] bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-amber-900">
                     ★ Featured
                 </span>
             @endif
         </div>
 
-        {{-- ── Image count — TOP-RIGHT ─────────────────────────────────────── --}}
+        {{-- Image count — TOP-RIGHT --}}
         @if ($imageCount > 1)
-            <span class="absolute top-2.5 right-2.5 flex items-center gap-1
-                        bg-black/35 backdrop-blur-sm text-white
-                        text-[10px] font-bold px-1.5 py-0.5 rounded-full z-10">
-                <svg class="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 20 20">
+            <span class="absolute right-1.5 top-1.5 z-10 inline-flex items-center gap-0.5 rounded-[3px] bg-black/40 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                <svg class="h-2.5 w-2.5" fill="currentColor" viewBox="0 0 20 20">
                     <path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM14 11a1 1 0 011 1v1h1a1 1 0 110 2h-1v1a1 1 0 11-2 0v-1h-1a1 1 0 110-2h1v-1a1 1 0 011-1z"/>
                 </svg>
                 {{ $imageCount }}
             </span>
         @endif
 
-        {{-- ── Stock status — BOTTOM STRIP (only when needed) ─────────────── --}}
+        {{-- Stock status — BOTTOM STRIP --}}
         @if ($cardOut)
-            <div class="absolute bottom-0 inset-x-0 z-10
-                        bg-gray-900/75 backdrop-blur-sm
-                        text-white text-[10px] font-bold
-                        text-center py-1 tracking-widest uppercase">
+            <div class="absolute inset-x-0 bottom-0 z-10 bg-gray-900/75 py-0.5 text-center text-[10px] font-bold uppercase tracking-widest text-white">
                 Sold Out
             </div>
         @elseif (! $hasVariants && $product->isLowStock())
-            <div class="absolute bottom-0 inset-x-0 z-10
-                        bg-orange-500/85 backdrop-blur-sm
-                        text-white text-[10px] font-bold
-                        text-center py-1 tracking-wide uppercase">
+            <div class="absolute inset-x-0 bottom-0 z-10 bg-orange-500/90 py-0.5 text-center text-[10px] font-bold uppercase tracking-wide text-white">
                 ● Only {{ $product->stock_quantity }} left
             </div>
         @endif
     </a>
 
     {{-- ── Info ────────────────────────────────────────────────────────────── --}}
-    <div class="p-4 flex flex-col flex-1">
+    <div class="flex flex-1 flex-col p-2">
 
-        {{-- Category + Featured in one line --}}
-        <div class="flex items-center justify-between mb-1">
-            @if (!empty($product->category))
-                <p class="text-[10px] font-medium text-primary-500 tracking-wider uppercase {{ $theme === 'ocean' ? 'opacity-90' : 'opacity-70' }} truncate">
-                    {{ $product->category->name }}
-                </p>
-            @endif
-            @if ($product->is_featured && ($product->isActiveFlashSale() || ($product->discount_price && ($product->discount_percent ?? 0) > 0)))
-                <span class="text-[9px] font-bold text-amber-500 uppercase tracking-wider shrink-0">★ Featured</span>
-            @endif
-        </div>
+        {{-- Category (+ featured mark when the image badge is already used) --}}
+        @if (!empty($product->category) || ($product->is_featured && ($product->isActiveFlashSale() || ($product->discount_price && ($product->discount_percent ?? 0) > 0))))
+            <div class="mb-0.5 flex items-center justify-between gap-2">
+                @if (!empty($product->category))
+                    <p class="truncate text-[10px] font-semibold uppercase tracking-wider text-primary-500 {{ $isOcean ? 'opacity-90' : 'opacity-80' }}">
+                        {{ $product->category->name }}
+                    </p>
+                @endif
+                @if ($product->is_featured && ($product->isActiveFlashSale() || ($product->discount_price && ($product->discount_percent ?? 0) > 0)))
+                    <span class="shrink-0 text-[9px] font-bold uppercase tracking-wider text-amber-500">★ Featured</span>
+                @endif
+            </div>
+        @endif
 
         {{-- Name --}}
         <a href="{{ route('product.detail', $product->slug) }}"
-           class="text-[13px] sm:text-sm font-medium {{ $theme === 'ocean' ? 'text-luminous text-white' : 'text-gray-800' }} hover:text-primary-600 transition-colors line-clamp-2 leading-snug">
+           class="line-clamp-2 text-[13px] font-medium leading-snug transition-colors hover:text-primary-600 sm:text-sm
+                  {{ $isOcean ? 'text-luminous text-white' : 'text-gray-800' }}">
             {{ $product->name }}
         </a>
 
-        {{-- ── Star rating ─────────────────────────────────────────────── --}}
+        {{-- Star rating --}}
         @if (!empty($product->review_count) && $product->review_count > 0)
-            <div class="flex items-center gap-1.5 mt-1.5">
-                <div class="flex items-center gap-0.5">
+             <div class="mt-0.5 flex items-center gap-1">
+                <div class="flex items-center">
                     @for ($s = 1; $s <= 5; $s++)
-                        <svg class="w-3 h-3 {{ $s <= round($product->average_rating ?? 0) ? 'text-amber-400' : 'text-gray-200' }}"
+                        <svg class="h-3 w-3 {{ $s <= round($product->average_rating ?? 0) ? 'text-amber-400' : 'text-gray-200' }}"
                              fill="currentColor" viewBox="0 0 20 20">
                             <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
                         </svg>
                     @endfor
                 </div>
                 <span class="text-[11px] font-bold text-amber-500">{{ number_format($product->average_rating ?? 0, 1) }}</span>
-                <span class="text-[10px] text-gray-400 font-medium">({{ $product->review_count }})</span>
+                <span class="text-[10px] font-medium {{ $isOcean ? 'text-white/50' : 'text-gray-400' }}">({{ $product->review_count }})</span>
             </div>
         @endif
 
-        {{-- ── Price ─────────────────────────────────────────────────────── --}}
-        {{-- ── Variant chips ─────────────────────────────────────────────── --}}
+        {{-- Variant chips --}}
         @if ($hasVariants)
-            <div class="mt-2.5" :class="{ 'vp-shake': shake }">
-                <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="{{ $variantLabel }}">
+            <div class="mt-1" :class="{ 'vp-shake': shake }">
+                <div class="flex flex-wrap gap-1" role="radiogroup" aria-label="{{ $variantLabel }}">
                     @foreach ($variantRows as $v)
                         <button type="button" role="radio"
                                 @if ($v['out']) disabled @endif
                                 @click="pick({{ $v['id'] }})"
                                 :aria-checked="(sel === {{ $v['id'] }}).toString()"
-                                class="min-h-[30px] px-2.5 py-1 text-[11px] sm:text-xs font-semibold rounded-lg border transition
-                                       {{ $v['out'] ? 'opacity-40 line-through cursor-not-allowed' : '' }}"
+                                class="min-h-[26px] rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold transition
+                                       {{ $v['out'] ? 'cursor-not-allowed line-through opacity-40' : '' }}"
                                 :class="sel === {{ $v['id'] }}
-                                    ? 'bg-primary-600 border-primary-600 text-white shadow-sm'
-                                    : '{{ $theme === 'ocean' ? 'border-white/25 text-white/80 hover:border-white/60' : 'border-gray-200 text-gray-600 hover:border-primary-400' }}'">
+                                    ? 'bg-primary-600 border-primary-600 text-white'
+                                    : '{{ $isOcean ? 'border-white/25 text-white/80 hover:border-white/60' : 'border-gray-200 text-gray-600 hover:border-primary-400' }}'">
                             {{ $v['label'] }}
                         </button>
                     @endforeach
                 </div>
                 <p x-show="err" x-cloak style="display:none" x-text="err" role="alert"
-                   class="mt-1.5 text-[11px] font-semibold text-red-500"></p>
+                   class="mt-1 text-[11px] font-semibold text-red-500"></p>
                 @error('variant_' . $product->id)
-                    <p x-show="!err" role="alert" class="mt-1.5 text-[11px] font-semibold text-red-500">{{ $message }}</p>
+                    <p x-show="!err" role="alert" class="mt-1 text-[11px] font-semibold text-red-500">{{ $message }}</p>
                 @enderror
             </div>
         @endif
 
         {{-- Selected variant price --}}
-        <div x-show="cur" x-cloak style="display:none" class="mt-3 flex items-baseline gap-2">
-            <span class="text-sm sm:text-base font-bold tracking-tight {{ $product->isActiveFlashSale() ? 'text-red-600' : 'text-primary-600' }}"
+        <div x-show="cur" x-cloak style="display:none" class="mt-1 flex items-baseline gap-2">
+            <span class="text-sm font-bold tracking-tight sm:text-base {{ $priceColor }}"
                   x-text="cur ? money(cur.price) : ''"></span>
         </div>
 
-        <div x-show="!cur" class="mt-3 flex flex-wrap items-baseline gap-1.5 sm:gap-2 overflow-hidden">
-
-            {{-- Effective price (flash → discount → base), or variant range --}}
-            <span class="text-sm sm:text-base font-bold tracking-tight
-                        {{ $product->isActiveFlashSale() ? 'text-red-600' : 'text-primary-600' }}">
+        {{-- Default price --}}
+        <div x-show="!cur" class="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 overflow-hidden">
+            <span class="text-sm font-bold tracking-tight sm:text-base {{ $priceColor }}">
                 @if ($priceRange)
                     ৳{{ str_replace('.00', '', number_format($priceRange['min'], 2)) }}
                     – ৳{{ str_replace('.00', '', number_format($priceRange['max'], 2)) }}
@@ -269,55 +260,51 @@ JS
                 @endif
             </span>
 
-            {{-- Strikethrough base price (not shown for ranges) --}}
             @if ($priceRange)
                 {{-- range: no strikethrough --}}
             @elseif ($product->isActiveFlashSale())
-                <span class="text-[11px] sm:text-xs font-normal {{ $theme === 'ocean' ? 'text-white/50 decoration-white/30' : 'text-gray-400 decoration-gray-300' }} line-through">
+                <span class="text-[11px] font-normal line-through sm:text-xs {{ $oldPrice }}">
                     ৳{{ str_replace('.00', '', number_format($product->base_price, 2)) }}
                 </span>
-                <span class="text-[10px] font-bold text-red-600 bg-red-50 border border-red-100 px-1.5 py-0.5 rounded-md">
-                    ⚡ -{{ $flashPct }}%
+                <span class="rounded-[3px] border border-red-100 bg-red-50 px-1 py-px text-[10px] font-bold text-red-600">
+                    -{{ $flashPct }}%
                 </span>
-            @elseif ($product->discount_price && $product->discount_price < $product->base_price)
-                <span class="text-[11px] sm:text-xs font-normal {{ $theme === 'ocean' ? 'text-white/50 decoration-white/30' : 'text-gray-400 decoration-gray-300' }} line-through">
+            @elseif ($hasDiscount)
+                <span class="text-[11px] font-normal line-through sm:text-xs {{ $oldPrice }}">
                     ৳{{ str_replace('.00', '', number_format($product->base_price, 2)) }}
                 </span>
             @endif
-
         </div>
 
         {{-- ── Buttons ─────────────────────────────────────────────────── --}}
-        <div class="mt-auto pt-4 flex items-center gap-2.5">
+        <div class="mt-auto flex items-center gap-1.5 pt-1.5">
 
-            {{-- Add to Cart --}}
-            {{-- Mobile: icon-only square | sm+: icon + "Cart" label --}}
+            {{-- Add to Cart: icon on mobile, icon + label on sm+ --}}
             <button type="button"
                     @click="run('cart')"
                     :disabled="{{ $cardOut ? 'true' : 'busy !== null' }}"
-                    class="relative shrink-0 flex items-center justify-center text-xs font-bold
-                           text-primary-700 bg-primary-50 hover:bg-primary-100
-                           disabled:opacity-50 disabled:cursor-not-allowed
-                           w-10 h-10 sm:w-auto sm:h-auto sm:px-3 sm:py-2.5
-                           rounded-xl transition duration-300 overflow-hidden">
+                    aria-label="Add to cart"
+                    class="flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-[4px] border text-[13px] font-semibold transition
+                           disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:px-3 sm:text-sm
+                           {{ $isOcean
+                                ? 'border-white/30 text-white hover:bg-white/10'
+                                : 'border-primary-200 bg-primary-50 text-primary-700 hover:bg-primary-100' }}">
 
                 <span x-show="busy !== 'cart'" class="flex items-center justify-center gap-1.5">
-                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    {{-- Shopping cart icon --}}
+                    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"
-                              d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"
-                              d="M12 12v6m3-3H9"/>
+                              d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
                     </svg>
                     <span class="hidden sm:inline">Cart</span>
                 </span>
 
                 <span x-show="busy === 'cart'" x-cloak style="display:none"
                       class="flex items-center justify-center gap-1.5">
-                    <svg class="animate-spin w-5 h-5 text-primary-600 shrink-0" fill="none" viewBox="0 0 24 24">
+                    <svg class="h-5 w-5 shrink-0 animate-spin" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
                     </svg>
-                    <span class="hidden sm:inline">Adding…</span>
                 </span>
             </button>
 
@@ -325,23 +312,18 @@ JS
             <button type="button"
                     @click="run('buy')"
                     :disabled="{{ $cardOut ? 'true' : 'busy !== null' }}"
-                    class="flex-1 flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-medium
-                           text-white bg-primary-600 hover:bg-primary-700
-                           disabled:opacity-50 disabled:cursor-not-allowed
-                           shadow-sm hover:shadow px-2 sm:px-3 py-2 rounded-xl
-                           transition duration-300 whitespace-nowrap">
+                    class="flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[4px] bg-primary-600 px-2 text-[13px] font-semibold text-white transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm">
 
                 <span x-show="busy !== 'buy'" class="flex items-center justify-center gap-1.5">
                     Buy Now
-                    <svg class="w-3.5 h-3.5 shrink-0 hidden min-[380px]:block"
-                         fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
+                    <svg class="hidden h-4 w-4 shrink-0 min-[380px]:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
                     </svg>
                 </span>
 
                 <span x-show="busy === 'buy'" x-cloak style="display:none"
                       class="flex items-center justify-center gap-1.5">
-                    <svg class="animate-spin w-3.5 h-3.5 text-white shrink-0" fill="none" viewBox="0 0 24 24">
+                    <svg class="h-4 w-4 shrink-0 animate-spin" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
                     </svg>
@@ -351,9 +333,9 @@ JS
         </div>
     </div>
 
-    {{-- ── Sold-out dim overlay ─────────────────────────────────────────────── --}}
+    {{-- Sold-out dim overlay --}}
     @if ($cardOut)
-        <div class="absolute inset-0 bg-white/50 rounded-2xl pointer-events-none"></div>
+        <div class="pointer-events-none absolute inset-0 rounded-md bg-white/50"></div>
     @endif
 
 </div>

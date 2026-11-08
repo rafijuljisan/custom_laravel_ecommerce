@@ -126,6 +126,40 @@
     @else
         <link rel="icon" href="/favicon.ico">
     @endif
+    {{-- First-load boot screen: styled inline so it works before app.css loads --}}
+    <style>[x-cloak] { display: none !important; }</style>
+    <noscript><style>#boot { display: none !important; }</style></noscript>
+    <script>
+        (function (d) {
+            // Only on the very first full page load (wire:navigate keeps window.__booted)
+            if (window.__booted) return;
+
+            var root = d.documentElement;
+            root.classList.add('booting');
+
+            function done() {
+                if (window.__booted) return;
+                window.__booted = true;
+                root.classList.add('boot-done');
+                setTimeout(function () {
+                    root.classList.remove('booting', 'boot-done');
+                }, 320);
+            }
+
+            // DOMContentLoaded fires after render-blocking CSS and deferred JS (Vite) are ready
+            if (d.readyState !== 'loading') {
+                requestAnimationFrame(done);
+            } else {
+                d.addEventListener('DOMContentLoaded', function () {
+                    requestAnimationFrame(function () { requestAnimationFrame(done); });
+                });
+            }
+
+            // Failsafe: never keep visitors waiting more than 3 seconds
+            setTimeout(done, 3000);
+        })(document);
+    </script>
+
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="{{ asset('css/page-loader.css') }}?v={{ @filemtime(public_path('css/page-loader.css')) ?: 1 }}">
     @livewireStyles
@@ -448,6 +482,9 @@
         </div>
     @endif
 
+    {{-- First-load skeleton (hidden unless <html class="booting">) --}}
+    @include('components.layouts.partials.boot-skeleton')
+
     {{-- Page loader: per-page skeletons (initial load + wire:navigate transitions) --}}
     @include('components.layouts.partials.page-skeleton')
 
@@ -523,6 +560,7 @@
                    class="shop-logo-link {{ $showHeaderName ? 'has-name' : '' }} flex items-center gap-2.5 min-w-0 shrink">
                     @if ($storeLogo)
                         <img src="{{ Storage::url($storeLogo) }}" alt="{{ $storeName }}"
+                             height="48"
                              class="object-contain shrink-0 transition-all duration-300"
                              :class="scrolled ? 'h-8 lg:h-9' : 'h-9 sm:h-11 lg:h-12'">
                         @if ($showHeaderName)
