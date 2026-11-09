@@ -1,0 +1,137 @@
+/* =====================================================================
+   Glass theme: shop / category list (also used by the flash-sale page
+   for pagination). Loaded only when store_theme = glass.
+   ===================================================================== */
+
+.gl-shop-wrap { padding-top: 22px; padding-bottom: 28px; scroll-margin-top: 150px; }
+.gl-shop-h { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.gl-shop-h h1 { font-size: clamp(26px, 3.4vw, 40px); font-weight: 700; }
+.gl-shop-h p { font-size: 14px; color: var(--gl-mute); }
+
+.gl-shop { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 26px; align-items: start; }
+
+/* Product grid inside the list: 3 columns beside the filter panel */
+.gl-grid > div { display: flex; min-width: 0; }
+.gl-grid > div > .gl-card { flex: 1; }
+@media (min-width: 901px) { .gl-grid.gl-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ── Filter panel ────────────────────────────────────────────────────── */
+.gl-filter {
+    position: sticky; top: 150px; max-height: calc(100vh - 170px); overflow-y: auto; scrollbar-width: thin;
+    padding: 20px; border-radius: var(--gl-radius);
+}
+.gl-fhead { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--gl-line); }
+.gl-fhead b { font: 700 16px var(--gl-display); }
+.gl-fhead button { font-size: 13px; font-weight: 600; color: var(--gl-accent); }
+.gl-fhead button:hover { color: var(--gl-ink); }
+.gl-fclose { display: none; font-size: 26px !important; line-height: 1; color: var(--gl-ink) !important; }
+
+.gl-fs { padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--gl-line); }
+.gl-fs:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+.gl-fs h3 { margin-bottom: 10px; font: 600 14px var(--gl-font); letter-spacing: 0; }
+
+.gl .gl-fin {
+    width: 100%; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--gl-line);
+    background: var(--gl-field); color: var(--gl-ink); font-size: 14px;
+}
+.gl .gl-fin::placeholder { color: var(--gl-mute); }
+.gl .gl-fin option { color: #10223F; background: #fff; }
+.gl .gl-fin:focus { border-color: var(--gl-accent); outline: 0; }
+.gl-range { display: flex; align-items: center; gap: 8px; color: var(--gl-mute); }
+.gl-range .gl-fin { text-align: center; }
+
+.gl-stars { display: flex; gap: 6px; }
+.gl-stars button {
+    flex: 1; padding: 7px 0; border-radius: 999px; border: 1px solid var(--gl-line);
+    font-size: 13px; font-weight: 600; color: var(--gl-mute); transition: .2s;
+}
+.gl-stars button:hover { border-color: var(--gl-star); color: var(--gl-ink); }
+.gl-stars button.on { background: var(--gl-star); border-color: var(--gl-star); color: #3b2500; }
+
+.gl-tg {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px;
+    padding: 9px 14px; border-radius: 999px; border: 1px solid var(--gl-line); background: var(--gl-chip);
+    font-size: 13px; font-weight: 500; color: var(--gl-ink); transition: background .2s;
+}
+.gl-tg:hover { background: var(--gl-field); }
+.gl-tg i { position: relative; flex: none; width: 34px; height: 18px; border-radius: 18px; background: color-mix(in srgb, var(--gl-ink) 25%, transparent); transition: background .2s; }
+.gl-tg i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .2s; }
+.gl-tg.on i { background: var(--gl-accent-strong); }
+.gl-tg.on i::after { transform: translateX(16px); }
+.gl-tg.flash.on i { background: var(--gl-hot); }
+
+.gl-tagwrap { display: flex; flex-wrap: wrap; gap: 6px; }
+.gl-tagb { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--gl-line); font-size: 12px; font-weight: 600; color: var(--gl-mute); transition: .2s; }
+.gl-tagb:hover { border-color: var(--gl-accent); color: var(--gl-ink); }
+.gl-tagb.on { color: var(--gl-accent-ink); background: var(--gl-accent); border-color: var(--gl-accent); }
+
+/* ── Toolbar ─────────────────────────────────────────────────────────── */
+.gl-tbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    margin-bottom: 16px; padding: 12px 18px; border-radius: 22px;
+}
+.gl-tbar-l { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; font-size: 14px; color: var(--gl-mute); }
+.gl-tbar-l b { color: var(--gl-ink); }
+.gl-tbar-r { display: flex; align-items: center; gap: 10px; }
+.gl-tbar-r .gl-fin { width: auto; }
+.gl-fbtn {
+    display: none; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 999px;
+    border: 1px solid var(--gl-accent); font-size: 13px; font-weight: 700; color: var(--gl-ink);
+}
+.gl-pill-f {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 6px 3px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; color: var(--gl-ink); background: var(--gl-chip); border: 1px solid var(--gl-line);
+}
+.gl-pill-f button { width: 18px; height: 18px; border-radius: 50%; font-size: 15px; line-height: 1; }
+.gl-pill-f button:hover { background: var(--gl-field); }
+
+/* Messages (the .cv-* names are kept for the product page, which still uses them) */
+.gl-flashmsg, .cv-flashmsg {
+    margin-bottom: 14px; padding: 10px 16px; border-radius: 16px; font-size: 14px; font-weight: 600;
+    color: var(--gl-ok); background: var(--gl-ok-bg); border: 1px solid var(--gl-ok-line);
+}
+.gl-err { margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--gl-bad); }
+
+/* ── Skeleton (shown while a filter request is in flight) ────────────── */
+.gl-skel .gl-im, .gl-skel i {
+    background: linear-gradient(90deg, var(--gl-tint), var(--gl-chip), var(--gl-tint)); background-size: 200% 100%;
+    animation: gl-sk 1.3s linear infinite;
+}
+.gl-skel i { display: block; height: 14px; border-radius: 7px; }
+@keyframes gl-sk { to { background-position: -200% 0; } }
+
+/* ── Empty state ─────────────────────────────────────────────────────── */
+.gl-empty { padding: 70px 24px; text-align: center; }
+.gl-empty h3 { margin-bottom: 8px; font: 700 26px var(--gl-display); }
+.gl-empty p { max-width: 420px; margin: 0 auto 24px; color: var(--gl-mute); }
+
+/* ── Pagination ──────────────────────────────────────────────────────── */
+.gl-pager { display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 34px; }
+.gl-pager button, .gl-pager .gap {
+    min-width: 42px; height: 42px; padding: 0 12px; display: inline-grid; place-items: center; border-radius: 999px;
+    border: 1px solid var(--gl-line); background: var(--gl-chip); color: var(--gl-ink); font-size: 14px; font-weight: 600;
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.gl-pager .gap { min-width: 24px; padding: 0; border: 0; background: none; color: var(--gl-mute); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.gl-pager button:hover:not(:disabled) { border-color: var(--gl-accent); }
+.gl-pager button.on { color: var(--gl-cta-ink); background: var(--gl-cta); border-color: transparent; box-shadow: 0 8px 20px var(--gl-cta-glow); }
+.gl-pager button:disabled { opacity: .4; cursor: not-allowed; }
+
+/* ── Mobile filter drawer ────────────────────────────────────────────── */
+.gl-fback { position: fixed; inset: 0; z-index: 70; background: rgba(3, 5, 20, .55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+
+@media (max-width: 900px) {
+    .gl-shop { grid-template-columns: 1fr; }
+    .gl-filter {
+        position: fixed; top: 0; bottom: 0; left: 0; z-index: 71; width: 86%; max-width: 330px; max-height: none;
+        border-radius: 0 var(--gl-radius) var(--gl-radius) 0; border-left: 0;
+        background: var(--gl-base); -webkit-backdrop-filter: none; backdrop-filter: none;
+        transform: translateX(-102%); visibility: hidden; transition: transform .3s ease-in-out;
+    }
+    .gl-filter.open { transform: none; visibility: visible; box-shadow: 0 0 60px rgba(0, 0, 0, .55); }
+    .gl-fclose { display: block; }
+    .gl-fbtn { display: inline-flex; }
+    .gl-tbar-r { width: 100%; }
+    .gl-tbar-r .gl-fin { flex: 1; }
+}
+@media (max-width: 520px) { .gl-shop-h h1 { font-size: 26px; } }

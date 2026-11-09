@@ -1,0 +1,296 @@
+/* =====================================================================
+   Glass theme: tokens, animated background, shell (header / footer /
+   mobile dock / drawer / toast) and the temporary bridge for pages that
+   are still on Caravan markup.
+   Loaded ONLY when store_theme = glass.
+   Four looks share one set of components: the body carries
+   data-gl-style="light | dark | aurora | liquid" and each look is only
+   a block of variables below.
+   ===================================================================== */
+
+/* ── Shared tokens ───────────────────────────────────────────────────── */
+.gl {
+    --gl-font: 'Hind Siliguri', system-ui, sans-serif;
+    --gl-display: 'Sora', 'Hind Siliguri', system-ui, sans-serif;
+    --gl-radius: 24px;
+    --gl-radius-sm: 16px;
+    --gl-blur: 18px;
+    --gl-sat: 150%;
+    --gl-ease: cubic-bezier(.22, .61, .36, 1);
+    --gl-hot: #e11d63;
+}
+
+/* ── Look 1: Dark neon ───────────────────────────────────────────────── */
+.gl[data-gl-style="dark"] {
+    --gl-base: #070914; --gl-b1: #ff2bd6; --gl-b2: #00d9ff; --gl-b3: #7a4dff; --gl-blob-op: .5;
+    --gl-veil: linear-gradient(transparent 40%, rgba(0, 0, 0, .4));
+    --gl-ink: #eef1ff; --gl-mute: #a3acd6;
+    --gl-glass: rgba(22, 26, 56, .5); --gl-glass-hi: rgba(32, 38, 82, .78);
+    --gl-line: rgba(160, 180, 255, .22); --gl-edge: rgba(255, 255, 255, .26); --gl-sheen: .14;
+    --gl-chip: rgba(255, 255, 255, .07); --gl-tint: rgba(255, 255, 255, .05); --gl-field: rgba(255, 255, 255, .08);
+    --gl-shadow: 0 22px 60px rgba(0, 0, 0, .5); --gl-shadow-sm: 0 10px 30px rgba(0, 0, 0, .35);
+    --gl-accent: #35e0ff; --gl-accent-strong: #4a5cff; --gl-accent-ink: #041018;
+    --gl-cta: linear-gradient(135deg, #ff2bd6, #7a4dff 60%, #2a6bff); --gl-cta-solid: #a73df0;
+    --gl-cta-ink: #fff; --gl-cta-glow: rgba(167, 61, 240, .45);
+    --gl-star: #ffc94d; --gl-hot-text: #ff86b6;
+    --gl-solid: linear-gradient(#171c46, #0b0e2a);
+    --color-primary-50: #e8f9ff; --color-primary-100: #c9f1ff; --color-primary-500: #4a5cff; --color-primary-600: #a73df0; --color-primary-700: #7a2fd0; --color-primary-800: #3b1d7a;
+}
+html[data-gl-style="dark"] { background: #070914; }
+
+/* ── Look 2: Aurora ──────────────────────────────────────────────────── */
+.gl[data-gl-style="aurora"] {
+    --gl-base: #04121a; --gl-b1: #30f2a8; --gl-b2: #3a7bff; --gl-b3: #ff5fd2; --gl-blob-op: .46;
+    --gl-veil: linear-gradient(transparent 40%, rgba(0, 8, 14, .45));
+    --gl-ink: #ecfff9; --gl-mute: #9fc7bd;
+    --gl-glass: rgba(10, 38, 48, .5); --gl-glass-hi: rgba(14, 54, 68, .78);
+    --gl-line: rgba(150, 255, 225, .22); --gl-edge: rgba(255, 255, 255, .28); --gl-sheen: .14;
+    --gl-chip: rgba(255, 255, 255, .07); --gl-tint: rgba(255, 255, 255, .05); --gl-field: rgba(255, 255, 255, .08);
+    --gl-shadow: 0 22px 60px rgba(0, 10, 16, .55); --gl-shadow-sm: 0 10px 30px rgba(0, 10, 16, .35);
+    --gl-accent: #6dffc9; --gl-accent-strong: #0b8f69; --gl-accent-ink: #02140e;
+    --gl-cta: linear-gradient(135deg, #27e39b, #2f8bff 70%, #7a5cff); --gl-cta-solid: #0e8aa0;
+    --gl-cta-ink: #021018; --gl-cta-glow: rgba(47, 200, 190, .4);
+    --gl-star: #ffd55a; --gl-hot-text: #ff8ac0;
+    --gl-solid: linear-gradient(#0b3141, #051a24);
+    --color-primary-50: #e8fff6; --color-primary-100: #c6ffe9; --color-primary-500: #1fb38a; --color-primary-600: #0e8aa0; --color-primary-700: #0b6f86; --color-primary-800: #07495a;
+}
+html[data-gl-style="aurora"] { background: #04121a; }
+
+/* ── Look 3: Liquid ──────────────────────────────────────────────────── */
+.gl[data-gl-style="liquid"] {
+    --gl-radius: 32px; --gl-radius-sm: 20px; --gl-blur: 28px; --gl-sat: 190%;
+    --gl-base: #2a2f9e; --gl-b1: #5f86ff; --gl-b2: #c457e8; --gl-b3: #ff7a59; --gl-blob-op: .7;
+    --gl-veil: linear-gradient(transparent 30%, rgba(14, 12, 70, .4));
+    --gl-ink: #ffffff; --gl-mute: #e0e6ff;
+    --gl-glass: rgba(255, 255, 255, .16); --gl-glass-hi: rgba(70, 70, 170, .72);
+    --gl-line: rgba(255, 255, 255, .38); --gl-edge: rgba(255, 255, 255, .7); --gl-sheen: .32;
+    --gl-chip: rgba(255, 255, 255, .16); --gl-tint: rgba(255, 255, 255, .12); --gl-field: rgba(255, 255, 255, .2);
+    --gl-shadow: 0 24px 64px rgba(24, 16, 110, .38); --gl-shadow-sm: 0 12px 34px rgba(24, 16, 110, .28);
+    --gl-accent: #ffffff; --gl-accent-strong: #2f5bff; --gl-accent-ink: #1c2a7a;
+    --gl-cta: linear-gradient(180deg, #ffffff, #e6ebff); --gl-cta-solid: #2f5bff;
+    --gl-cta-ink: #25327f; --gl-cta-glow: rgba(255, 255, 255, .38);
+    --gl-star: #ffd36b; --gl-hot-text: #ffd36b;
+    --gl-solid: linear-gradient(#3a3fb8, #20246f);
+    --color-primary-50: #eef2ff; --color-primary-100: #dde5ff; --color-primary-500: #5f86ff; --color-primary-600: #2f5bff; --color-primary-700: #2447d6; --color-primary-800: #1c2a7a;
+}
+html[data-gl-style="liquid"] { background: #2a2f9e; }
+
+/* ── Look 4: Light frost ─────────────────────────────────────────────── */
+.gl[data-gl-style="light"] {
+    --gl-base: #eef0ff; --gl-b1: #a5b4ff; --gl-b2: #ffc2e2; --gl-b3: #a8f0e0; --gl-blob-op: .85;
+    --gl-veil: none;
+    --gl-ink: #1a1f45; --gl-mute: #59618c;
+    --gl-glass: rgba(255, 255, 255, .55); --gl-glass-hi: rgba(255, 255, 255, .86);
+    --gl-line: rgba(90, 100, 180, .2); --gl-edge: rgba(255, 255, 255, .95); --gl-sheen: .7;
+    --gl-chip: rgba(255, 255, 255, .55); --gl-tint: rgba(255, 255, 255, .45); --gl-field: rgba(255, 255, 255, .78);
+    --gl-shadow: 0 18px 48px rgba(70, 80, 160, .18); --gl-shadow-sm: 0 8px 24px rgba(70, 80, 160, .12);
+    --gl-accent: #4f46e5; --gl-accent-strong: #4f46e5; --gl-accent-ink: #ffffff;
+    --gl-cta: linear-gradient(135deg, #6366f1, #8b5cf6 55%, #ec4899); --gl-cta-solid: #6d4df0;
+    --gl-cta-ink: #fff; --gl-cta-glow: rgba(109, 77, 240, .35);
+    --gl-star: #f59e0b; --gl-hot-text: #d6195f;
+    --gl-solid: linear-gradient(#1a1f50, #0d1130);
+    --color-primary-50: #eef2ff; --color-primary-100: #e0e7ff; --color-primary-500: #6366f1; --color-primary-600: #4f46e5; --color-primary-700: #4338ca; --color-primary-800: #312e81;
+}
+html[data-gl-style="light"] { background: #eef0ff; }
+
+/* ── Caravan variable aliases (temporary bridge, see bottom) ─────────── */
+.gl, .gl-legacy, .gl-dr, .cv-solid {
+    --deep: var(--gl-base); --navy: var(--gl-base); --blue: var(--gl-accent-strong); --sky: var(--gl-accent);
+    --ink: var(--gl-ink); --mute: var(--gl-mute); --line: var(--gl-line); --glass: var(--gl-glass);
+    --cta: var(--gl-cta-solid); --star: var(--gl-star);
+}
+
+/* ── Base ────────────────────────────────────────────────────────────── */
+.gl {
+    font: 400 15px/1.55 var(--gl-font);
+    color: var(--gl-ink);
+    background: var(--gl-base);
+    min-height: 100vh;
+    padding-bottom: 92px;
+    overflow-x: hidden;
+    isolation: isolate;
+    -webkit-font-smoothing: antialiased;
+}
+@media (min-width: 901px) { .gl { padding-bottom: 0; } }
+
+:where(.gl) a { color: inherit; text-decoration: none; }
+:where(.gl) :is(h1, h2, h3) { font-family: var(--gl-display); line-height: 1.15; letter-spacing: -.01em; }
+:where(.gl) :is(button, input, select, textarea) { font: inherit; }
+:where(.gl) button { cursor: pointer; }
+.gl :focus-visible { outline: 2px solid var(--gl-accent); outline-offset: 2px; }
+
+.gl-w, .cv-w { max-width: 1240px; margin: auto; padding: 0 18px; }
+
+.gl-skip {
+    position: fixed; left: 12px; top: -60px; z-index: 100; padding: 10px 16px; border-radius: 12px;
+    background: var(--gl-glass-hi); color: var(--gl-ink); font-weight: 600; transition: top .2s;
+}
+.gl-skip:focus { top: 12px; }
+
+/* ── Glass surface (use on OUTER containers only: nested blur breaks) ── */
+.gl-glass {
+    position: relative;
+    border: 1px solid var(--gl-line);
+    border-radius: var(--gl-radius);
+    background:
+        linear-gradient(160deg, rgba(255, 255, 255, var(--gl-sheen)), transparent 40%),
+        linear-gradient(var(--gl-glass), var(--gl-glass));
+    -webkit-backdrop-filter: blur(var(--gl-blur)) saturate(var(--gl-sat));
+    backdrop-filter: blur(var(--gl-blur)) saturate(var(--gl-sat));
+    box-shadow: var(--gl-shadow), inset 0 1px 0 var(--gl-edge);
+}
+.gl-tint {
+    border: 1px solid var(--gl-line); border-radius: var(--gl-radius-sm);
+    background: var(--gl-tint); box-shadow: inset 0 1px 0 var(--gl-edge);
+}
+
+/* ── Animated background ─────────────────────────────────────────────── */
+.gl-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--gl-base); }
+.gl-bg::after { content: ""; position: absolute; inset: 0; background: var(--gl-veil); }
+.gl-bg-img { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: .35; }
+.gl-blob { position: absolute; border-radius: 50%; opacity: var(--gl-blob-op); will-change: transform; }
+.gl-bg .gl-b1 { width: 70vmax; height: 70vmax; left: -22vmax; top: -26vmax; background: radial-gradient(circle, var(--gl-b1) 0, transparent 62%); animation: gl-drift-a 34s ease-in-out infinite alternate; }
+.gl-bg .gl-b2 { width: 64vmax; height: 64vmax; right: -24vmax; top: 8vh; background: radial-gradient(circle, var(--gl-b2) 0, transparent 62%); animation: gl-drift-b 42s ease-in-out infinite alternate; }
+.gl-bg .gl-b3 { width: 60vmax; height: 60vmax; left: 12vw; bottom: -30vmax; background: radial-gradient(circle, var(--gl-b3) 0, transparent 62%); animation: gl-drift-c 38s ease-in-out infinite alternate; }
+@keyframes gl-drift-a { to { transform: translate3d(14vw, 10vh, 0) scale(1.12); } }
+@keyframes gl-drift-b { to { transform: translate3d(-16vw, 12vh, 0) scale(.92); } }
+@keyframes gl-drift-c { to { transform: translate3d(10vw, -14vh, 0) scale(1.1); } }
+@media (max-width: 640px) { .gl-bg .gl-b3 { display: none; } }
+
+/* ── Top bar ─────────────────────────────────────────────────────────── */
+.gl-top { font-size: 13px; color: var(--gl-mute); }
+.gl-top .gl-w { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 2px; }
+.gl-top b { color: var(--gl-ink); font-weight: 600; }
+
+/* ── Header ──────────────────────────────────────────────────────────── */
+.gl-header { position: sticky; top: 0; z-index: 40; padding: 8px 0 4px; }
+.gl-hd { display: flex; align-items: center; gap: 20px; padding: 9px 12px 9px 22px; border-radius: 999px; }
+
+.gl-logo { font: 700 22px var(--gl-display); color: var(--gl-ink); white-space: nowrap; letter-spacing: -.02em; }
+.gl-logo small { display: block; font: 500 11px var(--gl-font); letter-spacing: .03em; color: var(--gl-mute); }
+.gl-logo img { height: 38px; width: auto; object-fit: contain; display: block; }
+.gl-logo.has-name { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.gl-logo.has-name img { flex-shrink: 0; }
+.gl-logo-name { font-size: var(--gl-name-d, 22px); font-weight: 700; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: min(100%, 320px); }
+@media (min-width: 769px) { .gl-logo-name--no-desktop { display: none; } }
+@media (max-width: 768px) {
+    .gl-logo.has-name { gap: 8px; }
+    .gl-logo-name { font-size: var(--gl-name-m, 16px); max-width: 42vw; }
+    .gl-logo-name--no-mobile { display: none; }
+}
+
+/* Livewire global-search form */
+.gl-search { flex: 1; min-width: 0; position: relative; }
+.gl .cv-sform {
+    display: flex; align-items: center; gap: 4px; width: 100%; height: 44px; padding-left: 16px; overflow: hidden;
+    background: var(--gl-field); border: 1px solid var(--gl-line); border-radius: 999px; box-shadow: inset 0 1px 0 var(--gl-edge);
+}
+.gl .cv-sform:focus-within { border-color: var(--gl-accent); box-shadow: 0 0 0 3px rgba(128, 160, 255, .3); }
+.gl .cv-sform input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; box-shadow: none; color: var(--gl-ink); font-size: 14px; }
+.gl .cv-sform input::placeholder { color: var(--gl-mute); }
+.gl .cv-sform > button[type=submit] { width: 54px; align-self: stretch; border-radius: 0; background: var(--gl-cta); color: var(--gl-cta-ink); }
+
+.gl-act { display: flex; gap: 4px; align-items: center; }
+.gl-act a, .gl-sbtn {
+    position: relative; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px;
+    border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--gl-ink); white-space: nowrap; transition: background .2s;
+}
+.gl-act a:hover, .gl-sbtn:hover { background: var(--gl-chip); }
+.gl-act svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.gl-sbtn { display: none; }
+.gl-cnt {
+    position: absolute; top: 2px; left: 26px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+    display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--gl-cta); color: var(--gl-cta-ink);
+}
+
+/* Category chips */
+.gl-cats { padding: 10px 0 2px; }
+.gl-cats-in { display: flex; flex-wrap: wrap; gap: 8px; }
+.gl-cats a {
+    display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 999px; white-space: nowrap;
+    font-size: 14px; font-weight: 500; color: var(--gl-ink); background: var(--gl-chip); border: 1px solid var(--gl-line);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: border-color .2s, background .2s;
+}
+.gl-cats a:hover { border-color: var(--gl-accent); }
+.gl-cats a.gl-flash-link { color: var(--gl-hot-text); font-weight: 700; }
+.gl-dd { position: relative; display: inline-flex; align-items: center; height: 34px; border: 1px solid var(--gl-line); border-radius: 999px; background: var(--gl-chip); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.gl-cats .gl-dd > a { height: 100%; padding: 0 2px 0 14px; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.gl-dd-btn { width: 30px; height: 100%; font-size: 11px; opacity: .8; }
+.gl-dd-menu { position: absolute; left: 0; top: 100%; z-index: 60; padding-top: 6px; }
+.gl-dd-in { min-width: 210px; padding: 6px; background: var(--gl-solid); border: 1px solid var(--gl-line); border-radius: 18px; box-shadow: var(--gl-shadow); }
+.gl-cats .gl-dd-menu a { display: block; height: auto; padding: 9px 14px; border: 0; border-radius: 12px; background: none; color: #eef1ff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.gl-cats .gl-dd-menu a:hover { background: rgba(255, 255, 255, .12); }
+
+/* ── Footer ──────────────────────────────────────────────────────────── */
+.gl-footer { margin-top: 48px; padding-bottom: 28px; }
+.gl-fp { padding: 38px; border-radius: 34px; font-size: 14px; color: var(--gl-mute); }
+.gl-fg { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1.2fr; gap: 30px; }
+.gl-footer h4 { color: var(--gl-ink); margin-bottom: 12px; font: 700 15px var(--gl-display); }
+.gl-footer ul { padding: 0; margin: 0; }
+.gl-footer li { list-style: none; margin: 7px 0; }
+.gl-footer a:hover { color: var(--gl-ink); }
+.gl-pay { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.gl-pay span { padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--gl-ink); background: var(--gl-chip); border: 1px solid var(--gl-line); }
+.gl-social { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 14px; font-weight: 600; }
+.gl-lg { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--gl-line); font-size: 13px; }
+
+/* ── Mobile dock ─────────────────────────────────────────────────────── */
+.gl-mb {
+    display: none; position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 45;
+    grid-template-columns: repeat(4, 1fr); padding: 6px; border-radius: 24px;
+}
+.gl-mb a { padding: 11px 0; text-align: center; font-size: 12px; font-weight: 600; border-radius: 18px; color: var(--gl-ink); }
+.gl-mb a:active { background: var(--gl-chip); }
+.gl-mb-count > * { display: inline; }
+body:has(.gl-sticky) .gl-mb { display: none; }
+
+/* ── Quick-checkout drawer + toast ───────────────────────────────────── */
+.gl-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(3, 5, 20, .55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.gl-dr { position: fixed; top: 0; bottom: 0; right: 0; z-index: 61; width: min(440px, 100%); display: flex; flex-direction: column; background: var(--gl-solid); border-left: 1px solid var(--gl-line); color: var(--gl-ink); }
+.gl-toast {
+    position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 90;
+    padding: 11px 22px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--gl-ink);
+    background: var(--gl-glass-hi); border: 1px solid var(--gl-line); box-shadow: var(--gl-shadow);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+@media (min-width: 901px) { .gl-toast { bottom: 30px; } }
+
+/* ── Responsive shell ────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+    .gl-hd { flex-wrap: wrap; gap: 10px; padding: 10px 12px; border-radius: 28px; }
+    .gl-search { order: 3; flex-basis: 100%; display: none; }
+    .gl-search.open { display: block; }
+    .gl-sbtn { display: flex; }
+    .gl-act { margin-left: auto; }
+    .gl-act .gl-lbl { display: none; }
+    .gl-mb { display: grid; }
+    .gl-fg { grid-template-columns: 1fr 1fr; }
+    .gl-fp { padding: 26px 20px; border-radius: 28px; }
+    .gl-top .gl-w > span:last-child { display: none; }
+    .gl-cats-in { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+    .gl-cats-in::-webkit-scrollbar { display: none; }
+    .gl-dd-btn { display: none; }
+    .gl-cats .gl-dd > a { padding-right: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .gl *, .gl *::before, .gl *::after { animation: none !important; transition: none !important; }
+}
+
+/* =====================================================================
+   TEMPORARY BRIDGE (delete once steps 2-4 replace the Caravan markup)
+   Pages not yet converted (shop list, product, cart, checkout, policies,
+   tracking, search dropdown) still render Caravan markup and load the
+   Caravan CSS files. The aliases above re-colour them with the glass
+   tokens. In the Light look those pages assume light text, so they sit
+   on a dark panel until they are rebuilt.
+   ===================================================================== */
+.gl[data-gl-style="light"] :is(.gl-legacy, .gl-dr, .cv-solid) {
+    --gl-ink: #eef1ff; --gl-mute: #aab4e6; --gl-line: rgba(160, 175, 255, .28); --gl-glass: rgba(24, 28, 66, .6);
+    --gl-accent: #9db0ff; --gl-accent-strong: #5b6cff; --gl-star: #ffc94d;
+    color: var(--gl-ink);
+}
+.gl[data-gl-style="light"] .gl-legacy {
+    margin: 18px auto 0; max-width: 1284px; padding: 6px 0 24px; border-radius: 32px;
+    background: rgba(14, 18, 50, .84); border: 1px solid rgba(160, 175, 255, .25);
+}
+.gl .cv-solid { background: var(--gl-solid); color: var(--gl-ink); border: 1px solid var(--gl-line); }

@@ -13,6 +13,8 @@
 
 @if (\App\Models\Setting::get('store_theme', 'indigo') === 'caravan')
     @include('livewire.shop.themes.caravan.product-detail')
+@elseif (\App\Models\Setting::get('store_theme', 'indigo') === 'glass')
+    @include('livewire.shop.themes.glass.product-detail')
 @else
 @php
     // Same setting key used across the layout, home, product-card, search, and grid views.

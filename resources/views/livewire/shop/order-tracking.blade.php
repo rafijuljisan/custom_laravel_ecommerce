@@ -1,7 +1,7 @@
 @php
     $theme = \App\Models\Setting::get('store_theme', 'indigo');
 @endphp
-<div class="{{ in_array($theme, ['ocean', 'caravan'], true) ? '' : 'bg-gray-50' }} {{ $theme === 'caravan' ? 'cv-page' : '' }} py-10 px-4">
+<div class="{{ in_array($theme, ['ocean', 'caravan', 'glass'], true) ? '' : 'bg-gray-50' }} {{ in_array($theme, ['caravan', 'glass'], true) ? 'cv-page' : '' }} py-10 px-4">
     <div class="max-w-2xl mx-auto space-y-6">
 
         {{-- Header --}}

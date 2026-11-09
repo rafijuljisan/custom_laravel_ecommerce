@@ -1,0 +1,161 @@
+/* =====================================================================
+   Glass theme: shared components (buttons, section heads, product grid,
+   product card, variant chips). Loaded only when store_theme = glass.
+   Everything reads the tokens defined in glass.css.
+   ===================================================================== */
+
+/* ── Shine (hover sweep) ─────────────────────────────────────────────── */
+.gl-shine { position: relative; overflow: hidden; }
+.gl-shine::after, .gl-btn::after {
+    content: ""; position: absolute; top: -10%; bottom: -10%; left: 0; width: 38%; pointer-events: none;
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .42), transparent);
+    transform: translateX(-160%) skewX(-18deg);
+}
+@media (hover: hover) {
+    .gl-shine:hover::after, .gl-btn:hover::after { transform: translateX(420%) skewX(-18deg); transition: transform .9s var(--gl-ease); }
+}
+@keyframes gl-glint { 0%, 70% { transform: translateX(-160%) skewX(-18deg); } 100% { transform: translateX(420%) skewX(-18deg); } }
+.gl-btn-glint::after { animation: gl-glint 7s ease-in-out 2.5s infinite; }
+
+/* ── Buttons ─────────────────────────────────────────────────────────── */
+.gl-btn {
+    position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 50px; padding: 0 28px; border-radius: 999px; font-weight: 700; font-size: 16px;
+    color: var(--gl-cta-ink); background: var(--gl-cta);
+    box-shadow: 0 12px 30px var(--gl-cta-glow), inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 -2px 6px rgba(0, 0, 0, .1);
+    transition: transform .2s var(--gl-ease), filter .2s;
+}
+.gl-btn:hover { transform: translateY(-2px); filter: brightness(1.06); }
+.gl-btn:active { transform: none; }
+.gl-btn-ghost {
+    color: var(--gl-ink); background: var(--gl-chip); border: 1px solid var(--gl-line);
+    box-shadow: inset 0 1px 0 var(--gl-edge);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+
+/* ── Sections ────────────────────────────────────────────────────────── */
+.gl-sec { padding: 46px 0; }
+.gl-sec-tight { padding-top: 6px; }
+.gl-sh { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; }
+.gl-sh h2 { font-size: clamp(24px, 3vw, 33px); font-weight: 700; }
+.gl-more {
+    display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: 999px;
+    font-size: 14px; font-weight: 600; background: var(--gl-chip); border: 1px solid var(--gl-line); transition: border-color .2s;
+}
+.gl-more:hover { border-color: var(--gl-accent); }
+
+/* ── Product grid ────────────────────────────────────────────────────── */
+.gl-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.gl-grid > * { min-width: 0; }
+@media (max-width: 900px) { .gl-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; } }
+@media (max-width: 640px) { .gl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+
+/* ── Product card ────────────────────────────────────────────────────── */
+.gl-card {
+    position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden;
+    border: 1px solid var(--gl-line); border-radius: var(--gl-radius);
+    background:
+        linear-gradient(160deg, rgba(255, 255, 255, var(--gl-sheen)), transparent 42%),
+        linear-gradient(var(--gl-glass), var(--gl-glass));
+    -webkit-backdrop-filter: blur(var(--gl-blur)) saturate(var(--gl-sat));
+    backdrop-filter: blur(var(--gl-blur)) saturate(var(--gl-sat));
+    box-shadow: var(--gl-shadow-sm), inset 0 1px 0 var(--gl-edge);
+    transition: transform .35s var(--gl-ease), box-shadow .35s, border-color .3s;
+}
+@media (hover: hover) {
+    .gl-card:hover { transform: translateY(-4px); border-color: var(--gl-accent); box-shadow: var(--gl-shadow), inset 0 1px 0 var(--gl-edge); }
+}
+.gl-card a, .gl-card button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+.gl-im {
+    position: relative; display: block; flex: none; aspect-ratio: 1; margin: 8px 8px 0; overflow: hidden;
+    border-radius: calc(var(--gl-radius) - 8px); background: var(--gl-tint);
+}
+.gl-im img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--gl-ease); }
+@media (hover: hover) { .gl-card:hover .gl-im img { transform: scale(1.06); } }
+.gl-noimg::before {
+    content: "No photo"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--gl-mute);
+    background: linear-gradient(135deg, var(--gl-tint), var(--gl-chip));
+}
+.gl-bd {
+    position: absolute; top: 10px; left: 10px; z-index: 1; padding: 3px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 700; color: #fff; background: var(--gl-hot); box-shadow: 0 6px 16px rgba(0, 0, 0, .25);
+}
+.gl-bd-feat { background: var(--gl-star); color: #3b2500; }
+.gl-stock {
+    position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 1; padding: 5px 0; text-align: center; border-radius: 999px;
+    font-size: 12px; font-weight: 700; color: #fff; background: rgba(10, 12, 36, .72);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.gl-stock-low { background: rgba(225, 29, 99, .82); }
+
+.gl-cb { display: flex; flex-direction: column; flex: 1; gap: 6px; padding: 14px; }
+.gl-cat { font-size: 12px; color: var(--gl-mute); }
+.gl-name {
+    font: 600 16px/1.35 var(--gl-font); color: var(--gl-ink);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.gl-name:hover { color: var(--gl-accent); }
+.gl-st { font-size: 13px; color: var(--gl-star); }
+.gl-st i { font-style: normal; color: var(--gl-mute); }
+.gl-pr { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: auto; }
+.gl-pr b { font: 700 20px var(--gl-display); letter-spacing: -.01em; color: var(--gl-ink); }
+.gl-pr b.gl-hotp { color: var(--gl-hot-text); }
+.gl-pr s { font-size: 13px; color: var(--gl-mute); }
+
+.gl-ca { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.gl-ca button {
+    position: relative; overflow: hidden; height: 40px; padding: 0 6px; border-radius: 999px; font-size: 14px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; transition: filter .2s, background .2s, transform .2s;
+}
+.gl-ca button:disabled { opacity: .5; cursor: not-allowed; }
+.gl-ca .a { color: var(--gl-ink); background: var(--gl-chip); border: 1px solid var(--gl-line); }
+.gl-ca .a:hover:not(:disabled) { border-color: var(--gl-accent); }
+.gl-ca .o { color: var(--gl-cta-ink); background: var(--gl-cta); box-shadow: 0 8px 20px var(--gl-cta-glow), inset 0 1px 0 rgba(255, 255, 255, .45); }
+.gl-ca .o:hover:not(:disabled) { filter: brightness(1.07); }
+.gl-soldout { position: absolute; inset: 0; border-radius: inherit; background: rgba(8, 10, 30, .38); pointer-events: none; }
+
+/* ── Variant chips (inside the card) ─────────────────────────────────── */
+.gl-vs { margin-top: 4px; }
+.gl-vr { display: flex; flex-wrap: wrap; gap: 6px; }
+.gl-vc {
+    min-height: 30px; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.2;
+    color: var(--gl-ink); background: var(--gl-chip); border: 1px solid var(--gl-line); transition: .2s;
+}
+.gl-vc:hover:not(:disabled) { border-color: var(--gl-accent); }
+.gl-vc.on { color: var(--gl-accent-ink); background: var(--gl-accent); border-color: var(--gl-accent); }
+.gl-vc.out, .gl-vc:disabled { opacity: .4; text-decoration: line-through; cursor: not-allowed; }
+.gl-verr { margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--gl-hot-text); }
+.gl-vs.shake { animation: gl-shake .45s ease-in-out; }
+@keyframes gl-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+
+/* ── Scroll reveal (CSS only; browsers without support just show it) ── */
+@keyframes gl-reveal { from { opacity: 0; transform: translateY(22px); } }
+@supports (animation-timeline: view()) {
+    .gl-reveal, .gl-grid > .gl-card, .gl-grid > div > .gl-card {
+        animation: gl-reveal linear backwards; animation-timeline: view(); animation-range: entry 0% entry 40%;
+    }
+}
+
+/* ── Mobile card ─────────────────────────────────────────────────────── */
+@media (max-width: 520px) {
+    .gl-card { border-radius: 20px; background: var(--gl-glass-hi); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .gl-im { margin: 6px 6px 0; border-radius: 15px; }
+    .gl-bd { top: 8px; left: 8px; font-size: 11px; padding: 2px 8px; }
+    .gl-stock { left: 6px; right: 6px; bottom: 6px; font-size: 11px; padding: 3px 0; }
+    .gl-cb { padding: 10px; gap: 4px; }
+    .gl-cat { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gl-name { font-size: 14px; min-height: calc(2 * 1.35em); }
+    .gl-st { font-size: 12px; }
+    .gl-pr { gap: 2px 6px; }
+    .gl-pr b { font-size: 17px; }
+    .gl-pr s { font-size: 12px; }
+    .gl-ca { grid-template-columns: 1fr; gap: 6px; }
+    .gl-ca button { height: 44px; font-size: 14px; white-space: nowrap; }
+    .gl-vc { padding: 4px 10px; font-size: 11px; }
+}
+@media (max-width: 360px) {
+    .gl-cb { padding: 8px; }
+    .gl-name { font-size: 13px; }
+    .gl-pr b { font-size: 16px; }
+}

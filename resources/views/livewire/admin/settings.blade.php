@@ -170,7 +170,7 @@
                     {{-- Primary Brand Color --}}
                     <div>
                         <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-4">Primary Brand Color</label>
-                        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-4">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-9 gap-4">
 
                             {{-- Indigo Theme --}}
                             <label class="cursor-pointer relative">
@@ -252,6 +252,18 @@
                                     <span class="text-xs font-bold text-gray-700">Ocean Caravan</span>
                                 </div>
                                 <div class="absolute top-2 right-2 opacity-0 peer-checked:opacity-100 transition-opacity text-blue-700">
+                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                                </div>
+                            </label>
+
+                            {{-- Glass Theme (4 looks) --}}
+                            <label class="cursor-pointer relative">
+                                <input type="radio" wire:model="store_theme" value="glass" class="peer sr-only">
+                                <div class="rounded-xl border-2 p-4 text-center transition-all peer-checked:border-violet-500 peer-checked:bg-violet-50 border-gray-200 hover:bg-gray-50">
+                                    <div class="w-8 h-8 rounded-full mx-auto mb-2 shadow-sm bg-gradient-to-br from-fuchsia-400 via-violet-500 to-cyan-400"></div>
+                                    <span class="text-xs font-bold text-gray-700">Glass</span>
+                                </div>
+                                <div class="absolute top-2 right-2 opacity-0 peer-checked:opacity-100 transition-opacity text-violet-600">
                                     <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
                                 </div>
                             </label>
@@ -491,6 +503,120 @@
                             </div>
                         </div>
                     </div>
+
+                    {{-- Glass theme options (only shown once Glass is selected) --}}
+                    <div x-show="$wire.store_theme === 'glass'" x-cloak x-transition class="pt-8 border-t border-gray-100 space-y-8">
+
+                        {{-- Look --}}
+                        <div>
+                            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1.5">Glass — Look</h3>
+                            <p class="text-xs text-gray-500 mb-4">All four looks share one layout. Switch any time, then click "Save All Settings".</p>
+                            @php
+                                $glassLooks = [
+                                    'light'  => ['Light frost', 'Bright, pastel, soft shadows', 'linear-gradient(135deg,#eef0ff,#a5b4ff 50%,#ffc2e2)'],
+                                    'dark'   => ['Neon dark', 'Deep dark with glowing colour', 'linear-gradient(135deg,#070914,#7a4dff 50%,#ff2bd6)'],
+                                    'aurora' => ['Aurora', 'Teal, green and blue glow', 'linear-gradient(135deg,#04121a,#30f2a8 50%,#3a7bff)'],
+                                    'liquid' => ['Liquid', 'Vivid, soft and very round', 'linear-gradient(135deg,#2a2f9e,#c457e8 50%,#ff7a59)'],
+                                ];
+                            @endphp
+                            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                                @foreach ($glassLooks as $value => [$label, $hint, $swatch])
+                                    <label class="cursor-pointer">
+                                        <input type="radio" wire:model="glass_style" value="{{ $value }}" class="peer sr-only">
+                                        <div class="rounded-xl border-2 border-gray-200 p-3 transition-all peer-checked:border-primary-600 peer-checked:bg-primary-50 hover:bg-gray-50">
+                                            <div class="h-16 rounded-lg mb-3 shadow-sm" style="background: {{ $swatch }}"></div>
+                                            <p class="text-sm font-bold text-gray-800">{{ $label }}</p>
+                                            <p class="text-xs text-gray-500 mt-0.5">{{ $hint }}</p>
+                                        </div>
+                                    </label>
+                                @endforeach
+                            </div>
+                            @error('glass_style') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                        </div>
+
+                        {{-- Images --}}
+                        <div class="border-t border-gray-100 pt-6">
+                            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1.5">Glass — Images</h3>
+                            <p class="text-xs text-gray-500 mb-4">Both are optional.</p>
+                            @php
+                                $glassImages = [
+                                    'glass_bg_image'    => ['Page Background Photo', 'Sits softly under the animated glow. Leave empty for the pure animated background. Recommended 1920×1080.'],
+                                    'glass_story_image' => ['Story Section Image', 'Photo beside the story block on the home page. Falls back to the Ocean Caravan story image.'],
+                                ];
+                            @endphp
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                @foreach ($glassImages as $key => [$label, $hint])
+                                    @php
+                                        $tmp = $this->{'new_' . $key};
+                                        $cur = $this->{'current_' . $key};
+                                    @endphp
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">{{ $label }}</label>
+                                        <div class="w-full h-24 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden mb-3">
+                                            @if ($tmp)
+                                                <img src="{{ $tmp->temporaryUrl() }}" class="w-full h-full object-cover">
+                                            @elseif ($cur)
+                                                <img src="{{ Storage::url($cur) }}" class="w-full h-full object-cover">
+                                            @else
+                                                <svg class="w-8 h-8 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                            @endif
+                                        </div>
+                                        <div class="flex flex-wrap items-center gap-3">
+                                            <input type="file" wire:model="new_{{ $key }}" id="{{ $key }}_upload" class="hidden" accept=".jpg,.jpeg,.png,.webp">
+                                            <label for="{{ $key }}_upload" class="inline-block px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer shadow-sm transition">Choose Image</label>
+                                            @if ($cur && ! $tmp)
+                                                <button type="button" wire:click="removeGlassImage('{{ $key }}')" wire:confirm="Remove this image?" class="text-xs font-bold text-red-500 hover:text-red-700">Remove</button>
+                                            @endif
+                                        </div>
+                                        <div wire:loading wire:target="new_{{ $key }}" class="text-xs text-primary-600 font-bold mt-2">Uploading...</div>
+                                        <p class="text-xs text-gray-400 mt-2">{{ $hint }} Max 4MB. Click "Save All Settings" to apply.</p>
+                                        @error('new_' . $key) <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        {{-- Text content --}}
+                        @php
+                            // key => [label, type, placeholder, full width?]
+                            $glassHeaderFields = [
+                                'glass_logo_subtitle'   => ['Logo Subtitle', 'text', 'Shown under the text logo', false],
+                                'glass_topbar_text'     => ['Top Bar Message', 'text', 'Auto: free delivery over your threshold', false],
+                                'glass_hotline_hours'   => ['Hotline Hours', 'text', 'e.g. 9am–10pm', false],
+                                'glass_payment_methods' => ['Payment Methods (comma separated)', 'text', 'bKash,Nagad,Rocket,VISA,COD', false],
+                                'glass_trade_license'   => ['Trade Licence Number', 'text', 'Shown in the footer if filled', true],
+                            ];
+                            $glassHomeFields = [
+                                'glass_hero_title'         => ['Hero Headline', 'text', '', true],
+                                'glass_hero_text'          => ['Hero Sub-text', 'textarea', '', true],
+                                'glass_hero_btn_primary'   => ['Primary Button Text', 'text', 'Shop now', false],
+                                'glass_hero_btn_secondary' => ['Secondary Button Text', 'text', 'Our story', false],
+                                'glass_story_title'        => ['Story Title', 'text', '', true],
+                                'glass_story_text'         => ['Story Text', 'textarea', '', true],
+                                'glass_story_points'       => ['Story Check-list (one point per line)', 'textarea', '', true],
+                            ];
+                        @endphp
+                        @foreach ([['Glass — Header & Footer', $glassHeaderFields], ['Glass — Home Page Content', $glassHomeFields]] as [$groupTitle, $groupFields])
+                            <div class="border-t border-gray-100 pt-6">
+                                <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1.5">{{ $groupTitle }}</h3>
+                                <p class="text-xs text-gray-500 mb-4">Leave a field empty to use the matching Ocean Caravan value. Sections with no content are hidden.</p>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    @foreach ($groupFields as $key => [$label, $type, $placeholder, $full])
+                                        <div class="{{ $full ? 'md:col-span-2' : '' }}">
+                                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">{{ $label }}</label>
+                                            @if ($type === 'textarea')
+                                                <textarea wire:model="{{ $key }}" rows="3" placeholder="{{ $placeholder }}" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition resize-none"></textarea>
+                                            @else
+                                                <input type="text" wire:model="{{ $key }}" placeholder="{{ $placeholder }}" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                            @endif
+                                            @error($key) <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endforeach
+
+                    </div> {{-- end Glass options --}}
 
                     {{-- Ocean Glass Theme Assets (only relevant once Ocean Glass is selected) --}}
                     <div x-show="$wire.store_theme === 'ocean'" x-cloak x-transition class="pt-8 border-t border-gray-100">

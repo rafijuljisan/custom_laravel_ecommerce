@@ -1,5 +1,13 @@
 <div>
-@if (\App\Models\Setting::get('store_theme', 'indigo') === 'caravan')
+@if (\App\Models\Setting::get('store_theme', 'indigo') === 'glass')
+    <button type="button" @click="quickCheckoutOpen = true" class="gl-qc" aria-label="Open quick checkout">
+        <span class="gl-qc-top">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
+            {{ $count }} {{ $count === 1 ? 'Item' : 'Items' }}
+        </span>
+        <span class="gl-qc-total">৳{{ number_format($subtotal, 2) }}</span>
+    </button>
+@elseif (\App\Models\Setting::get('store_theme', 'indigo') === 'caravan')
     <button type="button" @click="quickCheckoutOpen = true" class="cv-qc" aria-label="Open quick checkout">
         <span class="cv-qc-top">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>

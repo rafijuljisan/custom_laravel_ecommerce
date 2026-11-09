@@ -67,6 +67,26 @@ class Settings extends Component
     public string $current_caravan_hero_image  = '';
     public string $current_caravan_story_image = '';
 
+    // ── Glass theme ────────────────────────────────────────────────────────────
+    public string $glass_style = 'dark'; // light | dark | aurora | liquid
+    public string $glass_logo_subtitle      = '';
+    public string $glass_topbar_text        = '';
+    public string $glass_hotline_hours      = '';
+    public string $glass_payment_methods    = '';
+    public string $glass_trade_license      = '';
+    public string $glass_hero_title         = '';
+    public string $glass_hero_text          = '';
+    public string $glass_hero_btn_primary   = '';
+    public string $glass_hero_btn_secondary = '';
+    public string $glass_story_title        = '';
+    public string $glass_story_text         = '';
+    public string $glass_story_points       = '';
+
+    public $new_glass_bg_image;
+    public $new_glass_story_image;
+    public string $current_glass_bg_image    = '';
+    public string $current_glass_story_image = '';
+
     // ── Order Settings ─────────────────────────────────────────────────────────
     public string $shipping_cost       = '0';
     public string $free_shipping_above = '0';
@@ -170,6 +190,10 @@ class Settings extends Component
             'caravan_hero_title', 'caravan_hero_text', 'caravan_hero_btn_primary', 'caravan_hero_btn_secondary',
             'caravan_story_title', 'caravan_story_text', 'caravan_story_points',
             'caravan_name_size_desktop', 'caravan_name_size_mobile',
+            'glass_style', 'glass_logo_subtitle', 'glass_topbar_text', 'glass_hotline_hours',
+            'glass_payment_methods', 'glass_trade_license',
+            'glass_hero_title', 'glass_hero_text', 'glass_hero_btn_primary', 'glass_hero_btn_secondary',
+            'glass_story_title', 'glass_story_text', 'glass_story_points',
         ];
     }
 
@@ -212,6 +236,10 @@ class Settings extends Component
             $this->{'current_' . $key} = (string) Setting::get($key, '');
         }
 
+        foreach ($this->glassImageKeys() as $key) {
+            $this->{'current_' . $key} = (string) Setting::get($key, '');
+        }
+
         // Load bool settings
         foreach ($this->boolKeys() as $key) {
             $default     = $this->$key ? '1' : '0';
@@ -234,7 +262,7 @@ class Settings extends Component
             'store_currency' => 'required|string|max:5',
 
             // Appearance
-            'store_theme' => 'required|string|in:indigo,blue,orange,green,red,likey,ocean,caravan',
+            'store_theme' => 'required|string|in:indigo,blue,orange,green,red,likey,ocean,caravan,glass',
             'new_logo'    => 'nullable|image|max:2048', // Max 2MB
             'new_favicon' => 'nullable|image|mimes:ico,png,jpg|max:512', // Max 512KB
 
@@ -263,6 +291,23 @@ class Settings extends Component
             'caravan_name_show_footer'   => 'boolean',
             'caravan_name_size_desktop'  => 'required|integer|min:12|max:48',
             'caravan_name_size_mobile'   => 'required|integer|min:10|max:32',
+
+            // Glass theme
+            'glass_style'                => 'required|string|in:light,dark,aurora,liquid',
+            'glass_logo_subtitle'        => 'nullable|string|max:60',
+            'glass_topbar_text'          => 'nullable|string|max:160',
+            'glass_hotline_hours'        => 'nullable|string|max:60',
+            'glass_payment_methods'      => 'nullable|string|max:200',
+            'glass_trade_license'        => 'nullable|string|max:100',
+            'glass_hero_title'           => 'nullable|string|max:150',
+            'glass_hero_text'            => 'nullable|string|max:400',
+            'glass_hero_btn_primary'     => 'nullable|string|max:40',
+            'glass_hero_btn_secondary'   => 'nullable|string|max:40',
+            'glass_story_title'          => 'nullable|string|max:150',
+            'glass_story_text'           => 'nullable|string|max:1500',
+            'glass_story_points'         => 'nullable|string|max:800',
+            'new_glass_bg_image'         => 'nullable|image|max:4096',
+            'new_glass_story_image'      => 'nullable|image|max:4096',
 
             // Orders
             'shipping_cost'       => 'required|numeric|min:0',
@@ -366,6 +411,7 @@ class Settings extends Component
         }
 
         $this->persistCaravanImages();
+        $this->persistGlassImages();
 
         // 2. Save string settings
         foreach ($this->stringKeys() as $key) {
@@ -503,6 +549,57 @@ class Settings extends Component
         $this->$new     = null;
 
         session()->flash('success', 'Image removed. The theme default will be used.');
+    }
+
+    // ── Glass images ───────────────────────────────────────────────────────────
+
+    /** Setting keys that hold an uploaded Glass image (also the property-name stems). */
+    private function glassImageKeys(): array
+    {
+        return ['glass_bg_image', 'glass_story_image'];
+    }
+
+    private function persistGlassImages(): void
+    {
+        foreach ($this->glassImageKeys() as $key) {
+            $new     = 'new_' . $key;
+            $current = 'current_' . $key;
+
+            if (! $this->$new) {
+                continue;
+            }
+
+            if ($this->$current) {
+                Storage::disk('public')->delete($this->$current);
+            }
+
+            $path = $this->$new->store('settings/glass', 'public');
+            Setting::set($key, $path);
+
+            $this->$current = $path;
+            $this->$new     = null;
+        }
+    }
+
+    public function removeGlassImage(string $key): void
+    {
+        // Whitelist: this is a public Livewire action, never trust the client key.
+        if (! in_array($key, $this->glassImageKeys(), true)) {
+            return;
+        }
+
+        $current = 'current_' . $key;
+        $new     = 'new_' . $key;
+
+        if ($this->$current) {
+            Storage::disk('public')->delete($this->$current);
+        }
+
+        Setting::set($key, '');
+        $this->$current = '';
+        $this->$new     = null;
+
+        session()->flash('success', 'Image removed.');
     }
 
     public function removeOgImage(): void

@@ -1,0 +1,134 @@
+/* =====================================================================
+   Glass theme: skin for the Tailwind-based pages (cart, checkout,
+   quick-checkout drawer, flash sale, order success, order tracking,
+   search dropdown, policies). Replaces caravan-pages.css.
+   Scope: .ocean-page (existing marker) and .cv-page (policy/tracking/search).
+   Every colour comes from the look tokens in glass.css, so all four
+   looks work, including Light.
+   Loaded only when store_theme = glass.
+   ===================================================================== */
+
+/* ── Status colours (readable on dark; darker values for Light) ──────── */
+.gl {
+    --gl-ok: #86efac;   --gl-ok-bg: rgba(34, 197, 94, .16);   --gl-ok-line: rgba(74, 222, 128, .4);
+    --gl-bad: #fca5a5;  --gl-bad-bg: rgba(239, 68, 68, .16);  --gl-bad-line: rgba(248, 113, 113, .4);
+    --gl-warn: #fcd34d; --gl-warn-bg: rgba(245, 165, 36, .16); --gl-warn-line: rgba(245, 165, 36, .4);
+    --gl-info: #93c5fd; --gl-info-bg: rgba(59, 141, 240, .18);
+    --gl-ind: #c7d2fe;  --gl-ind-bg: rgba(129, 140, 248, .18);
+    --gl-pur: #d8b4fe;  --gl-pur-bg: rgba(168, 85, 247, .2);
+    --gl-fill: #151a3f; /* solid colour used behind browser autofill */
+}
+.gl[data-gl-style="aurora"] { --gl-fill: #0d3040; }
+.gl[data-gl-style="liquid"] { --gl-fill: #3a3fb8; }
+.gl[data-gl-style="light"] {
+    --gl-ok: #15803d;   --gl-ok-bg: rgba(34, 197, 94, .16);   --gl-ok-line: rgba(22, 163, 74, .4);
+    --gl-bad: #b91c1c;  --gl-bad-bg: rgba(239, 68, 68, .12);  --gl-bad-line: rgba(220, 38, 38, .35);
+    --gl-warn: #a16207; --gl-warn-bg: rgba(245, 165, 36, .18); --gl-warn-line: rgba(202, 138, 4, .4);
+    --gl-info: #1d4ed8; --gl-info-bg: rgba(59, 130, 246, .14);
+    --gl-ind: #4338ca;  --gl-ind-bg: rgba(99, 102, 241, .14);
+    --gl-pur: #7e22ce;  --gl-pur-bg: rgba(168, 85, 247, .14);
+    --gl-fill: #f4f5ff;
+}
+/* Dark surfaces inside the Light look keep the dark status values */
+.gl[data-gl-style="light"] :is(.gl-legacy, .gl-dr, .cv-solid) {
+    --gl-ok: #86efac; --gl-bad: #fca5a5; --gl-warn: #fcd34d; --gl-info: #93c5fd; --gl-ind: #c7d2fe; --gl-pur: #d8b4fe;
+    --gl-fill: #151a3f;
+}
+
+/* Same width as the header */
+.gl :is(.ocean-page, .cv-page).max-w-\[1440px\] { max-width: 1240px; }
+
+/* ── Glass surfaces (white cards) ────────────────────────────────────── */
+.gl :is(.ocean-page, .cv-page) .bg-white:not(.shadow-2xl):not(.cv-solid):not(input):not(textarea):not(select) {
+    border-color: var(--gl-line);
+    background:
+        linear-gradient(160deg, rgba(255, 255, 255, var(--gl-sheen)), transparent 40%),
+        linear-gradient(var(--gl-glass), var(--gl-glass));
+    -webkit-backdrop-filter: blur(var(--gl-blur)) saturate(var(--gl-sat));
+    backdrop-filter: blur(var(--gl-blur)) saturate(var(--gl-sat));
+    box-shadow: var(--gl-shadow-sm), inset 0 1px 0 var(--gl-edge);
+}
+/* A card inside a card is a plain tint (nested blur does nothing) */
+.gl :is(.ocean-page, .cv-page) .bg-white .bg-white:not(.shadow-2xl):not(.cv-solid):not(input):not(textarea):not(select) {
+    background: var(--gl-tint);
+    -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
+}
+/* Modals */
+.gl :is(.ocean-page, .cv-page) .bg-white.shadow-2xl { background: var(--gl-base); border: 1px solid var(--gl-line); }
+
+/* ── Light tints ─────────────────────────────────────────────────────── */
+.gl :is(.ocean-page, .cv-page) :is(.bg-gray-50, .bg-gray-100, .bg-primary-50, .bg-primary-100):not(input):not(textarea):not(select),
+.gl :is(.ocean-page, .cv-page) :is(div, a, section, li, span, button)[class*="bg-gray-50/"],
+.gl :is(.ocean-page, .cv-page) :is(div, a, section, li, span, button)[class*="bg-primary-50/"] { background: var(--gl-tint); }
+.gl :is(.ocean-page, .cv-page) .bg-gray-200 { background: var(--gl-line); }
+.gl :is(.ocean-page, .cv-page) :is(.hover\:bg-gray-50:hover, .hover\:bg-gray-100:hover, .hover\:bg-primary-100:hover) { background: var(--gl-chip); }
+
+/* ── Form controls ───────────────────────────────────────────────────── */
+.gl :is(.ocean-page, .cv-page) :is(input, textarea, select):not([type=checkbox]):not([type=radio]):not([type=hidden]) {
+    background: var(--gl-field); border-color: var(--gl-line); color: var(--gl-ink);
+}
+.gl :is(.ocean-page, .cv-page) :is(input, textarea)::placeholder { color: var(--gl-mute); }
+.gl :is(.ocean-page, .cv-page) option { color: #10223F; background: #fff; }
+.gl :is(.ocean-page, .cv-page) :is(input, textarea, select):focus {
+    border-color: var(--gl-accent); --tw-ring-color: rgba(128, 160, 255, .4); outline: 0;
+}
+.gl :is(.ocean-page, .cv-page) :is(input, textarea, select):-webkit-autofill,
+.gl :is(.ocean-page, .cv-page) :is(input, textarea, select):-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--gl-ink); caret-color: var(--gl-ink);
+    -webkit-box-shadow: 0 0 0 1000px var(--gl-fill) inset; box-shadow: 0 0 0 1000px var(--gl-fill) inset;
+    transition: background-color 9999s ease-out 0s;
+}
+
+/* ── Text ────────────────────────────────────────────────────────────── */
+.gl :is(.ocean-page, .cv-page) :is(.text-gray-900, .text-gray-800, .text-gray-700, .text-gray-600) { color: var(--gl-ink); }
+.gl :is(.ocean-page, .cv-page) :is(.text-gray-500, .text-gray-400) { color: var(--gl-mute); }
+.gl :is(.ocean-page, .cv-page) .text-gray-300 { color: color-mix(in srgb, var(--gl-mute) 60%, transparent); }
+.gl :is(.ocean-page, .cv-page) :is(.text-primary-400, .text-primary-500, .text-primary-600, .text-primary-700, .text-primary-800) { color: var(--gl-accent); }
+.gl :is(.ocean-page, .cv-page) :is(.hover\:text-primary-600:hover, .hover\:text-primary-700:hover) { color: var(--gl-ink); }
+
+/* ── Primary actions ─────────────────────────────────────────────────── */
+.gl :is(.ocean-page, .cv-page) :is(.bg-primary-500, .bg-primary-600, .bg-primary-700) { background: var(--gl-cta); color: var(--gl-cta-ink); }
+.gl :is(.ocean-page, .cv-page) :is(.hover\:bg-primary-600:hover, .hover\:bg-primary-700:hover) { filter: brightness(1.07); }
+.gl :is(.ocean-page, .cv-page) .bg-gray-900 { background: var(--gl-accent-strong); color: #fff; }
+.gl :is(.ocean-page, .cv-page) .hover\:bg-gray-800:hover { filter: brightness(1.1); }
+
+/* ── Borders / dividers ──────────────────────────────────────────────── */
+.gl :is(.ocean-page, .cv-page) :is(.border-gray-50, .border-gray-100, .border-gray-200, .border-gray-300, .border-primary-100, .border-primary-100\/50, .border-primary-200) { border-color: var(--gl-line); }
+.gl :is(.ocean-page, .cv-page) .divide-gray-100 > :not([hidden]) ~ :not([hidden]) { border-color: var(--gl-line); }
+.gl :is(.ocean-page, .cv-page) :is(.border-primary-500, .border-primary-600, .hover\:border-gray-200:hover, .hover\:border-primary-300:hover) { border-color: var(--gl-accent); }
+
+/* ── Status colours ──────────────────────────────────────────────────── */
+.gl :is(.ocean-page, .cv-page) :is(.bg-green-50, .bg-green-100) { background: var(--gl-ok-bg); }
+.gl :is(.ocean-page, .cv-page) :is(.text-green-500, .text-green-600, .text-green-700) { color: var(--gl-ok); }
+.gl :is(.ocean-page, .cv-page) :is(.border-green-100, .border-green-200) { border-color: var(--gl-ok-line); }
+
+.gl :is(.ocean-page, .cv-page) :is(.bg-red-50, .bg-red-100) { background: var(--gl-bad-bg); }
+.gl :is(.ocean-page, .cv-page) :is(.text-red-500, .text-red-600, .text-red-700, .hover\:text-red-700:hover) { color: var(--gl-bad); }
+.gl :is(.ocean-page, .cv-page) :is(.border-red-100, .border-red-200) { border-color: var(--gl-bad-line); }
+
+.gl :is(.ocean-page, .cv-page) :is(.bg-yellow-50, .bg-amber-50, .bg-amber-100) { background: var(--gl-warn-bg); }
+.gl :is(.ocean-page, .cv-page) :is(.text-yellow-700, .text-amber-600, .text-amber-700) { color: var(--gl-warn); }
+.gl :is(.ocean-page, .cv-page) :is(.border-yellow-200, .border-amber-200) { border-color: var(--gl-warn-line); }
+
+.gl :is(.ocean-page, .cv-page) :is(.bg-blue-50, .bg-blue-100) { background: var(--gl-info-bg); }
+.gl :is(.ocean-page, .cv-page) .text-blue-700 { color: var(--gl-info); }
+.gl :is(.ocean-page, .cv-page) :is(.bg-indigo-50, .bg-indigo-100) { background: var(--gl-ind-bg); }
+.gl :is(.ocean-page, .cv-page) .text-indigo-700 { color: var(--gl-ind); }
+.gl :is(.ocean-page, .cv-page) .bg-purple-100 { background: var(--gl-pur-bg); }
+.gl :is(.ocean-page, .cv-page) .text-purple-700 { color: var(--gl-pur); }
+.gl :is(.ocean-page, .cv-page) .bg-primary-200 { background: var(--gl-line); }
+.gl :is(.ocean-page, .cv-page) .ring-offset-1 { --tw-ring-offset-color: transparent; }
+
+/* ── Typography (.prose) on policy / content pages ───────────────────── */
+.gl .cv-page .prose {
+    --tw-prose-body: var(--gl-ink); --tw-prose-headings: var(--gl-ink); --tw-prose-lead: var(--gl-ink);
+    --tw-prose-links: var(--gl-accent); --tw-prose-bold: var(--gl-ink); --tw-prose-counters: var(--gl-mute);
+    --tw-prose-bullets: var(--gl-mute); --tw-prose-hr: var(--gl-line); --tw-prose-quotes: var(--gl-ink);
+    --tw-prose-quote-borders: var(--gl-line); --tw-prose-captions: var(--gl-mute); --tw-prose-code: var(--gl-ink);
+    --tw-prose-pre-code: var(--gl-ink); --tw-prose-pre-bg: rgba(0, 0, 0, .3);
+    --tw-prose-th-borders: var(--gl-line); --tw-prose-td-borders: var(--gl-line);
+    color: var(--gl-ink);
+}
+.gl .cv-page .prose :is(h1, h2, h3, h4, strong, b) { color: var(--gl-ink); }
+.gl .cv-page .prose a { color: var(--gl-accent); }
+.gl .cv-page .prose a:hover { color: var(--gl-ink); }

@@ -1,6 +1,8 @@
 <div>
 @if (\App\Models\Setting::get('store_theme', 'indigo') === 'caravan')
     @include('livewire.shop.themes.caravan.home')
+@elseif (\App\Models\Setting::get('store_theme', 'indigo') === 'glass')
+    @include('livewire.shop.themes.glass.home')
 @else
 <div>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">

@@ -46,7 +46,7 @@
 
     {{-- The Search Form --}}
     <form wire:submit.prevent="search"
-          class="{{ $theme === 'caravan'
+          class="{{ in_array($theme, ['caravan', 'glass'], true)
                 ? 'cv-sform'
                 : 'flex items-center w-full h-[46px] ' . ($theme === 'ocean' ? 'glass-water-subtle' : 'bg-white') . ' rounded-full border border-primary-500 shadow-sm pr-2 pl-4 focus-within:ring-2 focus-within:ring-primary-100 focus-within:border-primary-600 transition-all duration-300' }}">
 
@@ -80,7 +80,7 @@
          Advanced Filters Panel
     ═══════════════════════════════════════════════════════════════════ --}}
     @if ($showAdvanced)
-        <div class="absolute top-full left-0 w-full mt-2 {{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} {{ $theme === 'caravan' ? 'cv-page cv-solid' : '' }} rounded-2xl shadow-xl p-5 z-50">
+        <div class="absolute top-full left-0 w-full mt-2 {{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} {{ in_array($theme, ['caravan', 'glass'], true) ? 'cv-page cv-solid' : '' }} rounded-2xl shadow-xl p-5 z-50">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wide mb-1.5">Category</label>

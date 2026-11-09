@@ -3,6 +3,10 @@
     <x-layouts.shop-caravan :seo="$seo ?? []" :title="$title ?? null" :description="$description ?? null">
         {{ $slot }}
     </x-layouts.shop-caravan>
+@elseif ($__storeTheme === 'glass')
+    <x-layouts.shop-glass :seo="$seo ?? []" :title="$title ?? null" :description="$description ?? null">
+        {{ $slot }}
+    </x-layouts.shop-glass>
 @else
 <!DOCTYPE html>
 <html lang="en">

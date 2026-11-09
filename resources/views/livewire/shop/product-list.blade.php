@@ -1,6 +1,8 @@
 <div>
 @if (\App\Models\Setting::get('store_theme', 'indigo') === 'caravan')
     @include('livewire.shop.themes.caravan.product-list')
+@elseif (\App\Models\Setting::get('store_theme', 'indigo') === 'glass')
+    @include('livewire.shop.themes.glass.product-list')
 @else
 @php
     $theme = \App\Models\Setting::get('store_theme', 'indigo');

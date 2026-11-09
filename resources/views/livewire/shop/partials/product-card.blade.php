@@ -101,6 +101,8 @@ JS
 
 @if ($theme === 'caravan')
     @include('livewire.shop.themes.caravan.product-card')
+@elseif ($theme === 'glass')
+    @include('livewire.shop.themes.glass.product-card')
 @else
 @once
 <style>
