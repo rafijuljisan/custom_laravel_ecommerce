@@ -10,7 +10,7 @@
 
     // ── Look (Admin → Settings → Appearance → Glass) ────────────────────
     $style = (string) $s('glass_style', 'dark');
-    if (! in_array($style, ['light', 'dark', 'aurora', 'liquid'], true)) {
+    if (! in_array($style, ['light', 'dark', 'aurora', 'liquid', 'sunset', 'rosegold', 'graphite', 'emerald', 'holo', 'luxe', 'likey'], true)) {
         $style = 'dark';
     }
 

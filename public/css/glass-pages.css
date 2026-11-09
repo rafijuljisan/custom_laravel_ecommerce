@@ -20,7 +20,13 @@
 }
 .gl[data-gl-style="aurora"] { --gl-fill: #0d3040; }
 .gl[data-gl-style="liquid"] { --gl-fill: #3a3fb8; }
-.gl[data-gl-style="light"] {
+.gl[data-gl-style="sunset"] { --gl-fill: #2c1226; }
+.gl[data-gl-style="graphite"] { --gl-fill: #1b1e24; }
+.gl[data-gl-style="emerald"] { --gl-fill: #0a2e22; }
+.gl[data-gl-style="holo"] { --gl-fill: #1c1848; }
+.gl[data-gl-style="luxe"] { --gl-fill: #1d170b; }
+.gl[data-gl-style="likey"] { --gl-fill: #0a2e1c; }
+.gl:is([data-gl-style="light"], [data-gl-style="rosegold"]) {
     --gl-ok: #15803d;   --gl-ok-bg: rgba(34, 197, 94, .16);   --gl-ok-line: rgba(22, 163, 74, .4);
     --gl-bad: #b91c1c;  --gl-bad-bg: rgba(239, 68, 68, .12);  --gl-bad-line: rgba(220, 38, 38, .35);
     --gl-warn: #a16207; --gl-warn-bg: rgba(245, 165, 36, .18); --gl-warn-line: rgba(202, 138, 4, .4);
@@ -30,7 +36,9 @@
     --gl-fill: #f4f5ff;
 }
 /* Dark surfaces inside the Light look keep the dark status values */
-.gl[data-gl-style="light"] :is(.gl-legacy, .gl-dr, .cv-solid) {
+.gl[data-gl-style="rosegold"] { --gl-fill: #fdf3ef; }
+.gl[data-gl-style="rosegold"] :is(.gl-legacy, .gl-dr, .cv-solid) { --gl-fill: #2a1620; }
+.gl:is([data-gl-style="light"], [data-gl-style="rosegold"]) :is(.gl-legacy, .gl-dr, .cv-solid) {
     --gl-ok: #86efac; --gl-bad: #fca5a5; --gl-warn: #fcd34d; --gl-info: #93c5fd; --gl-ind: #c7d2fe; --gl-pur: #d8b4fe;
     --gl-fill: #151a3f;
 }
@@ -42,6 +50,7 @@
 .gl :is(.ocean-page, .cv-page) .bg-white:not(.shadow-2xl):not(.cv-solid):not(input):not(textarea):not(select) {
     border-color: var(--gl-line);
     background:
+        var(--gl-gloss),
         linear-gradient(160deg, rgba(255, 255, 255, var(--gl-sheen)), transparent 40%),
         linear-gradient(var(--gl-glass), var(--gl-glass));
     -webkit-backdrop-filter: blur(var(--gl-blur)) saturate(var(--gl-sat));

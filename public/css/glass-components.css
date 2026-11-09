@@ -20,7 +20,7 @@
 /* ── Buttons ─────────────────────────────────────────────────────────── */
 .gl-btn {
     position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    height: 50px; padding: 0 28px; border-radius: 999px; font-weight: 700; font-size: 16px;
+    height: 50px; padding: 0 28px; border-radius: var(--gl-pill); font-weight: 700; font-size: 16px;
     color: var(--gl-cta-ink); background: var(--gl-cta);
     box-shadow: 0 12px 30px var(--gl-cta-glow), inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 -2px 6px rgba(0, 0, 0, .1);
     transition: transform .2s var(--gl-ease), filter .2s;
@@ -55,6 +55,7 @@
     position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden;
     border: 1px solid var(--gl-line); border-radius: var(--gl-radius);
     background:
+        var(--gl-gloss),
         linear-gradient(160deg, rgba(255, 255, 255, var(--gl-sheen)), transparent 42%),
         linear-gradient(var(--gl-glass), var(--gl-glass));
     -webkit-backdrop-filter: blur(var(--gl-blur)) saturate(var(--gl-sat));
@@ -105,7 +106,7 @@
 
 .gl-ca { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
 .gl-ca button {
-    position: relative; overflow: hidden; height: 40px; padding: 0 6px; border-radius: 999px; font-size: 14px; font-weight: 700;
+    position: relative; overflow: hidden; height: 40px; padding: 0 6px; border-radius: var(--gl-pill); font-size: 14px; font-weight: 700;
     display: flex; align-items: center; justify-content: center; transition: filter .2s, background .2s, transform .2s;
 }
 .gl-ca button:disabled { opacity: .5; cursor: not-allowed; }

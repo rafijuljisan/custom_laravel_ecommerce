@@ -18,6 +18,12 @@
     --gl-sat: 150%;
     --gl-ease: cubic-bezier(.22, .61, .36, 1);
     --gl-hot: #e11d63;
+    --gl-radius-xl: 34px; /* big panels: hero, product panel, story, footer */
+    --gl-pill: 999px;     /* main buttons */
+    /* Effect tokens: neutral by default, the newer looks switch them on */
+    --gl-mesh: linear-gradient(transparent, transparent); /* mesh gradient under the blobs */
+    --gl-grain: 0;                                         /* film grain opacity, 0 = off */
+    --gl-gloss: linear-gradient(transparent, transparent); /* glossy highlight on glass panels */
 }
 
 /* ── Look 1: Dark neon ───────────────────────────────────────────────── */
@@ -93,6 +99,185 @@ html[data-gl-style="liquid"] { background: #2a2f9e; }
 }
 html[data-gl-style="light"] { background: #eef0ff; }
 
+/* ── Look 5: Sunset ──────────────────────────────────────────────────── */
+.gl[data-gl-style="sunset"] {
+    --gl-radius: 28px; --gl-radius-sm: 18px; --gl-blur: 22px; --gl-sat: 175%; --gl-radius-xl: 38px;
+    --gl-base: #1a0b1c; --gl-b1: #ff7a3d; --gl-b2: #ff3d8b; --gl-b3: #ffc247; --gl-blob-op: .5;
+    --gl-veil: linear-gradient(transparent 35%, rgba(26, 6, 20, .5));
+    --gl-ink: #fff3ea; --gl-mute: #e0b9b0;
+    --gl-glass: rgba(60, 22, 44, .46); --gl-glass-hi: rgba(84, 30, 58, .8);
+    --gl-line: rgba(255, 190, 160, .26); --gl-edge: rgba(255, 235, 215, .4); --gl-sheen: .18;
+    --gl-chip: rgba(255, 220, 200, .09); --gl-tint: rgba(255, 220, 200, .06); --gl-field: rgba(255, 220, 200, .1);
+    --gl-shadow: 0 24px 64px rgba(30, 4, 16, .55); --gl-shadow-sm: 0 10px 30px rgba(30, 4, 16, .4);
+    --gl-accent: #ffb86b; --gl-accent-strong: #ff5a7a; --gl-accent-ink: #2a0d10;
+    --gl-cta: linear-gradient(135deg, #ffb347, #ff6a4d 50%, #ff2f87); --gl-cta-solid: #ff5a4d;
+    --gl-cta-ink: #2a0a0f; --gl-cta-glow: rgba(255, 98, 77, .45);
+    --gl-star: #ffd24d; --gl-hot-text: #ff9ec0;
+    --gl-solid: linear-gradient(#3c1530, #1c0a1a);
+    --gl-mesh:
+        radial-gradient(60% 50% at 15% 10%, rgba(255, 140, 60, .35), transparent 70%),
+        radial-gradient(50% 45% at 90% 20%, rgba(255, 60, 140, .3), transparent 70%),
+        radial-gradient(60% 50% at 60% 100%, rgba(255, 200, 80, .22), transparent 70%);
+    --gl-grain: .05;
+    --gl-gloss: linear-gradient(115deg, rgba(255, 240, 220, .22), transparent 32%, transparent 70%, rgba(255, 160, 120, .1));
+    --color-primary-50: #fff4ec; --color-primary-100: #ffe3d0; --color-primary-500: #ff7a3d; --color-primary-600: #ff5a4d; --color-primary-700: #d8403c; --color-primary-800: #8f2a35;
+}
+html[data-gl-style="sunset"] { background: #1a0b1c; }
+
+/* ── Look 6: Rose Gold Pearl (light) ─────────────────────────────────── */
+.gl[data-gl-style="rosegold"] {
+    --gl-radius: 30px; --gl-radius-sm: 20px; --gl-blur: 26px; --gl-sat: 170%; --gl-radius-xl: 40px;
+    --gl-base: #fbeee9; --gl-b1: #ffc7b5; --gl-b2: #f6a9c4; --gl-b3: #ffe2a6; --gl-blob-op: .85;
+    --gl-veil: none;
+    --gl-ink: #3b2029; --gl-mute: #85606c;
+    --gl-glass: rgba(255, 255, 255, .52); --gl-glass-hi: rgba(255, 255, 255, .88);
+    --gl-line: rgba(183, 110, 121, .28); --gl-edge: rgba(255, 255, 255, .98); --gl-sheen: .75;
+    --gl-chip: rgba(255, 255, 255, .6); --gl-tint: rgba(255, 255, 255, .5); --gl-field: rgba(255, 255, 255, .82);
+    --gl-shadow: 0 20px 52px rgba(150, 80, 95, .2); --gl-shadow-sm: 0 8px 24px rgba(150, 80, 95, .14);
+    --gl-accent: #a24557; --gl-accent-strong: #b76e79; --gl-accent-ink: #ffffff;
+    --gl-cta: linear-gradient(135deg, #f9d3c5, #e3a090 45%, #b76e79 80%, #e9b8a8); --gl-cta-solid: #b76e79;
+    --gl-cta-ink: #3b1a24; --gl-cta-glow: rgba(183, 110, 121, .4);
+    --gl-star: #e9a23b; --gl-hot-text: #c2185b;
+    --gl-solid: linear-gradient(#4a2a38, #26141e);
+    --gl-mesh:
+        radial-gradient(55% 50% at 12% 8%, rgba(255, 199, 181, .7), transparent 70%),
+        radial-gradient(50% 45% at 92% 18%, rgba(246, 169, 196, .55), transparent 70%),
+        radial-gradient(60% 50% at 55% 100%, rgba(255, 226, 166, .6), transparent 70%);
+    --gl-grain: .035;
+    --gl-gloss: linear-gradient(120deg, rgba(255, 255, 255, .7), transparent 30%, transparent 72%, rgba(255, 214, 200, .35));
+    --color-primary-50: #fff1ee; --color-primary-100: #ffe0d9; --color-primary-500: #d98b84; --color-primary-600: #b76e79; --color-primary-700: #96525e; --color-primary-800: #6e3a45;
+}
+html[data-gl-style="rosegold"] { background: #fbeee9; }
+
+/* ── Look 7: Graphite Chrome ─────────────────────────────────────────── */
+.gl[data-gl-style="graphite"] {
+    --gl-radius: 14px; --gl-radius-sm: 10px; --gl-blur: 14px; --gl-sat: 120%; --gl-radius-xl: 18px; --gl-pill: 12px;
+    --gl-base: #0c0d10; --gl-b1: #8a94a6; --gl-b2: #4b5565; --gl-b3: #c8cfda; --gl-blob-op: .32;
+    --gl-veil: linear-gradient(transparent 40%, rgba(0, 0, 0, .5));
+    --gl-ink: #eef0f3; --gl-mute: #9aa2ae;
+    --gl-glass: rgba(26, 28, 34, .58); --gl-glass-hi: rgba(38, 41, 50, .86);
+    --gl-line: rgba(200, 208, 220, .2); --gl-edge: rgba(255, 255, 255, .3); --gl-sheen: .12;
+    --gl-chip: rgba(255, 255, 255, .06); --gl-tint: rgba(255, 255, 255, .045); --gl-field: rgba(255, 255, 255, .07);
+    --gl-shadow: 0 22px 56px rgba(0, 0, 0, .6); --gl-shadow-sm: 0 10px 28px rgba(0, 0, 0, .45);
+    --gl-accent: #d3dae5; --gl-accent-strong: #6b7a93; --gl-accent-ink: #0c0d10;
+    --gl-cta: linear-gradient(180deg, #f7f9fb, #b3bbc7 52%, #eef1f5); --gl-cta-solid: #8f99a8;
+    --gl-cta-ink: #12151a; --gl-cta-glow: rgba(200, 210, 225, .28);
+    --gl-star: #f2d27a; --gl-hot-text: #ff9bb0;
+    --gl-solid: linear-gradient(#262a32, #111317);
+    --gl-mesh:
+        radial-gradient(70% 55% at 20% 0%, rgba(160, 172, 190, .2), transparent 70%),
+        radial-gradient(60% 50% at 100% 100%, rgba(90, 104, 128, .25), transparent 70%);
+    --gl-grain: .09;
+    --gl-gloss: linear-gradient(172deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .03) 34%, transparent 36%, rgba(255, 255, 255, .05));
+    --color-primary-50: #f1f3f6; --color-primary-100: #dde2ea; --color-primary-500: #8794a8; --color-primary-600: #667389; --color-primary-700: #4f5b6e; --color-primary-800: #343c49;
+}
+html[data-gl-style="graphite"] { background: #0c0d10; }
+
+/* ── Look 8: Emerald Forest ──────────────────────────────────────────── */
+.gl[data-gl-style="emerald"] {
+    --gl-radius: 22px; --gl-radius-sm: 16px; --gl-blur: 20px; --gl-sat: 160%;
+    --gl-base: #04140f; --gl-b1: #19e08a; --gl-b2: #0ea5a0; --gl-b3: #b6f23d; --gl-blob-op: .44;
+    --gl-veil: linear-gradient(transparent 38%, rgba(0, 12, 8, .5));
+    --gl-ink: #eafff3; --gl-mute: #96c4ae;
+    --gl-glass: rgba(10, 44, 32, .5); --gl-glass-hi: rgba(14, 62, 45, .8);
+    --gl-line: rgba(130, 255, 190, .22); --gl-edge: rgba(220, 255, 235, .3); --gl-sheen: .14;
+    --gl-chip: rgba(255, 255, 255, .07); --gl-tint: rgba(255, 255, 255, .05); --gl-field: rgba(255, 255, 255, .08);
+    --gl-shadow: 0 22px 60px rgba(0, 14, 8, .58); --gl-shadow-sm: 0 10px 30px rgba(0, 14, 8, .4);
+    --gl-accent: #7dffb4; --gl-accent-strong: #12a669; --gl-accent-ink: #02140b;
+    --gl-cta: linear-gradient(135deg, #b6f23d, #20d68a 50%, #0a9f9a); --gl-cta-solid: #12a669;
+    --gl-cta-ink: #02140b; --gl-cta-glow: rgba(32, 214, 138, .4);
+    --gl-star: #ffd55a; --gl-hot-text: #ff8fb8;
+    --gl-solid: linear-gradient(#0e3a2b, #06201a);
+    --gl-mesh:
+        radial-gradient(60% 50% at 10% 15%, rgba(25, 224, 138, .28), transparent 70%),
+        radial-gradient(55% 45% at 95% 30%, rgba(14, 165, 160, .24), transparent 70%),
+        radial-gradient(60% 50% at 55% 105%, rgba(182, 242, 61, .18), transparent 70%);
+    --gl-grain: .05;
+    --gl-gloss: linear-gradient(125deg, rgba(220, 255, 235, .2), transparent 30%, transparent 72%, rgba(120, 255, 190, .08));
+    --color-primary-50: #e9fff3; --color-primary-100: #c8ffe1; --color-primary-500: #19c97e; --color-primary-600: #12a669; --color-primary-700: #0d8656; --color-primary-800: #095c3c;
+}
+html[data-gl-style="emerald"] { background: #04140f; }
+
+/* ── Look 9: Holographic ─────────────────────────────────────────────── */
+.gl[data-gl-style="holo"] {
+    --gl-radius: 36px; --gl-radius-sm: 22px; --gl-blur: 30px; --gl-sat: 200%; --gl-radius-xl: 48px;
+    --gl-base: #0b0a1e; --gl-b1: #5ef2ff; --gl-b2: #ff6ad5; --gl-b3: #b8ff6e; --gl-blob-op: .52;
+    --gl-veil: linear-gradient(transparent 35%, rgba(6, 4, 22, .5));
+    --gl-ink: #f6f4ff; --gl-mute: #bdb8e6;
+    --gl-glass: rgba(255, 255, 255, .1); --gl-glass-hi: rgba(40, 34, 92, .78);
+    --gl-line: rgba(255, 255, 255, .32); --gl-edge: rgba(255, 255, 255, .6); --gl-sheen: .26;
+    --gl-chip: rgba(255, 255, 255, .12); --gl-tint: rgba(255, 255, 255, .09); --gl-field: rgba(255, 255, 255, .14);
+    --gl-shadow: 0 24px 64px rgba(10, 6, 40, .55); --gl-shadow-sm: 0 12px 32px rgba(10, 6, 40, .4);
+    --gl-accent: #8ff4ff; --gl-accent-strong: #8b6cff; --gl-accent-ink: #0b0a1e;
+    --gl-cta: linear-gradient(120deg, #5ef2ff, #a78bfa 38%, #ff6ad5 70%, #ffd76b); --gl-cta-solid: #a78bfa;
+    --gl-cta-ink: #140a2e; --gl-cta-glow: rgba(167, 139, 250, .5);
+    --gl-star: #ffd76b; --gl-hot-text: #ff9ae0;
+    --gl-solid: linear-gradient(#262060, #120f38);
+    --gl-mesh:
+        conic-gradient(from 210deg at 70% 30%, rgba(94, 242, 255, .22), rgba(255, 106, 213, .2), rgba(184, 255, 110, .16), rgba(167, 139, 250, .22), rgba(94, 242, 255, .22)),
+        radial-gradient(55% 45% at 10% 90%, rgba(255, 106, 213, .2), transparent 70%);
+    --gl-grain: .05;
+    --gl-gloss: linear-gradient(120deg, rgba(94, 242, 255, .22), rgba(255, 106, 213, .16) 35%, rgba(184, 255, 110, .12) 60%, transparent 80%);
+    --color-primary-50: #effcff; --color-primary-100: #d2f7ff; --color-primary-500: #8b6cff; --color-primary-600: #7a55f0; --color-primary-700: #6340cc; --color-primary-800: #3f2a8a;
+}
+html[data-gl-style="holo"] { background: #0b0a1e; }
+
+/* Holographic: slow shimmer across the gradient buttons (disabled by reduced-motion rule) */
+@keyframes gl-holo-shift { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+.gl[data-gl-style="holo"] :is(.gl-btn, .gl-b1, .gl-ca .o, .gl-cnt) {
+    background-size: 240% 100%;
+    animation: gl-holo-shift 7s ease-in-out infinite alternate;
+}
+
+/* ── Look 10: Obsidian Gold ──────────────────────────────────────────── */
+.gl[data-gl-style="luxe"] {
+    --gl-radius: 18px; --gl-radius-sm: 12px; --gl-blur: 16px; --gl-sat: 140%; --gl-radius-xl: 22px; --gl-pill: 10px;
+    --gl-base: #0a0806; --gl-b1: #d4a24c; --gl-b2: #8a5a14; --gl-b3: #4a3410; --gl-blob-op: .34;
+    --gl-veil: linear-gradient(transparent 40%, rgba(0, 0, 0, .55));
+    --gl-ink: #f7edd9; --gl-mute: #b8a98b;
+    --gl-glass: rgba(28, 22, 12, .58); --gl-glass-hi: rgba(42, 33, 18, .88);
+    --gl-line: rgba(232, 195, 115, .26); --gl-edge: rgba(255, 236, 190, .34); --gl-sheen: .12;
+    --gl-chip: rgba(255, 236, 190, .07); --gl-tint: rgba(255, 236, 190, .05); --gl-field: rgba(255, 236, 190, .08);
+    --gl-shadow: 0 22px 56px rgba(0, 0, 0, .62); --gl-shadow-sm: 0 10px 28px rgba(0, 0, 0, .46);
+    --gl-accent: #e8c373; --gl-accent-strong: #b98a2e; --gl-accent-ink: #0a0806;
+    --gl-cta: linear-gradient(135deg, #f3dc9f, #d4a24c 50%, #9a6a1a 85%, #e8c373); --gl-cta-solid: #c8983f;
+    --gl-cta-ink: #1a1206; --gl-cta-glow: rgba(212, 162, 76, .4);
+    --gl-star: #f2c94c; --gl-hot-text: #ff9bb0;
+    --gl-solid: linear-gradient(#2a2112, #110c06);
+    --gl-mesh:
+        radial-gradient(65% 55% at 18% 0%, rgba(212, 162, 76, .22), transparent 70%),
+        radial-gradient(55% 50% at 100% 100%, rgba(138, 90, 20, .24), transparent 70%);
+    --gl-grain: .07;
+    --gl-gloss: linear-gradient(170deg, rgba(255, 236, 190, .14), rgba(255, 236, 190, .03) 34%, transparent 36%, rgba(212, 162, 76, .06));
+    --color-primary-50: #fbf4e3; --color-primary-100: #f3e3b8; --color-primary-500: #c8983f; --color-primary-600: #a97b26; --color-primary-700: #865f1a; --color-primary-800: #5c4110;
+}
+html[data-gl-style="luxe"] { background: #0a0806; }
+
+/* ── Look 11: Likey Liquid (brand: forest green + lime) ──────────────── */
+.gl[data-gl-style="likey"] {
+    --gl-radius: 32px; --gl-radius-sm: 20px; --gl-blur: 28px; --gl-sat: 190%; --gl-radius-xl: 44px;
+    --gl-base: #041f13; --gl-b1: #7bbc3a; --gl-b2: #1f9a58; --gl-b3: #c6f06a; --gl-blob-op: .5;
+    --gl-veil: linear-gradient(transparent 36%, rgba(0, 14, 8, .5));
+    --gl-ink: #f1fbe8; --gl-mute: #a9c9a0;
+    --gl-glass: rgba(8, 52, 32, .46); --gl-glass-hi: rgba(10, 72, 44, .82);
+    --gl-line: rgba(170, 235, 120, .28); --gl-edge: rgba(235, 255, 215, .5); --gl-sheen: .2;
+    --gl-chip: rgba(220, 255, 200, .09); --gl-tint: rgba(220, 255, 200, .06); --gl-field: rgba(220, 255, 200, .1);
+    --gl-shadow: 0 24px 64px rgba(0, 16, 8, .58); --gl-shadow-sm: 0 10px 30px rgba(0, 16, 8, .42);
+    --gl-accent: #9be15d; --gl-accent-strong: #5aa02a; --gl-accent-ink: #05240f;
+    --gl-cta: linear-gradient(135deg, #c6f06a, #7bbc3a 52%, #3f9b3a); --gl-cta-solid: #7bbc3a;
+    --gl-cta-ink: #06260f; --gl-cta-glow: rgba(123, 188, 58, .45);
+    --gl-star: #ffd55a; --gl-hot-text: #ff8fb8;
+    --gl-solid: linear-gradient(#0b3a24, #04180e);
+    --gl-mesh:
+        radial-gradient(60% 50% at 12% 10%, rgba(123, 188, 58, .3), transparent 70%),
+        radial-gradient(55% 45% at 95% 25%, rgba(31, 154, 88, .26), transparent 70%),
+        radial-gradient(60% 50% at 55% 105%, rgba(198, 240, 106, .18), transparent 70%);
+    --gl-grain: .04;
+    --gl-gloss: linear-gradient(120deg, rgba(235, 255, 215, .26), transparent 30%, transparent 70%, rgba(123, 188, 58, .12));
+    --color-primary-50: #f1fae6; --color-primary-100: #dff2c4; --color-primary-500: #7bbc3a; --color-primary-600: #5f9e28; --color-primary-700: #4a7f1f; --color-primary-800: #06301e;
+}
+html[data-gl-style="likey"] { background: #041f13; }
+
 /* ── Caravan variable aliases (temporary bridge, see bottom) ─────────── */
 .gl, .gl-legacy, .gl-dr, .cv-solid {
     --deep: var(--gl-base); --navy: var(--gl-base); --blue: var(--gl-accent-strong); --sky: var(--gl-accent);
@@ -133,6 +318,7 @@ html[data-gl-style="light"] { background: #eef0ff; }
     border: 1px solid var(--gl-line);
     border-radius: var(--gl-radius);
     background:
+        var(--gl-gloss),
         linear-gradient(160deg, rgba(255, 255, 255, var(--gl-sheen)), transparent 40%),
         linear-gradient(var(--gl-glass), var(--gl-glass));
     -webkit-backdrop-filter: blur(var(--gl-blur)) saturate(var(--gl-sat));
@@ -145,7 +331,12 @@ html[data-gl-style="light"] { background: #eef0ff; }
 }
 
 /* ── Animated background ─────────────────────────────────────────────── */
-.gl-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--gl-base); }
+.gl-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--gl-mesh), var(--gl-base); }
+.gl-bg::before {
+    content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    opacity: var(--gl-grain); mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+}
 .gl-bg::after { content: ""; position: absolute; inset: 0; background: var(--gl-veil); }
 .gl-bg-img { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: .35; }
 .gl-blob { position: absolute; border-radius: 50%; opacity: var(--gl-blob-op); will-change: transform; }
@@ -223,7 +414,7 @@ html[data-gl-style="light"] { background: #eef0ff; }
 
 /* ── Footer ──────────────────────────────────────────────────────────── */
 .gl-footer { margin-top: 48px; padding-bottom: 28px; }
-.gl-fp { padding: 38px; border-radius: 34px; font-size: 14px; color: var(--gl-mute); }
+.gl-fp { padding: 38px; border-radius: var(--gl-radius-xl); font-size: 14px; color: var(--gl-mute); }
 .gl-fg { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1.2fr; gap: 30px; }
 .gl-footer h4 { color: var(--gl-ink); margin-bottom: 12px; font: 700 15px var(--gl-display); }
 .gl-footer ul { padding: 0; margin: 0; }
@@ -265,7 +456,7 @@ body:has(.gl-sticky) .gl-mb { display: none; }
     .gl-act .gl-lbl { display: none; }
     .gl-mb { display: grid; }
     .gl-fg { grid-template-columns: 1fr 1fr; }
-    .gl-fp { padding: 26px 20px; border-radius: 28px; }
+    .gl-fp { padding: 26px 20px; border-radius: calc(var(--gl-radius-xl) - 6px); }
     .gl-top .gl-w > span:last-child { display: none; }
     .gl-cats-in { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
     .gl-cats-in::-webkit-scrollbar { display: none; }
@@ -284,12 +475,14 @@ body:has(.gl-sticky) .gl-mb { display: none; }
    tokens. In the Light look those pages assume light text, so they sit
    on a dark panel until they are rebuilt.
    ===================================================================== */
-.gl[data-gl-style="light"] :is(.gl-legacy, .gl-dr, .cv-solid) {
+.gl:is([data-gl-style="light"], [data-gl-style="rosegold"]) :is(.gl-legacy, .gl-dr, .cv-solid) {
     --gl-ink: #eef1ff; --gl-mute: #aab4e6; --gl-line: rgba(160, 175, 255, .28); --gl-glass: rgba(24, 28, 66, .6);
     --gl-accent: #9db0ff; --gl-accent-strong: #5b6cff; --gl-star: #ffc94d;
+    --gl-field: rgba(255, 255, 255, .08); --gl-chip: rgba(255, 255, 255, .07); --gl-tint: rgba(255, 255, 255, .05);
+    --gl-edge: rgba(255, 255, 255, .26); --gl-sheen: .14; --gl-accent-ink: #041018; --gl-hot-text: #ff86b6;
     color: var(--gl-ink);
 }
-.gl[data-gl-style="light"] .gl-legacy {
+.gl:is([data-gl-style="light"], [data-gl-style="rosegold"]) .gl-legacy {
     margin: 18px auto 0; max-width: 1284px; padding: 6px 0 24px; border-radius: 32px;
     background: rgba(14, 18, 50, .84); border: 1px solid rgba(160, 175, 255, .25);
 }

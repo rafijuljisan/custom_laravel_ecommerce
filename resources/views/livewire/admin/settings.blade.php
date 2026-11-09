@@ -513,13 +513,20 @@
                             <p class="text-xs text-gray-500 mb-4">All four looks share one layout. Switch any time, then click "Save All Settings".</p>
                             @php
                                 $glassLooks = [
-                                    'light'  => ['Light frost', 'Bright, pastel, soft shadows', 'linear-gradient(135deg,#eef0ff,#a5b4ff 50%,#ffc2e2)'],
-                                    'dark'   => ['Neon dark', 'Deep dark with glowing colour', 'linear-gradient(135deg,#070914,#7a4dff 50%,#ff2bd6)'],
-                                    'aurora' => ['Aurora', 'Teal, green and blue glow', 'linear-gradient(135deg,#04121a,#30f2a8 50%,#3a7bff)'],
-                                    'liquid' => ['Liquid', 'Vivid, soft and very round', 'linear-gradient(135deg,#2a2f9e,#c457e8 50%,#ff7a59)'],
+                                    'light'    => ['Light frost', 'Bright, pastel, soft shadows', 'linear-gradient(135deg,#eef0ff,#a5b4ff 50%,#ffc2e2)'],
+                                    'dark'     => ['Neon dark', 'Deep dark with glowing colour', 'linear-gradient(135deg,#070914,#7a4dff 50%,#ff2bd6)'],
+                                    'aurora'   => ['Aurora', 'Teal, green and blue glow', 'linear-gradient(135deg,#04121a,#30f2a8 50%,#3a7bff)'],
+                                    'liquid'   => ['Liquid', 'Vivid, soft and very round', 'linear-gradient(135deg,#2a2f9e,#c457e8 50%,#ff7a59)'],
+                                    'sunset'   => ['Sunset', 'Warm orange, pink and gold glow', 'linear-gradient(135deg,#1a0b1c,#ff5a4d 50%,#ffc247)'],
+                                    'rosegold' => ['Rose Gold Pearl', 'Light pearl with metallic rose gloss', 'linear-gradient(135deg,#fbeee9,#f6a9c4 45%,#b76e79)'],
+                                    'graphite' => ['Graphite Chrome', 'Sharp, silver, brushed metal', 'linear-gradient(135deg,#0c0d10,#4b5565 45%,#e6e9ee)'],
+                                    'emerald'  => ['Emerald Forest', 'Deep green with lime glow', 'linear-gradient(135deg,#04140f,#19e08a 50%,#b6f23d)'],
+                                    'holo'     => ['Holographic', 'Iridescent rainbow, very round', 'linear-gradient(135deg,#5ef2ff,#a78bfa 40%,#ff6ad5 70%,#ffd76b)'],
+                                    'luxe'     => ['Obsidian Gold', 'Black and gold, premium grain', 'linear-gradient(135deg,#0a0806,#8a5a14 45%,#f8e3a3)'],
+'likey'    => ['Likey Liquid', 'Brand forest green with lime glow, very round', 'linear-gradient(135deg,#041f13,#1f9a58 45%,#7bbc3a 75%,#c6f06a)'],
                                 ];
                             @endphp
-                            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
                                 @foreach ($glassLooks as $value => [$label, $hint, $swatch])
                                     <label class="cursor-pointer">
                                         <input type="radio" wire:model="glass_style" value="{{ $value }}" class="peer sr-only">

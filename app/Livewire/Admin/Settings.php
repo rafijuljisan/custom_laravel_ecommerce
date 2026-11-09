@@ -293,7 +293,7 @@ class Settings extends Component
             'caravan_name_size_mobile'   => 'required|integer|min:10|max:32',
 
             // Glass theme
-            'glass_style'                => 'required|string|in:light,dark,aurora,liquid',
+            'glass_style'                => 'required|string|in:light,dark,aurora,liquid,sunset,rosegold,graphite,emerald,holo,luxe,likey',
             'glass_logo_subtitle'        => 'nullable|string|max:60',
             'glass_topbar_text'          => 'nullable|string|max:160',
             'glass_hotline_hours'        => 'nullable|string|max:60',

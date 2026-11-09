@@ -68,7 +68,7 @@
 /* ── Toolbar ─────────────────────────────────────────────────────────── */
 .gl-tbar {
     display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
-    margin-bottom: 16px; padding: 12px 18px; border-radius: 22px;
+    margin-bottom: 16px; padding: 12px 18px; border-radius: calc(var(--gl-radius) - 2px);
 }
 .gl-tbar-l { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; font-size: 14px; color: var(--gl-mute); }
 .gl-tbar-l b { color: var(--gl-ink); }

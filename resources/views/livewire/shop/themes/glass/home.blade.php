@@ -174,11 +174,13 @@
                             $count = ($cat->products_count ?? 0) + $cat->children->sum('products_count');
                         @endphp
                         <a class="gl-tile gl-reveal" href="{{ route('category', $cat->slug) }}">
-                            @if ($img)
-                                <img src="{{ $img }}" alt="{{ $cat->name }}" loading="lazy">
-                            @else
-                                <em aria-hidden="true">{{ mb_strtoupper(mb_substr($cat->name, 0, 1)) }}</em>
-                            @endif
+                            <span class="gl-tile-img">
+                                @if ($img)
+                                    <img src="{{ $img }}" alt="{{ $cat->name }}" loading="lazy">
+                                @else
+                                    <em aria-hidden="true">{{ mb_strtoupper(mb_substr($cat->name, 0, 1)) }}</em>
+                                @endif
+                            </span>
                             <span class="gl-tile-name">{{ $cat->name }}@if ($count > 0)<small>{{ $count }} {{ \Illuminate\Support\Str::plural('product', $count) }}</small>@endif</span>
                         </a>
                     @endforeach
