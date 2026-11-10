@@ -337,6 +337,11 @@
                     class="bg-white hover:bg-gray-50 text-gray-700 px-3 py-1.5 rounded-lg border border-gray-200 font-bold text-xs shadow-xs transition whitespace-nowrap">
                     🖨️ Print Label
                 </button>
+                <button type="button" wire:click="printA4Labels"
+                    title="Print the selected labels together on A4 sheets"
+                    class="bg-white hover:bg-gray-50 text-gray-700 px-3 py-1.5 rounded-lg border border-gray-200 font-bold text-xs shadow-xs transition whitespace-nowrap">
+                    📄 A4 Print
+                </button>
             </div>
 
             {{-- Dispatch to courier --}}

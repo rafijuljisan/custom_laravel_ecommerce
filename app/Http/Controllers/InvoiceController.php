@@ -301,4 +301,178 @@ class InvoiceController extends Controller
             ]
         );
     }
+
+    /**
+     * Shared data for the A4 sheet: orders (kept in the admin's selection
+     * order), shop block, one QR per order and the courier reference.
+     *
+     * @return array{0: \Illuminate\Support\Collection, 1: array, 2: array, 3: array}
+     */
+    private function labelData(Request $request): array
+    {
+        $ids = collect(explode(',', (string) $request->query('ids')))
+            ->map(fn ($id) => (int) trim($id))
+            ->filter()
+            ->unique()
+            ->take(300)
+            ->values();
+
+        if ($ids->isEmpty()) {
+            abort(404, 'No orders selected.');
+        }
+
+        $orders = Order::with(['items', 'shippingZone'])
+            ->whereIn('id', $ids)
+            ->get()
+            ->sortBy(fn ($order) => $ids->search($order->id))
+            ->values();
+
+        if ($orders->isEmpty()) {
+            abort(404, 'Orders not found.');
+        }
+
+        $shop = [
+            'name'    => \App\Models\Setting::get('store_name', config('app.name')),
+            'phone'   => \App\Models\Setting::get('store_phone', ''),
+            'address' => \App\Models\Setting::get('store_address', ''),
+        ];
+
+        $qrCodes     = [];
+        $courierRefs = [];
+
+        foreach ($orders as $order) {
+            $qrCodes[$order->id] = $this->qrCodeDataUri(
+                route('orders.track', $order->order_number ?? $order->id)
+            );
+            $courierRefs[$order->id] = $this->courierRef($order);
+        }
+
+        return [$orders, $shop, $qrCodes, $courierRefs];
+    }
+
+        /**
+     * Print the selected orders' labels packed on A4 sheets (grid layout,
+     * dashed cut guides). The single-label thermal print is unchanged.
+     * Route: GET /admin/orders/thermal-labels-a4?ids=1,2,3&size=2x3
+     * Name: admin.orders.thermal-labels-a4
+     */
+    public function thermalLabelsA4(Request $request): Response
+    {
+        $this->ignoreMpdfParserWarnings();
+
+        [$orders, $shop, $qrCodes, $courierRefs] = $this->labelData($request);
+
+        $size = in_array($request->query('size'), ['2x3', '3x3'], true) ? $request->query('size') : '2x3';
+
+        // Same real label size as the single thermal label (no scaling).
+        [$labelW, $labelH] = $this->labelFormat($size);
+
+        // Grid geometry. Labels are placed with absolute coordinates, so the
+        // page margins are 0 and the grid is centred horizontally.
+        $sideMargin = 3; // mm minimum left/right (printer safe area)
+        $offsetY    = 8; // mm from the top of the page
+        $cols       = max(1, (int) floor((210 - 2 * $sideMargin) / $labelW));
+        $rows       = max(1, (int) floor((297 - 2 * $offsetY) / $labelH));
+        $offsetX    = round((210 - $cols * $labelW) / 2, 2);
+        $pages      = $orders->chunk($cols * $rows);
+
+        $mpdf = new Mpdf(array_merge([
+            'mode'              => 'utf-8',
+            'format'            => 'A4',
+            'margin_top'        => 0,
+            'margin_bottom'     => 0,
+            'margin_left'       => 0,
+            'margin_right'      => 0,
+            'margin_header'     => 0,
+            'margin_footer'     => 0,
+            'default_font_size' => 7.5,
+            'default_font'      => $this->getDefaultFont(),
+        ], $this->pdfFontConfig()));
+
+        $mpdf->SetTitle('Shipping Labels (A4)');
+        $mpdf->SetAuthor(config('app.name'));
+        $mpdf->SetCreator(config('app.name'));
+
+        foreach ($pages as $pageIndex => $pageOrders) {
+            if ($pageIndex > 0) {
+                $mpdf->AddPage();
+            }
+
+            $html = view('pdf.thermal-label-a4', [
+                'pageOrders' => $pageOrders->values(),
+                'shop'       => $shop,
+                'qrCodes'    => $qrCodes,
+                'courierRefs' => $courierRefs,
+                'size'       => $size,
+                'cols'       => $cols,
+                'labelW'     => $labelW,
+                'labelH'     => $labelH,
+                'offsetX'    => $offsetX,
+                'offsetY'    => $offsetY,
+            ])->render();
+
+            $mpdf->WriteHTML($html);
+
+            $this->drawCutGuides($mpdf, $pageOrders->count(), $cols, $labelW, $labelH, $offsetX, $offsetY);
+        }
+
+        $filename = 'labels-a4-' . now()->format('Y-m-d-His') . '.pdf';
+
+        return response(
+            $mpdf->Output($filename, 'S'),
+            200,
+            [
+                'Content-Type'        => 'application/pdf',
+                'Content-Disposition' => "inline; filename=\"{$filename}\"",
+            ]
+        );
+    }
+
+    /**
+     * Draws the dashed cut guides natively (real PDF lines, not CSS borders),
+     * one line per shared edge, only around slots that actually hold a label.
+     */
+    private function drawCutGuides(Mpdf $mpdf, int $count, int $cols, float $w, float $h, float $x0, float $y0): void
+    {
+        $rowsUsed = (int) ceil($count / $cols);
+        $rowCount = [];
+
+        for ($r = 0; $r < $rowsUsed; $r++) {
+            $rowCount[$r] = min($cols, $count - $r * $cols);
+        }
+
+        $mpdf->SetLineWidth(0.25);
+        $mpdf->SetDrawColor(120, 120, 120);
+        $mpdf->SetDash(1.6, 1.2);
+
+        // Horizontal lines: a line spans every column that has a label above or below it.
+        for ($r = 0; $r <= $rowsUsed; $r++) {
+            $span = max($rowCount[$r - 1] ?? 0, $rowCount[$r] ?? 0);
+            $y    = $y0 + $r * $h;
+
+            $mpdf->Line($x0, $y, $x0 + $span * $w, $y);
+        }
+
+        // Vertical lines: a line spans every row that has a label to its left or right.
+        for ($c = 0; $c <= $cols; $c++) {
+            $need     = max($c, 1);
+            $rowsSpan = 0;
+
+            foreach ($rowCount as $n) {
+                if ($n >= $need) {
+                    $rowsSpan++;
+                }
+            }
+
+            if ($rowsSpan === 0) {
+                continue;
+            }
+
+            $x = $x0 + $c * $w;
+
+            $mpdf->Line($x, $y0, $x, $y0 + $rowsSpan * $h);
+        }
+
+        $mpdf->SetDash(); // reset to solid
+    }
 }

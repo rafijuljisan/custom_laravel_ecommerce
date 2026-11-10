@@ -1821,6 +1821,28 @@ class Orders extends Component
         ]));
     }
 
+    /**
+     * Opens the A4 sheet (many labels per page) for the selected orders in a
+     * new tab. Uses the same label size dropdown as the single-label print.
+     */
+    public function printA4Labels(): void
+    {
+        if (empty($this->selectedOrders)) {
+            session()->flash('error', 'Select at least one order to print.');
+            return;
+        }
+
+        if (! in_array($this->labelSize, ['2x3', '3x3'], true)) {
+            session()->flash('error', 'Invalid label size.');
+            return;
+        }
+
+        $this->dispatch('open-new-tab', url: route('admin.orders.thermal-labels-a4', [
+            'ids'  => implode(',', $this->selectedOrders),
+            'size' => $this->labelSize,
+        ]));
+    }
+
     public function bulkDelete(): void
     {
         if (empty($this->selectedOrders)) {

@@ -225,6 +225,7 @@ Route::prefix('admin')
         Route::get('/faq-library',                 FaqLibraryManager::class)->name('admin.faq-library')->middleware('can:dashboard.view');
         Route::get('/orders',                     Orders::class)->name('admin.orders')->middleware('can:orders.view');
         Route::get('/orders/thermal-labels',      [InvoiceController::class, 'thermalLabels'])->name('admin.orders.thermal-labels')->middleware('can:orders.view');
+        Route::get('/orders/thermal-labels-a4',   [InvoiceController::class, 'thermalLabelsA4'])->name('admin.orders.thermal-labels-a4')->middleware('can:orders.view');
         Route::get('/orders/{order}',             \App\Livewire\Admin\OrderShow::class)->name('admin.orders.show')->middleware('can:orders.view');
         Route::get('/stock-incidents',            \App\Livewire\Admin\StockIncidents::class)->name('admin.stock-incidents')->middleware('can:stock-incidents.view');
         Route::get('/customers/{user}',           Customers::class)->name('admin.customers.show')->middleware('can:customers.view');
