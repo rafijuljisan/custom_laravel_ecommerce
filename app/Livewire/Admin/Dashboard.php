@@ -64,108 +64,171 @@ class Dashboard extends Component
             ->toArray();
     }
 
+    /**
+     * Single place that decides what the current user may see.
+     * Queries below only run for sections the user is allowed to view,
+     * so restricted data never reaches the view or the page's JavaScript.
+     */
+    private function can(string $action): bool
+    {
+        return (bool) auth()->user()?->can('dashboard.' . $action);
+    }
+
     public function render()
     {
+        $canSales     = $this->can('sales');
+        $canOrders    = $this->can('orders');
+        $canProducts  = $this->can('products');
+        $canCustomers = $this->can('customers');
+        $canVisitors  = $this->can('visitors');
+
         $now       = Carbon::now(self::TZ);
         $today     = $now->copy()->startOfDay();
         $yesterday = $today->copy()->subDay();
 
-        $monthStart     = $now->copy()->startOfMonth();
-        $lastMonthStart = $now->copy()->subMonthNoOverflow()->startOfMonth();
-        $lastMonthEnd   = $lastMonthStart->copy()->endOfMonth();
+        // ── Safe defaults (used when the user lacks permission) ─────────
+        $totalSalesToday = $totalSalesYesterday = $totalSalesMonth = 0.0;
+        $totalSalesLastMonth = $totalSalesAllTime = 0.0;
+        $todayByMethod = $yesterdayByMethod = [];
 
-        // ── Sales (order value, excluding cancelled/returned) ───────────
-        [$todayFrom, $todayTo]         = $this->bounds($today, $today);
-        [$yesterdayFrom, $yesterdayTo] = $this->bounds($yesterday, $yesterday);
-        [$monthFrom, $monthTo]         = $this->bounds($monthStart, $now);
-        [$lastMonthFrom, $lastMonthTo] = $this->bounds($lastMonthStart, $lastMonthEnd);
+        $pendingOrders      = 0;
+        $pendingOrdersValue = null;
+        $statusCounts       = [];
+        $totalOrdersCount   = 0;
+        $ordersProcessing   = 0;
+        $ordersDelivered    = 0;
+        $recentOrders       = collect();
 
-        $totalSalesToday     = $this->salesTotal($todayFrom, $todayTo);
-        $totalSalesYesterday = $this->salesTotal($yesterdayFrom, $yesterdayTo);
-        $totalSalesMonth     = $this->salesTotal($monthFrom, $monthTo);
-        $totalSalesLastMonth = $this->salesTotal($lastMonthFrom, $lastMonthTo);
-        $totalSalesAllTime   = (float) $this->salesQuery()->sum('total');
+        $activeProducts    = 0;
+        $lowStockCount     = 0;
+        $bestSellingLabels = [];
+        $bestSellingData   = [];
 
-        $todayByMethod     = $this->salesByMethod($todayFrom, $todayTo);
-        $yesterdayByMethod = $this->salesByMethod($yesterdayFrom, $yesterdayTo);
-
-        // ── General counts ──────────────────────────────────────────────
-        $pendingOrders      = Order::where('status', 'pending')->count();
-        $pendingOrdersValue = (float) Order::where('status', 'pending')->sum('total');
-        $activeProducts     = Product::where('is_active', true)->count();
-        $totalCustomers     = User::where('is_admin', false)->count();
-
-        // Low Stock Alert (variants with 5 or fewer items)
-        $lowStockCount = ProductVariant::where('stock_quantity', '<=', 5)->count();
-
-        // ── Recent data ─────────────────────────────────────────────────
-        $recentOrders    = Order::with('items')->latest()->take(6)->get();
-        $recentCustomers = User::where('is_admin', false)->latest()->take(9)->get();
-
-        // ── Order status report: one grouped query, every status ────────
-        $statusCounts = Order::select('status', DB::raw('count(*) as total'))
-            ->groupBy('status')
-            ->pluck('total', 'status')
-            ->map(fn ($v) => (int) $v)
-            ->toArray();
-
-        $totalOrdersCount = array_sum($statusCounts);
-        $ordersProcessing = $statusCounts['processing'] ?? 0;
-        $ordersDelivered  = $statusCounts['delivered'] ?? 0;
-
-        // ── Weekly chart: Saturday → Friday (Dhaka), single query ───────
-        $weekStart = $now->copy()->startOfWeek(Carbon::SATURDAY)->startOfDay();
-        $weekEnd   = $weekStart->copy()->addDays(6);
-        [$weekFrom, $weekTo] = $this->bounds($weekStart, $weekEnd);
+        $totalCustomers  = 0;
+        $recentCustomers = collect();
 
         $weeklySalesLabels = [];
-        $salesByDay        = [];
-        $ordersByDay       = [];
+        $weeklySalesData   = [];
+        $weeklyOrdersData  = [];
 
-        for ($i = 0; $i < 7; $i++) {
-            $day = $weekStart->copy()->addDays($i);
+        // ── Sales (order value, excluding cancelled/returned) ───────────
+        if ($canSales) {
+            $monthStart     = $now->copy()->startOfMonth();
+            $lastMonthStart = $now->copy()->subMonthNoOverflow()->startOfMonth();
+            $lastMonthEnd   = $lastMonthStart->copy()->endOfMonth();
 
-            $weeklySalesLabels[]             = $day->format('D');
-            $salesByDay[$day->toDateString()]  = 0.0;
-            $ordersByDay[$day->toDateString()] = 0;
+            [$todayFrom, $todayTo]         = $this->bounds($today, $today);
+            [$yesterdayFrom, $yesterdayTo] = $this->bounds($yesterday, $yesterday);
+            [$monthFrom, $monthTo]         = $this->bounds($monthStart, $now);
+            [$lastMonthFrom, $lastMonthTo] = $this->bounds($lastMonthStart, $lastMonthEnd);
+
+            $totalSalesToday     = $this->salesTotal($todayFrom, $todayTo);
+            $totalSalesYesterday = $this->salesTotal($yesterdayFrom, $yesterdayTo);
+            $totalSalesMonth     = $this->salesTotal($monthFrom, $monthTo);
+            $totalSalesLastMonth = $this->salesTotal($lastMonthFrom, $lastMonthTo);
+            $totalSalesAllTime   = (float) $this->salesQuery()->sum('total');
+
+            $todayByMethod     = $this->salesByMethod($todayFrom, $todayTo);
+            $yesterdayByMethod = $this->salesByMethod($yesterdayFrom, $yesterdayTo);
         }
 
-        Order::whereBetween('created_at', [$weekFrom, $weekTo])
-            ->get(['id', 'created_at', 'total', 'status'])
-            ->each(function ($order) use (&$salesByDay, &$ordersByDay) {
-                $key = $order->created_at->copy()->setTimezone(self::TZ)->toDateString();
+        // ── Orders ──────────────────────────────────────────────────────
+        if ($canOrders) {
+            $pendingOrders = Order::where('status', 'pending')->count();
 
-                if (! array_key_exists($key, $ordersByDay)) {
-                    return;
-                }
+            // The pending amount is a money figure, so it also needs "sales".
+            if ($canSales) {
+                $pendingOrdersValue = (float) Order::where('status', 'pending')->sum('total');
+            }
 
-                // Orders chart: every order placed that day.
-                $ordersByDay[$key]++;
+            $recentOrders = Order::with('items')->latest()->take(6)->get();
 
-                // Sales chart: same definition as the sales cards.
-                if (! in_array($order->status, self::NON_SALE_STATUSES, true)) {
-                    $salesByDay[$key] += (float) $order->total;
-                }
-            });
+            // Order status report: one grouped query, every status.
+            $statusCounts = Order::select('status', DB::raw('count(*) as total'))
+                ->groupBy('status')
+                ->pluck('total', 'status')
+                ->map(fn ($v) => (int) $v)
+                ->toArray();
 
-        $weeklySalesData  = array_values($salesByDay);
-        $weeklyOrdersData = array_values($ordersByDay);
+            $totalOrdersCount = array_sum($statusCounts);
+            $ordersProcessing = $statusCounts['processing'] ?? 0;
+            $ordersDelivered  = $statusCounts['delivered'] ?? 0;
+        }
 
-        // ── Best selling products (by quantity, excluding cancelled/returned) ──
-        $bestSelling = OrderItem::query()
-            ->join('orders', 'orders.id', '=', 'order_items.order_id')
-            ->whereNotIn('orders.status', self::NON_SALE_STATUSES)
-            ->whereNotNull('order_items.product_id')
-            ->selectRaw('order_items.product_name, SUM(order_items.quantity) as qty_sold')
-            ->groupBy('order_items.product_name')
-            ->orderByDesc('qty_sold')
-            ->take(5)
-            ->get();
+        // ── Products ────────────────────────────────────────────────────
+        if ($canProducts) {
+            $activeProducts = Product::where('is_active', true)->count();
 
-        $bestSellingLabels = $bestSelling->pluck('product_name')->toArray();
-        $bestSellingData   = $bestSelling->pluck('qty_sold')->map(fn ($v) => (int) $v)->toArray();
+            // Low Stock Alert (variants with 5 or fewer items)
+            $lowStockCount = ProductVariant::where('stock_quantity', '<=', 5)->count();
+
+            // Best selling products (by quantity, excluding cancelled/returned)
+            $bestSelling = OrderItem::query()
+                ->join('orders', 'orders.id', '=', 'order_items.order_id')
+                ->whereNotIn('orders.status', self::NON_SALE_STATUSES)
+                ->whereNotNull('order_items.product_id')
+                ->selectRaw('order_items.product_name, SUM(order_items.quantity) as qty_sold')
+                ->groupBy('order_items.product_name')
+                ->orderByDesc('qty_sold')
+                ->take(5)
+                ->get();
+
+            $bestSellingLabels = $bestSelling->pluck('product_name')->toArray();
+            $bestSellingData   = $bestSelling->pluck('qty_sold')->map(fn ($v) => (int) $v)->toArray();
+        }
+
+        // ── Customers ───────────────────────────────────────────────────
+        if ($canCustomers) {
+            $totalCustomers  = User::where('is_admin', false)->count();
+            $recentCustomers = User::where('is_admin', false)->latest()->take(9)->get();
+        }
+
+        // ── Weekly chart: Saturday → Friday (Dhaka), single query ───────
+        if ($canSales || $canOrders) {
+            $weekStart = $now->copy()->startOfWeek(Carbon::SATURDAY)->startOfDay();
+            $weekEnd   = $weekStart->copy()->addDays(6);
+            [$weekFrom, $weekTo] = $this->bounds($weekStart, $weekEnd);
+
+            $salesByDay  = [];
+            $ordersByDay = [];
+
+            for ($i = 0; $i < 7; $i++) {
+                $day = $weekStart->copy()->addDays($i);
+
+                $weeklySalesLabels[]               = $day->format('D');
+                $salesByDay[$day->toDateString()]  = 0.0;
+                $ordersByDay[$day->toDateString()] = 0;
+            }
+
+            Order::whereBetween('created_at', [$weekFrom, $weekTo])
+                ->get(['id', 'created_at', 'total', 'status'])
+                ->each(function ($order) use (&$salesByDay, &$ordersByDay) {
+                    $key = $order->created_at->copy()->setTimezone(self::TZ)->toDateString();
+
+                    if (! array_key_exists($key, $ordersByDay)) {
+                        return;
+                    }
+
+                    // Orders chart: every order placed that day.
+                    $ordersByDay[$key]++;
+
+                    // Sales chart: same definition as the sales cards.
+                    if (! in_array($order->status, self::NON_SALE_STATUSES, true)) {
+                        $salesByDay[$key] += (float) $order->total;
+                    }
+                });
+
+            // Only expose the series the user is allowed to see.
+            $weeklySalesData  = $canSales ? array_values($salesByDay) : [];
+            $weeklyOrdersData = $canOrders ? array_values($ordersByDay) : [];
+        }
 
         return view('livewire.admin.dashboard', compact(
+            'canSales',
+            'canOrders',
+            'canProducts',
+            'canCustomers',
+            'canVisitors',
             'totalSalesToday',
             'totalSalesYesterday',
             'totalSalesMonth',

@@ -24,6 +24,11 @@ class VisitorStats extends Component
         abort_unless(auth()->check() && auth()->user()->can('dashboard.view'), 403);
     }
 
+    public function mount(): void
+    {
+        abort_unless(auth()->user()?->can('dashboard.visitors'), 403);
+    }
+
     public function setRange(string $range): void
     {
         if (in_array($range, ['today', '7d', '30d'], true)) {

@@ -2,7 +2,7 @@
 
 return [
 
-    'dashboard'  => ['view'],
+    'dashboard'  => ['view', 'sales', 'orders', 'products', 'customers', 'visitors'],
     'products'   => ['view', 'create', 'edit', 'delete'],
     'categories' => ['view', 'create', 'edit', 'delete'],
     'orders'     => ['view', 'edit', 'delete', 'notes'],

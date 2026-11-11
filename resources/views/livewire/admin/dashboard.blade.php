@@ -7,8 +7,12 @@
             <p class="text-sm text-gray-500 mt-1">Welcome back! Here is what's happening with your store today.</p>
         </div>
         <div class="flex items-center gap-3">
-            <a href="{{ route('admin.products.create') }}" class="px-4 py-2.5 bg-white border border-gray-200 text-gray-700 text-sm font-bold rounded-xl hover:bg-gray-50 transition shadow-sm">Add Product</a>
-            <a href="{{ route('admin.orders') }}" class="px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold rounded-xl transition shadow-sm">View Orders</a>
+            @can('products.create')
+                <a href="{{ route('admin.products.create') }}" class="px-4 py-2.5 bg-white border border-gray-200 text-gray-700 text-sm font-bold rounded-xl hover:bg-gray-50 transition shadow-sm">Add Product</a>
+            @endcan
+            @can('orders.view')
+                <a href="{{ route('admin.orders') }}" class="px-4 py-2.5 bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold rounded-xl transition shadow-sm">View Orders</a>
+            @endcan
         </div>
     </div>
 
@@ -86,7 +90,14 @@
         </div>
     </div>
 
+    @unless ($canSales || $canOrders || $canProducts || $canCustomers || $canVisitors)
+        <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-8 text-center text-sm font-medium text-gray-400">
+            You don't have access to any dashboard statistics yet. Use the shortcuts above to navigate.
+        </div>
+    @endunless
+
     {{-- Top Summary Row --}}
+    @if ($canSales)
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
 
         {{-- Today Orders --}}
@@ -159,7 +170,10 @@
         </div>
     </div>
 
+    @endif
+
     {{-- Order Counters Row --}}
+    @if ($canOrders)
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         @php
             $counters = [
@@ -185,41 +199,56 @@
         @endforeach
     </div>
 
+    @endif
+
     {{-- Website visitors (live / daily / weekly / monthly / total) --}}
-    @livewire('admin.visitor-stats')
+    @if ($canVisitors)
+        @livewire('admin.visitor-stats')
+    @endif
 
     {{-- Charts Row --}}
+    @if ($canSales || $canOrders || $canProducts)
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
 
         {{-- Weekly Sales --}}
-        <div class="xl:col-span-2 bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
+        @if ($canSales || $canOrders)
+        <div class="{{ $canProducts ? 'xl:col-span-2' : 'xl:col-span-3' }} bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
             <div class="flex items-center justify-between mb-4">
-                <h2 class="text-base font-bold text-gray-900">Weekly Sales</h2>
-                <div class="flex items-center gap-1 bg-gray-50 rounded-lg p-1">
-                    <button type="button" id="weeklyViewSales" onclick="window.setWeeklyChartView('sales')"
-                            class="px-3 py-1.5 text-xs font-bold rounded-md bg-white text-primary-700 shadow-sm transition">Sales</button>
-                    <button type="button" id="weeklyViewOrders" onclick="window.setWeeklyChartView('orders')"
-                            class="px-3 py-1.5 text-xs font-bold rounded-md text-gray-400 transition">Orders</button>
-                </div>
+                <h2 class="text-base font-bold text-gray-900">{{ $canSales ? 'Weekly Sales' : 'Weekly Orders' }}</h2>
+                @if ($canSales && $canOrders)
+                    <div class="flex items-center gap-1 bg-gray-50 rounded-lg p-1">
+                        <button type="button" id="weeklyViewSales" onclick="window.setWeeklyChartView('sales')"
+                                class="px-3 py-1.5 text-xs font-bold rounded-md bg-white text-primary-700 shadow-sm transition">Sales</button>
+                        <button type="button" id="weeklyViewOrders" onclick="window.setWeeklyChartView('orders')"
+                                class="px-3 py-1.5 text-xs font-bold rounded-md text-gray-400 transition">Orders</button>
+                    </div>
+                @endif
             </div>
             <div class="h-72">
                 <canvas id="weeklySalesChart"></canvas>
             </div>
         </div>
 
+        @endif
+
         {{-- Best Selling Products --}}
+        @if ($canProducts)
         <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 flex flex-col">
             <h2 class="text-base font-bold text-gray-900 mb-4">Best Selling Products</h2>
             <div class="flex-1 flex items-center justify-center">
                 <canvas id="bestSellingChart"></canvas>
             </div>
         </div>
+        @endif
     </div>
+    @endif
 
     {{-- Left: Order Status Report | Right: New Customers --}}
+    @if ($canOrders || $canCustomers)
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
 
-        <div class="xl:col-span-2 bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
+        @if ($canOrders)
+        <div class="{{ $canCustomers ? 'xl:col-span-2' : 'xl:col-span-3' }} bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
             <h2 class="text-base font-bold text-gray-900 mb-5">Order Status Report</h2>
             <div class="space-y-4">
                 @php
@@ -261,6 +290,9 @@
             </div>
         </div>
 
+        @endif
+
+        @if ($canCustomers)
         <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
             <div class="flex items-center justify-between mb-5">
                 <h2 class="text-base font-bold text-gray-900">New Customers</h2>
@@ -283,9 +315,12 @@
                 @endforelse
             </div>
         </div>
+        @endif
     </div>
+    @endif
 
     {{-- Recent Orders Table --}}
+    @if ($canOrders)
     <div class="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
         <div class="px-6 py-5 border-b border-gray-100 flex items-center justify-between">
             <h2 class="text-base font-bold text-gray-900">Recent Order</h2>
@@ -343,6 +378,7 @@
             </table>
         </div>
     </div>
+    @endif
 
     <script>
     document.addEventListener('DOMContentLoaded', function () {
@@ -404,9 +440,17 @@
             weeklyChart.currentView = 'sales';
         }
 
+        const canSales = @json($canSales);
+        const canOrders = @json($canOrders);
+
         window.setWeeklyChartView = function (view) {
             if (!weeklyChart) return;
 
+            // Never switch to a series the user is not allowed to see.
+            if (view === 'orders' && !canOrders) view = 'sales';
+            if (view === 'sales' && !canSales) view = 'orders';
+
+            // The toggle only exists when the user can see both series.
             const salesBtn = document.getElementById('weeklyViewSales');
             const ordersBtn = document.getElementById('weeklyViewOrders');
             const activeCls = ['bg-white', 'text-primary-700', 'shadow-sm'];
@@ -417,21 +461,30 @@
             if (view === 'orders') {
                 weeklyChart.data.datasets[0].label = 'Orders';
                 weeklyChart.data.datasets[0].data = weeklyOrders.length ? weeklyOrders : [0];
-                ordersBtn.classList.add(...activeCls);
-                ordersBtn.classList.remove(...inactiveCls);
-                salesBtn.classList.remove(...activeCls);
-                salesBtn.classList.add(...inactiveCls);
+                if (salesBtn && ordersBtn) {
+                    ordersBtn.classList.add(...activeCls);
+                    ordersBtn.classList.remove(...inactiveCls);
+                    salesBtn.classList.remove(...activeCls);
+                    salesBtn.classList.add(...inactiveCls);
+                }
             } else {
                 weeklyChart.data.datasets[0].label = 'Sales (৳)';
                 weeklyChart.data.datasets[0].data = weeklySales.length ? weeklySales : [0];
-                salesBtn.classList.add(...activeCls);
-                salesBtn.classList.remove(...inactiveCls);
-                ordersBtn.classList.remove(...activeCls);
-                ordersBtn.classList.add(...inactiveCls);
+                if (salesBtn && ordersBtn) {
+                    salesBtn.classList.add(...activeCls);
+                    salesBtn.classList.remove(...inactiveCls);
+                    ordersBtn.classList.remove(...activeCls);
+                    ordersBtn.classList.add(...inactiveCls);
+                }
             }
 
             weeklyChart.update();
         };
+
+        // Users who can only see orders should start on the orders series.
+        if (!canSales && canOrders) {
+            window.setWeeklyChartView('orders');
+        }
 
         // --- Best Selling Products (Pie Chart) ---
         const bestLabels = @json($bestSellingLabels);
