@@ -10,6 +10,9 @@ use App\Models\Tag;
 use Livewire\Attributes\Layout;
 use Illuminate\Support\Str;
 use App\Models\ProductVariant;
+use Illuminate\Support\Facades\Log;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Illuminate\Validation\ValidationException;
 
 #[Layout('components.layouts.admin')]
 class ProductForm extends Component
@@ -59,6 +62,14 @@ class ProductForm extends Component
     public array $new_images = [];          // newly uploaded (not yet persisted)
     public array $existing_images = [];     // [ ['id'=>…, 'url'=>…, 'alt'=>…, 'is_primary'=>…] ]
     public ?int $primary_image_id = null;   // id of the existing image marked primary
+
+    // ── Social proof (Facebook comment / review screenshots) ───────────────────
+    public const MAX_PROOFS = 24;
+
+    /** Staging area: the browser uploads already-cropped files here, then they are moved on. */
+    public array $proof_uploads = [];
+    public array $new_proofs = [];        // create mode: queued until "Publish"
+    public array $existing_proofs = [];   // edit mode: [ ['id'=>…, 'url'=>…, 'thumb'=>…] ]
 
     // Tags & Attributes
     public string $tag_input        = '';
@@ -152,6 +163,8 @@ class ProductForm extends Component
 
             $primary = collect($this->existing_images)->firstWhere('is_primary', true);
             $this->primary_image_id = $primary['id'] ?? null;
+
+            $this->refreshExistingProofs();
         } else {
             $this->product = new Product();
         }
@@ -433,6 +446,169 @@ class ProductForm extends Component
             $media->save();
         }
         $this->refreshExistingImages();
+    }
+
+    // ── Social Proof Methods ──────────────────────────────────────────────────
+
+    /** Free slots left (saved + queued screenshots count together). */
+    private function proofSlotsLeft(): int
+    {
+        return max(0, self::MAX_PROOFS - count($this->existing_proofs) - count($this->new_proofs));
+    }
+
+    private function refreshExistingProofs(): void
+    {
+        $this->product->unsetRelation('media');
+
+        $this->existing_proofs = $this->product->getMedia('social_proof')
+            ->map(fn ($media) => [
+                'id'    => $media->id,
+                'url'   => $media->getUrl(),
+                'thumb' => $media->hasGeneratedConversion('proof_thumb')
+                    ? $media->getUrl('proof_thumb')
+                    : $media->getUrl(),
+            ])
+            ->values()
+            ->toArray();
+    }
+
+    /**
+     * Runs once the browser has uploaded the (already cropped) screenshots.
+     * Edit mode saves them straight away; create mode queues them until Publish.
+     */
+    public function updatedProofUploads(): void
+    {
+        $this->resetErrorBag('proof_uploads');
+
+        try {
+            $this->validate([
+                'proof_uploads'   => 'array',
+                'proof_uploads.*' => 'image|mimes:jpg,jpeg,png,webp|max:8192',
+            ], [
+                'proof_uploads.*.image' => 'Each social proof file must be an image.',
+                'proof_uploads.*.mimes' => 'Social proof images must be JPG, PNG or WebP.',
+                'proof_uploads.*.max'   => 'Each social proof image must be 8 MB or smaller.',
+            ]);
+        } catch (ValidationException $e) {
+            $this->proof_uploads = [];
+            throw $e;
+        }
+
+        $files = array_values($this->proof_uploads);
+        $this->proof_uploads = [];
+
+        $slots = $this->proofSlotsLeft();
+        if (count($files) > $slots) {
+            $this->addError(
+                'proof_uploads',
+                'You can add at most ' . self::MAX_PROOFS . ' screenshots. Extra files were ignored.'
+            );
+            $files = array_slice($files, 0, $slots);
+        }
+
+        if (empty($files)) {
+            return;
+        }
+
+        if ($this->isEditMode) {
+            $this->persistProofs($files);
+            $this->refreshExistingProofs();
+        } else {
+            foreach ($files as $file) {
+                $this->new_proofs[] = $file;
+            }
+        }
+    }
+
+    /** @param \Livewire\Features\SupportFileUploads\TemporaryUploadedFile[] $files */
+    private function persistProofs(array $files): void
+    {
+        foreach ($files as $file) {
+            try {
+                $extension = strtolower($file->getClientOriginalExtension() ?: ($file->extension() ?: 'jpg'));
+
+                $this->product
+                    ->addMedia($file->getRealPath())
+                    ->usingName($this->product->name . ' social proof')
+                    ->usingFileName(Str::uuid() . '.' . $extension)
+                    ->toMediaCollection('social_proof');
+            } catch (\Throwable $e) {
+                Log::error('Social proof upload failed', [
+                    'product_id' => $this->product->id,
+                    'error'      => $e->getMessage(),
+                ]);
+                $this->addError('proof_uploads', 'One or more screenshots could not be saved. Please try again.');
+            }
+        }
+    }
+
+    public function deleteProof(int $mediaId): void
+    {
+        if (! $this->isEditMode) {
+            return;
+        }
+
+        // Query through the relation so only this product's own screenshots can be deleted.
+        $media = $this->product->media()
+            ->where('collection_name', 'social_proof')
+            ->where('id', $mediaId)
+            ->first();
+
+        $media?->delete();
+
+        $this->refreshExistingProofs();
+    }
+
+    public function removeNewProof(int $index): void
+    {
+        if (! isset($this->new_proofs[$index])) {
+            return;
+        }
+
+        unset($this->new_proofs[$index]);
+        $this->new_proofs = array_values($this->new_proofs);
+    }
+
+    /**
+     * Called by wire:sort when a screenshot is dropped in a new position.
+     *
+     * @param int|string $item     Media id (edit mode) or new_proofs index (create mode).
+     * @param int        $position New zero-based position.
+     */
+    public function sortProof($item, int $position): void
+    {
+        if ($this->isEditMode) {
+            $ids = $this->product->media()
+                ->where('collection_name', 'social_proof')
+                ->orderBy('order_column')
+                ->orderBy('id')
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            $from = array_search((int) $item, $ids, true);
+            if ($from === false) {
+                return;
+            }
+
+            array_splice($ids, $from, 1);
+            $position = max(0, min($position, count($ids)));
+            array_splice($ids, $position, 0, [(int) $item]);
+
+            Media::setNewOrder($ids);
+
+            $this->refreshExistingProofs();
+            return;
+        }
+
+        $from = (int) $item;
+        if (! isset($this->new_proofs[$from])) {
+            return;
+        }
+
+        $moved    = array_splice($this->new_proofs, $from, 1);
+        $position = max(0, min($position, count($this->new_proofs)));
+        array_splice($this->new_proofs, $position, 0, $moved);
     }
 
     // ── Variant Methods ───────────────────────────────────────────────────────
@@ -1064,6 +1240,12 @@ class ProductForm extends Component
         // Gallery: persist any queued new images on create
         if (!$this->isEditMode && !empty($this->new_images)) {
             $this->persistNewImages();
+        }
+
+        // Social proof: persist queued screenshots on create (edit mode saves instantly)
+        if (!$this->isEditMode && !empty($this->new_proofs)) {
+            $this->persistProofs($this->new_proofs);
+            $this->new_proofs = [];
         }
 
         // Variants (create mode only)

@@ -455,6 +455,9 @@
         </div>
     </div>
 
+    {{-- ══ SOCIAL PROOF (customer comment screenshots) ═══════════════ --}}
+    @include('livewire.shop.partials.social-proof', ['product' => $product])
+
     {{-- ══ RELATED ═══════════════════════════════════════════════════ --}}
     @if ($related->isNotEmpty())
         <div class="cv-sh" style="margin-top:46px"><h2 style="font-size:28px">You may also like</h2>

@@ -465,6 +465,9 @@
         </div>
     </div>
 
+    {{-- ══ SOCIAL PROOF (customer comment screenshots) ═══════════════ --}}
+    @include('livewire.shop.partials.social-proof', ['product' => $product])
+
     {{-- ══ RELATED ═══════════════════════════════════════════════════ --}}
     @if ($related->isNotEmpty())
         <div class="gl-sh gl-reveal" style="margin-top:48px">

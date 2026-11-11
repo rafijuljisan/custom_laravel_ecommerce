@@ -1,7 +1,8 @@
 <x-layouts.shop>
+    <x-auth-theme-styles />
     {{-- Centered Auth Card Wrapper --}}
     @php $cvTheme = \App\Models\Setting::get('store_theme', 'indigo') === 'caravan'; @endphp
-    <div class="flex flex-col sm:justify-center items-center py-12 sm:py-20 {{ $cvTheme ? 'cv-page' : 'bg-gray-50' }}">
+    <div class="auth-page flex flex-col sm:justify-center items-center py-12 sm:py-20 {{ $cvTheme ? 'cv-page' : 'bg-gray-50' }}">
         <div class="w-full sm:max-w-md px-6 py-8 bg-white shadow-lg overflow-hidden sm:rounded-2xl border border-gray-100">
 
             {{-- Form Header --}}

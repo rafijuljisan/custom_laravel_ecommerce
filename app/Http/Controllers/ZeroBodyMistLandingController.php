@@ -61,7 +61,11 @@ class ZeroBodyMistLandingController extends Controller
 
         return view(
             'landing.zero-body-mist-combo',
-            array_merge(compact('product', 'zones', 'images', 'viewContentEventId'), $this->loadFieldSettings())
+            array_merge(
+                compact('product', 'zones', 'images', 'viewContentEventId'),
+                ['socialProof' => $product->socialProofItems()],
+                $this->loadFieldSettings()
+            )
         );
     }
 

@@ -266,6 +266,26 @@ class Product extends Model implements HasMedia
 
         return ['min' => $min, 'max' => $max];
     }
+    /** Only these collections exist besides the (unregistered) default "images" one. */
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('social_proof')
+            ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+    }
+
+    /**
+     * Social proof screenshots for landing pages, in admin-defined order.
+     * Returns [['url' => ...], ...]. Empty collection when none are uploaded.
+     */
+    public function socialProofItems(): \Illuminate\Support\Collection
+    {
+        return $this->getMedia('social_proof')
+            ->map(fn ($media) => [
+                'url' => \App\Services\SocialProofImage::url($media),
+            ])
+            ->values();
+    }
+
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
@@ -276,6 +296,23 @@ class Product extends Model implements HasMedia
     }
     public function registerMediaConversions(?Media $media = null): void
     {
+        // Social proof screenshots get their own lightweight conversions and skip
+        // the gallery ones (webp / thumb / card), which would crop and waste disk.
+        if ($media?->collection_name === 'social_proof') {
+            $this->addMediaConversion('proof')
+                ->format('webp')
+                ->width(900)
+                ->quality(85)
+                ->nonQueued();
+
+            $this->addMediaConversion('proof_thumb')
+                ->format('webp')
+                ->width(320)
+                ->quality(78)
+                ->nonQueued();
+
+            return;
+        }
         $this->addMediaConversion('webp')
             ->format('webp')
             ->quality(85)

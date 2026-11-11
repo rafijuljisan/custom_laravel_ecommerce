@@ -28,6 +28,12 @@ class Settings extends Component
 
     // ── Appearance ─────────────────────────────────────────────────────────────
     public string $store_theme = 'indigo';
+
+    // Social proof watermark
+    public bool   $proof_watermark_enabled = true;
+    public string $proof_watermark_text    = '';       // blank = store name
+    public string $proof_watermark_style   = 'tiled';  // tiled | center | corner
+    public string $proof_watermark_opacity = '28';     // 5–80
     public $new_logo;               // NEW: Holds the uploaded logo file
     public string $current_logo = ''; // NEW: Holds the existing logo path
     public $new_favicon;            // NEW: Holds the uploaded favicon file
@@ -173,6 +179,7 @@ class Settings extends Component
         return [
             'store_name', 'store_slogan', 'store_email', 'store_phone', 'store_address',
             'store_currency', 'store_theme','google_map_embed',
+            'proof_watermark_text', 'proof_watermark_style', 'proof_watermark_opacity',
             'shipping_cost', 'free_shipping_above', 'order_prefix',
             'facebook', 'instagram', 'whatsapp', 'twitter', 'youtube', 'tiktok',
             'ga4_measurement_id', 'ga4_enabled', 'facebook_pixel_id',
@@ -209,6 +216,7 @@ class Settings extends Component
             'checkout_notes_visible',
             'checkout_weight_visible',  'checkout_weight_required',
             'checkout_zone_visible',    'checkout_zone_required',
+            'proof_watermark_enabled',
             'caravan_name_show_desktop', 'caravan_name_show_mobile', 'caravan_name_show_footer',
         ];
     }
@@ -263,6 +271,12 @@ class Settings extends Component
 
             // Appearance
             'store_theme' => 'required|string|in:indigo,blue,orange,green,red,likey,ocean,caravan,glass',
+
+            // Social proof watermark
+            'proof_watermark_enabled' => 'boolean',
+            'proof_watermark_text'    => 'nullable|string|max:60',
+            'proof_watermark_style'   => 'required|in:tiled,center,corner',
+            'proof_watermark_opacity' => 'required|integer|min:5|max:80',
             'new_logo'    => 'nullable|image|max:2048', // Max 2MB
             'new_favicon' => 'nullable|image|mimes:ico,png,jpg|max:512', // Max 512KB
 
@@ -444,6 +458,9 @@ class Settings extends Component
 
         $this->carrybee_stores        = $stores;
         $this->carrybee_default_store = $default;
+
+        // Watermark options may have changed: drop cached stamped images so they are re-created.
+        Storage::disk('local')->deleteDirectory(\App\Services\SocialProofImage::CACHE_DIR);
 
         session()->flash('success', 'All settings saved successfully!');
     }

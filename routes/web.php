@@ -29,6 +29,7 @@ use App\Livewire\Shop\ProductDetail;
 use App\Livewire\Shop\CartPage;
 use App\Livewire\Shop\Checkout;
 use App\Livewire\Shop\OrderSuccess;
+use App\Http\Controllers\SocialProofController;
 use App\Livewire\Customer\Dashboard as CustomerDashboard;
 use App\Livewire\Shop\PolicyPage;
 use Illuminate\Support\Facades\Response;
@@ -70,7 +71,9 @@ Route::post('/zero-body-mist-combo/order', [\App\Http\Controllers\ZeroBodyMistLa
 Route::post('/zero-body-mist-combo/autosave', [\App\Http\Controllers\ZeroBodyMistLandingController::class, 'autosave'])->name('bodymist.autosave');
 Route::post('/zero-body-mist-combo/add-to-cart', [\App\Http\Controllers\ZeroBodyMistLandingController::class, 'addToCart'])->name('bodymist.add-to-cart');
 Route::post('/zero-body-mist-combo/initiate-checkout', [\App\Http\Controllers\ZeroBodyMistLandingController::class, 'initiateCheckout'])->name('bodymist.initiate-checkout');
-
+Route::get('/social-proof/{media}', [SocialProofController::class, 'show'])
+    ->whereNumber('media')
+    ->name('social-proof.image');
 // ── Dedicated landing page: Shutki mix & match (Churi / Loitta / Rupchanda) ──
 Route::get('/shutki', [\App\Http\Controllers\ShutkiLandingController::class, 'show'])->name('shutki.show');
 Route::post('/shutki/order', [\App\Http\Controllers\ShutkiLandingController::class, 'placeOrder'])->name('shutki.order');

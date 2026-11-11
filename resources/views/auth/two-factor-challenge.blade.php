@@ -1,5 +1,6 @@
 <x-layouts.shop>
-    <div class="flex flex-col sm:justify-center items-center py-12 sm:py-20 bg-gray-50">
+    <x-auth-theme-styles />
+    <div class="auth-page flex flex-col sm:justify-center items-center py-12 sm:py-20 bg-gray-50">
         <div class="w-full sm:max-w-md px-6 py-8 bg-white shadow-lg overflow-hidden sm:rounded-2xl border border-gray-100" x-data="{ recovery: false }">
             <div class="mb-6 text-center">
                 <h2 class="text-2xl font-bold text-gray-900">Two-Factor Authentication</h2>

@@ -167,6 +167,52 @@
 
                     </div> {{-- <-- THIS WAS THE MISSING CLOSING DIV FOR THE GRID --}}
 
+                    {{-- Social proof watermark --}}
+                    <div class="pb-8 border-b border-gray-100"
+                         x-data="{ opacity: $wire.$entangle('proof_watermark_opacity') }">
+                        <div class="flex items-start justify-between gap-4 bg-gray-50 border border-gray-100 rounded-2xl px-5 py-4 mb-5">
+                            <div class="min-w-0">
+                                <p class="text-sm font-bold text-gray-800">Watermark on social proof screenshots</p>
+                                <p class="text-xs text-gray-500 mt-1 leading-relaxed">Stamped automatically onto every screenshot shown on landing pages and product pages. Your original uploads are never changed.</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-0.5">
+                                <input type="checkbox" wire:model="proof_watermark_enabled" value="1" class="sr-only peer">
+                                <div class="w-10 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+                            </label>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Watermark Text</label>
+                                <input type="text" wire:model="proof_watermark_text" maxlength="60" placeholder="{{ $store_name ?: 'Store name' }}"
+                                       class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                <p class="text-xs text-gray-400 mt-1">Leave blank to use the store name.</p>
+                                @error('proof_watermark_text') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Style</label>
+                                <select wire:model="proof_watermark_style"
+                                        class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-gray-50 focus:bg-white transition">
+                                    <option value="tiled">Tiled diagonal (hardest to remove)</option>
+                                    <option value="center">Single, centered</option>
+                                    <option value="corner">Bottom-right corner</option>
+                                </select>
+                                @error('proof_watermark_style') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                            </div>
+
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider">Opacity</label>
+                                    <span class="text-xs font-bold text-primary-600" x-text="opacity + '%'"></span>
+                                </div>
+                                <input type="range" min="5" max="80" step="1" x-model="opacity" class="w-full accent-primary-600">
+                                <p class="text-xs text-gray-400 mt-1">5–80%. Click "Save All Settings" to apply.</p>
+                                @error('proof_watermark_opacity') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                            </div>
+                        </div>
+                    </div>
+
                     {{-- Primary Brand Color --}}
                     <div>
                         <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-4">Primary Brand Color</label>

@@ -1040,6 +1040,9 @@
     {{-- ══════════════════════════════════════════════════════════════
          RELATED PRODUCTS
     ══════════════════════════════════════════════════════════════════ --}}
+    {{-- Social proof (customer comment screenshots). Hidden when none are uploaded. --}}
+    @include('livewire.shop.partials.social-proof', ['product' => $product])
+
     @if ($related->isNotEmpty())
         <div class="mt-12">
             <div class="flex items-end justify-between mb-5">

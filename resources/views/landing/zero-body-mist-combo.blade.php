@@ -553,7 +553,11 @@ button[type=submit]:disabled { opacity: .6; }
   </div>
 </section>
 
-{{-- ══ TESTIMONIALS ══ --}}
+{{-- ══ SOCIAL PROOF (dynamic) — hardcoded testimonials below show only until screenshots are uploaded ══ --}}
+@if(($socialProof ?? collect())->isNotEmpty())
+  @include('landing.partials.social-proof', ['items' => $socialProof])
+@else
+{{-- ══ TESTIMONIALS (fallback) ══ --}}
 <section class="section section-alt">
   <div class="container">
     <div class="section-head reveal">
@@ -580,6 +584,8 @@ button[type=submit]:disabled { opacity: .6; }
     </div>
   </div>
 </section>
+
+@endif
 
 {{-- ══ ORDER FORM ══ --}}
 <section class="section" id="order">

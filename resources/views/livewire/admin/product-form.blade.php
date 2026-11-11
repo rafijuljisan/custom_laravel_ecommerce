@@ -242,6 +242,139 @@
                 @endif
             </div>
 
+            {{-- Social proof --}}
+            <div class="admin-card">
+                <div class="mb-4 flex items-start justify-between gap-3">
+                    <div>
+                        <h2 class="admin-card-title">Social proof</h2>
+                        <p class="admin-card-sub">
+                            Facebook comment / review screenshots for the landing page carousel. You can crop each one before it uploads. Drag the handle to reorder.
+                            <span class="font-medium text-gray-500">
+                                {{ count($existing_proofs) + count($new_proofs) }} / {{ \App\Livewire\Admin\ProductForm::MAX_PROOFS }}
+                            </span>
+                        </p>
+                    </div>
+
+                    {{-- Picker + crop dialog. wire:ignore keeps the dialog state alive across Livewire re-renders. --}}
+                    <div wire:ignore data-proof-root class="shrink-0 text-right">
+                        <input type="file" multiple accept="image/jpeg,image/png,image/webp" class="hidden" data-proof-input>
+
+                        <button type="button" data-proof-open class="admin-btn admin-btn-secondary">
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                            </svg>
+                            <span data-proof-label>Add screenshots</span>
+                        </button>
+                        <p data-proof-status class="mt-1 text-xs text-red-600"></p>
+
+                        {{-- Crop dialog --}}
+                        <div data-proof-modal class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/70 p-3 sm:p-6">
+                            <div class="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-white text-left shadow-xl">
+                                <div class="flex items-center justify-between border-b border-gray-200 px-4 py-3">
+                                    <h3 data-proof-title class="text-sm font-semibold text-gray-900">Crop screenshot</h3>
+                                    <button type="button" data-act="cancel" class="text-xs font-medium text-gray-500 hover:text-gray-800">Cancel all</button>
+                                </div>
+
+                                <div class="overflow-y-auto p-3 sm:p-4">
+                                    <div data-proof-stage class="w-full overflow-hidden rounded-lg bg-gray-900" style="height:min(60vh,520px)"></div>
+
+                                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                                        <button type="button" data-ratio="free" class="rounded-md border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700">Free</button>
+                                        <button type="button" data-ratio="1:1" class="rounded-md border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700">1:1</button>
+                                        <button type="button" data-ratio="4:5" class="rounded-md border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700">4:5</button>
+                                        <button type="button" data-ratio="3:4" class="rounded-md border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700">3:4</button>
+
+                                        <span class="mx-1 h-4 w-px bg-gray-200"></span>
+
+                                        <button type="button" data-act="rotate-left" class="rounded-md border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700">⟲ Rotate</button>
+                                        <button type="button" data-act="rotate-right" class="rounded-md border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700">Rotate ⟳</button>
+                                        <button type="button" data-act="reset" class="rounded-md border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700">Reset</button>
+                                    </div>
+                                    <p class="mt-2 text-[11px] text-gray-400">Drag the box edges to keep only the comments you want. Scroll or pinch to zoom.</p>
+                                </div>
+
+                                <div class="flex flex-wrap items-center justify-end gap-2 border-t border-gray-200 bg-gray-50 px-4 py-3">
+                                    <button type="button" data-act="skip-image" class="admin-btn text-gray-500 hover:text-gray-700">Skip this image</button>
+                                    <button type="button" data-act="skip-crop" class="admin-btn admin-btn-secondary">Use original</button>
+                                    <button type="button" data-act="confirm" class="admin-btn admin-btn-primary">Crop &amp; upload</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Server-side processing indicator (after the browser upload finishes) --}}
+                <div wire:loading wire:target="proof_uploads"
+                     class="mb-3 flex items-center gap-2 text-sm font-medium text-primary-600">
+                    <svg class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                    </svg>
+                    Saving screenshots…
+                </div>
+
+                @if ($errors->has('proof_uploads') || $errors->has('proof_uploads.*'))
+                    <p class="admin-error mb-3">{{ $errors->first('proof_uploads.*') ?: $errors->first('proof_uploads') }}</p>
+                @endif
+
+                @if ($isEditMode && !empty($existing_proofs))
+                    <div class="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5" wire:sort="sortProof">
+                        @foreach ($existing_proofs as $i => $proof)
+                            <div wire:key="proof-{{ $proof['id'] }}" wire:sort:item="{{ $proof['id'] }}"
+                                 class="relative overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+                                <img src="{{ $proof['thumb'] }}" alt="Social proof {{ $i + 1 }}"
+                                     class="aspect-[3/4] w-full object-contain">
+
+                                <span wire:sort:handle
+                                      class="absolute left-1.5 top-1.5 inline-flex cursor-grab items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white active:cursor-grabbing"
+                                      title="Drag to reorder">
+                                    ⠿ {{ $i + 1 }}
+                                </span>
+
+                                <button type="button" wire:click="deleteProof({{ $proof['id'] }})"
+                                        wire:confirm="Delete this screenshot?"
+                                        class="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-sm leading-none text-white transition hover:bg-red-600"
+                                        aria-label="Delete screenshot {{ $i + 1 }}">×</button>
+                            </div>
+                        @endforeach
+                    </div>
+                @elseif (!$isEditMode && !empty($new_proofs))
+                    <div class="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5" wire:sort="sortProof">
+                        @foreach ($new_proofs as $i => $file)
+                            @php
+                                try { $proofPreview = $file->temporaryUrl(); } catch (\Exception $e) { $proofPreview = null; }
+                            @endphp
+                            <div wire:key="new-proof-{{ $file->getFilename() }}" wire:sort:item="{{ $i }}"
+                                 class="relative overflow-hidden rounded-lg border-2 border-dashed border-primary-300 bg-gray-50">
+                                @if ($proofPreview)
+                                    <img src="{{ $proofPreview }}" alt="New screenshot {{ $i + 1 }}"
+                                         class="aspect-[3/4] w-full object-contain">
+                                @else
+                                    <div class="flex aspect-[3/4] w-full items-center justify-center">
+                                        <span class="text-xs text-gray-400">Preview N/A</span>
+                                    </div>
+                                @endif
+
+                                <span wire:sort:handle
+                                      class="absolute left-1.5 top-1.5 inline-flex cursor-grab items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white active:cursor-grabbing"
+                                      title="Drag to reorder">
+                                    ⠿ {{ $i + 1 }}
+                                </span>
+
+                                <button type="button" wire:click="removeNewProof({{ $i }})"
+                                        class="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-sm leading-none text-white transition hover:bg-red-600"
+                                        aria-label="Remove screenshot {{ $i + 1 }}">×</button>
+                            </div>
+                        @endforeach
+                    </div>
+                    <p class="mt-3 text-xs text-gray-400">These will be saved when you click “Publish product”.</p>
+                @else
+                    <div class="flex h-28 items-center justify-center rounded-lg border border-dashed border-gray-300">
+                        <p class="text-sm text-gray-400">No screenshots yet. Click “Add screenshots” to upload.</p>
+                    </div>
+                @endif
+            </div>
+
             {{-- Variants --}}
             <div class="admin-card">
                 <div class="mb-4">
@@ -864,4 +997,235 @@
 
     {{-- Spacer so the sticky bar doesn't overlap the last card --}}
     <div class="h-20"></div>
+
+    @script
+    <script>
+        (() => {
+            const MAX = {{ \App\Livewire\Admin\ProductForm::MAX_PROOFS }};
+            const ALLOWED = /^image\/(jpeg|png|webp)$/;
+
+            const root = $wire.$el.querySelector('[data-proof-root]');
+            if (!root) return;
+
+            const input      = root.querySelector('[data-proof-input]');
+            const openBtn    = root.querySelector('[data-proof-open]');
+            const label      = root.querySelector('[data-proof-label]');
+            const status     = root.querySelector('[data-proof-status]');
+            const modal      = root.querySelector('[data-proof-modal]');
+            const stage      = modal.querySelector('[data-proof-stage]');
+            const title      = modal.querySelector('[data-proof-title]');
+            const confirmBtn = modal.querySelector('[data-act="confirm"]');
+            const ratioBtns  = modal.querySelectorAll('[data-ratio]');
+
+            let queue = [], results = [], total = 0, index = 0;
+            let current = null, cropper = null, objectUrl = null;
+            let ratio = NaN;      // remembered across images in one batch
+            let busy = false;
+
+            // ── Cropper.js: loaded lazily from cdnjs the first time it is needed ──
+            const loadCropper = () => {
+                if (window.Cropper) return Promise.resolve();
+                if (window.__cropperReady) return window.__cropperReady;
+
+                window.__cropperReady = new Promise((resolve, reject) => {
+                    const css = document.createElement('link');
+                    css.rel  = 'stylesheet';
+                    css.href = 'https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css';
+                    document.head.appendChild(css);
+
+                    const js = document.createElement('script');
+                    js.src     = 'https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js';
+                    js.onload  = () => resolve();
+                    js.onerror = () => { window.__cropperReady = null; reject(new Error('Cropper failed to load')); };
+                    document.head.appendChild(js);
+                });
+
+                return window.__cropperReady;
+            };
+
+            // ── Small helpers ──
+            const setStatus = (msg) => { status.textContent = msg || ''; };
+
+            const setBusy = (state, text) => {
+                busy = state;
+                openBtn.disabled = state;
+                openBtn.classList.toggle('opacity-60', state);
+                label.textContent = state ? (text || 'Uploading…') : 'Add screenshots';
+            };
+
+            const openModal = () => { modal.classList.remove('hidden'); modal.classList.add('flex'); };
+            const closeModal = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+
+            const destroyCropper = () => {
+                if (cropper) { cropper.destroy(); cropper = null; }
+                if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+                stage.innerHTML = '';
+            };
+
+            const parseRatio = (value) => {
+                if (value === 'free') return NaN;
+                const [a, b] = value.split(':').map(Number);
+                return a / b;
+            };
+
+            const markRatio = () => {
+                ratioBtns.forEach((btn) => {
+                    const r  = parseRatio(btn.dataset.ratio);
+                    const on = Number.isNaN(ratio) ? Number.isNaN(r) : r === ratio;
+                    btn.classList.toggle('!bg-gray-900', on);
+                    btn.classList.toggle('!text-white', on);
+                    btn.classList.toggle('!border-gray-900', on);
+                });
+            };
+
+            // ── Flow ──
+            const addFiles = (picked) => {
+                if (busy || !modal.classList.contains('hidden')) return;
+                setStatus('');
+
+                const used  = ($wire.existing_proofs || []).length + ($wire.new_proofs || []).length;
+                const slots = MAX - used;
+
+                let files = picked.filter((f) => ALLOWED.test(f.type));
+                if (files.length < picked.length) {
+                    setStatus('Only JPG, PNG or WebP images are allowed. Other files were skipped.');
+                }
+                if (slots <= 0) {
+                    setStatus('Limit reached (' + MAX + ' screenshots). Delete one to add more.');
+                    return;
+                }
+                if (files.length > slots) {
+                    files = files.slice(0, slots);
+                    setStatus('Only ' + slots + ' more screenshot(s) fit. Extra files were skipped.');
+                }
+                if (!files.length) return;
+
+                queue = files.slice();
+                results = [];
+                total = files.length;
+                index = 0;
+                showNext();
+            };
+
+            const showNext = () => {
+                if (!queue.length) return finish();
+
+                current = queue.shift();
+                index++;
+
+                title.textContent = 'Crop screenshot ' + index + ' of ' + total;
+                confirmBtn.textContent = queue.length ? 'Crop & next' : 'Crop & upload';
+                openModal();
+                destroyCropper();
+
+                objectUrl = URL.createObjectURL(current);
+                const img = new Image();
+                img.className = 'block max-w-full';
+                img.alt = '';
+                stage.appendChild(img);
+
+                img.onload = async () => {
+                    try {
+                        await loadCropper();
+                    } catch (e) {
+                        return cropperUnavailable();
+                    }
+                    cropper = new Cropper(img, {
+                        viewMode: 1,
+                        autoCropArea: 1,
+                        background: false,
+                        responsive: true,
+                        checkOrientation: true,
+                        aspectRatio: ratio,
+                        toggleDragModeOnDblclick: false,
+                    });
+                    markRatio();
+                };
+                img.src = objectUrl;
+            };
+
+            const advance = () => { destroyCropper(); showNext(); };
+
+            const cropperUnavailable = () => {
+                setStatus('Cropper could not load, uploading the original images instead.');
+                results.push(current, ...queue);
+                queue = [];
+                finish();
+            };
+
+            const finish = () => {
+                closeModal();
+                destroyCropper();
+
+                const files = results;
+                results = [];
+                if (!files.length) return;
+
+                setBusy(true, 'Uploading…');
+                $wire.uploadMultiple(
+                    'proof_uploads',
+                    files,
+                    () => setBusy(false),
+                    () => { setBusy(false); setStatus('Upload failed. Please try again.'); },
+                    (event) => {
+                        const pct = event?.detail?.progress;
+                        if (typeof pct === 'number') setBusy(true, 'Uploading ' + pct + '%');
+                    }
+                );
+            };
+
+            const actions = {
+                'rotate-left':  () => cropper?.rotate(-90),
+                'rotate-right': () => cropper?.rotate(90),
+                'reset':        () => { cropper?.reset(); },
+                'skip-image':   () => advance(),
+                'skip-crop':    () => { results.push(current); advance(); },
+                'cancel':       () => { queue = []; results = []; closeModal(); destroyCropper(); },
+                'confirm': () => {
+                    if (!cropper) return;
+                    const canvas = cropper.getCroppedCanvas({
+                        maxWidth: 2000,
+                        maxHeight: 6000,
+                        fillColor: '#fff',
+                        imageSmoothingQuality: 'high',
+                    });
+                    if (!canvas) { results.push(current); return advance(); }
+
+                    canvas.toBlob((blob) => {
+                        if (!blob) {
+                            results.push(current);
+                        } else {
+                            // Safari may ignore WebP and return PNG, so name the file by the real type.
+                            const ext = blob.type === 'image/webp' ? 'webp' : (blob.type === 'image/png' ? 'png' : 'jpg');
+                            results.push(new File([blob], 'proof-' + Date.now() + '-' + index + '.' + ext, { type: blob.type }));
+                        }
+                        advance();
+                    }, 'image/webp', 0.92);
+                },
+            };
+
+            openBtn.addEventListener('click', () => { if (!busy) input.click(); });
+
+            input.addEventListener('change', () => {
+                const picked = Array.from(input.files || []);
+                input.value = '';
+                addFiles(picked);
+            });
+
+            modal.addEventListener('click', (e) => {
+                const ratioEl = e.target.closest('[data-ratio]');
+                if (ratioEl) {
+                    ratio = parseRatio(ratioEl.dataset.ratio);
+                    cropper?.setAspectRatio(ratio);
+                    markRatio();
+                    return;
+                }
+                const act = e.target.closest('[data-act]')?.dataset.act;
+                if (act && actions[act]) actions[act]();
+            });
+
+            markRatio();
+        })();
+    </script>
+    @endscript
 </div>
