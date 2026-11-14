@@ -325,6 +325,18 @@
                 </div>
 
                 <div class="p-6 space-y-4">
+                    {{-- Product Selection --}}
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Select Product *</label>
+                        <select wire:model="editProductId" class="w-full border-gray-300 rounded-lg shadow-sm focus:border-primary-500 focus:ring-primary-500">
+                            <option value="">-- Choose a Product --</option>
+                            @foreach($products as $prod)
+                                <option value="{{ $prod->id }}">{{ $prod->name }}</option>
+                            @endforeach
+                        </select>
+                        @error('editProductId') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                    </div>
+
                     <div class="grid grid-cols-2 gap-4">
                         {{-- Reviewer Name --}}
                         <div>
@@ -347,6 +359,28 @@
                         </div>
                     </div>
 
+                    {{-- Avatar --}}
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Profile Avatar (Optional)</label>
+
+                        @if ($editCurrentAvatar)
+                            <div class="flex items-center gap-3 mb-2">
+                                <img src="{{ asset($editCurrentAvatar) }}"
+                                     class="w-12 h-12 rounded-full object-cover border border-gray-200 {{ $editRemoveAvatar ? 'opacity-30 grayscale' : '' }}">
+                                <label class="inline-flex items-center gap-2 text-xs font-semibold text-red-600 cursor-pointer">
+                                    <input type="checkbox" wire:model.live="editRemoveAvatar" class="rounded border-gray-300 text-red-600 focus:ring-red-500">
+                                    Remove current avatar
+                                </label>
+                            </div>
+                        @endif
+
+                        <input type="file" wire:model="editAvatarFile" accept="image/*" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100">
+                        @if ($editAvatarFile)
+                            <img src="{{ $editAvatarFile->temporaryUrl() }}" class="mt-2 w-12 h-12 rounded-full object-cover">
+                        @endif
+                        @error('editAvatarFile') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                    </div>
+
                     {{-- Title & Body --}}
                     <div>
                         <label class="block text-sm font-semibold text-gray-700 mb-1">Review Title</label>
@@ -355,14 +389,55 @@
                     </div>
                     <div>
                         <label class="block text-sm font-semibold text-gray-700 mb-1">Review Body *</label>
-                        <textarea wire:model="editReviewBody" rows="5" class="w-full border-gray-300 rounded-lg shadow-sm focus:border-primary-500 focus:ring-primary-500"></textarea>
+                        <textarea wire:model="editReviewBody" rows="4" class="w-full border-gray-300 rounded-lg shadow-sm focus:border-primary-500 focus:ring-primary-500"></textarea>
                         @error('editReviewBody') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
                     </div>
 
                     {{-- Verified Badge --}}
                     <div class="flex items-center">
                         <input type="checkbox" wire:model="editIsVerified" id="edit_is_verified" class="rounded border-gray-300 text-primary-600 focus:ring-primary-500">
-                        <label for="edit_is_verified" class="ml-2 text-sm text-gray-700">Verified Purchase</label>
+                        <label for="edit_is_verified" class="ml-2 text-sm text-gray-700">Show "Verified Purchase" badge</label>
+                    </div>
+
+                    {{-- Gallery Images --}}
+                    <div class="border-t border-gray-100 pt-4 mt-2">
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Review Gallery Photos (Max 5)</label>
+
+                        {{-- Existing photos --}}
+                        @if ($editPhotos->isNotEmpty())
+                            <div class="flex gap-2 mb-3 flex-wrap">
+                                @foreach ($editPhotos as $media)
+                                    <div class="relative" wire:key="edit-photo-{{ $media->id }}">
+                                        <img src="{{ $media->getUrl() }}" class="w-16 h-16 rounded-lg object-cover border border-gray-200">
+                                        <button type="button"
+                                                wire:click="removeEditPhoto({{ $media->id }})"
+                                                title="Remove photo"
+                                                class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-500 hover:bg-red-600 text-white text-xs leading-none flex items-center justify-center shadow">
+                                            ×
+                                        </button>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
+
+                        @if (count($editRemoveMediaIds) > 0)
+                            <p class="text-[11px] font-semibold text-red-500 mb-2">
+                                {{ count($editRemoveMediaIds) }} photo(s) will be removed when you save.
+                            </p>
+                        @endif
+
+                        {{-- Add new photos --}}
+                        <input type="file" wire:model="editGalleryImages" multiple accept="image/*" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200">
+
+                        @if ($editGalleryImages)
+                            <div class="flex gap-2 mt-3 flex-wrap">
+                                @foreach ($editGalleryImages as $img)
+                                    <img src="{{ $img->temporaryUrl() }}" class="w-16 h-16 rounded-lg object-cover border border-gray-200">
+                                @endforeach
+                            </div>
+                        @endif
+                        @error('editGalleryImages') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
+                        @error('editGalleryImages.*') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
                     </div>
                 </div>
 

@@ -46,81 +46,22 @@
                         @error('slug') <p class="admin-error">{{ $message }}</p> @enderror
                     </div>
 
-                    <div wire:ignore wire:key="short-desc-editor-wrap" class="relative isolate"
-                         x-data="{
-                            editor: null,
-                            initQuill() {
-                                if (this.editor) return; // guard against double-init on Livewire re-render
-                                this.editor = new Quill(this.$refs.shortEditorEl, {
-                                    theme: 'snow',
-                                    placeholder: 'Short teaser shown on product cards…',
-                                    modules: {
-                                        toolbar: [['bold','italic','underline'],[{list:'ordered'},{list:'bullet'}],['link'],['clean']],
-                                        keyboard: {
-                                            bindings: {
-                                                shiftEnter: {
-                                                    key: 13,
-                                                    shiftKey: true,
-                                                    handler: function (range) {
-                                                        this.quill.insertText(range.index, '\n', Quill.sources.USER);
-                                                        this.quill.setSelection(range.index + 1, Quill.sources.SILENT);
-                                                        return false;
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                });
-                                this.editor.root.innerHTML = @js($short_description);
-                                this.editor.on('text-change', () => {
-                                    $wire.set('short_description', this.editor.root.innerHTML, false);
-                                });
-                            }
-                         }"
-                         x-init="$nextTick(() => initQuill())">
-                        <label class="admin-label">Short description</label>
-                        <div class="overflow-hidden rounded-lg border border-gray-300">
-                            <div x-ref="shortEditorEl" class="bg-white" style="min-height:110px"></div>
-                        </div>
+                    <div wire:key="short-desc-editor-wrap">
+                        <x-admin.rich-editor model="short_description"
+                                             label="Short description"
+                                             :value="$short_description"
+                                             placeholder="Short teaser shown on product cards…"
+                                             :min-height="110"
+                                             :simple="true" />
                         @error('short_description') <p class="admin-error">{{ $message }}</p> @enderror
                     </div>
 
-                    <div wire:ignore wire:key="full-desc-editor-wrap" class="relative isolate"
-                         x-data="{
-                            editor: null,
-                            initQuill() {
-                                if (this.editor) return;
-                                this.editor = new Quill(this.$refs.fullEditorEl, {
-                                    theme: 'snow',
-                                    placeholder: 'Full product description…',
-                                    modules: {
-                                        toolbar: [['bold','italic','underline'],[{header:[2,3,false]}],[{list:'ordered'},{list:'bullet'}],['link'],['clean']],
-                                        keyboard: {
-                                            bindings: {
-                                                shiftEnter: {
-                                                    key: 13,
-                                                    shiftKey: true,
-                                                    handler: function (range) {
-                                                        this.quill.insertText(range.index, '\n', Quill.sources.USER);
-                                                        this.quill.setSelection(range.index + 1, Quill.sources.SILENT);
-                                                        return false;
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                });
-                                this.editor.root.innerHTML = @js($description);
-                                this.editor.on('text-change', () => {
-                                    $wire.set('description', this.editor.root.innerHTML, false);
-                                });
-                            }
-                         }"
-                         x-init="$nextTick(() => initQuill())">
-                        <label class="admin-label">Full description</label>
-                        <div class="overflow-hidden rounded-lg border border-gray-300">
-                            <div x-ref="fullEditorEl" class="bg-white" style="min-height:180px"></div>
-                        </div>
+                    <div wire:key="full-desc-editor-wrap">
+                        <x-admin.rich-editor model="description"
+                                             label="Full description"
+                                             :value="$description"
+                                             placeholder="Full product description…"
+                                             :min-height="260" />
                         @error('description') <p class="admin-error">{{ $message }}</p> @enderror
                     </div>
                 </div>

@@ -34,7 +34,7 @@ use App\Livewire\Customer\Dashboard as CustomerDashboard;
 use App\Livewire\Shop\PolicyPage;
 use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\Artisan;
-
+use App\Http\Controllers\Admin\EditorImageUploadController;
 
 // Landing Page Routes
 
@@ -47,6 +47,8 @@ Route::prefix('lp')->name('lp.')->group(function () {
     Route::post('/{slug}/order', [LandingController::class, 'placeOrder'])->name('order');
     Route::get('/{slug}/thank-you/{order}', [LandingController::class, 'thankYou'])->name('thanks');
 });
+Route::post('/admin/editor/upload-image', EditorImageUploadController::class)
+    ->name('admin.editor.upload-image');
 /*
 |--------------------------------------------------------------------------
 | Public Routes (No login required)

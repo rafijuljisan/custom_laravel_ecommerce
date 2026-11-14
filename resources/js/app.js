@@ -6,3 +6,4 @@
 
 import './bootstrap';
 // any other imports that are NOT Alpine
+import './tiptap-editor';

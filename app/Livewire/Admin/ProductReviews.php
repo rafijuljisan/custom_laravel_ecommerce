@@ -9,6 +9,7 @@ use App\Models\ProductReview;
 use App\Models\Product;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
+use Illuminate\Support\Facades\Storage;
 
 #[Layout('components.layouts.admin')]
 #[Title('Product Reviews')]
@@ -39,11 +40,17 @@ class ProductReviews extends Component
     // --- Edit Review Properties ---
     public bool $showEditModal = false;
     public $editReviewId;
+    public $editProductId = '';
     public $editReviewerName;
     public $editRating;
     public $editReviewTitle;
     public $editReviewBody;
     public $editIsVerified;
+    public $editAvatarFile;
+    public bool $editRemoveAvatar = false;
+    public $editGalleryImages = [];
+    /** Media IDs of existing gallery photos marked for removal (applied on save). */
+    public array $editRemoveMediaIds = [];
 
     public function updatingSearch(): void { $this->resetPage(); }
     public function updatingFilterStatus(): void { $this->resetPage(); }
@@ -111,7 +118,11 @@ class ProductReviews extends Component
     {
         $review = ProductReview::findOrFail($id);
 
+        $this->resetValidation();
+        $this->reset(['editAvatarFile', 'editRemoveAvatar', 'editGalleryImages', 'editRemoveMediaIds']);
+
         $this->editReviewId = $review->id;
+        $this->editProductId = $review->product_id;
         $this->editReviewerName = $review->reviewer_name;
         $this->editRating = $review->rating;
         $this->editReviewTitle = $review->title;
@@ -124,23 +135,80 @@ class ProductReviews extends Component
     public function updateReview(): void
     {
         $this->validate([
-            'editReviewerName' => 'required|string|max:100',
-            'editRating'       => 'required|integer|min:1|max:5',
-            'editReviewTitle'  => 'nullable|string|max:150',
-            'editReviewBody'   => 'required|string|max:2000',
-            'editIsVerified'   => 'boolean',
+            'editProductId'       => 'required|exists:products,id',
+            'editReviewerName'    => 'required|string|max:100',
+            'editAvatarFile'      => 'nullable|image|max:2048',
+            'editRating'          => 'required|integer|min:1|max:5',
+            'editReviewTitle'     => 'nullable|string|max:150',
+            'editReviewBody'      => 'required|string|max:2000',
+            'editIsVerified'      => 'boolean',
+            'editGalleryImages'   => 'array|max:5',
+            'editGalleryImages.*' => 'image|max:5120',
         ]);
 
-        ProductReview::findOrFail($this->editReviewId)->update([
+        $review = ProductReview::findOrFail($this->editReviewId);
+
+        // Photos that will remain after this save, plus the new uploads, must not exceed 5.
+        $keptPhotos = $review->getMedia('review_gallery')
+            ->reject(fn ($media) => in_array($media->id, $this->editRemoveMediaIds, true));
+
+        if ($keptPhotos->count() + count($this->editGalleryImages) > 5) {
+            $this->addError('editGalleryImages', 'A review can have at most 5 photos. Remove some existing photos first.');
+            return;
+        }
+
+        // Avatar: a new upload replaces the old one; the checkbox removes it.
+        $avatarPath = $review->avatar;
+
+        if ($this->editAvatarFile) {
+            $this->deleteAvatarFile($review->avatar);
+            $avatarPath = 'storage/' . $this->editAvatarFile->store('avatars', 'public');
+        } elseif ($this->editRemoveAvatar) {
+            $this->deleteAvatarFile($review->avatar);
+            $avatarPath = null;
+        }
+
+        $review->update([
+            'product_id'           => $this->editProductId,
             'reviewer_name'        => $this->editReviewerName,
+            'avatar'               => $avatarPath,
             'rating'               => $this->editRating,
             'title'                => $this->editReviewTitle,
             'body'                 => $this->editReviewBody,
             'is_verified_purchase' => $this->editIsVerified,
         ]);
 
+        // Remove the photos marked for deletion (only ones that belong to this review).
+        $review->getMedia('review_gallery')
+            ->filter(fn ($media) => in_array($media->id, $this->editRemoveMediaIds, true))
+            ->each(fn ($media) => $media->delete());
+
+        // Add the newly uploaded photos.
+        foreach ($this->editGalleryImages as $image) {
+            $review->addMedia($image->getRealPath())
+                   ->usingName($image->getClientOriginalName())
+                   ->toMediaCollection('review_gallery');
+        }
+
+        $this->reset(['editAvatarFile', 'editRemoveAvatar', 'editGalleryImages', 'editRemoveMediaIds']);
         $this->showEditModal = false;
         session()->flash('success', 'Review updated successfully!');
+    }
+
+    /** Mark an existing gallery photo for removal. It is deleted when the review is saved. */
+    public function removeEditPhoto(int $mediaId): void
+    {
+        if (! in_array($mediaId, $this->editRemoveMediaIds, true)) {
+            $this->editRemoveMediaIds[] = $mediaId;
+        }
+    }
+
+    /** Delete an avatar file stored by this component (storage/avatars/...). */
+    private function deleteAvatarFile(?string $avatar): void
+    {
+        if ($avatar && str_starts_with($avatar, 'storage/avatars/')) {
+            Storage::disk('public')->delete(substr($avatar, strlen('storage/')));
+        }
     }
 
     // ─── Add Fake Review ──────────────────────────────────────────────────────
@@ -215,10 +283,25 @@ class ProductReviews extends Component
             );
         }
 
+        $editReview = ($this->showEditModal && $this->editReviewId)
+            ? ProductReview::find($this->editReviewId)
+            : null;
+
         return view('livewire.admin.product-reviews', [
-            'reviews'      => $query->paginate($this->perPage),
-            'pendingCount' => ProductReview::where('is_approved', false)->count(),
-            'products'     => Product::select('id', 'name')->where('is_active', true)->orderBy('name')->get(),
+            'reviews'           => $query->paginate($this->perPage),
+            'pendingCount'      => ProductReview::where('is_approved', false)->count(),
+            // Active products, plus the review's current product even if it was deactivated later.
+            'products'          => Product::select('id', 'name')
+                ->where(fn ($q) => $q->where('is_active', true)
+                    ->when($this->editProductId, fn ($q2) => $q2->orWhere('id', $this->editProductId)))
+                ->orderBy('name')
+                ->get(),
+            'editCurrentAvatar' => $editReview?->avatar,
+            'editPhotos'        => $editReview
+                ? $editReview->getMedia('review_gallery')
+                    ->reject(fn ($media) => in_array($media->id, $this->editRemoveMediaIds, true))
+                    ->values()
+                : collect(),
         ]);
     }
 }

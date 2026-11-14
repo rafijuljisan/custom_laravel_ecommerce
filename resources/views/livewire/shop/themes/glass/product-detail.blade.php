@@ -420,46 +420,8 @@
                         </div>
                     </div>
 
-                    {{-- Review list --}}
-                    <div class="gl-rl" x-data="{ all: false }">
-                        @forelse ($sortedReviews as $index => $review)
-                            <div class="gl-rl-i gl-tint" x-show="all || {{ $index }} < 3" @if ($index >= 3) style="display:none" @endif>
-                                <span class="gl-st">@for ($i = 1; $i <= 5; $i++){{ $i <= $review->rating ? '★' : '☆' }}@endfor</span>
-                                @if ($review->is_verified_purchase)<span class="gl-vf">✓ Verified buyer</span>@endif
-                                @if ($review->title)<p class="gl-rt-title">{{ $review->title }}</p>@endif
-                                @if ($review->body)<p>{{ $review->body }}</p>@endif
-                                <small>{{ $review->reviewer_name }} · {{ $review->created_at->diffForHumans() }}</small>
-
-                                @php $gallery = $review->getMedia('review_gallery'); @endphp
-                                @if ($gallery->isNotEmpty())
-                                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px" x-data="{ rOpen: false, rImg: '' }">
-                                        @foreach ($gallery as $media)
-                                            <button type="button" @click="rImg = @js($media->getUrl()); rOpen = true"
-                                                    style="width:64px;height:64px;border-radius:12px;overflow:hidden;border:1px solid var(--gl-line)">
-                                                <img src="{{ $media->getUrl() }}" alt="Review photo" style="width:100%;height:100%;object-fit:cover" loading="lazy">
-                                            </button>
-                                        @endforeach
-                                        <template x-teleport="body">
-                                            <div x-show="rOpen" x-cloak style="display:none" @keydown.escape.window="rOpen = false" @click.self="rOpen = false"
-                                                 class="fixed inset-0 z-[99999] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
-                                                <button type="button" @click="rOpen = false" aria-label="Close" class="absolute top-5 right-5 text-white/70 hover:text-white text-3xl leading-none">×</button>
-                                                <img :src="rImg" alt="" class="max-w-full max-h-[85vh] rounded-lg shadow-2xl">
-                                            </div>
-                                        </template>
-                                    </div>
-                                @endif
-                            </div>
-                        @empty
-                            <p class="gl-muted">Be the first to share your thoughts about this product.</p>
-                        @endforelse
-
-                        @if ($sortedReviews->count() > 3)
-                            <div style="text-align:center">
-                                <button type="button" class="gl-btn-s ghost" x-show="!all" @click="all = true">See all {{ $sortedReviews->count() }} reviews</button>
-                                <button type="button" class="gl-btn-s ghost" x-show="all" x-cloak @click="all = false">Show less</button>
-                            </div>
-                        @endif
-                    </div>
+                    {{-- Review list (Facebook-comment style) --}}
+                    @include('livewire.shop.partials.product-review-list', ['reviews' => $sortedReviews])
                 </div>
             </div>
         </div>

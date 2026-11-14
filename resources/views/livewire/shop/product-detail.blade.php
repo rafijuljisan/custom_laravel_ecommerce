@@ -48,7 +48,12 @@
      x-data="{
          active: {{ $activeImageIndex ?? 0 }},
          modalOpen: false,
-         get count() { return {{ $images->count() }}; }
+         tab: '{{ $product->description ? 'description' : ($product->attributes->isNotEmpty() ? 'specs' : 'reviews') }}',
+         get count() { return {{ $images->count() }}; },
+         showTab(t) {
+             this.tab = t;
+             this.$nextTick(() => document.getElementById('product-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+         }
      }"
      @variant-image-selected.window="active = $event.detail.index">
      <style>
@@ -259,7 +264,7 @@
                             @endfor
                         </div>
                         <span class="text-xs font-semibold text-gray-700">{{ $product->average_rating }}</span>
-                        <a href="#reviews" class="text-[11px] text-gray-400 hover:text-primary-600 transition font-medium">
+                        <a href="#reviews" @click.prevent="showTab('reviews')" class="text-[11px] text-gray-400 hover:text-primary-600 transition font-medium">
                             ({{ $product->review_count }} review{{ $product->review_count !== 1 ? 's' : '' }})
                         </a>
                     </div>
@@ -683,16 +688,15 @@
                         @endforeach
                     </div>
                 @endif
-            </div>
-        </div>
-    @endif
 
     {{-- ══════════════════════════════════════════════════════════════
          DESCRIPTION / SPECIFICATIONS TABS
     ══════════════════════════════════════════════════════════════════ --}}
-    @if ($product->description || $product->attributes->isNotEmpty())
-        <div class="mt-8 {{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} rounded-2xl shadow-sm overflow-hidden"
-             x-data="{ tab: '{{ $product->description ? 'description' : 'specs' }}' }">
+            </div>{{-- /lightbox inner --}}
+        </div>{{-- /lightbox --}}
+    @endif
+
+        <div id="product-tabs" class="mt-8 {{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} rounded-2xl shadow-sm overflow-hidden">
 
             <div class="flex {{ $theme === 'ocean' ? 'border-b border-white/15' : 'border-b border-gray-100 bg-gray-50/50' }} px-4 sm:px-8 pt-4 gap-1 overflow-x-auto">
                 @if ($product->description)
@@ -713,6 +717,13 @@
                         Specifications
                     </button>
                 @endif
+                <button @click="tab = 'reviews'"
+                        :class="tab === 'reviews'
+                            ? 'border-b-2 border-primary-600 text-primary-600 font-bold'
+                            : 'border-b-2 border-transparent text-gray-500 font-semibold hover:text-gray-700'"
+                        class="pb-3.5 px-2 text-xs tracking-widest uppercase transition-colors whitespace-nowrap">
+                    Reviews{{ $product->review_count > 0 ? ' (' . $product->review_count . ')' : '' }}
+                </button>
             </div>
 
             <div class="p-5 sm:p-8">
@@ -740,49 +751,12 @@
                         </div>
                     </div>
                 @endif
-            </div>
-        </div>
-    @endif
 
-    {{-- ══════════════════════════════════════════════════════════════
-         FAQ SECTION
-    ══════════════════════════════════════════════════════════════════ --}}
-    @if ($product->faqs->isNotEmpty())
-        <div class="mt-8 {{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} rounded-2xl shadow-sm overflow-hidden">
-            <div class="p-5 sm:p-8">
-                <h2 class="text-xl font-bold {{ $theme === 'ocean' ? 'text-luminous text-white' : 'text-gray-900' }} tracking-tight mb-1">Frequently Asked Questions</h2>
-                <p class="text-xs text-gray-400 mb-6">Answers to common questions about this product.</p>
-
-                <div class="{{ $theme === 'ocean' ? 'divide-y divide-white/10 border-t border-white/15' : 'divide-y divide-gray-100 border-t border-gray-100' }}">
-                    @foreach ($product->faqs as $faq)
-                        <div x-data="{ open: {{ $loop->first ? 'true' : 'false' }} }" class="py-1">
-                            <button type="button" @click="open = !open"
-                                    class="w-full flex items-center justify-between gap-4 py-3.5 text-left group">
-                                <span class="text-sm font-semibold {{ $theme === 'ocean' ? 'text-white/90' : 'text-gray-800' }} group-hover:text-primary-600 transition-colors">
-                                    {{ $faq->question }}
-                                </span>
-                                <svg class="w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200"
-                                     :class="open ? 'rotate-180 text-primary-600' : ''"
-                                     fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                                </svg>
-                            </button>
-                            <div x-show="open" x-collapse x-cloak
-                                 class="pb-4 pr-8 text-sm text-gray-500 leading-relaxed font-normal">
-                                {{ $faq->answer }}
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-    @endif
-
-    {{-- ══════════════════════════════════════════════════════════════
-         REVIEWS SECTION
-    ══════════════════════════════════════════════════════════════════ --}}
-    <div id="reviews" class="mt-8 {{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} rounded-2xl shadow-sm overflow-hidden">
-        <div class="p-5 sm:p-8">
+                {{-- Reviews tab panel --}}
+                <div id="reviews" x-show="tab === 'reviews'" x-cloak
+                     x-transition:enter="transition-opacity duration-200"
+                     x-transition:enter-start="opacity-0"
+                     x-transition:enter-end="opacity-100">
 
             {{-- Header --}}
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
@@ -925,117 +899,47 @@
                 </div>
             </div>
 
-            {{-- Review list --}}
-            <div x-data="{ expandedReviews: false }" class="relative">
-                @php
-                    // Sort by rating (high to low) and reset array keys
-                    $sortedReviews = $product->approvedReviews->sortByDesc('rating')->values();
-                @endphp
+            {{-- Review list (Facebook-comment style) --}}
+            @include('livewire.shop.partials.product-review-list', [
+                'reviews' => $product->approvedReviews->sortByDesc('rating')->values(),
+            ])
+                </div>{{-- /reviews tab panel --}}
+            </div>{{-- /tab body --}}
+        </div>{{-- /tabs card --}}
 
-                @forelse ($sortedReviews as $index => $review)
-                    <div class="py-5 {{ !$loop->last ? 'border-b border-gray-100' : '' }} relative"
-                         x-show="expandedReviews || {{ $index }} < 3"
-                         x-transition:enter="transition ease-out duration-300"
-                         x-transition:enter-start="opacity-0 translate-y-2"
-                         x-transition:enter-end="opacity-100 translate-y-0"
-                         @if($index >= 3) x-cloak style="display: none;" @endif>
+    {{-- ══════════════════════════════════════════════════════════════
+         FAQ SECTION
+    ══════════════════════════════════════════════════════════════════ --}}
+    @if ($product->faqs->isNotEmpty())
+        <div class="mt-8 {{ $theme === 'ocean' ? 'glass-water' : 'bg-white border border-gray-100' }} rounded-2xl shadow-sm overflow-hidden">
+            <div class="p-5 sm:p-8">
+                <h2 class="text-xl font-bold {{ $theme === 'ocean' ? 'text-luminous text-white' : 'text-gray-900' }} tracking-tight mb-1">Frequently Asked Questions</h2>
+                <p class="text-xs text-gray-400 mb-6">Answers to common questions about this product.</p>
 
-                        {{-- Fade overlay only on the 3rd item --}}
-                        @if($index === 2 && $sortedReviews->count() > 3)
-                            <div x-show="!expandedReviews" class="absolute bottom-0 left-0 w-full h-32 bg-gradient-to-t from-white via-white/90 to-transparent pointer-events-none z-10"></div>
-                        @endif
-
-                        <div class="flex items-start gap-3">
-
-                            {{-- Avatar --}}
-                            @if($review->avatar)
-                                <img src="{{ asset($review->avatar) }}" alt="{{ $review->reviewer_name }}" class="w-9 h-9 rounded-full object-cover shadow-sm flex-shrink-0 border border-gray-100">
-                            @else
-                                <div class="w-9 h-9 rounded-full bg-primary-100 flex items-center justify-center flex-shrink-0">
-                                    <span class="text-sm font-bold text-primary-700">{{ strtoupper(substr($review->reviewer_name, 0, 1)) }}</span>
-                                </div>
-                            @endif
-
-                            <div class="flex-1 min-w-0">
-                                {{-- Name, Verified Badge, and Date --}}
-                                <div class="flex flex-wrap items-center gap-2 mb-1">
-                                    <span class="text-sm font-semibold {{ $theme === 'ocean' ? 'text-white' : 'text-gray-900' }}">{{ $review->reviewer_name }}</span>
-                                    @if ($review->is_verified_purchase)
-                                        <span class="text-[10px] font-bold text-green-700 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full uppercase tracking-wider">✓ Verified</span>
-                                    @endif
-                                    <span class="text-xs text-gray-400 ml-auto">{{ $review->created_at->diffForHumans() }}</span>
-                                </div>
-
-                                {{-- Star Rating --}}
-                                <div class="flex text-amber-400 text-sm mb-2 leading-none gap-px">
-                                    @for ($s = 1; $s <= 5; $s++)
-                                        <span>{{ $s <= $review->rating ? '★' : '☆' }}</span>
-                                    @endfor
-                                </div>
-
-                                {{-- Title --}}
-                                @if ($review->title)
-                                    <p class="text-sm font-semibold {{ $theme === 'ocean' ? 'text-white/90' : 'text-gray-800' }} mb-1">{{ $review->title }}</p>
-                                @endif
-
-                                {{-- Body --}}
-                                @if ($review->body)
-                                    <p class="text-sm {{ $theme === 'ocean' ? 'text-white/60' : 'text-gray-500' }} leading-relaxed font-normal">{{ $review->body }}</p>
-                                @endif
-
-                                {{-- Gallery Block --}}
-                                @php $gallery = $review->getMedia('review_gallery'); @endphp
-                                @if($gallery->isNotEmpty())
-                                    <div class="mt-3 flex flex-wrap gap-2" x-data="{ reviewModalOpen: false, activeImg: '' }">
-                                        @foreach($gallery as $media)
-                                            <button @click="activeImg = '{{ $media->getUrl() }}'; reviewModalOpen = true"
-                                                    class="w-16 h-16 rounded-xl overflow-hidden border border-gray-200 hover:border-primary-400 transition-colors shadow-sm relative">
-                                                <img src="{{ $media->getUrl() }}" alt="Review Image" class="w-full h-full object-cover">
-                                            </button>
-                                        @endforeach
-
-                                        <template x-teleport="body">
-                                            <div x-show="reviewModalOpen" style="display:none" x-cloak
-                                                 class="fixed inset-0 z-[99999] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
-                                                <button @click="reviewModalOpen = false" class="absolute top-5 right-5 text-white/70 hover:text-white">
-                                                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                                                </button>
-                                                <img @click.away="reviewModalOpen = false" :src="activeImg" class="max-w-full max-h-[85vh] rounded-lg shadow-2xl">
-                                            </div>
-                                        </template>
-                                    </div>
-                                @endif
-
+                <div class="{{ $theme === 'ocean' ? 'divide-y divide-white/10 border-t border-white/15' : 'divide-y divide-gray-100 border-t border-gray-100' }}">
+                    @foreach ($product->faqs as $faq)
+                        <div x-data="{ open: {{ $loop->first ? 'true' : 'false' }} }" class="py-1">
+                            <button type="button" @click="open = !open"
+                                    class="w-full flex items-center justify-between gap-4 py-3.5 text-left group">
+                                <span class="text-sm font-semibold {{ $theme === 'ocean' ? 'text-white/90' : 'text-gray-800' }} group-hover:text-primary-600 transition-colors">
+                                    {{ $faq->question }}
+                                </span>
+                                <svg class="w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200"
+                                     :class="open ? 'rotate-180 text-primary-600' : ''"
+                                     fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </button>
+                            <div x-show="open" x-collapse x-cloak
+                                 class="pb-4 pr-8 text-sm text-gray-500 leading-relaxed font-normal">
+                                {{ $faq->answer }}
                             </div>
                         </div>
-                    </div>
-                @empty
-                    <div class="py-10 text-center">
-                        <div class="w-14 h-14 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                            <svg class="w-7 h-7 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
-                        </div>
-                        <p class="text-gray-400 text-sm">No reviews yet. Be the first to share your thoughts!</p>
-                    </div>
-                @endforelse
-
-                {{-- See More / See Less Buttons --}}
-                @if($sortedReviews->count() > 3)
-                    <div class="text-center pt-2" x-show="!expandedReviews">
-                        <button @click="expandedReviews = true"
-                                class="px-6 py-2.5 bg-white border border-gray-200 text-gray-700 text-xs font-bold uppercase tracking-widest rounded-xl hover:bg-gray-50 transition shadow-sm relative z-20">
-                            See All {{ $sortedReviews->count() }} Reviews
-                        </button>
-                    </div>
-                    <div class="text-center pt-6" x-show="expandedReviews" x-cloak>
-                        <button @click="expandedReviews = false; document.getElementById('reviews').scrollIntoView({behavior: 'smooth'})"
-                                class="px-6 py-2.5 bg-gray-50 border border-gray-200 text-gray-500 text-xs font-bold uppercase tracking-widest rounded-xl hover:bg-gray-100 hover:text-gray-700 transition">
-                            Show Less
-                        </button>
-                    </div>
-                @endif
+                    @endforeach
+                </div>
             </div>
         </div>
-    </div>
+    @endif
 
     {{-- ══════════════════════════════════════════════════════════════
          RELATED PRODUCTS
