@@ -73,6 +73,14 @@ Route::post('/zero-body-mist-combo/order', [\App\Http\Controllers\ZeroBodyMistLa
 Route::post('/zero-body-mist-combo/autosave', [\App\Http\Controllers\ZeroBodyMistLandingController::class, 'autosave'])->name('bodymist.autosave');
 Route::post('/zero-body-mist-combo/add-to-cart', [\App\Http\Controllers\ZeroBodyMistLandingController::class, 'addToCart'])->name('bodymist.add-to-cart');
 Route::post('/zero-body-mist-combo/initiate-checkout', [\App\Http\Controllers\ZeroBodyMistLandingController::class, 'initiateCheckout'])->name('bodymist.initiate-checkout');
+
+// ── Dedicated campaign landing page: Ocean Body Mist Buy & Win ──
+Route::get('/ocean-body-mist', [\App\Http\Controllers\OceanCampaignLandingController::class, 'show'])->name('ocean.show');
+Route::post('/ocean-body-mist/order', [\App\Http\Controllers\OceanCampaignLandingController::class, 'placeOrder'])->name('ocean.order');
+Route::post('/ocean-body-mist/autosave', [\App\Http\Controllers\OceanCampaignLandingController::class, 'autosave'])->middleware('throttle:120,1')->name('ocean.autosave');
+Route::post('/ocean-body-mist/add-to-cart', [\App\Http\Controllers\OceanCampaignLandingController::class, 'addToCart'])->name('ocean.add-to-cart');
+Route::post('/ocean-body-mist/initiate-checkout', [\App\Http\Controllers\OceanCampaignLandingController::class, 'initiateCheckout'])->name('ocean.initiate-checkout');
+
 Route::get('/social-proof/{media}', [SocialProofController::class, 'show'])
     ->whereNumber('media')
     ->name('social-proof.image');

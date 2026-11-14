@@ -273,7 +273,7 @@
                         <span class="text-sm font-semibold text-gray-700">Subtotal:</span>
                         <span class="text-xl font-extrabold text-gray-900">৳{{ number_format($subtotal, 2) }}</span>
                     </div>
-
+                    <x-shop.scroller placement="quick_checkout" size="md" class="mb-3" />
                     <button type="button" wire:click="openForm"
                             class="w-full bg-primary-600 hover:bg-primary-700 text-white font-bold uppercase tracking-wide py-3 rounded-lg transition shadow-md text-sm">
                         Checkout
@@ -302,6 +302,8 @@
                             <span class="text-xl font-extrabold text-primary-600">৳{{ number_format($total, 2) }}</span>
                         </div>
                     </div>
+
+                    <x-shop.scroller placement="quick_checkout" size="md" class="mb-3" />
 
                     <button type="submit" form="quick-order-form"
                             wire:loading.attr="disabled"

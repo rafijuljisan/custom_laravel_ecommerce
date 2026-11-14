@@ -51,6 +51,14 @@
                     </svg>
                     SEO & Analytics
                 </button>
+                <button type="button" @click="activeTab = 'scroller'"
+                    :class="activeTab === 'scroller' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                    class="pb-3 border-b-2 font-bold text-sm transition flex items-center gap-2 whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/>
+                    </svg>
+                    Scroller
+                </button>
                 <button type="button" @click="activeTab = 'courier'"
                     :class="activeTab === 'courier' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
                     class="pb-3 border-b-2 font-bold text-sm transition flex items-center gap-2 whitespace-nowrap">
@@ -1049,6 +1057,64 @@
                         </div>
                     </div>
 
+                </div>
+
+                {{-- TAB: Announcement Scroller --}}
+                <div x-show="activeTab === 'scroller'"
+                    x-transition:enter="transition ease-out duration-200 delay-100"
+                    x-transition:enter-start="opacity-0"
+                    x-transition:enter-end="opacity-100"
+                    class="space-y-8" style="display: none;">
+
+                    {{-- Master switch --}}
+                    <div class="flex items-start justify-between gap-4 bg-gray-50 border border-gray-100 rounded-2xl px-5 py-4">
+                        <div class="min-w-0">
+                            <p class="text-sm font-bold text-gray-800">Enable announcement scroller</p>
+                            <p class="text-xs text-gray-500 mt-1 leading-relaxed">When OFF, the scroller is hidden everywhere, whatever the placements below are set to.</p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-0.5">
+                            <input type="checkbox" wire:model="scroller_enabled" value="1" class="sr-only peer">
+                            <div class="w-10 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+                        </label>
+                    </div>
+
+                    {{-- Messages --}}
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Scroller Messages (one per line)</label>
+                        <textarea wire:model="scroller_text" rows="5"
+                            placeholder="বিঃ দ্রঃ আমাদের ক্যাম্পেইন এর একটি লভ্যাংশ অসহায় পথ শিশুদের জন্য ব্যয় করা হবে&#10;সারা বাংলাদেশে ক্যাশ অন ডেলিভারি"
+                            class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition"></textarea>
+                        <p class="text-xs text-gray-400 mt-1">Each line is one message. They scroll one after another, separated by a ✦. Max 1500 characters.</p>
+                        @error('scroller_text') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                    </div>
+
+                    {{-- Placements --}}
+                    <div class="border-t border-gray-100 pt-6">
+                        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Where to show</h3>
+                        @php
+                            $scrollerPlacements = [
+                                'scroller_show_top'            => ['Top of the site', 'Full-width bar above the header on every shop page'],
+                                'scroller_show_checkout'       => ['Checkout page', 'Above the "Confirm order" button on the full Checkout page'],
+                                'scroller_show_quick_checkout' => ['Quick Checkout drawer', 'Above the "Confirm order" button in the side drawer'],
+                                'scroller_show_landing'        => ['Landing pages', 'Wherever the landing page scroller is placed'],
+                            ];
+                        @endphp
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            @foreach ($scrollerPlacements as $key => [$label, $hint])
+                                <div class="flex items-center justify-between gap-4 bg-gray-50 border border-gray-100 rounded-2xl px-5 py-4">
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-bold text-gray-800">{{ $label }}</p>
+                                        <p class="text-xs text-gray-500 mt-0.5">{{ $hint }}</p>
+                                    </div>
+                                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                        <input type="checkbox" wire:model="{{ $key }}" value="1" class="sr-only peer">
+                                        <div class="w-10 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+                                    </label>
+                                </div>
+                            @endforeach
+                        </div>
+                        <p class="text-xs text-gray-400 mt-3">Click "Save All Settings" to apply.</p>
+                    </div>
                 </div>
 
                 {{-- TAB: Courier (Carrybee) --}}

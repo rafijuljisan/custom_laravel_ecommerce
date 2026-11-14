@@ -532,6 +532,8 @@
         </div>
     </div>
 
+    <x-shop.scroller placement="top" />
+    
     {{-- ══ Main header ═══════════════════════════════════════════════ --}}
     <header class="{{ $isOcean ? 'glass-water !border-x-0 !border-t-0' : 'bg-white/95 backdrop-blur-md border-b border-gray-200' }} sticky top-0 z-40 transition-shadow duration-300"
             :class="scrolled ? 'shadow-lg' : 'shadow-sm'">

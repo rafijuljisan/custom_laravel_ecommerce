@@ -287,6 +287,9 @@
                     @error('agree_terms') <p class="text-red-500 text-xs mt-1.5 font-medium">{{ $message }}</p> @enderror
                 </div>
 
+                {{-- Announcement scroller --}}
+                <x-shop.scroller placement="checkout" size="lg" class="mt-5" />
+
                 {{-- Place order --}}
                 <button wire:click="placeOrder"
                         wire:loading.attr="disabled"

@@ -178,6 +178,8 @@
         </div>
     @endif
 
+    <x-shop.scroller placement="top" />
+    
     {{-- Header --}}
     <header class="cv-header">
         <div class="cv-w cv-hd"

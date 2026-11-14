@@ -166,6 +166,14 @@ class Settings extends Component
     public string $current_og_image_path = '';   // storage path saved in seo_og_image_path
     public string $cf_worker_url = '';
 
+    // ── Announcement Scroller ──────────────────────────────────────────────────
+    public bool   $scroller_enabled            = false;
+    public string $scroller_text               = '';   // one message per line
+    public bool   $scroller_show_top           = true;
+    public bool   $scroller_show_checkout      = true;
+    public bool   $scroller_show_quick_checkout = true;
+    public bool   $scroller_show_landing       = true;
+
     // TikTok
     public string $tiktok_pixel_id         = '';
     public string $tiktok_pixel_enabled    = '1';
@@ -186,6 +194,7 @@ class Settings extends Component
             'facebook_pixel_enabled', 'facebook_conversions_api_token', 'fb_test_event_code',
             'seo_default_description', 'seo_home_description',
             'cf_worker_url',
+            'scroller_text',
             'tiktok_pixel_id', 'tiktok_pixel_enabled', 'tiktok_access_token', 'tiktok_test_event_code',
             'carrybee_environment', 'carrybee_client_id', 'carrybee_client_secret',
             'carrybee_client_context', 'carrybee_webhook_secret',
@@ -217,6 +226,8 @@ class Settings extends Component
             'checkout_weight_visible',  'checkout_weight_required',
             'checkout_zone_visible',    'checkout_zone_required',
             'proof_watermark_enabled',
+            'scroller_enabled', 'scroller_show_top', 'scroller_show_checkout',
+            'scroller_show_quick_checkout', 'scroller_show_landing',
             'caravan_name_show_desktop', 'caravan_name_show_mobile', 'caravan_name_show_footer',
         ];
     }
@@ -322,6 +333,14 @@ class Settings extends Component
             'glass_story_points'         => 'nullable|string|max:800',
             'new_glass_bg_image'         => 'nullable|image|max:4096',
             'new_glass_story_image'      => 'nullable|image|max:4096',
+
+            // Announcement scroller
+            'scroller_enabled'             => 'boolean',
+            'scroller_text'                => 'nullable|string|max:1500',
+            'scroller_show_top'            => 'boolean',
+            'scroller_show_checkout'       => 'boolean',
+            'scroller_show_quick_checkout' => 'boolean',
+            'scroller_show_landing'        => 'boolean',
 
             // Orders
             'shipping_cost'       => 'required|numeric|min:0',

@@ -144,6 +144,7 @@
         </div>
     @endif
 
+    <x-shop.scroller placement="top" />
     {{-- Header --}}
     <header class="gl-header">
         <div class="gl-w">
