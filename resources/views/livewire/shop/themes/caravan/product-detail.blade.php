@@ -1,14 +1,11 @@
 {{--
     Ocean Caravan product detail. Included from livewire/shop/product-detail.blade.php
     when store_theme = caravan. Uses the same Livewire actions and variables as the
-    classic page. Extra data from ProductDetail::caravanData(): $zones, $freeShippingAbove.
+    classic page.
 --}}
 @php
     $s     = fn (string $key, $default = null) => \App\Models\Setting::get($key, $default);
     $money = fn ($n) => '৳' . str_replace('.00', '', number_format((float) $n, 2));
-
-    $zones             = $zones ?? collect();
-    $freeShippingAbove = (float) ($freeShippingAbove ?? 0);
 
     $mediaImages = $product->getMedia('images');
     $images = $mediaImages->isNotEmpty()
@@ -23,7 +20,6 @@
     // Variant price range until a variant is chosen (null = single price).
     $priceRange = $selectedVariantId ? null : $product->price_range;
     $lineTotal  = ($priceRange['min'] ?? $effectivePrice) * $quantity;
-    $freeNow   = $freeShippingAbove > 0 && $lineTotal >= $freeShippingAbove;
 
     $payments = collect(explode(',', (string) $s('caravan_payment_methods', 'bKash,Nagad,Rocket,VISA,COD')))
                     ->map(fn ($m) => trim($m))->filter()->values();
@@ -39,6 +35,7 @@
     $shareTitle = urlencode($product->name);
     $sortedReviews = $product->approvedReviews->sortByDesc('rating')->values();
 @endphp
+
 
 <div class="cv-w"
      x-data="{
@@ -102,12 +99,43 @@
             </div>
 
             @if ($images->count() > 1)
-                <div class="cv-th">
-                    @foreach ($images as $i => $img)
-                        <button type="button" aria-label="Photo {{ $i + 1 }}" @click="active = {{ $i }}" :class="{ 'on': active === {{ $i }} }">
-                            <img src="{{ $img->url }}" alt="" loading="lazy">
-                        </button>
-                    @endforeach
+                <div class="cv-thw"
+                     x-data="{
+                        canLeft: false,
+                        canRight: false,
+                        update() {
+                            const s = this.$refs.strip;
+                            if (!s) return;
+                            this.canLeft  = s.scrollLeft > 2;
+                            this.canRight = s.scrollLeft + s.clientWidth < s.scrollWidth - 2;
+                        },
+                        go(dir) {
+                            const s = this.$refs.strip;
+                            s.scrollBy({ left: dir * s.clientWidth * 0.8, behavior: 'smooth' });
+                        },
+                        center() {
+                            const s = this.$refs.strip;
+                            const el = s?.children[active];
+                            if (!el) return;
+                            s.scrollTo({ left: el.offsetLeft - (s.clientWidth - el.offsetWidth) / 2, behavior: 'smooth' });
+                        }
+                     }"
+                     x-init="$nextTick(() => update()); $watch('active', () => center())"
+                     @resize.window.debounce.150ms="update()">
+
+                    <button type="button" class="cv-thn l" aria-label="Scroll thumbnails left"
+                            x-show="canLeft" x-cloak style="display:none" @click="go(-1)">‹</button>
+
+                    <div class="cv-th" x-ref="strip" @scroll.passive="update()">
+                        @foreach ($images as $i => $img)
+                            <button type="button" aria-label="Photo {{ $i + 1 }}" @click="active = {{ $i }}" :class="{ 'on': active === {{ $i }} }">
+                                <img src="{{ $img->url }}" alt="" loading="lazy">
+                            </button>
+                        @endforeach
+                    </div>
+
+                    <button type="button" class="cv-thn r" aria-label="Scroll thumbnails right"
+                            x-show="canRight" x-cloak style="display:none" @click="go(1)">›</button>
                 </div>
             @endif
         </div>
@@ -224,32 +252,6 @@
                     @endif
                     @if ($storePhone)
                         <a class="cv-b cv-b-call" href="tel:{{ $storePhone }}">Call {{ $storePhone }}</a>
-                    @endif
-                </div>
-            @endif
-
-            {{-- Delivery estimate (server-rendered per zone, Alpine only toggles) --}}
-            @if ($zones->isNotEmpty())
-                <div class="cv-dlv" x-data="{ z: 0 }">
-                    <b>Delivery charge</b>
-                    <select x-model.number="z" aria-label="Delivery area">
-                        @foreach ($zones as $i => $zone)
-                            <option value="{{ $i }}">{{ $zone->name }}</option>
-                        @endforeach
-                    </select>
-                    @foreach ($zones as $i => $zone)
-                        <div x-show="z === {{ $i }}" @if ($i > 0) style="display:none" @endif>
-                            <span>{{ $zone->name }}</span>
-                            <b>
-                                @if ($freeNow) Free
-                                @elseif (($zone->per_kg_charge ?? 0) > 0) {{ $money($zone->base_charge) }} + {{ $money($zone->per_kg_charge) }}/kg
-                                @else {{ $money($zone->base_charge) }}
-                                @endif
-                            </b>
-                        </div>
-                    @endforeach
-                    @if ($freeShippingAbove > 0)
-                        <div><span>Free delivery</span><b>on orders over {{ $money($freeShippingAbove) }}</b></div>
                     @endif
                 </div>
             @endif

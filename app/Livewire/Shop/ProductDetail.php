@@ -13,7 +13,6 @@ use App\Services\RecentlyViewedService;
 use App\Models\Wishlist;
 use App\Models\User;
 use App\Models\Setting;
-use App\Models\ShippingZone;
 use Livewire\WithFileUploads;
 
 class ProductDetail extends Component
@@ -432,26 +431,6 @@ class ProductDetail extends Component
 
     // ── Render ────────────────────────────────────────────────────────────────
 
-    /**
-     * Extra data used only by the Ocean Caravan product page.
-     * Returns [] for every other theme so they run no additional queries.
-     */
-    private function caravanData(): array
-    {
-        if (Setting::get('store_theme', 'indigo') !== 'caravan') {
-            return [];
-        }
-
-        return [
-            // `is_active ?? true` keeps this working whether or not the column exists.
-            'zones' => ShippingZone::orderBy('base_charge')
-                ->get()
-                ->filter(fn ($zone) => $zone->is_active ?? true)
-                ->values(),
-            'freeShippingAbove' => (float) Setting::get('free_shipping_above', 0),
-        ];
-    }
-
     public function render()
     {
         $related = Product::where('category_id', $this->product->category_id)
@@ -485,7 +464,6 @@ class ProductDetail extends Component
             'isWishlisted'   => $this->isWishlisted,
             'reviewRating'   => $this->reviewRating,
             'recentlyViewed' => $this->recentlyViewed,
-            ...$this->caravanData(),
         ])->layout('components.layouts.shop', ['seo' => $seo]);
     }
 }

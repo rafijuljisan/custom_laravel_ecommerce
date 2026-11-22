@@ -971,7 +971,7 @@ button[type=submit]:disabled { opacity: .6; cursor: not-allowed; }
 
 {{-- ══ FOOTER ══ --}}
 <footer class="foot">
-  <p class="charity-note">শেষ দ্রষ্টব্য: আমাদের এই ক্যাম্পেইন থেকে অর্জিত লভ্যাংশের একটি অংশ অসহায় পথশিশুদের কল্যাণে ব্যয় করা হবে।</p>
+  <p class="charity-note">বিশেষ দ্রষ্টব্য: আমাদের এই ক্যাম্পেইন থেকে অর্জিত লভ্যাংশের একটি অংশ অসহায় পথশিশুদের কল্যাণে ব্যয় করা হবে।</p>
   <div class="foot-brand">{{ $storeName }}</div>
   <nav class="foot-links" aria-label="Policies">
     <a href="{{ route('policy.show', 'about-us') }}">আমাদের সম্পর্কে</a>

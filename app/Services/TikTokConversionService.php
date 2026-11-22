@@ -63,13 +63,14 @@ class TikTokConversionService
             $url       = $context['event_source_url'] ?? $request->headers->get('referer', url()->current());
 
             $user = array_filter([
-                'ip'          => $ip,
-                'user_agent'  => $userAgent,
-                'ttclid'      => $ttclid,
-                'ttp'         => $ttp,
+                'ip'          => self::scalar($ip),
+                'user_agent'  => self::scalar($userAgent),
+                'ttclid'      => self::scalar($ttclid),
+                'ttp'         => self::scalar($ttp),
                 'email'       => FacebookConversionService::hash($email),
                 'phone'       => FacebookConversionService::hash(self::toE164($phone)),
-                'external_id' => $extraUserData['external_id'][0] ?? null,
+                // May arrive as [hash] (Facebook style) or a plain string.
+                'external_id' => self::scalar($extraUserData['external_id'] ?? null),
             ], fn ($v) => $v !== null && $v !== '');
 
             $event = [
@@ -77,7 +78,7 @@ class TikTokConversionService
                 'event_time' => $context['event_time'] ?? now()->timestamp,
                 'event_id'   => $eventId,
                 'user'       => $user,
-                'page'       => ['url' => $url],
+                'page'       => ['url' => self::scalar($url)],
             ];
 
             $properties = self::buildProperties($customData);
@@ -129,25 +130,52 @@ class TikTokConversionService
 
     private static function buildProperties(array $customData): array
     {
-        $ids = array_values(array_filter(
-            (array) ($customData['content_ids'] ?? []),
-            fn ($id) => $id !== null && $id !== ''
-        ));
+        $ids = collect((array) ($customData['content_ids'] ?? []))
+            ->flatten()
+            ->map(fn ($id) => self::scalar($id))
+            ->filter()
+            ->values()
+            ->all();
 
         $contents = array_map(
-            fn ($id) => ['content_id' => (string) $id, 'content_type' => 'product'],
+            fn ($id) => ['content_id' => $id, 'content_type' => 'product'],
             $ids
         );
 
+        $quantity = self::scalar($customData['num_items'] ?? null);
+
         return array_filter([
-            'currency'     => $customData['currency'] ?? null,
-            'value'        => isset($customData['value']) ? (float) $customData['value'] : null,
-            'content_type' => $customData['content_type'] ?? null,
-            'content_name' => $customData['content_name'] ?? null,
-            'order_id'     => isset($customData['order_id']) ? (string) $customData['order_id'] : null,
-            'quantity'     => $customData['num_items'] ?? null,
+            'currency'     => self::scalar($customData['currency'] ?? null),
+            'value'        => isset($customData['value']) && is_numeric($customData['value'])
+                ? (float) $customData['value']
+                : null,
+            'content_type' => self::scalar($customData['content_type'] ?? null),
+            'content_name' => self::scalar($customData['content_name'] ?? null),
+            'order_id'     => self::scalar($customData['order_id'] ?? null),
+            'quantity'     => $quantity !== null ? (int) $quantity : null,
             'contents'     => $contents ?: null,
         ], fn ($v) => $v !== null && $v !== '');
+    }
+
+    /**
+     * TikTok expects plain strings where Facebook accepts arrays.
+     * Arrays are flattened to their first non-empty scalar; anything else becomes null.
+     */
+    private static function scalar(mixed $value): ?string
+    {
+        if (is_array($value)) {
+            $value = collect($value)
+                ->flatten()
+                ->first(fn ($v) => is_scalar($v) && $v !== '');
+        }
+
+        if (! is_scalar($value)) {
+            return null;
+        }
+
+        $value = (string) $value;
+
+        return $value === '' ? null : $value;
     }
 
     /** 01712345678 -> +8801712345678 (TikTok hashes the E.164 number). */

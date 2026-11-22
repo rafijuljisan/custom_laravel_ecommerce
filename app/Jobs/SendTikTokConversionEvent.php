@@ -44,14 +44,24 @@ class SendTikTokConversionEvent implements ShouldQueue
 
             // TikTok answers HTTP 200 with {"code": 0} on success; any other code is an error.
             $code = is_array($body) ? ($body['code'] ?? null) : null;
-            $ok   = $response->successful() && $code !== null && (int) $code === 0;
+            $ok   = $response->successful() && is_scalar($code) && (int) $code === 0;
 
             $message = null;
             if (! $ok) {
-                $detail  = is_array($body) ? ($body['message'] ?? $body['error'] ?? null) : null;
+                $detail = is_array($body) ? ($body['message'] ?? $body['error'] ?? null) : null;
+
+                // The detail can be an array/object (e.g. nested error from the worker or TikTok).
+                if (is_array($detail)) {
+                    $detail = json_encode($detail, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                }
+
+                $codeText = is_scalar($code) ? (string) $code : null;
+
                 $message = $detail
-                    ? 'TikTok error' . ($code !== null ? " ({$code})" : '') . ': ' . $detail
+                    ? 'TikTok error' . ($codeText !== null ? " ({$codeText})" : '') . ': ' . $detail
                     : 'TikTok worker returned HTTP ' . $status;
+
+                $message = mb_substr($message, 0, 1000);
             }
 
             $event->update([
