@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Ocean Body Mist — ঘামের দুর্গন্ধ নিয়ন্ত্রণে মিনারেল বডি মিস্ট কম্বো</title>
-<meta name="description" content="পটাশিয়াম অ্যালাম মিনারেল বেসে তৈরি Ocean Body Mist। বগল, পা ও শরীরের ঘামের দুর্গন্ধ নিয়ন্ত্রণে সহায়ক। Blue Breeze + Pink Blossom কম্বো — ক্যাশ অন ডেলিভারি।">
+<meta name="description" content="পারফিউম মেরেও গায়ের গন্ধ যায় না? পটাশিয়াম অ্যালাম মিনারেল বেসে তৈরি Ocean Body Mist বগল, পা ও শরীরের দুর্গন্ধ নিয়ন্ত্রণে সহায়ক। Blue Breeze + Pink Blossom কম্বো — ক্যাশ অন ডেলিভারি।">
 <meta property="og:title" content="Ocean Body Mist — Fresh · Dry · Confident">
 <meta property="og:description" content="পটাশিয়াম অ্যালাম মিনারেল বেসড বডি মিস্ট কম্বো — মাত্র ৳{{ number_format($product->effective_price, 0) }}">
 @php
@@ -99,28 +99,28 @@ ttqTrack('ViewContent', { content_ids: ['{{ $product->id }}'], content_type: 'pr
 
 <style>
 :root {
-  /* Theme: midnight navy + champagne gold on ivory, emerald reserved for actions */
-  --navy: #101b2e;
-  --navy-dark: #0a1220;
-  --blue: #8f6a2a;           /* antique gold accent (labels, numbers, focus) */
-  --blue-soft: #f8f3e8;
-  --blue-mid: #e8dcc0;
-  --pink: #0f6b4f;           /* CTA emerald: buttons, badge, small accents */
-  --pink-dark: #0a5039;
-  --pink-soft: #e6f3ee;
+  /* Theme: deep sea teal + brushed bronze on pearl, terracotta reserved for actions */
+  --navy: #0b2a2f;
+  --navy-dark: #061a1e;
+  --blue: #a8743a;           /* bronze accent (labels, numbers, focus) */
+  --blue-soft: #f1f6f4;
+  --blue-mid: #cfe0dc;
+  --pink: #c2562b;           /* CTA terracotta: buttons, badge, small accents */
+  --pink-dark: #9e421e;
+  --pink-soft: #fbece4;
   --sky: #2f6f9f;            /* Blue Breeze variant only */
   --sky-soft: #ebf3f9;
   --rose: #a63d63;           /* Pink Blossom variant only */
   --rose-soft: #f8edf1;
-  --gold: #b98a3e;
-  --ink: #0e1726;
-  --text: #2c3340;
-  --muted: #667085;
-  --line: #e2ddd0;
-  --bg-alt: #faf8f3;
+  --gold: #c9954a;
+  --ink: #0c1a1d;
+  --text: #2b3a3d;
+  --muted: #5f7073;
+  --line: #dde5e2;
+  --bg-alt: #f6f9f7;
   --r: 4px;
   --font: 'Noto Sans Bengali', sans-serif;
-  --accent-line: linear-gradient(90deg, #8f6a2a, #d6b46a 50%, #8f6a2a);
+  --accent-line: linear-gradient(90deg, #a8743a, #e3bd7f 50%, #a8743a);
 }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { scroll-behavior: smooth; font-size: 17px; }
@@ -232,7 +232,7 @@ button, input, select, textarea { font-family: inherit; }
 }
 
 /* Small wave line under the hero — echoes the ocean curves on the label */
-.hero::after { content: ''; display: block; height: 14px; margin-top: 26px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='14' viewBox='0 0 64 14'%3E%3Cpath d='M0 7 Q16 0 32 7 T64 7' fill='none' stroke='%238f6a2a' stroke-width='1.6' stroke-opacity='.6'/%3E%3Cpath d='M0 10 Q16 3 32 10 T64 10' fill='none' stroke='%23101b2e' stroke-width='1.2' stroke-opacity='.3'/%3E%3C/svg%3E") repeat-x center / 64px 14px; }
+.hero::after { content: ''; display: block; height: 14px; margin-top: 26px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='14' viewBox='0 0 64 14'%3E%3Cpath d='M0 7 Q16 0 32 7 T64 7' fill='none' stroke='%23a8743a' stroke-width='1.6' stroke-opacity='.6'/%3E%3Cpath d='M0 10 Q16 3 32 10 T64 10' fill='none' stroke='%230b2a2f' stroke-width='1.2' stroke-opacity='.3'/%3E%3C/svg%3E") repeat-x center / 64px 14px; }
 
 @media (max-width: 520px) {
   .gallery-thumb { flex-basis: 52px; height: 52px; }
@@ -255,6 +255,33 @@ button, input, select, textarea { font-family: inherit; }
 .section-head::before { content: "০" counter(sec, bengali); display: block; width: fit-content; font-size: .95rem; font-weight: 800; color: var(--blue); letter-spacing: .12em; padding-bottom: 3px; margin-bottom: 8px; border-bottom: 3px solid; border-image: var(--accent-line) 1; }
 .section-title { font-size: clamp(1.4rem, 3.8vw, 1.9rem); font-weight: 800; line-height: 1.4; color: var(--navy); }
 .section-sub { font-size: 1rem; color: var(--muted); margin-top: 6px; }
+
+/* ── Problems (relatable situations) ── */
+.prob-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.prob-card { position: relative; overflow: hidden; background: #fff; border: 1px solid var(--line); border-radius: var(--r); padding: 18px 18px 16px; }
+.prob-card::before { content: '“'; position: absolute; top: -4px; right: 14px; font-family: Georgia, serif; font-size: 3.8rem; font-weight: 800; line-height: 1; color: var(--blue-mid); }
+.prob-say { font-weight: 800; font-size: 1.08rem; line-height: 1.55; color: var(--navy); padding-right: 30px; }
+.prob-desc { font-size: .95rem; color: var(--text); margin-top: 6px; }
+.prob-end { margin-top: 20px; text-align: center; font-weight: 800; font-size: 1.1rem; line-height: 1.6; color: var(--navy); }
+.prob-end span { color: var(--pink); }
+@media (min-width: 640px) { .prob-grid { grid-template-columns: 1fr 1fr; } }
+
+/* ── Perfume vs Ocean comparison ── */
+.vs-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.vs-col { position: relative; overflow: hidden; background: #fff; border: 1px solid var(--line); border-radius: var(--r); padding: 20px 18px; }
+.vs-col h3 { font-size: 1.15rem; font-weight: 800; color: var(--navy); margin-bottom: 4px; }
+.vs-tag { font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+.vs-col ul { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.vs-col li { display: flex; gap: 10px; align-items: flex-start; font-size: .98rem; line-height: 1.6; color: var(--text); }
+.vs-col li::before { content: '✕'; flex: 0 0 18px; font-weight: 800; color: #b42318; }
+.vs-col.good { background: var(--navy); border-color: var(--navy); box-shadow: 6px 6px 0 var(--blue-mid); }
+.vs-col.good::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--accent-line); }
+.vs-col.good h3 { color: #fff; }
+.vs-col.good .vs-tag { color: var(--blue-mid); }
+.vs-col.good li { color: rgba(255,255,255,.9); }
+.vs-col.good li::before { content: '✓'; color: #7be0b5; }
+.vs-note { margin-top: 16px; font-size: .9rem; color: var(--muted); text-align: center; }
+@media (min-width: 720px) { .vs-grid { grid-template-columns: 1fr 1fr; gap: 20px; } }
 
 /* ── Fragrances ── */
 .frag-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
@@ -460,7 +487,7 @@ button[type=submit]:disabled { opacity: .6; }
 .faq-item.open .faq-answer { max-height: 520px; }
 
 /* ── Footer ── */
-.foot { background: var(--navy-dark); color: #b3bfda; padding: 26px 16px; text-align: center; font-size: .88rem; border-top: 4px solid; border-image: var(--accent-line) 1; }
+.foot { background: var(--navy-dark); color: #a9c4c0; padding: 26px 16px; text-align: center; font-size: .88rem; border-top: 4px solid; border-image: var(--accent-line) 1; }
 .foot-brand { color: #fff; font-size: 1.1rem; font-weight: 800; margin-bottom: 4px; }
 
 /* ── Sticky order bar ── */
@@ -542,17 +569,19 @@ button[type=submit]:disabled { opacity: .6; }
 
       <div class="hero-info">
         <div class="hero-kicker"><span>Ocean Body Mist</span><span>Blue Breeze + Pink Blossom</span><span>১০০ মি.লি.</span></div>
-        <h1 class="hero-headline">ঘামের দুর্গন্ধের অস্বস্তি থেকে <span>স্বস্তি</span> — প্রতিদিনের সতেজতায়</h1>
-        <p class="hero-sub">পটাশিয়াম অ্যালাম মিনারেল বেসে তৈরি বডি মিস্ট। বগল, পা ও শরীরের দুর্গন্ধপ্রবণ স্থানে ব্যবহার করুন।</p>
+
+        <h1 class="hero-headline">পারফিউমে শুধু গন্ধ ঢাকছেন, <span>দুর্গন্ধের সমস্যা</span> থেকেই যাচ্ছে?</h1>
+
+        <p class="hero-sub">সুগন্ধ দিয়ে দুর্গন্ধ ঢাকার বদলে বেছে নিন Potassium Alum Mineral-Based Ocean Body Mist। ঘামের দুর্গন্ধ নিয়ন্ত্রণে সহায়ক, বগল, পা ও শরীরের দুর্গন্ধপ্রবণ স্থানে ব্যবহার করুন।</p>
 
         <div class="label-strip" aria-label="Fresh Dry Confident">
           <div>Fresh</div><div>Dry</div><div>Confident</div>
         </div>
 
         <ul class="hero-points">
-          <li><span><b>মিনারেল বেস:</b> পটাশিয়াম অ্যালাম ঘামের গন্ধ সৃষ্টিকারী ব্যাকটেরিয়ার কার্যক্রম নিয়ন্ত্রণে সহায়তা করে।</span></li>
-          <li><span><b>বহুমুখী ব্যবহার:</b> বগল, পা ও শরীর — এক বোতলেই।</span></li>
-          <li><span><b>নারী-পুরুষ উভয়ের জন্য</b> — সহজ স্প্রে, ধোয়ার প্রয়োজন নেই।</span></li>
+          <li><span><b>শুধু গন্ধ ঢাকা না:</b> দুর্গন্ধ সৃষ্টিকারী ব্যাকটেরিয়ার কার্যক্রম নিয়ন্ত্রণে সহায়ক।</span></li>
+          <li><span><b>এক বোতলেই সব:</b> বগল, পা ও শরীরের যত্ন।</span></li>
+          <li><span><b>নারী-পুরুষ সবার জন্য</b> — স্প্রে করুন, ধোয়ার ঝামেলা নেই।</span></li>
         </ul>
 
         <div class="price-card">
@@ -577,6 +606,73 @@ button[type=submit]:disabled { opacity: .6; }
         </div>
       </div>
 
+    </div>
+  </div>
+</section>
+
+{{-- ══ PROBLEMS (relatable) ══ --}}
+<section class="section section-alt">
+  <div class="container">
+    <div class="section-head reveal">
+      <h2 class="section-title">এই কথাগুলো কি আপনার সাথেও মেলে?</h2>
+      <p class="section-sub">লজ্জার কিছু নেই, অনেকেরই এমন হয়।</p>
+    </div>
+    <div class="prob-grid reveal">
+      <div class="prob-card">
+        <div class="prob-say">শীতে ঠান্ডা পানিতে গোসল? আজ থাক, কাল করব!</div>
+        <p class="prob-desc">শীতে গোসলটা দুই-তিন দিন পিছিয়ে যায়। ঘাম কম মনে হলেও গায়ের গন্ধটা কিন্তু থেকেই যায়।</p>
+      </div>
+      <div class="prob-card">
+        <div class="prob-say">গন্ধ লাগছে? ঘামের ওপরই পারফিউম মেরে দিই!</div>
+        <p class="prob-desc">ঘাম আর পারফিউম মিলে অনেক সময় গন্ধটা আরও বিদঘুটে হয়ে যায়। পারফিউম গন্ধ ঢাকে, কারণটা তো থেকেই যায়।</p>
+      </div>
+      <div class="prob-card">
+        <div class="prob-say">সোয়েটার, জ্যাকেট, জুতা-মোজা — সারাদিন গরমে ঢাকা!</div>
+        <p class="prob-desc">শীতের ভারী পোশাকে বগল আর মোজার ভেতরে পা ঘেমে থাকে। জুতা খুললেই অস্বস্তি।</p>
+      </div>
+      <div class="prob-card">
+        <div class="prob-say">কাছে গিয়ে কথা বলতে বা পাশে বসতে সংকোচ লাগে</div>
+        <p class="prob-desc">অফিসে, আড্ডায় বা ভ্রমণে মনে হয়, কেউ কিছু ভাবছে না তো? এই চিন্তাটাই সবচেয়ে বিরক্তিকর।</p>
+      </div>
+    </div>
+    <p class="prob-end reveal">তাহলে সমাধান কী? <span>গন্ধ ঢাকা না, গন্ধের কারণ নিয়ন্ত্রণে যত্ন নিন।</span></p>
+  </div>
+</section>
+
+{{-- ══ SOLUTION: PERFUME vs OCEAN ══ --}}
+<section class="section">
+  <div class="container">
+    <div class="section-head reveal">
+      <h2 class="section-title">শুধু পারফিউম নাকি Ocean Body Mist?</h2>
+      <p class="section-sub">দুটোর পার্থক্যটা একবার দেখে নিন।</p>
+    </div>
+    <div class="vs-grid reveal">
+      <div class="vs-col">
+        <h3>শুধু পারফিউম</h3>
+        <div class="vs-tag">Only Fragrance</div>
+        <ul>
+          <li>গন্ধ ঢাকার চেষ্টা করে, কিন্তু দুর্গন্ধের কারণ যেমন ছিল তেমনই থাকে।</li>
+          <li>ঘামের গন্ধের সাথে মিশে কিছুক্ষণ পর আরও অস্বস্তিকর হতে পারে।</li>
+          <li>বারবার স্প্রে করতে হয়, তবুও মনে খচখচ থাকে।</li>
+        </ul>
+      </div>
+      <div class="vs-col good">
+        <h3>Ocean Body Mist</h3>
+        <div class="vs-tag">Mineral-Based Odor Care</div>
+        <ul>
+          <li>পটাশিয়াম অ্যালাম, যা দুর্গন্ধ সৃষ্টিকারী ব্যাকটেরিয়ার কার্যক্রম নিয়ন্ত্রণে সহায়ক।</li>
+          <li>সাথে পাচ্ছেন Blue Breeze ও Pink Blossom-এর সতেজ সুগন্ধ।</li>
+          <li>বগল, পা ও শরীর — এক বোতলেই যত্ন।</li>
+          <li>পরিষ্কার ও শুকনো ত্বকে স্প্রে করুন। শীত-গরম সব ঋতুতে।</li>
+        </ul>
+      </div>
+    </div>
+    <p class="vs-note reveal">* এটি গোসল ও নিয়মিত পরিচ্ছন্নতার বিকল্প নয়, প্রতিদিনের রুটিনে বাড়তি যত্ন।</p>
+    <div class="cta-wrap reveal" style="margin-top:20px;">
+      <button type="button" class="cta-btn" onclick="scrollToOrder()">
+        আজই অর্ডার করুন — ৳{{ number_format($price, 0) }}
+        <small>পণ্য হাতে পেয়ে মূল্য পরিশোধ করুন</small>
+      </button>
     </div>
   </div>
 </section>
@@ -607,29 +703,29 @@ button[type=submit]:disabled { opacity: .6; }
 <section class="section">
   <div class="container">
     <div class="section-head reveal">
-      <h2 class="section-title">Ocean Body Mist কেন ব্যবহার করবেন?</h2>
+      <h2 class="section-title">Ocean Body Mist কেন আলাদা?</h2>
       <p class="section-sub">ঘাম স্বাভাবিক। কিন্তু ঘামের গন্ধের অস্বস্তি নিয়ন্ত্রণে রাখা যায়।</p>
     </div>
     <div class="benefit-list reveal">
-      <div class="benefit">
+            <div class="benefit">
         <div class="benefit-no">০১</div>
-        <div><div class="benefit-title">ঘামের দুর্গন্ধ নিয়ন্ত্রণে সহায়ক</div><div class="benefit-desc">পটাশিয়াম অ্যালাম দুর্গন্ধ সৃষ্টিকারী ব্যাকটেরিয়ার কার্যক্রম নিয়ন্ত্রণে সহায়তা করে।</div></div>
+        <div><div class="benefit-title">শুধু গন্ধ ঢেকে রাখা নয়</div><div class="benefit-desc">দুর্গন্ধ সৃষ্টিকারী ব্যাকটেরিয়ার কার্যক্রম নিয়ন্ত্রণে সহায়ক। তাই শুধু সুগন্ধ নয়, কারণ ধরেও যত্ন।</div></div>
       </div>
       <div class="benefit">
         <div class="benefit-no">০২</div>
-        <div><div class="benefit-title">পটাশিয়াম অ্যালাম মিনারেল বেস</div><div class="benefit-desc">Potassium Alum একটি মিনারেল সল্ট, যা বিভিন্ন Personal Care Product-এ ব্যবহৃত হয়।</div></div>
+        <div><div class="benefit-title">পটাশিয়াম অ্যালাম মিনারেল কেয়ার</div><div class="benefit-desc">Potassium Alum একটি মিনারেল সল্ট, যা বিভিন্ন Personal Care Product-এ ব্যবহৃত হয়।</div></div>
       </div>
       <div class="benefit">
         <div class="benefit-no">০৩</div>
-        <div><div class="benefit-title">বহুমুখী ব্যবহার</div><div class="benefit-desc">শুধু বগল নয় — পা ও শরীরের অন্যান্য দুর্গন্ধপ্রবণ স্থানেও ব্যবহার করুন।</div></div>
+        <div><div class="benefit-title">বগল, পা ও শরীর — এক বোতলেই</div><div class="benefit-desc">আলাদা আলাদা প্রোডাক্টের ঝামেলা নেই। দুর্গন্ধপ্রবণ যেকোনো জায়গায় ব্যবহার করুন।</div></div>
       </div>
       <div class="benefit">
         <div class="benefit-no">০৪</div>
-        <div><div class="benefit-title">সহজ স্প্রে</div><div class="benefit-desc">গোসলের পর বা বাইরে যাওয়ার আগে প্রয়োজনীয় স্থানে স্প্রে করুন।</div></div>
+        <div><div class="benefit-title">শীত-গরম সব ঋতুতেই</div><div class="benefit-desc">ঋতু যাই হোক, প্রতিদিনের Odor Care রুটিনে রাখুন।</div></div>
       </div>
       <div class="benefit">
         <div class="benefit-no">০৫</div>
-        <div><div class="benefit-title">নারী ও পুরুষ উভয়ের জন্য</div><div class="benefit-desc">ব্যক্তিগত পরিচ্ছন্নতার দৈনন্দিন রুটিনে সবাই ব্যবহার করতে পারবেন।</div></div>
+        <div><div class="benefit-title">সতেজতায় আত্মবিশ্বাসী থাকুন</div><div class="benefit-desc">অফিস, আড্ডা, ভ্রমণ কিংবা সারাদিনের ব্যস্ততায় নিশ্চিন্তে থাকুন।</div></div>
       </div>
     </div>
     <div class="cta-wrap reveal" style="margin-top:20px;">
@@ -907,6 +1003,14 @@ button[type=submit]:disabled { opacity: .6; }
       <div class="faq-item">
         <button type="button" class="faq-question" onclick="toggleFaq(this)">সংবেদনশীল ত্বকে ব্যবহার করা যাবে?<span class="faq-icon">+</span></button>
         <div class="faq-answer"><div class="faq-answer-inner">সংবেদনশীল ত্বকে ব্যবহারের আগে ছোট জায়গায় Patch Test করুন। কোনো অস্বস্তি বা জ্বালাপোড়া হলে ব্যবহার বন্ধ করুন। খোলা ক্ষত বা জ্বালাপোড়াযুক্ত ত্বকে ব্যবহার করবেন না।</div></div>
+      </div>
+      <div class="faq-item">
+        <button type="button" class="faq-question" onclick="toggleFaq(this)">শীতে তো ঘাম কম হয়, তখনও কি লাগবে?<span class="faq-icon">+</span></button>
+        <div class="faq-answer"><div class="faq-answer-inner">শীতে ঘাম কম মনে হলেও ভারী পোশাক আর জুতা-মোজার ভেতরে শরীর ঘেমে থাকে। তাই শীত-গরম সব ঋতুতেই বগল, পা ও শরীরের দুর্গন্ধজনিত অস্বস্তি কমাতে এটি ব্যবহার করতে পারেন।</div></div>
+      </div>
+      <div class="faq-item">
+        <button type="button" class="faq-question" onclick="toggleFaq(this)">আমি তো পারফিউম ব্যবহার করি, তাহলে আলাদা এটা কেন?<span class="faq-icon">+</span></button>
+        <div class="faq-answer"><div class="faq-answer-inner">পারফিউম মূলত সুগন্ধ দেয়। ঘামের গন্ধের ওপর স্প্রে করলে দুটো গন্ধ মিশে অনেক সময় আরও অস্বস্তিকর হতে পারে। Ocean Body Mist-এর পটাশিয়াম অ্যালাম দুর্গন্ধ সৃষ্টিকারী ব্যাকটেরিয়ার কার্যক্রম নিয়ন্ত্রণে সহায়ক, সাথে সুগন্ধও পাবেন। এটি গোসল ও নিয়মিত পরিচ্ছন্নতার বিকল্প নয়।</div></div>
       </div>
       <div class="faq-item">
         <button type="button" class="faq-question" onclick="toggleFaq(this)">Cash on Delivery আছে?<span class="faq-icon">+</span></button>
