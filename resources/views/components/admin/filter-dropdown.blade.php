@@ -37,13 +37,13 @@
 
     <button type="button" @click="toggle()"
         aria-haspopup="true" :aria-expanded="open.toString()"
-        class="w-full lg:w-auto flex items-center justify-between lg:justify-start gap-1.5 px-3 py-2.5 rounded-xl border text-sm font-semibold transition whitespace-nowrap
-               {{ $active ? 'border-primary-300 bg-primary-50 text-primary-700' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50' }}">
+        class="w-full lg:w-auto flex items-center justify-between lg:justify-start gap-1.5 px-3 h-9 rounded-sm border text-sm font-medium transition-colors whitespace-nowrap
+               {{ $active ? 'border-primary-400 bg-primary-50 text-primary-700' : 'border-dashed border-gray-300 bg-white text-gray-600 hover:bg-gray-50' }}">
         <span class="flex items-center gap-1.5 min-w-0">
             @if ($count)
-                <span class="min-w-[18px] h-[18px] px-1 rounded-full bg-primary-600 text-white text-[10px] font-black inline-flex items-center justify-center">{{ $count }}</span>
+                <span class="min-w-[16px] h-4 px-1 rounded-sm bg-primary-600 text-white text-[10px] font-bold inline-flex items-center justify-center">{{ $count }}</span>
             @elseif ($active)
-                <span class="w-2 h-2 rounded-full bg-primary-600 shrink-0"></span>
+                <span class="w-2 h-2 bg-primary-600 shrink-0"></span>
             @else
                 <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
@@ -66,7 +66,7 @@
          x-transition:leave-start="opacity-100 scale-100"
          x-transition:leave-end="opacity-0 scale-95"
          :class="right ? 'right-0 origin-top-right' : 'left-0 origin-top-left'"
-         class="absolute z-30 mt-2 {{ $width }} max-w-[calc(100vw-2rem)] max-h-72 overflow-y-auto bg-white border border-gray-100 rounded-xl shadow-lg p-2">
+         class="absolute z-30 mt-1 {{ $width }} max-w-[calc(100vw-2rem)] max-h-72 overflow-y-auto bg-white border border-gray-200 rounded-sm shadow-lg p-1">
         {{ $slot }}
     </div>
 </div>

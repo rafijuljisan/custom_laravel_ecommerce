@@ -18,10 +18,10 @@
     animation: skShimmer 1.6s ease-in-out infinite;
 }
 
-/* ── Admin form primitives (shared by product form and future admin forms) ── */
+/* ── Admin form primitives (flat, square, compact) ── */
 @layer components {
     .admin-card {
-        @apply rounded-xl border border-gray-200 bg-white p-5;
+        @apply rounded-sm border border-gray-200 bg-white p-3;
     }
     .admin-card-title {
         @apply text-sm font-semibold text-gray-900;
@@ -30,22 +30,22 @@
         @apply mt-0.5 text-xs text-gray-500;
     }
     .admin-label {
-        @apply mb-1.5 block text-xs font-medium text-gray-600;
+        @apply mb-1 block text-xs font-medium text-gray-600;
     }
     .admin-input {
-        @apply block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-400 shadow-none transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 disabled:bg-gray-50 disabled:text-gray-400;
+        @apply block w-full rounded-sm border border-gray-300 bg-white px-2.5 py-1.5 text-sm text-gray-900 placeholder-gray-400 shadow-none transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 disabled:bg-gray-50 disabled:text-gray-400;
     }
     .admin-input-error {
         @apply border-red-400 bg-red-50/40 focus:border-red-500 focus:ring-red-500;
     }
     .admin-hint {
-        @apply mt-1.5 text-xs text-gray-500;
+        @apply mt-1 text-xs text-gray-500;
     }
     .admin-error {
-        @apply mt-1.5 text-xs font-medium text-red-600;
+        @apply mt-1 text-xs font-medium text-red-600;
     }
     .admin-btn {
-        @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:opacity-60;
+        @apply inline-flex items-center justify-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1 disabled:opacity-60;
     }
     .admin-btn-primary {
         @apply bg-primary-600 text-white hover:bg-primary-700;
@@ -54,6 +54,119 @@
         @apply border border-gray-300 bg-white text-gray-700 hover:bg-gray-50;
     }
     .admin-btn-dashed {
-        @apply flex-1 rounded-lg border border-dashed border-gray-300 py-2 text-sm font-medium text-gray-500 transition hover:border-primary-400 hover:text-primary-600;
+        @apply flex-1 rounded-sm border border-dashed border-gray-300 py-1.5 text-sm font-medium text-gray-500 transition-colors hover:border-primary-400 hover:text-primary-600;
     }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   ADMIN SQUARE / FLAT THEME
+   Applies ONLY inside <body class="admin-ui"> so the storefront is
+   untouched. Tune the whole admin by changing --admin-radius.
+   ═══════════════════════════════════════════════════════════════ */
+.admin-ui {
+    --admin-radius: 2px;
+}
+
+/* Squared corners: also catches responsive variants like sm:rounded-xl.
+   rounded-full is intentionally untouched (spinners, dots, avatars). */
+.admin-ui .rounded,
+.admin-ui [class*="rounded-md"],
+.admin-ui [class*="rounded-lg"],
+.admin-ui [class*="rounded-xl"],
+.admin-ui [class*="rounded-2xl"],
+.admin-ui [class*="rounded-3xl"] {
+    border-radius: var(--admin-radius);
+}
+
+.admin-ui [class*="rounded-t-lg"],
+.admin-ui [class*="rounded-t-xl"],
+.admin-ui [class*="rounded-t-2xl"],
+.admin-ui [class*="rounded-t-3xl"] {
+    border-top-left-radius: var(--admin-radius);
+    border-top-right-radius: var(--admin-radius);
+}
+
+.admin-ui [class*="rounded-b-lg"],
+.admin-ui [class*="rounded-b-xl"],
+.admin-ui [class*="rounded-b-2xl"],
+.admin-ui [class*="rounded-b-3xl"] {
+    border-bottom-left-radius: var(--admin-radius);
+    border-bottom-right-radius: var(--admin-radius);
+}
+
+/* Flat surfaces: soft shadows removed (rings still work because we only
+   touch the shadow variables). Popups keep one small, tight shadow. */
+.admin-ui .shadow,
+.admin-ui .shadow-sm,
+.admin-ui .shadow-md {
+    --tw-shadow: 0 0 #0000;
+    --tw-shadow-colored: 0 0 #0000;
+}
+
+.admin-ui .shadow-lg,
+.admin-ui .shadow-xl,
+.admin-ui .shadow-2xl {
+    --tw-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    --tw-shadow-colored: 0 2px 6px var(--tw-shadow-color);
+}
+
+/* Compact tables everywhere. Add class="keep-padding" to a <table> to opt out. */
+.admin-ui table:not(.keep-padding) :is(th, td) {
+    padding: 0.5rem 0.75rem;
+}
+
+.admin-ui table:not(.keep-padding) thead th {
+    background-color: #f3f4f6;
+    border-bottom: 1px solid #d1d5db;
+}
+
+/* ── Admin type scale (tune the whole admin from here) ── */
+.admin-ui {
+    --admin-fs-sm: 0.9375rem;  /* text-sm      -> 15px   */
+    --admin-fs-xs: 0.8125rem;  /* text-xs      -> 13px   */
+    --admin-fs-2xs: 0.75rem;   /* text-[11px]  -> 12px   */
+    --admin-fs-3xs: 0.6875rem; /* text-[9-10px]-> 11px   */
+    font-size: 14px;
+}
+
+.admin-ui .text-sm {
+    font-size: var(--admin-fs-sm);
+    line-height: 1.375rem;
+}
+
+.admin-ui .text-xs {
+    font-size: var(--admin-fs-xs);
+    line-height: 1.25rem;
+}
+
+.admin-ui [class*="text-[11px]"] {
+    font-size: var(--admin-fs-2xs);
+    line-height: 1rem;
+}
+
+.admin-ui [class*="text-[10px]"],
+.admin-ui [class*="text-[9px]"] {
+    font-size: var(--admin-fs-3xs);
+    line-height: 1rem;
+}
+
+/* ── Flat feel: no hover lift, no blur ── */
+.admin-ui [class*="hover:-translate-y"]:hover {
+    transform: none;
+}
+
+.admin-ui [class*="backdrop-blur"] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+/* ── Square scrollbars + selection colour ── */
+.admin-ui ::-webkit-scrollbar { width: 8px; height: 8px; }
+.admin-ui ::-webkit-scrollbar-track { background: #f3f4f6; }
+.admin-ui ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 0; }
+.admin-ui ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+.admin-ui ::selection {
+    background: var(--color-primary-200, #c7d2fe);
+    color: #111827;
 }

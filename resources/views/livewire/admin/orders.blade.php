@@ -1,13 +1,13 @@
-<div class="space-y-5" x-data x-on:open-new-tab.window="window.open($event.detail.url, '_blank')">
+<div class="space-y-3" x-data x-on:open-new-tab.window="window.open($event.detail.url, '_blank')">
 
     {{-- ============================================================
          Page Header & Global Actions
     ============================================================ --}}
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
             <div class="flex items-center gap-3">
-                <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Orders Management</h1>
-                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <h1 class="text-xl font-bold text-slate-900 tracking-tight">Orders Management</h1>
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Realtime Sync
                 </span>
             </div>
@@ -195,10 +195,10 @@
             'delivered'     => ['Delivered',        'border-emerald-500 text-emerald-700', 'bg-emerald-500 text-white', 'bg-emerald-100 text-emerald-700'],
         ];
     @endphp
-    <div class="flex items-center justify-between border-b border-slate-200 overflow-x-auto mb-4 hide-scrollbar">
+    <div class="flex items-center justify-between border-b border-slate-200 overflow-x-auto hide-scrollbar">
         <div class="flex items-center gap-2 min-w-max">
             <button type="button" wire:click="toggleMacro('all')"
-                class="flex items-center gap-2 px-4 py-3 border-b-2 font-bold text-xs transition {{ empty($macroFilters) ? 'border-slate-800 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300' }}">
+                class="flex items-center gap-2 px-3 py-2 border-b-2 font-semibold text-sm transition {{ empty($macroFilters) ? 'border-slate-800 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300' }}">
                 <span>All Orders</span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-black {{ empty($macroFilters) ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600' }}">{{ number_format($macroCounts['all']) }}</span>
             </button>
@@ -206,7 +206,7 @@
             @foreach ($macroTabs as $key => [$label, $onClass, $badgeOn, $badgeOff])
                 @php $isOn = in_array($key, $macroFilters, true); @endphp
                 <button type="button" wire:key="macro-tab-{{ $key }}" wire:click="toggleMacro('{{ $key }}')"
-                    class="flex items-center gap-2 px-4 py-3 border-b-2 font-bold text-xs transition {{ $isOn ? $onClass : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300' }}">
+                    class="flex items-center gap-2 px-3 py-2 border-b-2 font-semibold text-sm transition {{ $isOn ? $onClass : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300' }}">
                     <span>{{ $label }}</span>
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-black {{ $isOn ? $badgeOn : $badgeOff }}">{{ number_format($macroCounts[$key]) }}</span>
                 </button>
@@ -223,7 +223,7 @@
     {{-- ============================================================
          4 Spacious, Balanced KPI Cards (Optimized Vertical Space)
     ============================================================ --}}
-    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mb-4">
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
         {{-- Card 1: Gross Volume & GMV --}}
         <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-300 flex flex-col justify-between cursor-pointer" wire:click="resetFilters">
             <div class="flex items-center justify-between mb-2">

@@ -1,11 +1,11 @@
 @php
     // ---- Brand styling: uses the primary-* CSS variables from tailwind.config.js ----
-    $activeClasses = 'bg-primary-600 border-primary-600 text-white shadow-sm';
+    $activeClasses = 'bg-primary-600 border-primary-600 text-white';
     $hoverClasses  = 'hover:bg-primary-50 hover:text-primary-700 hover:border-primary-100';
     $focusClasses  = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1';
     // ---------------------------------------------------------------------------------
 
-    $baseClasses     = 'inline-flex h-9 min-w-[2.25rem] items-center justify-center rounded-full border px-3 text-sm font-medium transition-colors duration-150';
+    $baseClasses     = 'inline-flex h-7 min-w-[1.75rem] items-center justify-center rounded-sm border px-2 text-xs font-medium transition-colors duration-150';
     $idleClasses     = 'border-gray-200 bg-white text-gray-600';
     $disabledClasses = 'border-gray-200 bg-gray-50 text-gray-300 cursor-not-allowed';
     $pageName        = $paginator->getPageName();
@@ -19,10 +19,10 @@
 @endphp
 
 @if ($showWrapper)
-    <div class="flex flex-col items-center gap-3 py-3 md:flex-row md:justify-between">
+    <div class="flex flex-col items-center gap-2 py-2 md:flex-row md:justify-between">
 
         {{-- Results summary --}}
-        <div class="text-sm text-gray-500 md:min-w-[12rem]">
+        <div class="text-xs text-gray-500 md:min-w-[12rem]">
             @if ($total !== null && $paginator->count() > 0)
                 Showing <span class="font-semibold text-gray-700">{{ $paginator->firstItem() }}</span>
                 to <span class="font-semibold text-gray-700">{{ $paginator->lastItem() }}</span>
@@ -58,7 +58,7 @@
                 @isset($elements)
                     @foreach ($elements as $element)
                         @if (is_string($element))
-                            <span aria-disabled="true" class="hidden h-9 min-w-[2.25rem] select-none items-center justify-center text-sm text-gray-400 sm:inline-flex">{{ $element }}</span>
+                            <span aria-disabled="true" class="hidden h-7 min-w-[1.75rem] select-none items-center justify-center text-xs text-gray-400 sm:inline-flex">{{ $element }}</span>
                         @endif
 
                         @if (is_array($element))
@@ -107,7 +107,7 @@
                 <label for="per-page-{{ $pageName }}" class="text-sm text-gray-500">Per page</label>
                 <select id="per-page-{{ $pageName }}"
                         wire:model.live="perPage"
-                        class="h-9 rounded-full border border-gray-200 bg-white py-0 pl-3 pr-8 text-sm font-medium text-gray-600 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500">
+                        class="h-7 rounded-sm border border-gray-300 bg-white py-0 pl-2 pr-7 text-xs font-medium text-gray-600 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500">
                     @foreach ($perPageOptions as $option)
                         <option value="{{ $option }}">{{ $option }}</option>
                     @endforeach

@@ -1,8 +1,8 @@
-<div class="max-w-5xl mx-auto space-y-6">
+<div class="space-y-3">
 
     {{-- Page Header --}}
     <div>
-        <h1 class="text-2xl font-bold text-gray-900">Global Settings</h1>
+        <h1 class="text-xl font-bold text-gray-900 tracking-tight">Global Settings</h1>
         <p class="text-sm text-gray-500 mt-0.5">Manage your store's core configuration</p>
     </div>
 
@@ -15,7 +15,7 @@
         <form wire:submit="saveAllSettings" class="flex flex-col h-full">
 
             {{-- Tabs Navigation --}}
-            <div class="border-b border-gray-100 bg-gray-50/50 px-6 pt-4 flex gap-6 overflow-x-auto hide-scrollbar">
+            <div class="border-b border-gray-200 bg-gray-50 px-4 pt-3 flex gap-5 overflow-x-auto hide-scrollbar">
                 <button type="button" @click="activeTab = 'store'" :class="activeTab === 'store' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="pb-3 border-b-2 font-bold text-sm transition flex items-center gap-2 whitespace-nowrap">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                     Store Info
@@ -70,7 +70,7 @@
             </div>
 
             {{-- Tab Contents --}}
-            <div class="p-6 sm:p-8 flex-1">
+            <div class="p-4 sm:p-5 flex-1">
 
                 {{-- TAB: Store Info --}}
                 <div x-show="activeTab === 'store'" x-transition:enter="transition ease-out duration-200 delay-100" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" class="space-y-6" style="display: none;">
@@ -510,7 +510,7 @@
                             </div>
                         </div>
 
-                    </div> {{-- end shop name section --}}
+                    {{-- end shop name section --}}
 
                     <div x-show="$wire.store_theme === 'caravan'" x-cloak x-transition class="space-y-8">
 
@@ -1229,7 +1229,7 @@
                     </div>
                 </div>
 
-                <div x-show="activeTab === 'courier'" style="display: none;" class="border-t border-gray-100 pt-8">
+                <div x-show="activeTab === 'courier'" style="display: none;" class="border-t border-gray-200 mt-6 pt-6">
                     <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Steadfast Courier</h3>
                     <p class="text-xs text-gray-500 mb-5">
                         Credentials from your
@@ -1333,7 +1333,7 @@
             </div>
 
             {{-- Universal Footer / Save Button --}}
-            <div class="border-t border-gray-100 bg-gray-50 px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
+            <div class="border-t border-gray-200 bg-gray-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
                 <span class="text-xs text-gray-400 font-medium hidden sm:inline-block">Click save to apply changes across all tabs.</span>
                 <div class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
                     <button wire:click="clearCache"

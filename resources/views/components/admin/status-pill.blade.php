@@ -20,6 +20,6 @@
     $classes = $map[$status] ?? $default[$status] ?? 'bg-gray-100 text-gray-700';
 @endphp
 
-<span {{ $attributes->merge(['class' => "px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide inline-block $classes"]) }}>
+<span {{ $attributes->merge(['class' => "px-1.5 py-0.5 rounded-sm text-[10px] font-semibold uppercase tracking-wide inline-block $classes"]) }}>
     {{ str_replace('_', ' ', $status) }}
 </span>

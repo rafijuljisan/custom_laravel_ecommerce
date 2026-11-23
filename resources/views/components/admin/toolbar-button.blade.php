@@ -4,10 +4,10 @@
     $variants = [
         'default' => 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-50',
         'danger'  => 'bg-white border border-red-200 text-red-500 hover:bg-red-50',
-        'primary' => 'bg-primary-600 text-white hover:bg-primary-700 shadow-sm',
+        'primary' => 'bg-primary-600 text-white hover:bg-primary-700',
     ];
 
-    $base = 'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition';
+    $base = 'inline-flex items-center gap-1.5 px-3 h-9 rounded-sm text-sm font-medium transition-colors';
     $variantClasses = $variants[$variant] ?? $variants['default'];
     $disabledClasses = $disabled ? 'opacity-50 cursor-not-allowed pointer-events-none' : '';
 @endphp

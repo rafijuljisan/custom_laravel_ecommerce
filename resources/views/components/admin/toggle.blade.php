@@ -23,10 +23,10 @@
         aria-checked="{{ $on ? 'true' : 'false' }}"
         @if ($label) aria-label="{{ $label }}" @endif
         {{ $attributes->class([
-            'relative inline-flex shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors',
+            'relative inline-flex shrink-0 cursor-pointer rounded-sm border-2 border-transparent transition-colors',
             'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1',
             $track,
             $on ? $onClass : 'bg-gray-300',
         ]) }}>
-    <span class="{{ $knob }} inline-block transform rounded-full bg-white shadow transition {{ $on ? $shift : 'translate-x-0' }}"></span>
+    <span class="{{ $knob }} inline-block transform rounded-sm bg-white transition {{ $on ? $shift : 'translate-x-0' }}"></span>
 </button>

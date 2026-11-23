@@ -81,7 +81,7 @@
             placeholder="{{ $placeholder }}"
             autocomplete="off"
             @disabled($disabled)
-            class="w-full text-xs rounded-lg border border-gray-200 pl-2 pr-14 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white disabled:bg-gray-100 disabled:text-gray-400"
+            class="w-full text-xs rounded-sm border border-gray-300 pl-2 pr-14 py-1.5 focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 bg-white disabled:bg-gray-100 disabled:text-gray-400"
         >
 
         <div class="absolute inset-y-0 right-0 flex items-center gap-0.5 pr-1.5">
@@ -97,15 +97,15 @@
     </div>
 
     <div x-show="open" x-cloak x-transition.opacity.duration.100ms
-         class="absolute z-30 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden">
+         class="absolute z-30 mt-1 w-full bg-white border border-gray-200 rounded-sm shadow-lg overflow-hidden">
         <ul x-ref="list" class="max-h-56 overflow-y-auto py-1 text-xs">
             @foreach ($options as $option)
                 <li wire:key="{{ $model }}-opt-{{ $loop->index }}-{{ $option }}"
                     data-label="{{ $option }}"
                     x-show="matches($el.dataset.label)"
                     x-on:click="select($el.dataset.label)"
-                    class="px-3 py-2 cursor-pointer hover:bg-indigo-50 hover:text-indigo-700"
-                    :class="value === $el.dataset.label ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-gray-700'">
+                    class="px-2.5 py-1.5 cursor-pointer hover:bg-primary-50 hover:text-primary-700"
+                    :class="value === $el.dataset.label ? 'bg-primary-50 text-primary-700 font-bold' : 'text-gray-700'">
                     {{ $option }}
                 </li>
             @endforeach

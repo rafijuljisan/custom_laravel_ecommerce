@@ -12,10 +12,10 @@
                 x-transition:leave="transition ease-in duration-200"
                 x-transition:leave-start="opacity-100 translate-y-0 sm:translate-x-0"
                 x-transition:leave-end="opacity-0 -translate-y-2 sm:translate-y-0 sm:translate-x-6"
-                class="pointer-events-auto relative overflow-hidden flex items-start gap-3 px-4 py-3.5 bg-white border border-green-200 rounded-2xl shadow-lg shadow-green-900/10"
+                class="pointer-events-auto relative overflow-hidden flex items-start gap-2.5 px-3 py-2.5 bg-white border border-gray-200 border-l-4 border-l-green-500 rounded-sm shadow-lg"
                 style="display: none;"
             >
-                <div class="w-8 h-8 rounded-full bg-green-100 text-green-600 flex items-center justify-center shrink-0 mt-0.5">
+                <div class="w-6 h-6 rounded-sm bg-green-100 text-green-600 flex items-center justify-center shrink-0">
                     <span class="material-symbols-outlined text-[18px]">check_circle</span>
                 </div>
                 <div class="flex-1 min-w-0 pt-0.5">
@@ -26,7 +26,7 @@
                     <span class="material-symbols-outlined text-[18px]">close</span>
                 </button>
 
-                <div class="absolute bottom-0 left-0 h-[3px] bg-green-500 rounded-full toast-progress-bar"></div>
+                <div class="absolute bottom-0 left-0 h-[2px] bg-green-500 toast-progress-bar"></div>
             </div>
         @endif
 
@@ -41,10 +41,10 @@
                 x-transition:leave="transition ease-in duration-200"
                 x-transition:leave-start="opacity-100 translate-y-0 sm:translate-x-0"
                 x-transition:leave-end="opacity-0 -translate-y-2 sm:translate-y-0 sm:translate-x-6"
-                class="pointer-events-auto relative overflow-hidden flex items-start gap-3 px-4 py-3.5 bg-white border border-red-200 rounded-2xl shadow-lg shadow-red-900/10"
+                class="pointer-events-auto relative overflow-hidden flex items-start gap-2.5 px-3 py-2.5 bg-white border border-gray-200 border-l-4 border-l-red-500 rounded-sm shadow-lg"
                 style="display: none;"
             >
-                <div class="w-8 h-8 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0 mt-0.5">
+                <div class="w-6 h-6 rounded-sm bg-red-100 text-red-600 flex items-center justify-center shrink-0">
                     <span class="material-symbols-outlined text-[18px]">error</span>
                 </div>
                 <div class="flex-1 min-w-0 pt-0.5">
@@ -55,7 +55,7 @@
                     <span class="material-symbols-outlined text-[18px]">close</span>
                 </button>
 
-                <div class="absolute bottom-0 left-0 h-[3px] bg-red-500 rounded-full toast-progress-bar" style="animation-duration: 6s;"></div>
+                <div class="absolute bottom-0 left-0 h-[2px] bg-red-500 toast-progress-bar" style="animation-duration: 6s;"></div>
             </div>
         @endif
     </div>

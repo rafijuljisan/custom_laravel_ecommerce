@@ -90,11 +90,11 @@
         /* Sidebar scrollbar - light theme */
         .sidebar-scroll::-webkit-scrollbar { width: 5px; }
         .sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
-        .sidebar-scroll::-webkit-scrollbar-thumb { background: #E5E7EB; border-radius: 10px; }
+        .sidebar-scroll::-webkit-scrollbar-thumb { background: #E5E7EB; border-radius: 0; }
         .sidebar-scroll::-webkit-scrollbar-thumb:hover { background: #D1D5DB; }
     </style>
 </head>
-<body class="bg-gray-50 text-gray-800 antialiased" x-data="{ sidebarOpen: false }">
+<body class="admin-ui bg-gray-50 text-gray-800 antialiased" x-data="{ sidebarOpen: false }">
 
     <div class="absolute inset-0 bg-black/30 z-20 lg:hidden"
          x-show="sidebarOpen" x-transition.opacity @click="sidebarOpen = false" style="display: none;"></div>
@@ -102,17 +102,17 @@
     <div class="flex h-screen overflow-hidden">
 
         {{-- Sidebar (light theme) --}}
-        <aside class="fixed lg:static inset-y-0 left-0 z-30 w-64 bg-white text-gray-700 flex flex-col
-                      border-r border-gray-100 shadow-sm lg:shadow-none
+        <aside class="fixed lg:static inset-y-0 left-0 z-30 w-60 bg-white text-gray-700 flex flex-col
+                      border-r border-gray-200 shadow-lg lg:shadow-none
                       transform transition-transform duration-200 lg:translate-x-0"
                :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'">
 
-            <div class="px-6 py-5 border-b border-gray-100 flex items-center justify-between">
+            <div class="px-3 h-12 border-b border-gray-200 flex items-center justify-between">
                 <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2">
-                    <div class="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center">
+                    <div class="w-7 h-7 bg-primary-600 rounded-sm flex items-center justify-center">
                         <span class="text-white text-sm font-bold">S</span>
                     </div>
-                    <span class="text-lg font-bold tracking-tight text-gray-900">ShopAdmin</span>
+                    <span class="text-base font-bold tracking-tight text-gray-900">ShopAdmin</span>
                 </a>
                 <button @click="sidebarOpen = false" class="lg:hidden text-gray-400 hover:text-gray-700">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -121,10 +121,11 @@
                 </button>
             </div>
 
-                        <nav class="flex-1 px-4 py-5 overflow-y-auto sidebar-scroll space-y-1">
+                        <nav class="flex-1 px-2 py-2 overflow-y-auto sidebar-scroll space-y-0.5">
                 @php
                     $navItems = [
                         // --- TOP LEVEL (Priority & Most Used) ---
+                        ['type' => 'heading', 'label' => 'Main'],
                         [
                             'type'  => 'link',
                             'route' => 'admin.dashboard',
@@ -169,6 +170,7 @@
                         ],
 
                         // --- DROPDOWNS ---
+                        ['type' => 'heading', 'label' => 'Manage'],
                         [
                             'type'  => 'dropdown',
                             'label' => 'Catalog & Operations',
@@ -262,13 +264,17 @@
                 @foreach ($navItems as $item)
 
                     {{-- SINGLE LINK --}}
-                    @if ($item['type'] === 'link')
+                    @if ($item['type'] === 'heading')
+                    <p class="px-2.5 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">{{ $item['label'] }}</p>
+
+                    {{-- SINGLE LINK --}}
+                    @elseif ($item['type'] === 'link')
                         @if(!isset($item['can']) || auth()->user()->can($item['can']))
                             <a href="{{ route($item['route']) }}"
                                @click="sidebarOpen = false"
-                               class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all mb-1
+                               class="flex items-center gap-2.5 px-2.5 py-1.5 rounded-sm text-sm font-medium transition-colors
                                       {{ request()->routeIs($item['route'])
-                                          ? 'bg-primary-50 text-primary-700 font-semibold'
+                                          ? 'bg-primary-50 text-primary-700 font-semibold shadow-[inset_2px_0_0_0_var(--color-primary-600,#4f46e5)]'
                                           : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900' }}">
                                 <svg class="w-5 h-5 flex-shrink-0 {{ request()->routeIs($item['route']) ? 'text-primary-600' : 'text-gray-400' }}"
                                      fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -283,7 +289,7 @@
                                 @endif
 
                                 @if ($item['route'] === 'admin.orders' && $pendingOrdersCount > 0)
-                                    <span class="ml-auto inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-primary-600 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white">
+                                    <span class="ml-auto inline-flex min-w-[1.25rem] items-center justify-center rounded-sm bg-primary-600 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white">
                                         {{ $pendingOrdersCount > 99 ? '99+' : $pendingOrdersCount }}
                                     </span>
                                 @endif
@@ -298,11 +304,11 @@
                         @endphp
 
                         @if ($visibleItems->isNotEmpty())
-                            <div x-data="{ open: {{ $isActiveGroup ? 'true' : 'false' }} }" class="mb-1">
+                            <div x-data="{ open: {{ $isActiveGroup ? 'true' : 'false' }} }">
                                 <button @click="open = !open"
-                                        class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all
+                                        class="w-full flex items-center justify-between text-left px-2.5 py-1.5 rounded-sm text-sm font-medium transition-colors
                                                {{ $isActiveGroup ? 'text-primary-700 font-semibold bg-gray-50' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900' }}">
-                                    <div class="flex items-center gap-3">
+                                    <div class="flex items-center gap-2.5 min-w-0">
                                         <svg class="w-5 h-5 flex-shrink-0 {{ $isActiveGroup ? 'text-primary-600' : 'text-gray-400' }}"
                                              fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $item['icon'] }}"/>
@@ -323,12 +329,12 @@
                                      x-transition:leave="transition ease-in duration-75"
                                      x-transition:leave-start="transform opacity-100 scale-100"
                                      x-transition:leave-end="transform opacity-0 scale-95"
-                                     class="mt-1 space-y-1 pl-11 pr-2"
+                                     class="mt-0.5 mb-1 ml-5 space-y-0.5 border-l border-gray-200 pl-2.5"
                                      style="display: none;">
                                     @foreach ($visibleItems as $subItem)
                                         <a href="{{ route($subItem['route']) }}"
                                            @click="sidebarOpen = false"
-                                           class="block px-3 py-2 rounded-lg text-sm font-medium transition-all
+                                           class="block px-2.5 py-1 rounded-sm text-sm font-medium transition-colors
                                                   {{ request()->routeIs($subItem['route'])
                                                       ? 'text-primary-700 bg-primary-50 font-semibold'
                                                       : 'text-gray-500 hover:text-gray-900 hover:bg-gray-100' }}">
@@ -344,11 +350,11 @@
             </nav>
 
             {{-- Admin Profile at bottom --}}
-            <div class="px-4 py-4 border-t border-gray-100">
+            <div class="px-3 py-2.5 border-t border-gray-200">
                 <a href="{{ route('profile.edit') }}"
                    @click="sidebarOpen = false"
                    class="flex items-center gap-3 rounded-xl p-1.5 -m-1.5 transition hover:bg-gray-50">
-                    <div class="w-9 h-9 rounded-full bg-primary-100 flex items-center justify-center flex-shrink-0 text-primary-700 text-sm font-bold">
+                    <div class="w-8 h-8 rounded-sm bg-primary-100 flex items-center justify-center flex-shrink-0 text-primary-700 text-xs font-bold">
                         {{ strtoupper(substr(auth()->user()->name ?? 'A', 0, 1)) }}
                     </div>
                     <div class="flex-1 min-w-0">
@@ -363,7 +369,7 @@
         <div class="flex-1 flex flex-col overflow-hidden min-w-0">
 
             {{-- Topbar --}}
-            <header class="bg-white border-b border-gray-100 px-4 lg:px-6 py-3 flex items-center gap-3 flex-shrink-0">
+            <header class="bg-white border-b border-gray-200 px-3 lg:px-4 h-12 flex items-center gap-3 flex-shrink-0">
                 <button @click="sidebarOpen = true" class="lg:hidden p-2 rounded-xl text-gray-500 hover:bg-gray-100 hover:text-primary-600 transition flex-shrink-0">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
@@ -380,7 +386,7 @@
                     {{-- Visit public store --}}
                     <a href="{{ route('home') }}" target="_blank" rel="noopener"
                        title="View store"
-                       class="flex items-center gap-1.5 text-sm text-gray-600 hover:text-primary-700 bg-gray-50 hover:bg-primary-50 px-3 py-2 rounded-xl transition font-medium">
+                       class="flex items-center gap-1.5 text-sm text-gray-600 hover:text-primary-700 bg-gray-50 hover:bg-primary-50 px-2.5 py-1.5 rounded-sm transition font-medium">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
                         </svg>
@@ -393,7 +399,7 @@
                     {{-- Logout --}}
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
-                        <button type="submit" class="flex items-center gap-1.5 text-sm text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 px-3 py-2 rounded-xl transition font-medium">
+                        <button type="submit" class="flex items-center gap-1.5 text-sm text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 px-2.5 py-1.5 rounded-sm transition font-medium">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
                             </svg>
@@ -404,7 +410,7 @@
             </header>
 
             {{-- Page --}}
-            <main class="flex-1 overflow-y-auto p-4 lg:p-6 bg-gray-50">
+            <main class="flex-1 overflow-y-auto p-3 lg:p-4 bg-gray-50">
                 {{ $slot }}
             </main>
         </div>
