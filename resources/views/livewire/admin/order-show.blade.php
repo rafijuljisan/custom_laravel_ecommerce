@@ -10,6 +10,61 @@
         <x-admin.cancel-reason-modal :count="1" />
     @endif
 
+    {{-- Confirmation override popup --}}
+    @if ($showConfirmOverride)
+        <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+            <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" wire:click="closeConfirmOverride"></div>
+
+            <div class="relative bg-white w-full sm:max-w-md sm:rounded-3xl rounded-t-3xl shadow-2xl overflow-hidden flex flex-col">
+                <div class="px-5 pt-5 pb-3 border-b border-gray-100 flex items-center justify-between">
+                    <div class="min-w-0">
+                        <h2 class="text-base font-black text-gray-900">Override Confirmed By</h2>
+                        <p class="text-xs text-gray-500 font-medium">Currently: <span class="font-bold text-gray-700">{{ $order->confirmedBy?->name ?? 'Unknown' }}</span></p>
+                    </div>
+                    <button type="button" wire:click="closeConfirmOverride" class="text-gray-400 hover:text-gray-900 bg-gray-50 p-2 rounded-full transition" aria-label="Close">
+                        <span class="material-symbols-outlined text-[18px]">close</span>
+                    </button>
+                </div>
+
+                <div class="p-5 space-y-4">
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Confirmed by</label>
+                        <select wire:model="overrideUserId"
+                            class="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-primary-500">
+                            <option value="">Select staff member…</option>
+                            @foreach ($staffOptions as $staff)
+                                <option value="{{ $staff->id }}">{{ $staff->name }}</option>
+                            @endforeach
+                        </select>
+                        @error('overrideUserId') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Reason (optional)</label>
+                        <textarea wire:model="overrideReason" rows="2" maxlength="200" placeholder="e.g. Confirmed on a call from Sumon's phone"
+                            class="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl resize-none focus:outline-none focus:ring-2 focus:ring-primary-500"></textarea>
+                        @error('overrideReason') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                    </div>
+
+                    <p class="text-[11px] text-gray-400">
+                        Only the person changes. The original confirmation time stays. An Internal Note records this change.
+                    </p>
+                </div>
+
+                <div class="px-5 py-3.5 border-t border-gray-100 flex gap-2">
+                    <button type="button" wire:click="closeConfirmOverride"
+                        class="px-4 py-3 text-sm font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition">Cancel</button>
+                    <button type="button" wire:click="overrideConfirmation"
+                        wire:loading.attr="disabled" wire:target="overrideConfirmation"
+                        class="flex-1 py-3 text-sm font-bold text-white bg-gray-900 hover:bg-gray-800 disabled:opacity-60 rounded-xl transition shadow-sm">
+                        <span wire:loading.remove wire:target="overrideConfirmation">Save Override</span>
+                        <span wire:loading wire:target="overrideConfirmation">Saving…</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+
     {{-- ============================================================
          Breadcrumb
     ============================================================ --}}
@@ -79,6 +134,25 @@
                     {{ $order->sales_channel_label ?? 'Storefront' }}
                 </span>
             </div>
+
+            @if ($order->confirmed_at)
+                <div class="inline-flex flex-wrap items-center gap-1.5 text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200 rounded-lg px-3 py-1.5">
+                    <span class="material-symbols-outlined text-[15px]">verified</span>
+                    Confirmed by <span class="font-black">{{ $order->confirmedBy?->name ?? 'Unknown' }}</span>
+                    <span class="text-teal-600 font-medium">
+                        · {{ $order->confirmed_at->format('d M Y, h:i A') }}
+                        @if ($order->confirmed_from)
+                            (from {{ \App\Models\Order::STATUS_META[$order->confirmed_from]['label'] ?? $order->confirmed_from }})
+                        @endif
+                    </span>
+                    @if ($canOverrideConfirm)
+                        <button type="button" wire:click="openConfirmOverride"
+                            class="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-teal-300 hover:bg-teal-100 text-teal-800 text-[11px] font-bold transition">
+                            <span class="material-symbols-outlined text-[13px]">swap_horiz</span> Override
+                        </button>
+                    @endif
+                </div>
+            @endif
 
             <p class="text-sm mt-1 flex flex-wrap items-center gap-x-2">
                 <span class="font-bold text-gray-800">{{ $order->customer_name }}</span>

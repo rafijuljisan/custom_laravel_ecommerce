@@ -7,8 +7,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Spatie\Permission\Traits\HasRoles;
-use Laravel\Sanctum\HasApiTokens;   
+use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
@@ -72,6 +75,27 @@ class User extends Authenticatable
     public function loginAttempts(): HasMany
     {
         return $this->hasMany(LoginAttempt::class);
+    }
+
+    // ── Avatar Helper ──────────────────────────────────────────
+
+    /**
+     * Public URL of the profile image.
+     * Supports uploaded files (public disk) and full URLs (e.g. social login avatars).
+     */
+    protected function avatarUrl(): Attribute
+    {
+        return Attribute::get(function (): ?string {
+            if (! $this->avatar) {
+                return null;
+            }
+
+            if (Str::startsWith($this->avatar, ['http://', 'https://'])) {
+                return $this->avatar;
+            }
+
+            return Storage::disk('public')->url($this->avatar);
+        });
     }
 
     // ── Two-Factor Authentication Helpers ───────────────────────

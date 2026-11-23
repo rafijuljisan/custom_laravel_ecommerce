@@ -32,6 +32,7 @@ class Order extends Model
         'traffic_source', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term',
         'utm_content', 'utm_id', 'fbclid', 'gclid', 'referrer_host',
         'last_touch_source', 'last_touch',
+        'confirmed_by', 'confirmed_at', 'confirmed_from',
         'delivery_method', 'cancel_reason',
     ];
 
@@ -54,6 +55,7 @@ class Order extends Model
         'steadfast_check_data'     => 'array',
         'steadfast_checked_at'     => 'datetime',
         'last_touch'               => 'array',
+        'confirmed_at'             => 'datetime',
     ];
 
     /**
@@ -235,6 +237,101 @@ class Order extends Model
         return $newRank > $currentRank ? $resolved : null;
     }
 
+    /** Statuses that count as "confirming" when a person moves the order to Processing. */
+    public const CONFIRMABLE_FROM = ['pending', 'on_hold', 'scheduled'];
+
+    public function confirmedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'confirmed_by');
+    }
+
+    /**
+     * Runs inside the "updating" event. Records the FIRST confirmation only and
+     * never overwrites it. Courier webhooks, sync and queue jobs have no logged-in
+     * user, so they are ignored automatically.
+     */
+    protected function captureConfirmation(): void
+    {
+        if (! $this->isDirty('status') || $this->status !== 'processing') {
+            return;
+        }
+
+        if ($this->confirmed_at) {
+            return;
+        }
+
+        $from = $this->getOriginal('status');
+
+        if (! in_array($from, self::CONFIRMABLE_FROM, true)) {
+            return;
+        }
+
+        $userId = auth()->id();
+
+        if (! $userId) {
+            return;
+        }
+
+        $this->confirmed_by   = (int) $userId;
+        $this->confirmed_at   = now();
+        $this->confirmed_from = $from;
+    }
+
+    /**
+     * Runs inside the "updated" event. Writes the Internal Note only when this very
+     * save recorded the confirmation. Created directly (no notification service), so
+     * the team is not notified on every confirmation. A failure here never breaks the status change.
+     */
+    protected function writeConfirmationNote(): void
+    {
+        if (! $this->wasChanged('confirmed_at') || ! $this->confirmed_at || ! $this->confirmed_by) {
+            return;
+        }
+
+        try {
+            $name      = auth()->user()?->name ?? 'Admin';
+            $fromLabel = self::STATUS_META[$this->confirmed_from]['label'] ?? (string) $this->confirmed_from;
+
+            OrderNote::create([
+                'order_id' => $this->id,
+                'user_id'  => $this->confirmed_by,
+                'body'     => "✅ Order confirmed by {$name} ({$fromLabel} → Processing)",
+            ]);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Order confirmation note failed: ' . $e->getMessage());
+        }
+    }
+
+    /** Returns a valid Y-m-d string or null, so tampered URL values never throw. */
+    public static function cleanDate($value): ?string
+    {
+        $value = trim((string) $value);
+
+        if (! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m)) {
+            return null;
+        }
+
+        return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $value : null;
+    }
+
+    /**
+     * Shared by the Livewire list, the mobile API and the report page.
+     * $by: '' = anyone, 'none' = no confirmation recorded, or a user id.
+     * Dates are inclusive Dhaka calendar days.
+     */
+    public function scopeConfirmationFilter($query, $by = null, $from = null, $to = null)
+    {
+        $by = trim((string) $by);
+
+        [$start, $end] = self::dhakaBounds(self::cleanDate($from), self::cleanDate($to));
+
+        return $query
+            ->when($by === 'none', fn ($q) => $q->whereNull('confirmed_at'))
+            ->when($by !== '' && ctype_digit($by), fn ($q) => $q->where('confirmed_by', (int) $by))
+            ->when($start, fn ($q) => $q->where('confirmed_at', '>=', $start))
+            ->when($end, fn ($q) => $q->where('confirmed_at', '<=', $end));
+    }
+
     public function scopeScheduled($query)
     {
         return $query->where('status', 'scheduled');
@@ -291,6 +388,15 @@ class Order extends Model
     // e.g. order_prefix "LS" placed in Sep 2026 -> LS2609483027
     protected static function booted(): void
     {
+        // Confirmation: first time a logged-in person moves the order into Processing.
+        static::updating(function (Order $order) {
+            $order->captureConfirmation();
+        });
+
+        static::updated(function (Order $order) {
+            $order->writeConfirmationNote();
+        });
+
         static::creating(function ($order) {
             if (! $order->order_number) {
                 $order->order_number = static::generateOrderNumber();
@@ -519,6 +625,7 @@ class Order extends Model
             ->when($filters['source'] ?? null, fn ($q, $source) => $source === 'unknown'
                 ? $q->whereNull('traffic_source')
                 : $q->where('traffic_source', $source))
+            ->confirmationFilter($filters['confirmed_by'] ?? null, $filters['confirmed_from'] ?? null, $filters['confirmed_to'] ?? null)
             ->when($filters['date_start'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '>=', $date))
             ->when($filters['date_end'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '<=', $date))
             ->when($filters['created_from'] ?? null, fn ($q, $from) => $q->where('created_at', '>=', $from))

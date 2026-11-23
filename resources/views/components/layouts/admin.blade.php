@@ -141,6 +141,13 @@
                         ],
                         [
                             'type'  => 'link',
+                            'route' => 'admin.order-confirmations',
+                            'label' => 'Order Confirmations',
+                            'can'   => 'orders.view',
+                            'icon'  => 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z'
+                        ],
+                        [
+                            'type'  => 'link',
                             'route' => 'admin.products',
                             'label' => 'Products',
                             'can'   => 'products.view',

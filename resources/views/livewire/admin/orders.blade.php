@@ -58,6 +58,12 @@
                 </button>
             @endif
 
+            <a href="{{ route('admin.order-confirmations') }}" title="Who confirmed how many orders"
+                class="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-sm transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                <span class="hidden sm:inline">Confirmations</span>
+            </a>
+
             <x-admin.toolbar-button variant="primary" wire:click="openManualOrder" class="shrink-0 whitespace-nowrap">
                 <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 <span class="sm:hidden">New</span>
@@ -464,6 +470,9 @@
             + \App\Services\TrafficSource::SOURCES
             + ['unknown' => 'Unknown (not tracked)'];
 
+        $confirmerOpts = ['' => 'Anyone', 'none' => 'No confirmation recorded']
+            + $confirmerOptions->mapWithKeys(fn ($u) => [(string) $u->id => $u->name])->all();
+
         // ---- Drawer layout: section => fields ------------------------------------
         // type 'select' = [label, model, options] | type 'dates' = [label, fromModel, toModel]
         $drawerSections = [
@@ -472,6 +481,8 @@
                 ['type' => 'select', 'label' => 'Courier status', 'model' => 'courierStatusFilter', 'options' => $courierStatusOpts],
                 ['type' => 'select', 'label' => 'Stuck orders',   'model' => 'stuckFilter',         'options' => $stuckOptions],
                 ['type' => 'dates',  'label' => 'Delivered between', 'from' => 'deliveredFrom', 'to' => 'deliveredTo'],
+                ['type' => 'select', 'label' => 'Confirmed by',      'model' => 'confirmedByFilter', 'options' => $confirmerOpts],
+                ['type' => 'dates',  'label' => 'Confirmed between', 'from' => 'confirmedFrom', 'to' => 'confirmedTo'],
             ],
             'Payment' => [
                 ['type' => 'select', 'label' => 'Order amount',       'model' => 'orderLimitFilter',    'options' => $amountOpts],
@@ -509,6 +520,7 @@
             $orderLimitFilter, $methodFilter, $paymentStatusFilter, $settlementFilter, $settledFrom, $settledTo,
             $customerTypeFilter, $zoneFilter, $cityFilter,
             $channelFilter, $sourceFilter, $fraudFilter, $metaFilter,
+            $confirmedByFilter, $confirmedFrom, $confirmedTo,
         ])->filter(fn ($v) => $v !== '' && $v !== null)->count() + (! empty($productFilter) ? 1 : 0);
     @endphp
 
@@ -921,6 +933,7 @@
                             <x-admin.status-pill :status="$order->status" />
                             <x-admin.status-pill :status="$order->payment_status" :map="['paid' => 'bg-green-100 text-green-800', 'unpaid' => 'bg-red-100 text-red-800', 'refunded' => 'bg-gray-200 text-gray-700']" />
                             <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">{{ $order->sales_channel_label }}</span>
+                            @include('livewire.admin.partials.confirmed-badge', ['order' => $order])
                             @include('livewire.admin.partials.duplicate-badge', ['count' => $duplicateCounts[$order->id] ?? 0])
                             <x-admin.source-badge :source="$order->traffic_source" />
                             @if ($orderRank > 5)
@@ -1142,6 +1155,7 @@
                                 <x-admin.status-pill :status="$order->status" />
                                 @include('livewire.admin.partials.status-age', ['age' => $statusAge[$order->id] ?? null])
                                 <div class="mt-1.5">
+                                    @include('livewire.admin.partials.confirmed-badge', ['order' => $order])
                                     <x-admin.meta-purchase-button :order="$order" />
                                 </div>
                                 @if ($order->status === 'cancelled' && $order->cancel_reason)

@@ -164,6 +164,13 @@ class Orders extends Component
     #[Url(as: 'customer', except: '', history: true)]
     public string $customerTypeFilter  = ''; // '', 'new', 'repeat', 'vip', 'had_return', 'had_cancel'
 
+    #[Url(as: 'confirmed', except: '', history: true)]
+    public string $confirmedByFilter   = ''; // '', 'none', or a user id
+    #[Url(as: 'cfrom', except: '', history: true)]
+    public string $confirmedFrom       = '';
+    #[Url(as: 'cto', except: '', history: true)]
+    public string $confirmedTo         = '';
+
     /**
      * "Stuck" = an order has been in one of these statuses longer than `hours`.
      * Time in status comes from the status history (falls back to created_at).
@@ -318,6 +325,7 @@ class Orders extends Component
             'orderLimitFilter', 'methodFilter', 'courierFilter', 'channelFilter', 'sourceFilter',
             'paymentStatusFilter', 'settlementFilter', 'fraudFilter', 'metaFilter', 'stuckFilter',
             'courierStatusFilter', 'zoneFilter', 'cityFilter', 'deliveredFrom', 'deliveredTo',
+            'confirmedByFilter', 'confirmedFrom', 'confirmedTo',
             'settledFrom', 'settledTo', 'customerTypeFilter',
         ], true)) {
             $this->clearSelection();
@@ -388,6 +396,7 @@ class Orders extends Component
             'courierFilter', 'channelFilter', 'sourceFilter', 'productFilter', 'productSearch',
             'paymentStatusFilter', 'settlementFilter', 'fraudFilter', 'metaFilter', 'stuckFilter',
             'courierStatusFilter', 'zoneFilter', 'cityFilter', 'citySearch', 'deliveredFrom', 'deliveredTo',
+            'confirmedByFilter', 'confirmedFrom', 'confirmedTo',
             'settledFrom', 'settledTo', 'customerTypeFilter',
         ]);
         $this->clearSelection();
@@ -696,6 +705,7 @@ class Orders extends Component
             ->when($this->deliveredFrom !== '' || $this->deliveredTo !== '', fn ($q) => $this->applyDeliveredRange($q))
             ->when($this->settledFrom !== '' || $this->settledTo !== '', fn ($q) => $this->applySettledRange($q))
             ->when($this->customerTypeFilter !== '', fn ($q) => $this->applyCustomerTypeFilter($q))
+            ->confirmationFilter($this->confirmedByFilter, $this->confirmedFrom, $this->confirmedTo)
             ->when(! $ignoreSource && $this->sourceFilter, fn ($q) => $this->sourceFilter === 'unknown'
                 ? $q->whereNull('traffic_source')
                 : $q->where('traffic_source', $this->sourceFilter))
@@ -3071,7 +3081,7 @@ class Orders extends Component
     private function filterOptions(): array
     {
         if ($this->mainTab !== 'orders') {
-            return ['courierStatuses' => collect(), 'zoneOptions' => collect(), 'cityOptions' => collect()];
+            return ['courierStatuses' => collect(), 'zoneOptions' => collect(), 'cityOptions' => collect(), 'confirmerOptions' => collect()];
         }
 
         $term = trim($this->citySearch);
@@ -3084,6 +3094,9 @@ class Orders extends Component
                 ->orderBy('courier_status')
                 ->pluck('courier_status'),
             'zoneOptions'     => ShippingZone::orderBy('name')->get(['id', 'name']),
+            'confirmerOptions' => User::whereIn('id', Order::query()->whereNotNull('confirmed_by')->select('confirmed_by'))
+                ->orderBy('name')
+                ->get(['id', 'name']),
             'cityOptions'     => Order::query()
                 ->whereNotNull('city')
                 ->where('city', '!=', '')
@@ -3300,10 +3313,11 @@ class Orders extends Component
                 'Products', 'Items', 'Method', 'Amount', 'Status', 'Payment Status', 'Delivered Date',
                 'Courier', 'Courier Status', 'Consignment ID', 'Tracking No',
                 'Settlement No', 'Settlement Date', 'Collected', 'Delivery Fee', 'COD Fee', 'Return Fee', 'Net Payout',
-                'Profit', 'Profit Type', 'Source', 'Campaign',
+                'Profit', 'Profit Type', 'Source', 'Campaign', 'Confirmed By', 'Confirmed At',
             ]);
 
             $query->chunk(500, function ($orders) use ($handle) {
+                $orders->load('confirmedBy:id,name');
                 $ids = $orders->pluck('id')->all();
 
                 $lines = CourierSettlementLine::with('settlement')
@@ -3360,6 +3374,8 @@ class Orders extends Component
                         $p['kind'] ?? '',
                         TrafficSource::label($order->traffic_source),
                         $order->utm_campaign,
+                        $order->confirmedBy?->name ?? ($order->confirmed_at ? 'Unknown' : ''),
+                        $order->confirmed_at?->format('Y-m-d H:i:s'),
                     ];
 
                     fputcsv($handle, array_map(fn ($v) => $this->csvSafe($v), $row));
@@ -3496,7 +3512,7 @@ class Orders extends Component
     public function render()
     {
         $orders = $this->filteredOrdersQuery()
-            ->with('purchaseConfirmedBy:id,name')
+            ->with(['purchaseConfirmedBy:id,name', 'confirmedBy:id,name'])
             ->orderBy($this->sortField, $this->sortDirection)
             ->paginate($this->perPage);
 

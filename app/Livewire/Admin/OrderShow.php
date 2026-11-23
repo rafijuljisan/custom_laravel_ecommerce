@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use Livewire\Component;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use App\Models\BdDistrict;
 use App\Models\BdUpazila;
@@ -53,6 +54,12 @@ class OrderShow extends Component
 
     // ── Internal notes / dispatch chat ───────────────────────────────────────────
     public string $newNote = '';
+
+    // ── Confirmation override ──────────────────────────────────────────────────
+    #[Locked]
+    public bool   $showConfirmOverride = false;
+    public string $overrideUserId      = '';
+    public string $overrideReason      = '';
 
     // ── Cancel-reason popup ────────────────────────────────────────────────────
     public bool   $showCancelModal   = false;
@@ -442,6 +449,124 @@ class OrderShow extends Component
         $this->reset('newNote');
 
         session()->flash('success', 'Note added.');
+    }
+
+    // ---------------------------------------------------------------
+    // Confirmation override (change who confirmed the order)
+    // ---------------------------------------------------------------
+
+    /** Only super admins (is_admin) may override who confirmed an order. */
+    private function mayOverrideConfirmation(): bool
+    {
+        return (bool) (auth()->check() && auth()->user()->is_admin);
+    }
+
+    /** Staff only: super admins, or users holding a role / direct permission. */
+    private function staffQuery()
+    {
+        return \App\Models\User::query()->where(fn ($q) => $q
+            ->where('is_admin', true)
+            ->orWhereHas('roles')
+            ->orWhereHas('permissions'));
+    }
+
+    public function openConfirmOverride(): void
+    {
+        abort_unless($this->mayOverrideConfirmation(), 403);
+
+        if (! $this->findOrder()->confirmed_at) {
+            session()->flash('error', 'This order has no confirmation to override.');
+            return;
+        }
+
+        $this->resetValidation();
+        $this->overrideUserId      = '';
+        $this->overrideReason      = '';
+        $this->showConfirmOverride = true;
+    }
+
+    public function closeConfirmOverride(): void
+    {
+        $this->reset(['showConfirmOverride', 'overrideUserId', 'overrideReason']);
+        $this->resetValidation();
+    }
+
+    public function overrideConfirmation(): void
+    {
+        abort_unless($this->mayOverrideConfirmation(), 403);
+
+        $this->overrideReason = trim($this->overrideReason);
+
+        $this->validate([
+            'overrideUserId' => 'required|integer|exists:users,id',
+            'overrideReason' => 'nullable|string|max:200',
+        ], [
+            'overrideUserId.required' => 'Please choose who confirmed this order.',
+            'overrideUserId.integer'  => 'Please choose who confirmed this order.',
+            'overrideUserId.exists'   => 'That user no longer exists.',
+        ], [
+            'overrideReason' => 'reason',
+        ]);
+
+        $newId  = (int) $this->overrideUserId;
+        $reason = $this->overrideReason;
+
+        try {
+            DB::transaction(function () use ($newId, $reason) {
+                // Row lock: a second tab / double click waits, then sees the new owner.
+                $order = Order::with('confirmedBy:id,name')->lockForUpdate()->findOrFail($this->orderId);
+
+                if (! $order->confirmed_at) {
+                    throw new \DomainException('This order has no confirmation to override.');
+                }
+
+                if ((int) $order->confirmed_by === $newId) {
+                    throw new \DomainException('This order is already confirmed by that person.');
+                }
+
+                $newUser = $this->staffQuery()->whereKey($newId)->first();
+
+                if (! $newUser) {
+                    throw new \DomainException('Please choose a staff member.');
+                }
+
+                $oldName   = $order->confirmedBy?->name ?? 'Unknown';
+                $adminName = auth()->user()->name ?? 'Admin';
+
+                // Only confirmed_by changes. confirmed_at / confirmed_from stay as the
+                // original facts, and the model hooks ignore this save (status and
+                // confirmed_at are untouched), so no extra "confirmed" note is created.
+                $order->update(['confirmed_by' => $newUser->id]);
+
+                $line = "🔁 Confirmation changed by {$adminName}: {$oldName} → {$newUser->name}"
+                    . ($reason !== '' ? ". Reason: {$reason}" : '');
+
+                // Created directly (no notification service), same as the auto confirm note.
+                OrderNote::create([
+                    'order_id' => $order->id,
+                    'user_id'  => auth()->id(),
+                    'body'     => \Illuminate\Support\Str::limit($line, 2000, '…'),
+                ]);
+
+                OrderStatusHistory::create([
+                    'order_id'   => $order->id,
+                    'status'     => $order->status,
+                    'note'       => \Illuminate\Support\Str::limit($line, 250, '…'),
+                    'created_at' => now(),
+                ]);
+            });
+        } catch (\DomainException $e) {
+            $this->addError('overrideUserId', $e->getMessage());
+            return;
+        } catch (\Throwable $e) {
+            Log::error('Confirmation override failed', ['order' => $this->orderId, 'error' => $e->getMessage()]);
+            $this->addError('overrideUserId', 'Could not update the confirmation: ' . $e->getMessage());
+            return;
+        }
+
+        $this->closeConfirmOverride();
+
+        session()->flash('success', 'Confirmed-by updated and a note was added.');
     }
 
     // ---------------------------------------------------------------
@@ -1592,7 +1717,7 @@ class OrderShow extends Component
 
     public function render()
     {
-        $order = Order::with(['items.product', 'statusHistory', 'shippingZone', 'purchaseConfirmedBy', 'trackingEvents'])
+        $order = Order::with(['items.product', 'statusHistory', 'shippingZone', 'purchaseConfirmedBy', 'confirmedBy', 'trackingEvents'])
             ->findOrFail($this->orderId);
 
         // Same-customer history by phone: a quick risk signal.
@@ -1636,6 +1761,10 @@ class OrderShow extends Component
             'ipVerdict'     => $ipVerdict,
             'orderStatuses' => Order::STATUS_META,
             'canEditItems'  => $this->canEditItems($order),
+            'canOverrideConfirm' => (bool) ($order->confirmed_at && $this->mayOverrideConfirmation()),
+            'staffOptions'  => ($this->showConfirmOverride && $this->mayOverrideConfirmation())
+                ? $this->staffQuery()->where('id', '!=', (int) $order->confirmed_by)->orderBy('name')->get(['id', 'name'])
+                : collect(),
             'settlement'    => $this->settlementSummary($order),
             'previousOrders' => $order->customer_phone
                 ? Order::where('customer_phone', $order->customer_phone)
