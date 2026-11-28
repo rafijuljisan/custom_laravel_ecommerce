@@ -44,11 +44,21 @@ class AnalyticsService
             'Purchase',
             $order->fb_event_id,
             [
-                'value'        => $order->total,
+                'value'        => (float) $order->total,
                 'currency'     => 'BDT',
                 'content_ids'  => $order->items->pluck('product_id')->toArray(),
                 'content_type' => 'product',
+                'contents'     => $order->items
+                    ->filter(fn ($item) => ! empty($item->product_id))
+                    ->map(fn ($item) => [
+                        'id'         => $item->product_id,
+                        'quantity'   => (int) $item->quantity,
+                        'item_price' => (float) $item->unit_price,
+                    ])
+                    ->values()
+                    ->all(),
                 'num_items'    => $order->items->sum('quantity'),
+                'order_id'     => $order->order_number ?? (string) $order->id,
             ],
             $order->customer_email,
             $order->customer_phone,
@@ -171,15 +181,47 @@ class AnalyticsService
      */
     public static function orderExtraUserData(\App\Models\Order $order): array
     {
-        $nameParts = preg_split('/\s+/', trim((string) $order->customer_name), 2);
+        [$first, $last] = self::splitName((string) $order->customer_name);
+
+        // A stable per-customer id (the same buyer across orders) matches far better
+        // than a per-order id. Falls back to the order id when no customer is linked.
+        $externalId = $order->user_id ?: $order->id;
 
         return [
-            'fn'          => [FacebookConversionService::hash($nameParts[0] ?? null)],
-            'ln'          => [FacebookConversionService::hash($nameParts[1] ?? null)],
-            'ct'          => [FacebookConversionService::hash($order->city)],
+            'fn'          => [FacebookConversionService::hashText($first)],
+            'ln'          => [FacebookConversionService::hashText($last)],
+            'ct'          => [FacebookConversionService::hashText($order->city)],
             // 'zp' intentionally omitted: postal_code holds the thana name, not a zip code.
             'country'     => [FacebookConversionService::hash('bd')],
-            'external_id' => [FacebookConversionService::hash((string) $order->id)],
+            'external_id' => [FacebookConversionService::hash((string) $externalId)],
         ];
+    }
+
+    /**
+     * "Md. Rafiul Islam" => ['rafiul', 'islam']. Drops common honorifics, uses the first
+     * remaining word as first name and the last word as last name (null for a single word).
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    private static function splitName(string $name): array
+    {
+        $skip   = ['md', 'mst', 'mr', 'mrs', 'ms', 'dr'];
+        $tokens = [];
+
+        foreach (preg_split('/\s+/', trim($name), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $token) {
+            $plain = rtrim(mb_strtolower($token), '.');
+
+            if (in_array($plain, $skip, true)) {
+                continue;
+            }
+
+            $tokens[] = $token;
+        }
+
+        if (empty($tokens)) {
+            return [null, null];
+        }
+
+        return [$tokens[0], count($tokens) > 1 ? end($tokens) : null];
     }
 }

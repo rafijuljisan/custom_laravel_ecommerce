@@ -275,6 +275,20 @@ class TrafficSource
         $first = self::decodeCookie($request->cookie(self::FIRST_COOKIE));
         $last  = self::decodeCookie($request->cookie(self::LAST_COOKIE));
 
+        // Cookies missing or weaker than the page URL (page cache, in-app browser, cookie loss):
+        // recover the attribution from the page URL sent in the Referer header.
+        $fromReferer = self::touchFromReferer($request);
+
+        if ($fromReferer && self::rank($fromReferer) === 2) {
+            if (! $first || self::rank($first) < 2) {
+                $first = $fromReferer;
+            }
+
+            if (! $last) {
+                $last = $fromReferer;
+            }
+        }
+
         // Visitors who arrived before the middleware existed: fall back to the pixel cookies.
         if (! $first && ! $last) {
             if ($request->cookie('ttclid')) {
@@ -287,6 +301,26 @@ class TrafficSource
         $first ??= $last;
 
         return self::toColumns($first, $last);
+    }
+
+    /** Builds a touch from the query string of the page that sent this request (same-origin Referer). */
+    private static function touchFromReferer(Request $request): ?array
+    {
+        $referer = (string) $request->headers->get('referer', '');
+
+        if ($referer === '' || ! str_contains($referer, '?')) {
+            return null;
+        }
+
+        $refHost  = strtolower((string) preg_replace('/^www\./i', '', (string) parse_url($referer, PHP_URL_HOST)));
+        $siteHost = strtolower((string) preg_replace('/^www\./i', '', $request->getHost()));
+
+        // Only trust our own pages; external referrers are handled by the middleware.
+        if ($refHost === '' || $refHost !== $siteHost) {
+            return null;
+        }
+
+        return self::touchFromUrl($referer, (string) $request->userAgent());
     }
 
     /** Admin converted an incomplete order: keep the customer's original attribution. */

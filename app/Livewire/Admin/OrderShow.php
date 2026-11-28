@@ -395,7 +395,11 @@ class OrderShow extends Component
         $this->validate([
             'edit_name'    => 'required|string|max:255',
             'edit_email'   => 'nullable|email|max:255', // landing / manual orders often have no email
-            'edit_phone'   => 'nullable|string|max:20',
+            'edit_phone'   => ['nullable', 'string', 'max:20', function (string $attribute, mixed $value, \Closure $fail) {
+                if (filled($value) && ! \App\Support\BdPhone::isValid((string) $value)) {
+                    $fail('Enter a valid 11-digit mobile number, e.g. 01712345678.');
+                }
+            }],
             'edit_address' => 'required|string|max:255', // orders.shipping_address is varchar(255)
             'edit_city'    => 'nullable|string|max:100',
             'edit_postal'  => 'nullable|string|max:100',
@@ -407,7 +411,7 @@ class OrderShow extends Component
         $this->findOrder()->update([
             'customer_name'    => trim($this->edit_name),
             'customer_email'   => $this->edit_email ?: null,
-            'customer_phone'   => $this->edit_phone ?: null,
+            'customer_phone'   => filled($this->edit_phone) ? \App\Support\BdPhone::normalize($this->edit_phone) : null,
             'shipping_address' => $this->edit_address,
             'city'             => $this->edit_city ?: null,
             'postal_code'      => $this->edit_postal ?: null,
@@ -1149,6 +1153,20 @@ class OrderShow extends Component
         if ($order->isDirectDelivery()) {
             session()->flash('error', 'This order is set to Direct Delivery. Undo it first to book a courier.');
             return;
+        }
+
+        // Phone guard: auto-correct fixable numbers, block unfixable ones.
+        $cleanPhone = \App\Support\BdPhone::normalize($order->customer_phone);
+
+        if ($cleanPhone === null) {
+            session()->flash('error', 'The customer phone "' . ($order->customer_phone ?: 'empty') . '" is invalid. Use an 11-digit mobile number like 01712345678, save it, then book again.');
+            $this->startEditingCustomer();
+            return;
+        }
+
+        if ($cleanPhone !== $order->customer_phone) {
+            $order->update(['customer_phone' => $cleanPhone]);
+            $this->edit_phone = $cleanPhone;
         }
 
         $options   = [];

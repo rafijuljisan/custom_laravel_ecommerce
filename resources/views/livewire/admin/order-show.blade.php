@@ -487,6 +487,40 @@
                     </div>
                 </div>
 
+                {{-- Phone check: couriers only accept an 11-digit mobile number --}}
+                @if (! $order->courier && ! $order->isDirectDelivery())
+                    @php
+                        $cleanPhone = \App\Support\BdPhone::normalize($order->customer_phone);
+                    @endphp
+
+                    @if ($cleanPhone === null)
+                        <div class="flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+                            <div class="flex items-start gap-2 min-w-0">
+                                <span class="material-symbols-outlined text-[18px] shrink-0">error</span>
+                                <p class="min-w-0">
+                                    <span class="font-bold">Invalid phone number:</span>
+                                    <span class="font-mono">{{ $order->customer_phone ?: 'empty' }}</span>.
+                                    Couriers reject it. Use an 11-digit mobile number like <span class="font-mono">01712345678</span>.
+                                </p>
+                            </div>
+                            <button type="button" wire:click="startEditingCustomer"
+                                x-on:click="document.getElementById('customer-card').scrollIntoView({ behavior: 'smooth', block: 'center' })"
+                                class="shrink-0 px-3 py-1.5 bg-white border border-red-300 text-red-700 hover:bg-red-100 font-bold rounded-lg transition">
+                                Fix phone
+                            </button>
+                        </div>
+                    @elseif ($cleanPhone !== $order->customer_phone)
+                        <div class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+                            <span class="material-symbols-outlined text-[18px] shrink-0">info</span>
+                            <p>
+                                Phone format will be corrected automatically before booking:
+                                <span class="font-mono">{{ $order->customer_phone }}</span> →
+                                <span class="font-mono font-bold">{{ $cleanPhone }}</span>
+                            </p>
+                        </div>
+                    @endif
+                @endif
+
                 {{-- Posted courier settlement (source of truth for charges, payout and profit) --}}
                 @if ($settlement)
                     @php

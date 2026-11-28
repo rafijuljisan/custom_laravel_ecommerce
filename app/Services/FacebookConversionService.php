@@ -15,6 +15,46 @@ class FacebookConversionService
         return hash('sha256', strtolower(trim($value)));
     }
 
+    /**
+     * Hash for name / city fields: lowercase, with spaces and punctuation removed,
+     * as Meta's matching rules require. Letters and combining marks are kept, so
+     * Bengali text is not mangled. Returns null when nothing is left to hash.
+     */
+    public static function hashText(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $clean = preg_replace('/[^\p{L}\p{M}\p{N}]+/u', '', mb_strtolower(trim($value)));
+
+        return ($clean === null || $clean === '') ? null : hash('sha256', $clean);
+    }
+
+    /** fb.1.<click time in ms>.<fbclid>, the format of Meta's _fbc cookie. */
+    private static function fbcFromUrl(?string $url): ?string
+    {
+        if (! $url) {
+            return null;
+        }
+
+        $query = parse_url($url, PHP_URL_QUERY);
+
+        if (! $query) {
+            return null;
+        }
+
+        parse_str($query, $params);
+
+        $fbclid = $params['fbclid'] ?? null;
+
+        if (! is_string($fbclid) || $fbclid === '') {
+            return null;
+        }
+
+        return 'fb.1.' . (int) round(microtime(true) * 1000) . '.' . $fbclid;
+    }
+
     public static function send(
         string $eventName,
         string $eventId,
@@ -56,6 +96,14 @@ class FacebookConversionService
         $fbc            = array_key_exists('fbc', $context) ? $context['fbc'] : $request->cookie('_fbc');
         $fbp            = array_key_exists('fbp', $context) ? $context['fbp'] : $request->cookie('_fbp');
         $eventSourceUrl = $context['event_source_url']  ?? $request->headers->get('referer', url()->current());
+
+        // No _fbc cookie (for example the pixel hadn't set it yet): rebuild it from fbclid
+        // in the event URL. Only use the live request's fbclid when the caller didn't
+        // supply customer context, so an admin's request is never used for a buyer.
+        if (empty($fbc)) {
+            $fbc = self::fbcFromUrl($eventSourceUrl)
+                ?? (array_key_exists('fbc', $context) ? null : self::fbcFromUrl($request->fullUrl()));
+        }
 
         $userData = [
             'client_ip_address' => $ip,

@@ -59,9 +59,13 @@ class SteadfastService
             && strtolower((string) $bodyStatus) !== 'success';
 
         if ($response->status() >= 400 || $bodyFailed) {
-            $message = $body['message']
-                ?? $body['error']
-                ?? 'Steadfast request failed (' . $response->status() . ')';
+            $fieldErrors = collect($body['errors'] ?? [])->flatten()->filter()->implode(' ');
+
+            $message = $fieldErrors !== ''
+                ? $fieldErrors
+                : ($body['message']
+                    ?? $body['error']
+                    ?? 'Steadfast request failed (' . ($bodyStatus ?? $response->status()) . ')');
 
             Log::warning('Steadfast API error', ['url' => $url, 'body' => $body]);
 

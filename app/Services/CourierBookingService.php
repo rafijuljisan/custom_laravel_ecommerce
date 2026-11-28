@@ -225,6 +225,20 @@ class CourierBookingService
             throw new CourierBookingException('This order is set to Direct Delivery. Undo it first to book a courier.', 422);
         }
 
+        // Phone guard: auto-correct fixable numbers, block unfixable ones.
+        $cleanPhone = \App\Support\BdPhone::normalize($order->customer_phone);
+
+        if ($cleanPhone === null) {
+            throw new CourierBookingException(
+                'The customer phone "' . ($order->customer_phone ?: 'empty') . '" is invalid. Use an 11-digit mobile number like 01712345678, then book again.',
+                422
+            );
+        }
+
+        if ($cleanPhone !== $order->customer_phone) {
+            $order->update(['customer_phone' => $cleanPhone]);
+        }
+
         $options   = [];
         $storeName = null;
 
