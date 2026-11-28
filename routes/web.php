@@ -35,6 +35,7 @@ use App\Livewire\Shop\PolicyPage;
 use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\Artisan;
 use App\Http\Controllers\Admin\EditorImageUploadController;
+use App\Http\Controllers\AcharComboLandingController;
 
 // Landing Page Routes
 
@@ -56,6 +57,14 @@ Route::post('/admin/editor/upload-image', EditorImageUploadController::class)
 */
 Route::get('/',                    Home::class)->name('home');
 Route::get('/shop',                ProductList::class)->name('shop');
+Route::get('/shop/{slug}',         ProductDetail::class)->name('product.detail');
+
+// ── Dedicated landing page: Shutki Achar Combo ──
+Route::get('/shutki-achar-combo', [AcharComboLandingController::class, 'show'])->name('achar.show');
+Route::post('/shutki-achar-combo/autosave', [AcharComboLandingController::class, 'autosave'])->middleware('throttle:120,1')->name('achar.autosave');
+Route::post('/shutki-achar-combo/add-to-cart', [AcharComboLandingController::class, 'addToCart'])->name('achar.add-to-cart');
+Route::post('/shutki-achar-combo/initiate-checkout', [AcharComboLandingController::class, 'initiateCheckout'])->name('achar.initiate-checkout');
+Route::post('/shutki-achar-combo/order', [AcharComboLandingController::class, 'placeOrder'])->name('achar.order');
 Route::get('/shop/{slug}',         ProductDetail::class)->name('product.detail');
 Route::get('/category/{slug}',     ProductList::class)->name('category');
 Route::get('/cart',                CartPage::class)->middleware(\App\Http\Middleware\RequireFullCheckout::class)->name('cart');
