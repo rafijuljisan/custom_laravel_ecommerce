@@ -21,15 +21,17 @@
                     class="flex-1 md:flex-none px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg transition {{ $mainTab === 'orders' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50' }}">
                     Orders
                 </button>
-                <button type="button" wire:click="$set('mainTab', 'incomplete')"
-                    class="flex-1 md:flex-none justify-center px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg transition flex items-center gap-1.5 {{ $mainTab === 'incomplete' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50' }}">
-                    Incomplete
-                    @if ($stats['incomplete'] > 0)
-                        <span class="text-[9px] font-black px-1.5 py-0.5 rounded-full {{ $mainTab === 'incomplete' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700' }}">
-                            {{ $stats['incomplete'] }}
-                        </span>
-                    @endif
-                </button>
+                @can(\App\Livewire\Admin\Orders::INCOMPLETE_PERMISSION)
+                    <button type="button" wire:click="$set('mainTab', 'incomplete')"
+                        class="flex-1 md:flex-none justify-center px-2.5 sm:px-3 py-1.5 text-xs font-bold rounded-lg transition flex items-center gap-1.5 {{ $mainTab === 'incomplete' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50' }}">
+                        Incomplete
+                        @if ($stats['incomplete'] > 0)
+                            <span class="text-[9px] font-black px-1.5 py-0.5 rounded-full {{ $mainTab === 'incomplete' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700' }}">
+                                {{ $stats['incomplete'] }}
+                            </span>
+                        @endif
+                    </button>
+                @endcan
             </div>
 
             @if ($mainTab === 'orders')

@@ -10,8 +10,17 @@
        can never spill onto a second blank page, whatever the address length. */
     .label {
         width: 100%;
-        height: 68mm;
+        height: 70mm;
         overflow: hidden;
+    }
+
+    /* mPDF's default <barcode> padding (1.5mm) would break the size maths below */
+    barcode { padding: 0; margin: 0; }
+
+    .barcode-box { text-align: center; padding-top: 0.6mm; }
+    .barcode-box .consignment-text {
+        font-size: {{ $size === '3x3' ? '10pt' : '9pt' }}; font-weight: bold; font-family: monospace;
+        line-height: 1; margin-top: 0.3mm;
     }
 
         .header { border-bottom: 1px solid #111; padding-bottom: 0.8mm; margin-bottom: 1mm; }
@@ -28,7 +37,7 @@
     .header .courier-ref { font-size: 6.5pt; font-weight: bold; font-family: monospace; }
 
     /* Floated QR: text wraps around it, and lines below it use the full width */
-    .qr-cell { float: right; width: {{ $size === '3x3' ? '19mm' : '16mm' }}; margin-left: 1mm; text-align: center; }
+    .qr-cell { float: right; width: {{ $size === '3x3' ? '16mm' : '13mm' }}; margin-left: 1mm; text-align: center; }
     .qr-cell img { width: 100%; height: auto; }
 
     .section { margin-bottom: 0.8mm; }
@@ -49,7 +58,7 @@
     table.meta td.v { font-weight: bold; }
 
     .footer {
-        border-top: 1px dashed #999; margin-top: 0.8mm; padding-top: 0.6mm;
+        border-top: 1px dashed #999; margin-top: 0.3mm; padding-top: 0.4mm;
         font-size: 5.5pt; color: #555; text-align: center;
     }
 </style>
@@ -63,6 +72,14 @@
         $shopAddr   = \Illuminate\Support\Str::limit((string) $shop['address'], $size === '3x3' ? 100 : 85);
         $itemCount  = $order->items->sum('quantity');
         $courierRef = $courierRefs[$order->id] ?? null;
+
+        // Label inner width is 50.8mm - 5mm margins (2x3) or 76.2mm - 5mm (3x3).
+        $consignmentId  = trim((string) $order->consignment_id);
+        $innerW         = ($size === '3x3' ? 76.2 : 50.8) - 5;
+        $bcSize         = $consignmentId !== ''
+            ? round(min(0.8, ($innerW - 1) / (((strlen($consignmentId) + 3) * 11 + 22) * 0.381)), 2)
+            : 1;
+        $bcHeightFactor = round(4.5 / (10 * $bcSize), 2);
     @endphp
     <div class="label">
         <div class="header">
@@ -111,12 +128,6 @@
                 <td class="k">Order No.</td>
                 <td class="v">{{ $order->order_number ?? str_pad($order->id, 6, '0', STR_PAD_LEFT) }}</td>
             </tr>
-            @if ($order->consignment_id)
-                <tr>
-                    <td class="k">Consignment</td>
-                    <td class="v">{{ $order->consignment_id }}</td>
-                </tr>
-            @endif
             @if ($order->tracking_number)
                 <tr>
                     <td class="k">Tracking No.</td>
@@ -128,6 +139,13 @@
                 <td class="v">{{ $itemCount }} pcs · {{ number_format($order->calculateParcelWeightGrams() / 1000, 2) }} kg</td>
             </tr>
         </table>
+
+        @if ($consignmentId !== '')
+            <div class="barcode-box">
+                <barcode code="{{ $consignmentId }}" type="C128B" size="{{ $bcSize }}" height="{{ $bcHeightFactor }}" text="0" />
+                <div class="consignment-text">{{ $consignmentId }}</div>
+            </div>
+        @endif
 
         <div class="footer">{{ $order->created_at->format('d M Y') }} — Scan QR to track</div>
     </div>

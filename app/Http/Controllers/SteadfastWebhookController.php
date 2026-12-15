@@ -146,10 +146,10 @@ class SteadfastWebhookController extends Controller
         $order->update($updates);
 
         // Config-driven: delivered -> delivered, partial_delivered/cancelled -> returning,
-        // pending/in_review/unknown -> null (leave the internal status alone).
+        // pending -> shipped (Steadfast only), in_review/unknown -> null (leave the status alone).
         $this->applyTransition(
             $order,
-            Order::resolveCourierStatus($courierStatus),
+            Order::resolveCourierStatusFor('steadfast', $courierStatus),
             'Steadfast webhook: ' . $courierStatus
                 . (! empty($payload['tracking_message']) ? ' — ' . $payload['tracking_message'] : '')
         );

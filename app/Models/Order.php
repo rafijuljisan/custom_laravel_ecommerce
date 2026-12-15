@@ -125,6 +125,22 @@ class Order extends Model
     }
 
     /**
+     * Courier-aware version of resolveCourierStatus(). Steadfast's "pending" means the
+     * booked parcel has been received and is in progress, so for Steadfast ONLY it
+     * resolves to "shipped". Every other courier/status goes through the config map.
+     * Still guarded by courierTransitionTo() (booked, forward-only, never overrides
+     * manual cancel/hold).
+     */
+    public static function resolveCourierStatusFor(?string $courier, ?string $rawStatus): ?string
+    {
+        if ($courier === 'steadfast' && strtolower(trim((string) $rawStatus)) === 'pending') {
+            return 'shipped';
+        }
+
+        return self::resolveCourierStatus($rawStatus);
+    }
+
+    /**
      * Progress order for courier-driven statuses. A courier event may only move an
      * order to a HIGHER rank, so a late "received at warehouse" message can never
      * drag a returning parcel back to shipped. 'pending' / 'on_hold' / 'cancelled'

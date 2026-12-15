@@ -7,8 +7,8 @@
     $pad     = 2.5;                       // inner margin of each label (same as the single label)
     $innerW  = round($labelW - 2 * $pad, 2);
     $innerH  = round($labelH - 2 * $pad, 2);
-    $footerH = 5;                         // footer block, pinned to the bottom of every label
-    $bodyH   = round($innerH - $footerH, 2);
+    $footerH  = 5;                        // footer block, pinned to the bottom of every label
+    $barcodeH = 11;                       // consignment barcode block, sits just above the footer
     $qrSize  = $is3x3 ? 19 : 16;
 @endphp
 <style>
@@ -52,6 +52,15 @@
 
     .body { overflow: hidden; }
 
+    /* mPDF's default <barcode> padding (1.5mm) would break the size maths below */
+    barcode { padding: 0; margin: 0; }
+
+    .barcode-box { overflow: hidden; text-align: center; padding-top: 0.6mm; }
+    .barcode-box .consignment-text {
+        font-size: {{ $is3x3 ? '10pt' : '9pt' }}; font-weight: bold; font-family: monospace;
+        line-height: 1; margin-top: 0.3mm;
+    }
+
     .footer {
         height: {{ $footerH - 0.9 }}mm;
         border-top: 1px dashed #999; padding-top: 0.6mm;
@@ -74,6 +83,16 @@
         $custName   = \Illuminate\Support\Str::limit((string) $order->customer_name, $is3x3 ? 40 : 34);
         $itemCount  = $order->items->sum('quantity');
         $courierRef = $courierRefs[$order->id] ?? null;
+
+        // Consignment barcode (Code 128). Width is fitted to the label: each Code 128
+        // symbol is 11 modules (+ start/stop + quiet zones) and one module is 0.381mm at size 1.
+        $consignmentId  = trim((string) $order->consignment_id);
+        $hasBarcode     = $consignmentId !== '';
+        $bodyH          = round($innerH - $footerH - ($hasBarcode ? $barcodeH : 0), 2);
+        $bcSize         = $hasBarcode
+            ? round(min(0.8, ($innerW - 1) / (((strlen($consignmentId) + 3) * 11 + 22) * 0.381)), 2)
+            : 1;
+        $bcHeightFactor = round(5.5 / (10 * $bcSize), 2); // bars ≈ 5.5mm tall whatever the size
     @endphp
 
     <div class="lbl" style="left: {{ $left }}mm; top: {{ $top }}mm; width: {{ $innerW }}mm; height: {{ $innerH }}mm;">
@@ -130,12 +149,6 @@
                     <td class="k">Order No.</td>
                     <td class="v">{{ $order->order_number ?? str_pad($order->id, 6, '0', STR_PAD_LEFT) }}</td>
                 </tr>
-                @if ($order->consignment_id)
-                    <tr>
-                        <td class="k">Consignment</td>
-                        <td class="v">{{ $order->consignment_id }}</td>
-                    </tr>
-                @endif
                 @if ($order->tracking_number)
                     <tr>
                         <td class="k">Tracking No.</td>
@@ -148,6 +161,13 @@
                 </tr>
             </table>
         </div>
+
+        @if ($hasBarcode)
+            <div class="barcode-box" style="height: {{ $barcodeH }}mm;">
+                <barcode code="{{ $consignmentId }}" type="C128B" size="{{ $bcSize }}" height="{{ $bcHeightFactor }}" text="0" />
+                <div class="consignment-text">{{ $consignmentId }}</div>
+            </div>
+        @endif
 
         <div class="footer">{{ $order->created_at->format('d M Y') }} — Scan QR to track</div>
     </div>

@@ -98,7 +98,7 @@
                 <div class="mb-4 flex items-start justify-between gap-3">
                     <div>
                         <h2 class="admin-card-title">Gallery</h2>
-                        <p class="admin-card-sub">Upload multiple images. Hover a thumbnail to set it as primary.</p>
+                        <p class="admin-card-sub">Upload multiple images. Drag the handle to reorder. Hover a thumbnail to set it as primary.</p>
                     </div>
                     <label class="admin-btn admin-btn-secondary cursor-pointer">
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -121,12 +121,19 @@
 
                 {{-- Existing images (edit mode) --}}
                 @if (!empty($existing_images))
-                    <div class="mb-4 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
-                        @foreach ($existing_images as $img)
-                            <div class="group relative overflow-hidden rounded-lg border-2 transition
+                    <div class="mb-4 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5" wire:sort="sortImage">
+                        @foreach ($existing_images as $i => $img)
+                            <div wire:key="gallery-image-{{ $img['id'] }}" wire:sort:item="{{ $img['id'] }}"
+                                 class="group relative overflow-hidden rounded-lg border-2 transition
                                         {{ $img['is_primary'] ? 'border-primary-500' : 'border-gray-200' }}">
                                 <img src="{{ $img['url'] }}" alt="{{ $img['alt'] }}"
                                      class="aspect-square w-full object-cover">
+
+                                <span wire:sort:handle
+                                      class="absolute bottom-1.5 left-1.5 z-10 inline-flex cursor-grab items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white active:cursor-grabbing"
+                                      title="Drag to reorder">
+                                    ⠿ {{ $i + 1 }}
+                                </span>
 
                                 @if ($img['is_primary'])
                                     <span class="absolute left-1.5 top-1.5 rounded-md bg-primary-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
@@ -154,13 +161,20 @@
 
                 {{-- Preview new uploads (create mode) --}}
                 @if (!empty($new_images))
-                    <div class="mt-2 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
+                    <div class="mt-2 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5" wire:sort="sortImage">
                         @foreach ($new_images as $i => $img)
                             @php
                                 try { $previewUrl = $img->temporaryUrl(); } catch (\Exception $e) { $previewUrl = null; }
                             @endphp
-                            <div class="relative overflow-hidden rounded-lg border-2 border-dashed border-primary-300
+                            <div wire:key="new-gallery-image-{{ $img->getFilename() }}" wire:sort:item="{{ $i }}"
+                                 class="relative overflow-hidden rounded-lg border-2 border-dashed border-primary-300
                                         {{ $i === 0 ? 'ring-2 ring-primary-500' : '' }}">
+                                <span wire:sort:handle
+                                      class="absolute bottom-1.5 left-1.5 z-10 inline-flex cursor-grab items-center gap-1 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white active:cursor-grabbing"
+                                      title="Drag to reorder">
+                                    ⠿ {{ $i + 1 }}
+                                </span>
+
                                 @if ($previewUrl)
                                     <img src="{{ $previewUrl }}" class="aspect-square w-full object-cover">
                                     @if ($i === 0)
@@ -877,6 +891,20 @@
                     <p class="admin-error">{{ $message }}</p>
                 @else
                     <p class="admin-hint">Product only, without packaging. Leave blank if unknown.</p>
+                @enderror
+            </div>
+
+            {{-- Campaign video --}}
+            <div class="admin-card">
+                <h2 class="admin-card-title">Campaign video</h2>
+                <p class="admin-card-sub mb-4">Shown on this product's landing page (where supported). Paste a YouTube or Shorts link.</p>
+                <label class="admin-label">YouTube link <span class="font-normal text-gray-400">· optional</span></label>
+                <input type="url" wire:model="campaign_video_url" placeholder="https://youtube.com/shorts/4tuLipa-Bz8"
+                       class="admin-input {{ $errors->has('campaign_video_url') ? 'admin-input-error' : '' }}">
+                @error('campaign_video_url')
+                    <p class="admin-error">{{ $message }}</p>
+                @else
+                    <p class="admin-hint">Leave blank to hide the video's play button.</p>
                 @enderror
             </div>
 

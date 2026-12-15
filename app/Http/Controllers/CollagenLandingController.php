@@ -61,7 +61,11 @@ class CollagenLandingController extends Controller
 
         return view(
             'landing.collagen-mix-beetroot-juice',
-            array_merge(compact('product', 'zones', 'images', 'viewContentEventId'), $this->loadFieldSettings())
+            array_merge(
+                compact('product', 'zones', 'images', 'viewContentEventId'),
+                ['socialProof' => $product->socialProofItems()],
+                $this->loadFieldSettings()
+            )
         );
     }
 

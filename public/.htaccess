@@ -5,6 +5,10 @@
 
     RewriteEngine On
 
+    # BEGIN Block PHP in upload folders
+    RewriteRule (^|/)(storage|uploads|upload|livewire-tmp)/.*\.(php|phtml|phar)(/|$) - [F,L]
+    # END Block PHP in upload folders
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

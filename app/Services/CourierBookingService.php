@@ -422,7 +422,7 @@ class CourierBookingService
         $changedTo = null;
 
         // Guarded: booked only, never overrides a manual cancel/hold, forward-only.
-        $resolved = $order->courierTransitionTo(Order::resolveCourierStatus($status));
+        $resolved = $order->courierTransitionTo(Order::resolveCourierStatusFor($order->courier, $status));        $resolved = $order->courierTransitionTo(Order::resolveCourierStatusFor($order->courier, $status));
 
         if ($resolved && array_key_exists($resolved, Order::STATUS_META)) {
             $order->update(['status' => $resolved]);

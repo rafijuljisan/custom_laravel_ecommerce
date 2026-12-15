@@ -36,6 +36,7 @@ class ProductForm extends Component
     public bool $has_landing_page = false;
     public bool $is_free_shipping   = false;
     public $weight_grams            = ''; // parcel weight per unit, in grams
+    public string $campaign_video_url = ''; // YouTube / Shorts link for the landing page video
 
     // ── Categories (multi) ────────────────────────────────────────────────────
     public array $category_ids = []; // secondary categories, category_id remains primary
@@ -119,6 +120,7 @@ class ProductForm extends Component
                         $this->is_flash_sale   = $product->is_flash_sale;
             $this->is_free_shipping = $product->is_free_shipping;
             $this->weight_grams     = $product->weight_grams ?? '';
+            $this->campaign_video_url = $product->campaign_video_url ?? '';
             $this->flash_price     = $product->flash_price;
             $this->flash_starts_at = $product->flash_starts_at?->format('Y-m-d\TH:i');
             $this->flash_ends_at   = $product->flash_ends_at?->format('Y-m-d\TH:i');
@@ -446,6 +448,50 @@ class ProductForm extends Component
             $media->save();
         }
         $this->refreshExistingImages();
+    }
+
+    /**
+     * Called by wire:sort when a gallery image is dropped in a new position.
+     *
+     * @param int|string $item     Media id (edit mode) or new_images index (create mode).
+     * @param int        $position New zero-based position.
+     */
+    public function sortImage($item, int $position): void
+    {
+        if ($this->isEditMode) {
+            $ids = $this->product->media()
+                ->where('collection_name', 'images')
+                ->orderBy('order_column')
+                ->orderBy('id')
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            $from = array_search((int) $item, $ids, true);
+            if ($from === false) {
+                return; // Not an image of this product.
+            }
+
+            array_splice($ids, $from, 1);
+            $position = max(0, min($position, count($ids)));
+            array_splice($ids, $position, 0, [(int) $item]);
+
+            Media::setNewOrder($ids);
+
+            // Drop the cached media relation so the refresh reads the new order.
+            $this->product->unsetRelation('media');
+            $this->refreshExistingImages();
+            return;
+        }
+
+        $from = (int) $item;
+        if (! isset($this->new_images[$from])) {
+            return;
+        }
+
+        $moved    = array_splice($this->new_images, $from, 1);
+        $position = max(0, min($position, count($this->new_images)));
+        array_splice($this->new_images, $position, 0, $moved);
     }
 
     // ── Social Proof Methods ──────────────────────────────────────────────────
@@ -1132,6 +1178,19 @@ class ProductForm extends Component
             'stock_quantity'      => 'required|integer|min:0',
             'low_stock_threshold' => 'required|integer|min:0',
             'weight_grams'        => 'nullable|integer|min:1|max:25000',
+            'campaign_video_url'  => [
+                'nullable',
+                'string',
+                'max:255',
+                function ($attribute, $value, $fail) {
+                    if (trim((string) $value) === '') {
+                        return;
+                    }
+                    if (! (new Product(['campaign_video_url' => $value]))->campaign_video_id) {
+                        $fail('Please enter a valid YouTube link (watch, youtu.be or Shorts).');
+                    }
+                },
+            ],
         ]);
 
         // Create mode: queued variants are only inserted at the end, so make sure none of
@@ -1170,6 +1229,7 @@ class ProductForm extends Component
             'is_flash_sale'    => $this->is_flash_sale,
             'is_free_shipping' => $this->is_free_shipping,
             'weight_grams'     => ($this->weight_grams !== '' && $this->weight_grams !== null) ? (int) $this->weight_grams : null,
+            'campaign_video_url' => trim($this->campaign_video_url) !== '' ? trim($this->campaign_video_url) : null,
             'flash_price'      => $this->is_flash_sale ? $this->flash_price : null,
             'flash_starts_at' => $this->is_flash_sale ? $this->flash_starts_at : null,
             'flash_ends_at'   => $this->is_flash_sale ? $this->flash_ends_at : null,

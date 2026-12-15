@@ -274,13 +274,18 @@ class InvoiceController extends Controller
         $mpdf = new Mpdf(array_merge([
             'mode'              => 'utf-8',
             'format'            => $format,
-            'margin_top'        => 2.5,
-            'margin_bottom'     => 2.5,
+            'margin_top'        => 1.5,
+            'margin_bottom'     => 1.5,
             'margin_left'       => 2.5,
             'margin_right'      => 2.5,
             'default_font_size' => 7.5,
             'default_font'      => $this->getDefaultFont(),
         ], $this->pdfFontConfig()));
+
+        // Safety net: one order = one page. If a label is ever too tall, the
+        // overflow is clipped instead of creating an extra blank page.
+        // Labels are separated by the explicit <pagebreak /> in the view.
+        $mpdf->autoPageBreak = false;
 
         $mpdf->SetTitle('Shipping Labels');
         $mpdf->SetAuthor(config('app.name'));

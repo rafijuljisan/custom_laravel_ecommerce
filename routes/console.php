@@ -12,4 +12,5 @@ Schedule::command('sitemap:generate')->daily();
 Schedule::command('activitylog:clean')->daily();
 Schedule::command('orders:release-scheduled')->everyFiveMinutes();
 Schedule::command('steadfast:sync-payouts')->hourly();
+Schedule::command('steadfast:sync-status')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('visitors:prune')->dailyAt('03:30');

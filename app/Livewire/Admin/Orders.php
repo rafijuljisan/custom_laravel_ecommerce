@@ -74,6 +74,9 @@ class Orders extends Component
 
     public const SORTABLE_FIELDS = ['order_number', 'created_at', 'customer_name', 'payment_method', 'total', 'status'];
 
+    /** Controls access to the whole Incomplete Orders section. */
+    public const INCOMPLETE_PERMISSION = 'orders.view-incomplete';
+
     /** Multi-select group tabs. Empty array = "All Orders". */
     #[Url(as: 'groups', history: true)]
     public array $macroFilters = [];
@@ -725,6 +728,16 @@ class Orders extends Component
             });
     }
 
+    private function canViewIncomplete(): bool
+    {
+        return (bool) auth()->user()?->can(self::INCOMPLETE_PERMISSION);
+    }
+
+    private function authorizeIncomplete(): void
+    {
+        abort_unless($this->canViewIncomplete(), 403);
+    }
+
     /**
      * Base query for the Incomplete tab, shared by render() and the CSV export.
      */
@@ -863,12 +876,16 @@ class Orders extends Component
 
     public function deleteIncompleteOrder(int $id): void
     {
+        $this->authorizeIncomplete();
+
         \App\Models\IncompleteOrder::findOrFail($id)->delete();
         session()->flash('success', 'Incomplete order removed.');
     }
 
     public function updateIncompleteCallStatus(int $id, string $status): void
     {
+        $this->authorizeIncomplete();
+
         if (! array_key_exists($status, self::CALL_STATUSES)) {
             session()->flash('error', 'Invalid status.');
             return;
@@ -907,6 +924,8 @@ class Orders extends Component
 
     public function openConfirmIncomplete(int $id): void
     {
+        $this->authorizeIncomplete();
+
         $io = IncompleteOrder::notRecovered()->findOrFail($id);
 
         $items = collect($io->cart_snapshot ?? [])
@@ -1044,6 +1063,8 @@ class Orders extends Component
 
     public function confirmIncompleteOrder(): void
     {
+        $this->authorizeIncomplete();
+
         if (! $this->confirmingIncomplete) {
             return;
         }
@@ -1359,6 +1380,8 @@ class Orders extends Component
 
     public function markIncompleteAbandoned(int $id): void
     {
+        $this->authorizeIncomplete();
+
         \App\Models\IncompleteOrder::findOrFail($id)->update(['status' => 'abandoned']);
         session()->flash('success', 'Marked as abandoned.');
     }
@@ -1889,6 +1912,8 @@ class Orders extends Component
      */
     public function downloadIncompleteOrders()
     {
+        $this->authorizeIncomplete();
+
         $query = $this->filteredIncompleteQuery();
 
         if (! (clone $query)->exists()) {
@@ -2830,7 +2855,7 @@ class Orders extends Component
         $stats = [
             'total'          => $macroCounts['all'],
             'flagged'        => Order::where('is_flagged', true)->count(),
-            'incomplete'     => \App\Models\IncompleteOrder::notRecovered()->count(),
+            'incomplete'     => $this->canViewIncomplete() ? \App\Models\IncompleteOrder::notRecovered()->count() : 0,
             'gmv'            => $gmv,
             'aov'            => $gmv / $validOrders,
             'gmv_trend_pct'  => $this->gmvTrendPercent(),
@@ -3511,6 +3536,13 @@ class Orders extends Component
 
     public function render()
     {
+        $canViewIncomplete = $this->canViewIncomplete();
+
+        // Covers ?tab=incomplete in the URL, browser history and client-side $set().
+        if (! $canViewIncomplete) {
+            $this->mainTab = 'orders';
+        }
+
         $orders = $this->filteredOrdersQuery()
             ->with(['purchaseConfirmedBy:id,name', 'confirmedBy:id,name'])
             ->orderBy($this->sortField, $this->sortDirection)
@@ -3526,9 +3558,11 @@ class Orders extends Component
             ? Order::with('items.product', 'shippingZone')->find($this->quickViewOrderId)
             : null;
 
-        $incompleteOrders = $this->filteredIncompleteQuery()
-            ->with('shippingZone')
-            ->paginate($this->perPage, ['*'], 'incompletePage');
+        $incompleteOrders = $canViewIncomplete
+            ? $this->filteredIncompleteQuery()
+                ->with('shippingZone')
+                ->paginate($this->perPage, ['*'], 'incompletePage')
+            : null;
 
         $paymentMethods = Order::whereNotNull('payment_method')
             ->distinct()

@@ -173,7 +173,7 @@
                     <div class="px-5 pt-4 pb-3 bg-gray-50/60" x-data>
                         <div class="flex items-center justify-between mb-3">
                             <div>
-                                <h4 class="text-base font-bold text-gray-900">You May Also Like</h4>
+                                <h4 class="text-base font-bold text-gray-900">আরও কিছু পছন্দের আইটেম</h4>
                                 <div class="w-14 h-0.5 bg-primary-500 rounded-full mt-1"></div>
                             </div>
 
@@ -276,7 +276,7 @@
                     <x-shop.scroller placement="quick_checkout" size="md" class="mb-3" />
                     <button type="button" wire:click="openForm"
                             class="w-full bg-primary-600 hover:bg-primary-700 text-white font-bold uppercase tracking-wide py-3 rounded-lg transition shadow-md text-sm">
-                        Checkout
+                        অর্ডার করুন
                     </button>
                 </div>
 

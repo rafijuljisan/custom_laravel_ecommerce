@@ -40,6 +40,7 @@ class Product extends Model implements HasMedia
         'meta_description',
         'meta_keywords',
         'og_image',
+        'campaign_video_url',
     ];
 
     protected $casts = [
@@ -266,6 +267,34 @@ class Product extends Model implements HasMedia
 
         return ['min' => $min, 'max' => $max];
     }
+    /**
+     * YouTube video ID extracted from campaign_video_url.
+     * Accepts watch?v=, youtu.be/, shorts/, embed/, live/ links, or a bare 11-char ID.
+     * Returns null when empty or not a recognisable YouTube link.
+     */
+    public function getCampaignVideoIdAttribute(): ?string
+    {
+        $url = trim((string) $this->campaign_video_url);
+
+        if ($url === '') {
+            return null;
+        }
+
+        if (preg_match('/^[A-Za-z0-9_-]{11}$/', $url)) {
+            return $url;
+        }
+
+        if (preg_match(
+            '~(?:youtu\.be/|youtube(?:-nocookie)?\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|embed/|live/|v/))([A-Za-z0-9_-]{11})~',
+            $url,
+            $m
+        )) {
+            return $m[1];
+        }
+
+        return null;
+    }
+
     /** Only these collections exist besides the (unregistered) default "images" one. */
     public function registerMediaCollections(): void
     {
