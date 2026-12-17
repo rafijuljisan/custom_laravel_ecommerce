@@ -284,8 +284,8 @@ class SteadfastWebhookController extends Controller
             return;
         }
 
+        // An automatic "shipped" sends no email; only delivery is emailed.
         $notificationClass = match ($newStatus) {
-            'shipped'   => OrderShippedNotification::class,
             'delivered' => OrderDeliveredNotification::class,
             default     => null,
         };

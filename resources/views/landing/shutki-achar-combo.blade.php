@@ -635,21 +635,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
   @include('landing.partials.social-proof', ['items' => $socialProof])
 @endif
 
-{{-- ══ FAQ ══ --}}
-<section class="section faq">
-  <div class="wrap faq-grid">
-    <div><h2 class="h-xl">সাধারণ জিজ্ঞাসা</h2></div>
-    <div class="faq-list">
-      @foreach($faqs as $i => [$q, $a])
-        <details @if($i === 0) open @endif><summary>{{ $q }}</summary><p>{{ $a }}</p></details>
-      @endforeach
-      <div class="cta-row">
-        <button type="button" class="btn" data-order>অর্ডার করুন</button>
-      </div>
-    </div>
-  </div>
-</section>
-
 {{-- ══ ORDER ══ --}}
 <section class="section order" id="order">
   <div class="wrap">
@@ -736,6 +721,21 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
     </form>
 
     <p class="order-end">আপনার বক্সে কী উপহার থাকছে, এবার সেটি আপনিই দেখুন!</p>
+  </div>
+</section>
+
+{{-- ══ FAQ ══ --}}
+<section class="section faq">
+  <div class="wrap faq-grid">
+    <div><h2 class="h-xl">সাধারণ জিজ্ঞাসা</h2></div>
+    <div class="faq-list">
+      @foreach($faqs as $i => [$q, $a])
+        <details @if($i === 0) open @endif><summary>{{ $q }}</summary><p>{{ $a }}</p></details>
+      @endforeach
+      <div class="cta-row">
+        <button type="button" class="btn" data-order>অর্ডার করুন</button>
+      </div>
+    </div>
   </div>
 </section>
 

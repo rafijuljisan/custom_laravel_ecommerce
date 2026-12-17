@@ -1802,11 +1802,10 @@ class Orders extends Component
                     $synced++;
 
                     // Guarded: booked only, never overrides manual cancel/hold, forward-only.
-                    $resolved = $order->courierTransitionTo(Order::resolveCourierStatus($status));
-
-                    if ($resolved) {
-                        $this->updateStatus($order->id, $resolved, 'Auto-updated from courier bulk sync (' . $status . ')');
-                    }
+                    $order->applyCourierTransition(
+                        Order::resolveCourierStatusFor($order->courier, $status),
+                        'Auto-updated from courier bulk sync (' . $status . ')'
+                    );
                 } else {
                     $skipped++;
                 }
@@ -2735,22 +2734,31 @@ class Orders extends Component
 
     public function syncCourierStatus(int $orderId): void
     {
-        $order  = Order::findOrFail($orderId);
-        $status = app(CourierService::class)->syncStatus($order);
+        $order = Order::findOrFail($orderId);
 
-        if ($status) {
+        try {
+            $status = app(CourierService::class)->syncStatus($order);
+
+            if (! $status) {
+                session()->flash('error', 'Could not fetch courier status.');
+                return;
+            }
+
             $order->update(['courier_status' => $status]);
-            session()->flash('success', 'Courier status synced: ' . $status);
 
             // Guarded: booked only, never overrides manual cancel/hold, forward-only.
-            $resolved = $order->courierTransitionTo(Order::resolveCourierStatus($status));
-
-            if ($resolved) {
-                $this->updateStatus($order->id, $resolved, 'Auto-updated from courier sync (' . $status . ')');
-            }
-        } else {
-            session()->flash('error', 'Could not fetch courier status.');
+            $moved = $order->applyCourierTransition(
+                Order::resolveCourierStatusFor($order->courier, $status),
+                'Auto-updated from courier sync (' . $status . ')'
+            );
+        } catch (\Throwable $e) {
+            Log::error('Courier sync failed', ['order' => $orderId, 'error' => $e->getMessage()]);
+            session()->flash('error', 'Courier sync failed: ' . $e->getMessage());
+            return;
         }
+
+        session()->flash('success', 'Courier status synced: ' . $status
+            . ($moved ? '. Order moved to ' . Order::STATUS_META[$moved]['label'] . '.' : ''));
     }
 
     // ---------------------------------------------------------------
@@ -3547,6 +3555,10 @@ class Orders extends Component
             ->with(['purchaseConfirmedBy:id,name', 'confirmedBy:id,name'])
             ->orderBy($this->sortField, $this->sortDirection)
             ->paginate($this->perPage);
+
+        // Keep "Select all" (desktop header and mobile bar) in step with the visible page.
+        $this->selectAll = $orders->isNotEmpty()
+            && array_diff($orders->pluck('id')->all(), $this->selectedOrders) === [];
 
         $customerOrderCounts = $this->customerOrderCountsFor($orders);
 

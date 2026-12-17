@@ -891,6 +891,19 @@
          MOBILE / TABLET — Card list (< lg)
     ============================================================ --}}
     <div class="lg:hidden space-y-3">
+        @if ($orders->isNotEmpty())
+            <div wire:key="mobile-select-all" class="flex items-center justify-between gap-3 bg-white rounded-2xl border border-gray-200 shadow-sm px-4 py-3">
+                <label class="flex flex-1 items-center gap-3 min-w-0 cursor-pointer">
+                    <input type="checkbox" wire:model.live="selectAll"
+                        class="w-5 h-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500 shrink-0">
+                    <span class="text-sm font-bold text-gray-800">Select all on this page ({{ $orders->count() }})</span>
+                </label>
+                @if (count($selectedOrders) > 0)
+                    <span class="text-xs font-black text-primary-700 shrink-0">{{ count($selectedOrders) }} selected</span>
+                @endif
+            </div>
+        @endif
+
         @forelse ($orders as $order)
             @php $orderRank = $customerOrderCounts[$order->customer_phone] ?? 1; @endphp
             <div wire:key="order-card-{{ $order->id }}"
@@ -904,8 +917,16 @@
                         }
                     }
                  "
-                 class="bg-white rounded-2xl border shadow-sm p-4 cursor-pointer active:bg-gray-50 transition
-                        {{ in_array($order->id, $selectedOrders) ? 'border-primary-300 ring-1 ring-primary-100' : ($order->needs_attention ? 'border-amber-200 bg-amber-50/20' : 'border-gray-100') }}">
+                 class="rounded-2xl border shadow-sm p-4 cursor-pointer transition
+                        {{ $order->status === 'cancelled'
+                            ? 'bg-red-300 border-red-400 active:bg-red-400'
+                            : ($order->is_flagged
+                                ? 'bg-red-100 border-red-200 active:bg-red-200'
+                                : (in_array($order->id, $selectedOrders)
+                                    ? 'bg-white border-primary-300 ring-1 ring-primary-100 active:bg-gray-50'
+                                    : ($order->needs_attention
+                                        ? 'bg-amber-50 border-amber-200 active:bg-gray-50'
+                                        : 'bg-white border-gray-100 active:bg-gray-50'))) }}">
 
                 <div class="flex items-start gap-3">
                     <input type="checkbox" wire:model.live="selectedOrders" value="{{ $order->id }}"
@@ -1063,8 +1084,16 @@
                                     }
                                 }
                             "
-                            class="cursor-pointer hover:bg-gray-50 transition-colors
-                                   {{ in_array($order->id, $selectedOrders) ? 'bg-primary-50/30' : ($order->needs_attention ? 'bg-amber-50/30' : '') }}">
+                            class="cursor-pointer transition-colors
+                                   {{ $order->status === 'cancelled'
+                                        ? 'bg-red-300 hover:bg-red-400'
+                                        : ($order->is_flagged
+                                            ? 'bg-red-100 hover:bg-red-200'
+                                            : (in_array($order->id, $selectedOrders)
+                                                ? 'bg-primary-50/30 hover:bg-primary-50/50'
+                                                : ($order->needs_attention
+                                                    ? 'bg-amber-50/30 hover:bg-gray-50'
+                                                    : 'hover:bg-gray-50'))) }}">
                             <td class="px-4 py-3.5">
                                 <input type="checkbox" wire:model.live="selectedOrders" value="{{ $order->id }}"
                                     class="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 cursor-pointer">
@@ -1161,7 +1190,7 @@
                                     <x-admin.meta-purchase-button :order="$order" />
                                 </div>
                                 @if ($order->status === 'cancelled' && $order->cancel_reason)
-                                    <p class="mt-1 text-[10px] font-medium text-rose-600 leading-snug max-w-[180px] line-clamp-2"
+                                    <p class="mt-1 text-[10px] font-semibold text-red-900 leading-snug max-w-[180px] line-clamp-2"
                                        title="{{ $order->cancel_reason }}">{{ $order->cancel_reason }}</p>
                                 @endif
                             </td>

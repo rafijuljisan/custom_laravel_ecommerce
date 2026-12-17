@@ -99,6 +99,51 @@ class InvoiceController extends Controller
     }
 
     /**
+     * Makes one piece of a filename safe: removes characters that are illegal
+     * in filenames, keeps spaces and non-Latin letters (e.g. Bangla), and
+     * collapses repeated whitespace.
+     */
+    private function cleanFilenamePart(string $value): string
+    {
+        $value = (string) preg_replace('/[\\\\\/:*?"<>|\x00-\x1F]+/u', ' ', $value);
+        $value = (string) preg_replace('/\s+/u', ' ', $value);
+
+        return trim($value, " .");
+    }
+
+    /**
+     * Builds the single-invoice download filename:
+     * {store name} invoice {invoice no} {customer name} {day} {month}.pdf
+     * e.g. "yshop invoice 1024 Rahim Uddin 15 december.pdf"
+     *
+     * Empty parts (for example a missing customer name) are skipped, so the
+     * name never contains double spaces.
+     */
+    private function invoiceFilename(Order $order): string
+    {
+        $store = $this->cleanFilenamePart((string) \App\Models\Setting::get('store_name', ''))
+            ?: $this->cleanFilenamePart((string) config('app.name'));
+
+        $number = $this->cleanFilenamePart((string) ($order->invoice_number ?? $order->id));
+
+        $customer = $this->cleanFilenamePart(
+            \Illuminate\Support\Str::limit(
+                (string) ($order->user?->name ?: $order->customer_name),
+                40,
+                ''
+            )
+        );
+
+        // Same date the invoice itself shows. Use now() instead to stamp the download day.
+        $orderDate = $order->created_at ?? now();
+        $date      = $orderDate->format('j') . ' ' . strtolower($orderDate->format('F')); // 15 december
+
+        $parts = array_filter([$store, 'invoice', $number, $customer, $date], fn ($part) => $part !== '');
+
+        return implode(' ', $parts) . '.pdf';
+    }
+
+    /**
      * Download order invoice as PDF.
      * Route: GET /orders/{order}/invoice
      * Name: orders.invoice
@@ -154,15 +199,15 @@ class InvoiceController extends Controller
 
         $mpdf->WriteHTML($html);
 
-        $filename = 'invoice-' . $order->invoice_number . '.pdf';
+        $filename = $this->invoiceFilename($order);
 
-        // Output as download (use 'I' instead of 'D' to inline/preview in browser)
+        // Output as download (use 'inline' instead of 'attachment' to preview in browser)
         return response(
             $mpdf->Output($filename, 'S'),   // 'S' = return as string
             200,
             [
                 'Content-Type'        => 'application/pdf',
-                'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+                'Content-Disposition' => $this->labelContentDisposition($filename, 'attachment'),
             ]
         );
     }
@@ -229,6 +274,50 @@ class InvoiceController extends Controller
         return null;
     }
 
+    /**
+     * Builds the download filename for label PDFs:
+     * {store-name}-{Y-m-d}-{order-count}-orders.pdf
+     *
+     * The store name comes from Settings (falls back to the app name). It is
+     * slugified so the filename is safe in the Content-Disposition header;
+     * if the slug ends up empty (e.g. name made only of unsupported characters),
+     * it falls back to the app name, then to "labels".
+     */
+    private function labelFilename(int $orderCount): string
+    {
+        $name = trim((string) \App\Models\Setting::get('store_name', ''));
+
+        if ($name === '') {
+            $name = (string) config('app.name');
+        }
+
+        $name = $this->cleanFilenamePart($name);
+
+        if ($name === '') {
+            $name = 'labels';
+        }
+
+        $date  = now()->format('j') . ' ' . strtolower(now()->format('F')); // 15 december
+        $noun  = $orderCount === 1 ? 'order' : 'orders';
+
+        return "{$name} {$date} {$orderCount} {$noun}.pdf";
+    }
+
+    /**
+     * Content-Disposition value that works with spaces and non-ASCII names:
+     * an ASCII fallback for old clients plus the RFC 5987 UTF-8 filename*.
+     */
+    private function labelContentDisposition(string $filename, string $type = 'inline'): string
+    {
+        $fallback = str_replace(['"', '%', '\\'], '', \Illuminate\Support\Str::ascii($filename));
+
+        if (trim($fallback, " .") === 'pdf' || trim($fallback) === '') {
+            $fallback = 'labels.pdf';
+        }
+
+        return $type . '; filename="' . $fallback . '"; filename*=UTF-8\'\'' . rawurlencode($filename);
+    }
+
     public function thermalLabels(Request $request): Response
     {
         $this->ignoreMpdfParserWarnings();
@@ -293,7 +382,7 @@ class InvoiceController extends Controller
 
         $mpdf->WriteHTML($html);
 
-        $filename = 'thermal-labels-' . now()->format('Y-m-d-His') . '.pdf';
+        $filename = $this->labelFilename($orders->count());
 
         // 'S' returns the PDF as a string so it can be sent as a normal Laravel response.
         // The web admin still opens it inline in a new tab; the mobile API reuses this method.
@@ -302,7 +391,7 @@ class InvoiceController extends Controller
             200,
             [
                 'Content-Type'        => 'application/pdf',
-                'Content-Disposition' => "inline; filename=\"{$filename}\"",
+                'Content-Disposition' => $this->labelContentDisposition($filename),
             ]
         );
     }
@@ -421,14 +510,14 @@ class InvoiceController extends Controller
             $this->drawCutGuides($mpdf, $pageOrders->count(), $cols, $labelW, $labelH, $offsetX, $offsetY);
         }
 
-        $filename = 'labels-a4-' . now()->format('Y-m-d-His') . '.pdf';
+        $filename = $this->labelFilename($orders->count());
 
         return response(
             $mpdf->Output($filename, 'S'),
             200,
             [
                 'Content-Type'        => 'application/pdf',
-                'Content-Disposition' => "inline; filename=\"{$filename}\"",
+                'Content-Disposition' => $this->labelContentDisposition($filename),
             ]
         );
     }

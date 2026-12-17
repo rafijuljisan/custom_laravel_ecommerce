@@ -7,11 +7,8 @@ use App\Models\BdDistrict;
 use App\Models\BdUpazila;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
-use App\Notifications\OrderDeliveredNotification;
-use App\Notifications\OrderShippedNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -419,25 +416,12 @@ class CourierBookingService
             $order->update(['courier_payout_status' => 'unpaid']);
         }
 
-        $changedTo = null;
-
         // Guarded: booked only, never overrides a manual cancel/hold, forward-only.
-        $resolved = $order->courierTransitionTo(Order::resolveCourierStatusFor($order->courier, $status));        $resolved = $order->courierTransitionTo(Order::resolveCourierStatusFor($order->courier, $status));
-
-        if ($resolved && array_key_exists($resolved, Order::STATUS_META)) {
-            $order->update(['status' => $resolved]);
-
-            OrderStatusHistory::create([
-                'order_id'   => $order->id,
-                'status'     => $resolved,
-                'note'       => 'Auto-updated from courier sync (' . $status . ')',
-                'created_at' => now(),
-            ]);
-
-            $this->sendStatusNotification($order->fresh(), $resolved);
-
-            $changedTo = $resolved;
-        }
+        // Also writes the history line and the customer email (none for Steadfast "shipped").
+        $changedTo = $order->applyCourierTransition(
+            Order::resolveCourierStatusFor($order->courier, $status),
+            'Auto-updated from courier sync (' . $status . ')'
+        );
 
         return [
             'order'                   => $order->fresh(),

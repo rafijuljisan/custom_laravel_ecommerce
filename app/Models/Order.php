@@ -5,6 +5,11 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
+use App\Notifications\OrderDeliveredNotification;
+use App\Notifications\OrderShippedNotification;
 use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Activitylog\LogOptions;
 
@@ -251,6 +256,57 @@ class Order extends Model
         $currentRank = self::COURIER_STATUS_RANK[$this->status] ?? 0;
 
         return $newRank > $currentRank ? $resolved : null;
+    }
+
+    /**
+     * Applies a synced courier status: guarded by courierTransitionTo(), writes the
+     * history line and emails the customer. An automatic Steadfast "shipped" sends
+     * no email. Returns the new status, or null when the order was left alone.
+     */
+    public function applyCourierTransition(?string $resolved, string $note): ?string
+    {
+        $newStatus = DB::transaction(function () use ($resolved, $note) {
+            // Row lock: a webhook and a button click cannot apply the same move twice.
+            $locked    = static::lockForUpdate()->findOrFail($this->id);
+            $newStatus = $locked->courierTransitionTo($resolved);
+
+            if (! $newStatus) {
+                return null;
+            }
+
+            $locked->update(['status' => $newStatus, 'cancel_reason' => null]);
+
+            OrderStatusHistory::create([
+                'order_id'   => $locked->id,
+                'status'     => $newStatus,
+                'note'       => $note,
+                'created_at' => now(),
+            ]);
+
+            return $newStatus;
+        });
+
+        if (! $newStatus) {
+            return null;
+        }
+
+        $this->refresh();
+
+        $notificationClass = match (true) {
+            $newStatus === 'delivered'                                => OrderDeliveredNotification::class,
+            $newStatus === 'shipped' && $this->courier !== 'steadfast' => OrderShippedNotification::class,
+            default                                                   => null,
+        };
+
+        if ($notificationClass && $this->customer_email) {
+            try {
+                Notification::route('mail', $this->customer_email)->notify(new $notificationClass($this));
+            } catch (\Throwable $e) {
+                Log::warning('Courier status email failed for order ' . $this->id . ': ' . $e->getMessage());
+            }
+        }
+
+        return $newStatus;
     }
 
     /** Statuses that count as "confirming" when a person moves the order to Processing. */
