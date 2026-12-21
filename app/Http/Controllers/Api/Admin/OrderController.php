@@ -3,6 +3,11 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Exceptions\CourierBookingException;
+use App\Models\Finance\OrderFinance;
+use App\Services\CourierBookingService;
+use Illuminate\Support\Arr;
+use Illuminate\Validation\ValidationException;
 use App\Http\Resources\Admin\OrderResource;
 use App\Http\Resources\Admin\OrderListResource;
 use App\Models\Order;
@@ -944,7 +949,7 @@ class OrderController extends Controller
         $validated = $request->validate([
             'ids'           => 'required|array|min:1|max:' . self::BULK_MAX,
             'ids.*'         => 'required|integer|distinct',
-            'status'        => ['required', Rule::in(array_keys(Order::STATUS_META))],
+            'status'        => ['required', Rule::in(array_keys(Arr::except(Order::STATUS_META, 'lost')))],
             'cancel_reason' => [
                 Rule::requiredIf(fn () => $request->input('status') === 'cancelled'),
                 'nullable', 'string', 'min:3', 'max:255',
@@ -1065,11 +1070,10 @@ class OrderController extends Controller
                 }
 
                 // Guarded: booked only, never overrides manual cancel/hold, forward-only.
-                $allowed = $order->courierTransitionTo($resolved);
-
-                if ($allowed) {
-                    $this->applyBulkStatus($order, $allowed, 'Auto-updated from courier bulk sync (' . $status . ')');
-                }
+                $order->applyCourierTransition(
+                    Order::resolveCourierStatusFor($order->courier, $status),
+                    'Auto-updated from courier bulk sync (' . $status . ')'
+                );
 
                 $done++;
             } catch (\Throwable $e) {
@@ -1104,6 +1108,151 @@ class OrderController extends Controller
         return app(\App\Http\Controllers\InvoiceController::class)->thermalLabels($request);
     }
 
+        /** Mirrors Orders::applyBulkDispatch(), using the locked booking service. */
+    public function bulkDispatch(Request $request, CourierBookingService $booking)
+    {
+        $validated = $request->validate([
+            'ids'           => 'required|array|min:1|max:10',
+            'ids.*'         => 'required|integer|distinct',
+            'courier'       => ['required', Rule::in(['steadfast', 'redx', 'pathao'])],
+            'district_name' => 'required_if:courier,steadfast|nullable|string|max:100',
+            'thana_name'    => 'required_if:courier,steadfast|nullable|string|max:100',
+        ]);
+
+        @set_time_limit(180);
+
+        $orders  = Order::whereIn('id', $validated['ids'])->get();
+        $done    = 0;
+        $skipped = $this->missingOrderNotes($validated['ids'], $orders);
+
+        foreach ($orders as $order) {
+            if (! in_array($order->status, self::EDITABLE_ITEM_STATUSES, true)) {
+                $skipped[] = $this->orderLabel($order) . ' (status cannot be dispatched)';
+                continue;
+            }
+
+            try {
+                $booking->book($order, $validated);
+                $done++;
+            } catch (ValidationException|CourierBookingException $e) {
+                $skipped[] = $this->orderLabel($order) . ' (' . $e->getMessage() . ')';
+            } catch (\Throwable $e) {
+                Log::error('Bulk dispatch failed (API)', ['order' => $order->id, 'error' => $e->getMessage()]);
+                $skipped[] = $this->orderLabel($order) . ' (failed)';
+            }
+        }
+
+        return $this->bulkResponse($done, $skipped);
+    }
+
+    /** Mirrors Orders::applyBulkConfirmPurchase(). */
+    public function bulkConfirmPurchase(Request $request)
+    {
+        $validated = $request->validate([
+            'ids'   => 'required|array|min:1|max:25',
+            'ids.*' => 'required|integer|distinct',
+        ]);
+
+        @set_time_limit(180);
+
+        $orders  = Order::whereIn('id', $validated['ids'])->get();
+        $done    = 0;
+        $skipped = $this->missingOrderNotes($validated['ids'], $orders);
+
+        foreach ($orders as $order) {
+            $label = $this->orderLabel($order);
+
+            if (in_array($order->status, ['cancelled', 'lost'], true)) {
+                $skipped[] = "{$label} ({$order->status})";
+                continue;
+            }
+
+            if ($order->is_flagged || $order->fraud_status === 'fraud') {
+                $skipped[] = "{$label} (flagged / fraud, confirm it individually)";
+                continue;
+            }
+
+            try {
+                $sent = DB::transaction(function () use ($order) {
+                    $locked = Order::with('items')->lockForUpdate()->findOrFail($order->id);
+
+                    if (! empty($locked->fb_purchase_sent_at)) {
+                        return false;
+                    }
+
+                    AnalyticsService::trackPurchase($locked, force: false, confirmedByUserId: auth()->id());
+
+                    return true;
+                });
+
+                if ($sent) {
+                    $done++;
+                } else {
+                    $skipped[] = "{$label} (already sent)";
+                }
+            } catch (\Throwable $e) {
+                Log::error('Bulk purchase confirm failed (API)', ['order' => $order->id, 'error' => $e->getMessage()]);
+                $skipped[] = "{$label} (failed)";
+            }
+        }
+
+        return $this->bulkResponse($done, $skipped);
+    }
+
+    /** Mirrors Orders::bulkDelete(). Orders with finance records are kept. */
+    public function bulkDelete(Request $request)
+    {
+        $validated = $request->validate([
+            'ids'   => 'required|array|min:1|max:' . self::BULK_MAX,
+            'ids.*' => 'required|integer|distinct',
+        ]);
+
+        $orders  = Order::whereIn('id', $validated['ids'])->get();
+        $locked  = OrderFinance::whereIn('order_id', $validated['ids'])->whereHas('items')->pluck('order_id')->all();
+        $done    = 0;
+        $skipped = $this->missingOrderNotes($validated['ids'], $orders);
+
+        foreach ($orders as $order) {
+            if (in_array($order->id, $locked)) {
+                $skipped[] = $this->orderLabel($order) . ' (has finance records, cancel it instead)';
+                continue;
+            }
+
+            try {
+                // Model delete, so the Activity Log records it.
+                DB::transaction(fn () => $order->delete());
+                $done++;
+            } catch (\Throwable $e) {
+                Log::error('Bulk delete failed (API)', ['order' => $order->id, 'error' => $e->getMessage()]);
+                $skipped[] = $this->orderLabel($order) . ' (failed)';
+            }
+        }
+
+        return $this->bulkResponse($done, $skipped);
+    }
+
+        /** A4 sheet of labels. Same PDF and 300-order limit as the web admin. */
+    public function labelsA4(Request $request)
+    {
+        $validated = $request->validate([
+            'ids'   => 'required|array|min:1|max:300',
+            'ids.*' => 'required|integer|distinct',
+            'size'  => ['nullable', Rule::in(['2x3', '3x3'])],
+        ]);
+
+        if (! Order::whereIn('id', $validated['ids'])->exists()) {
+            return response()->json(['message' => 'No matching orders found.'], 404);
+        }
+
+        @set_time_limit(180);
+
+        // InvoiceController::thermalLabelsA4() reads its input from the query string.
+        $request->query->set('ids', implode(',', $validated['ids']));
+        $request->query->set('size', $validated['size'] ?? '2x3');
+
+        return app(\App\Http\Controllers\InvoiceController::class)->thermalLabelsA4($request);
+    }
+    
     /** Status change used by the bulk actions: history + direct-delivery payout flag + customer mail. */
     private function applyBulkStatus(Order $order, string $status, string $note, ?string $cancelReason = null): void
     {

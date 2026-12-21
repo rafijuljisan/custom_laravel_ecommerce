@@ -41,11 +41,19 @@ Route::prefix('v1')->group(function () {
 
             // Bulk actions + labels (POST, so they never clash with GET /{order}).
             Route::post('/labels', [OrderController::class, 'labels']);
+            Route::post('/labels-a4', [OrderController::class, 'labelsA4']);
             Route::post('/bulk/status', [OrderController::class, 'bulkUpdateStatus'])
                 ->middleware('can:orders.edit');
             Route::post('/bulk/mark-paid', [OrderController::class, 'bulkMarkPaid'])
                 ->middleware('can:orders.edit');
             Route::post('/bulk/sync-courier', [OrderController::class, 'bulkSyncCourier'])
+                ->middleware('can:orders.edit');
+
+            Route::post('/bulk/dispatch', [OrderController::class, 'bulkDispatch'])
+                ->middleware('can:orders.edit');
+            Route::post('/bulk/confirm-purchase', [OrderController::class, 'bulkConfirmPurchase'])
+                ->middleware('can:orders.edit');
+            Route::post('/bulk/delete', [OrderController::class, 'bulkDelete'])
                 ->middleware('can:orders.edit');
 
             Route::get('/{order}', [OrderController::class, 'show']);
@@ -124,6 +132,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/products', [OrderFormController::class, 'products']);
             Route::post('/shipping-quote', [OrderFormController::class, 'shippingQuote']);
         });
+        Route::get('/courier/steadfast/locations', [CourierController::class, 'steadfastLocations'])
+            ->middleware('can:orders.edit');
 
         // Carrybee cascading location pickers (city -> zone -> area)
         Route::prefix('courier/carrybee')->middleware('can:orders.edit')->group(function () {

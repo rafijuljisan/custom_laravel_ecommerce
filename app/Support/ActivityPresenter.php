@@ -58,7 +58,10 @@ class ActivityPresenter
             }
         }
 
-        return '#' . $activity->subject_id;
+        // Deleted records: fall back to the name saved with the log entry.
+        $saved = $activity->properties->get('name');
+
+        return is_string($saved) && $saved !== '' ? $saved : '#' . $activity->subject_id;
     }
 
     /** Custom description, only when it adds information beyond the event name. */
@@ -173,6 +176,11 @@ class ActivityPresenter
 
         if (Str::contains($key, 'status') && is_string($value)) {
             return Str::headline($value);
+        }
+
+        // Address and cart items are shown in full.
+        if (in_array($key, ['address', 'items'], true)) {
+            return (string) $value;
         }
 
         return Str::limit((string) $value, 160);

@@ -62,6 +62,19 @@ class CourierController extends Controller
             ]);
     }
 
+    /** District / thana list for the bulk dispatch sheet. */
+    public function steadfastLocations(): JsonResponse
+    {
+        $locations = $this->courier->steadfastLocations();
+
+        return response()->json(['data' => [
+            'using_fallback' => $locations['using_fallback'],
+            'districts'      => collect($locations['grouped'])
+                ->map(fn ($thanas, $district) => ['name' => $district, 'thanas' => array_values($thanas)])
+                ->values()
+                ->all(),
+        ]]);
+    }
     // ---- Carrybee cascading pickers (lazy) ---------------------------------
 
     public function carrybeeCities(): JsonResponse

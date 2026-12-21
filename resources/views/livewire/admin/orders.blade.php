@@ -76,6 +76,27 @@
 
     <x-admin.flash-toast />
 
+    {{-- Cancelled orders: solid red row, white text. Badges, the select and .keep-colors keep their own colors. --}}
+    <style>
+        .order-row-cancelled { background-color: #dc2626; border-color: #b91c1c; }
+        .order-row-cancelled:hover { background-color: #b91c1c; }
+
+        .order-row-cancelled *:not(
+            select, option, .keep-colors, .keep-colors *,
+            .order-row-cancelled :is([class^="bg-"], [class*=" bg-"]),
+            .order-row-cancelled :is([class^="bg-"], [class*=" bg-"]) *
+        ) { color: #fff !important; }
+
+        .order-row-cancelled td:last-child :is(a, button):hover { background-color: rgba(255, 255, 255, 0.2) !important; }
+
+        /* The dropdown inherits the row's white text, so set its colors explicitly. */
+        .order-row-cancelled select,
+        .order-row-cancelled select option {
+            color: #111827 !important;
+            background-color: #fff !important;
+        }
+    </style>
+
     {{-- Steadfast pickup status --}}
     @if ($mainTab === 'orders' && $pickupOverview)
         @php
@@ -410,7 +431,7 @@
 
             <span class="text-gray-300 hidden sm:inline">|</span>
 
-            <select wire:model="bulkStatus"
+            <select wire:model.live="bulkStatus"
                 class="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white">
                 <option value="">Set status…</option>
                 @foreach ($orderStatuses as $val => $meta)
@@ -419,11 +440,19 @@
                 @endforeach
             </select>
 
-            @if ($bulkStatus)
-                <x-admin.toolbar-button variant="primary" wire:click="applyBulkStatus">
-                    Apply
-                </x-admin.toolbar-button>
-            @endif
+            {{-- wire:key gives a fresh button per status, so the confirm text never goes stale.
+                 "Cancelled" has no browser confirm because the cancel reason popup confirms it. --}}
+            <button type="button" wire:key="bulk-apply-{{ $bulkStatus ?: 'none' }}"
+                wire:click="applyBulkStatus"
+                @if ($bulkStatus && $bulkStatus !== 'cancelled')
+                    wire:confirm="Change {{ count($selectedOrders) }} order(s) to {{ $orderStatuses[$bulkStatus]['label'] ?? $bulkStatus }}?"
+                @endif
+                wire:loading.attr="disabled" wire:target="applyBulkStatus, bulkStatus"
+                @disabled(! $bulkStatus)
+                class="bg-primary-600 hover:bg-primary-700 text-white px-3 py-1.5 rounded-lg font-bold text-xs shadow-xs transition whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">
+                <span wire:loading.remove wire:target="applyBulkStatus">✓ Apply Status</span>
+                <span wire:loading wire:target="applyBulkStatus">Updating…</span>
+            </button>
 
             <x-admin.toolbar-button variant="danger" wire:click="bulkDelete"
                 wire:confirm="Delete {{ count($selectedOrders) }} selected order(s)? This cannot be undone.">
@@ -919,7 +948,7 @@
                  "
                  class="rounded-2xl border shadow-sm p-4 cursor-pointer transition
                         {{ $order->status === 'cancelled'
-                            ? 'bg-red-300 border-red-400 active:bg-red-400'
+                            ? 'order-row-cancelled'
                             : ($order->is_flagged
                                 ? 'bg-red-100 border-red-200 active:bg-red-200'
                                 : (in_array($order->id, $selectedOrders)
@@ -939,7 +968,7 @@
                                     #{{ $order->order_number ?? str_pad($order->id, 6, '0', STR_PAD_LEFT) }}
                                 </p>
                                 <div class="flex items-center gap-2 mt-1.5">
-                                    <x-admin.courier-history-circle :order="$order" />
+                                    <span class="keep-colors shrink-0"><x-admin.courier-history-circle :order="$order" /></span>
                                     <div class="min-w-0">
                                         <p class="text-xs font-bold text-gray-700 truncate">{{ $order->customer_name }}</p>
                                         <x-admin.copy-text :text="$order->customer_phone" class="text-xs font-mono text-gray-500" />
@@ -1086,7 +1115,7 @@
                             "
                             class="cursor-pointer transition-colors
                                    {{ $order->status === 'cancelled'
-                                        ? 'bg-red-300 hover:bg-red-400'
+                                        ? 'order-row-cancelled'
                                         : ($order->is_flagged
                                             ? 'bg-red-100 hover:bg-red-200'
                                             : (in_array($order->id, $selectedOrders)
@@ -1118,7 +1147,7 @@
                             </td>
                             <td class="px-5 py-3.5">
                                 <div class="flex items-center gap-2.5">
-                                    <x-admin.courier-history-circle :order="$order" />
+                                    <span class="keep-colors shrink-0"><x-admin.courier-history-circle :order="$order" /></span>
                                     <div class="min-w-0">
                                         <p class="text-sm font-bold text-gray-800">{{ $order->customer_name }}</p>
                                         <x-admin.copy-text :text="$order->customer_phone" class="text-xs text-gray-500" />

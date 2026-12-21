@@ -42,4 +42,63 @@ class IncompleteOrder extends Model
     {
         return $query->where('status', '!=', 'recovered');
     }
+
+    /**
+     * Writes a staff action to the Activity Log with a full snapshot of the record.
+     * Called explicitly from admin actions, so customer autosaves are never logged.
+     * A logging failure never breaks the action itself.
+     *
+     * @param array<string, mixed> $extra Added to (or overrides) the snapshot.
+     */
+    public function logStaffActivity(string $description, array $extra = [], string $event = 'updated'): void
+    {
+        try {
+            activity('incomplete_order')
+                ->performedOn($this)
+                ->causedBy(auth()->user())
+                ->event($event)
+                ->withProperties(array_merge($this->activitySnapshot(), $extra, ['ip' => request()->ip()]))
+                ->log($description);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Incomplete order activity log failed', [
+                'id'    => $this->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function activitySnapshot(): array
+    {
+        $items = collect($this->cart_snapshot ?? [])
+            ->filter(fn ($i) => is_array($i))
+            ->map(fn ($i) => ($i['name'] ?? 'Unknown product')
+                . (! empty($i['variant']) ? " ({$i['variant']})" : '')
+                . ' x' . (int) ($i['quantity'] ?? 1)
+                . ' @ ৳' . number_format((float) ($i['price'] ?? 0), 2))
+            ->implode(' | ');
+
+        $contact = $this->call_status ?? 'not_called';
+
+        return [
+            'name'           => $this->name,
+            'phone'          => $this->phone,
+            'email'          => $this->email,
+            'address'        => $this->shipping_address,
+            'city'           => $this->city,
+            'postal_code'    => $this->postal_code,
+            'zone'           => $this->shippingZone?->name,
+            'items'          => $items,
+            'subtotal'       => $this->subtotal,
+            'shipping_cost'  => $this->shipping_cost,
+            'total'          => $this->total,
+            'contact'        => \App\Livewire\Admin\Orders::CALL_STATUSES[$contact]['label'] ?? $contact,
+            'attempts'       => (int) $this->attempts,
+            'source'         => str_replace('_', ' ', (string) $this->source),
+            'traffic_source' => \App\Services\TrafficSource::label($this->traffic_source),
+            'campaign'       => $this->utm_campaign,
+            'failed_reason'  => $this->failed_reason,
+            'last_activity'  => $this->last_activity_at?->format('d M Y, h:i A'),
+        ];
+    }
 }

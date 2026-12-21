@@ -878,7 +878,10 @@ class Orders extends Component
     {
         $this->authorizeIncomplete();
 
-        \App\Models\IncompleteOrder::findOrFail($id)->delete();
+        $io = IncompleteOrder::findOrFail($id);
+        $io->delete();
+        $io->logStaffActivity('Incomplete order deleted', [], 'deleted');
+
         session()->flash('success', 'Incomplete order removed.');
     }
 
@@ -902,6 +905,8 @@ class Orders extends Component
             // Only real contact attempts (calls, message sends) bump the counter.
             $isAttempt = (bool) (self::CALL_STATUSES[$status]['attempt'] ?? false);
 
+            $previousStatus = $io->call_status ?? 'not_called';
+
             // forceFill: does not depend on the model's $fillable list.
             $io->forceFill([
                 'call_status'            => $status,
@@ -909,6 +914,10 @@ class Orders extends Component
                 'call_status_updated_by' => auth()->id(),
                 'attempts'               => (int) $io->attempts + ($isAttempt ? 1 : 0),
             ])->save();
+
+            $io->logStaffActivity('Contact status changed', [
+                'contact_before' => self::CALL_STATUSES[$previousStatus]['label'] ?? $previousStatus,
+            ]);
         } catch (\Throwable $e) {
             Log::error('Incomplete order status update failed', ['id' => $id, 'error' => $e->getMessage()]);
             session()->flash('error', 'Could not save status: ' . $e->getMessage());
@@ -1207,6 +1216,27 @@ class Orders extends Component
 
         // ── Everything below runs AFTER commit; none of it may undo the order ──
 
+        // Logs the details as confirmed by staff, which may differ from what the customer typed.
+        $io?->logStaffActivity('Confirmed and converted to order', [
+            'order_number'  => $order->order_number,
+            'name'          => $order->customer_name,
+            'phone'         => $order->customer_phone,
+            'email'         => $order->customer_email,
+            'address'       => $order->shipping_address,
+            'city'          => $order->city,
+            'postal_code'   => $order->postal_code,
+            'zone'          => $order->shippingZone?->name,
+            'items'         => $order->items()->get()
+                ->map(fn ($i) => $i->product_name
+                    . ($i->variant_name ? " ({$i->variant_name})" : '')
+                    . ' x' . $i->quantity
+                    . ' @ ৳' . number_format((float) $i->unit_price, 2))
+                ->implode(' | '),
+            'subtotal'      => $order->subtotal,
+            'shipping_cost' => $order->shipping_cost,
+            'total'         => $order->total,
+        ]);
+
         // Fraud check (non-blocking)
         try {
             $fraud = app(FraudCheckService::class)->check($order->customer_phone);
@@ -1382,7 +1412,13 @@ class Orders extends Component
     {
         $this->authorizeIncomplete();
 
-        \App\Models\IncompleteOrder::findOrFail($id)->update(['status' => 'abandoned']);
+        $io = IncompleteOrder::findOrFail($id);
+
+        if ($io->status !== 'abandoned') {
+            $io->update(['status' => 'abandoned']);
+            $io->logStaffActivity('Marked as abandoned');
+        }
+
         session()->flash('success', 'Marked as abandoned.');
     }
 
@@ -1615,28 +1651,74 @@ class Orders extends Component
             return;
         }
 
-        $orders = Order::whereIn('id', $this->selectedOrders)->where('status', '!=', 'lost')->get();
+        $newStatus = $this->bulkStatus;
+        $label     = Order::STATUS_META[$newStatus]['label'];
+        $updated   = 0;
+        $skipped   = [];
 
-        foreach ($orders as $order) {
-            $order->update(['status' => $this->bulkStatus, 'cancel_reason' => null]);
+        foreach (Order::whereIn('id', $this->selectedOrders)->get() as $order) {
+            $number = '#' . ($order->order_number ?? $order->id);
 
-            OrderStatusHistory::create([
-                'order_id'   => $order->id,
-                'status'     => $this->bulkStatus,
-                'note'       => 'Bulk status update by admin',
-                'created_at' => now(),
-            ]);
+            if ($order->status === 'lost') {
+                $skipped[] = "{$number} (written off as lost)";
+                continue;
+            }
 
-            $this->sendStatusNotification($order, $this->bulkStatus);
+            if ($order->status === $newStatus) {
+                $skipped[] = "{$number} (already {$label})";
+                continue;
+            }
+
+            $attributes = [
+                'status'          => $newStatus,
+                'cancel_reason'   => null,
+                // releaseHold() needs previous_status to restore the order later.
+                'previous_status' => $newStatus === 'on_hold' ? $order->status : null,
+                'hold_reason'     => $newStatus === 'on_hold' ? 'Bulk status update by admin' : null,
+            ];
+
+            // Keep the ship date while the order is scheduled or held.
+            if (! in_array($newStatus, ['scheduled', 'on_hold'], true)) {
+                $attributes['ship_after'] = null;
+            }
+
+            try {
+                DB::transaction(function () use ($order, $attributes, $newStatus) {
+                    $order->update($attributes);
+
+                    OrderStatusHistory::create([
+                        'order_id'   => $order->id,
+                        'status'     => $newStatus,
+                        'note'       => 'Bulk status update by admin',
+                        'created_at' => now(),
+                    ]);
+                });
+            } catch (\Throwable $e) {
+                Log::error('Bulk status update failed', ['order' => $order->id, 'error' => $e->getMessage()]);
+                $skipped[] = "{$number} (failed to save)";
+                continue;
+            }
+
+            $updated++;
+
+            // The status is already saved, so a mail failure must not stop the batch.
+            try {
+                $this->sendStatusNotification($order, $newStatus);
+            } catch (\Throwable $e) {
+                Log::warning('Bulk status email failed', ['order' => $order->id, 'error' => $e->getMessage()]);
+            }
         }
 
-        $count = count($this->selectedOrders);
-        $status = $this->bulkStatus;
-        $this->selectedOrders = [];
-        $this->selectAll      = false;
-        $this->bulkStatus     = '';
+        $this->clearSelection();
+        $this->bulkStatus = '';
 
-        session()->flash('success', "{$count} orders updated to {$status}.");
+        if ($updated > 0) {
+            session()->flash('success', "{$updated} order(s) updated to {$label}.");
+        }
+
+        if (! empty($skipped)) {
+            session()->flash('error', count($skipped) . ' order(s) skipped: ' . implode(', ', $skipped));
+        }
     }
 
     /**
