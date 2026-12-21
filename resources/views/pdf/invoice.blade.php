@@ -288,11 +288,24 @@
          SUMMARY TOTALS BOX
     ══════════════════════════════════════════════════════════════════════ --}}
     @php
-        $subtotal       = $order->subtotal ?? $order->items->sum(fn($i) => ($i->unit_price ?? $i->price ?? 0) * $i->quantity);
-        $discountAmount = $order->discount_amount ?? 0;
-        $shippingAmount = $order->shipping_amount ?? $order->shipping_cost ?? 0;
-        $grandTotal     = $order->total_amount ?? $order->total ?? ($subtotal - $discountAmount + $shippingAmount);
+        $subtotal       = (float) $order->subtotal;
+        $shippingAmount = (float) $order->shipping_cost;
+        $grandTotal     = (float) $order->total;
+
+        $approved       = $order->adjustments()->approved()->get();
+        $adjustedAmount = (float) $approved->where('refund_status', 'none')->sum('amount');
+        $refundPaid     = (float) $approved->where('refund_status', 'paid')->sum('refund_amount');
+        $refundDue      = (float) $approved->where('refund_status', 'due')->sum('refund_amount');
+        $discountAmount = max(0, round($subtotal + $shippingAmount - $grandTotal - $adjustedAmount, 2));
     @endphp
+
+    @if ($adjustedAmount > 0 || $refundPaid > 0 || $refundDue > 0)
+        <div style="margin-top: 15px; text-align: right; font-size: 9pt;">
+            @if ($adjustedAmount > 0) <div>Adjustment: -{{ $currency }}{{ number_format($adjustedAmount, 2) }}</div> @endif
+            @if ($refundPaid > 0) <div>Refunded: {{ $currency }}{{ number_format($refundPaid, 2) }}</div> @endif
+            @if ($refundDue > 0) <div>Refund due: {{ $currency }}{{ number_format($refundDue, 2) }}</div> @endif
+        </div>
+    @endif
 
     <div class="summary-box">
         <table width="100%">

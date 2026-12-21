@@ -1474,6 +1474,8 @@
                 </div>
             </div>
 
+            <livewire:admin.order-adjustments :order-id="$order->id" :key="'adjustments-' . $order->id" />
+
             {{-- ── C.5 Schedule & Hold ───────────────────────────────────────── --}}
             <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-3" x-data="{ showSchedule: false, showHold: false }">
                 <h2 class="text-sm font-black text-gray-900 flex items-center gap-1.5">

@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use Livewire\Component;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use App\Models\BdDistrict;
 use App\Models\BdUpazila;
@@ -125,6 +126,12 @@ class OrderShow extends Component
 
         // Parcel weight = sum of (product weight × quantity); falls back to the order's weight.
         $this->courierWeightGrams = $order->calculateParcelWeightGrams();
+    }
+
+    /** Receiving the event re-renders the page, so new totals and history show. */
+    #[On('order-adjusted')]
+    public function refreshAfterAdjustment(): void
+    {
     }
 
     private function findOrder(): Order

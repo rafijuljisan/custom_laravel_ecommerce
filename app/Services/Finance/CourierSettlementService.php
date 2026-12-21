@@ -345,6 +345,15 @@ class CourierSettlementService
                 throw new DomainException('This settlement has already been reversed.');
             }
 
+            $adjustedLater = \App\Models\OrderAdjustment::approved()
+                ->whereIn('order_id', $settlement->lines()->where('status', 'posted')->pluck('order_id'))
+                ->where('reviewed_at', '>', $settlement->created_at)
+                ->exists();
+
+            if ($adjustedLater) {
+                throw new DomainException('Orders in this settlement were adjusted after it was posted. Reverse those adjustments first (paid refunds cannot be reversed).');
+            }
+
             $date = Carbon::parse($date ?? now())->startOfDay();
 
             if ($date->lt($settlement->settlement_date)) {

@@ -1,0 +1,2382 @@
+===== app/Services/Finance/OrderCostingService.php =====
+<?php
+
+namespace App\Services\Finance;
+
+use App\Models\Finance\CourierSettlementLine;
+use App\Models\Finance\ExpenseCategory;
+use App\Models\Finance\LedgerEntry;
+use App\Models\Finance\OrderFinance;
+use App\Models\Finance\OrderFinanceItem;
+use App\Models\Finance\ProductBundleItem;
+use App\Models\Finance\ProductInventory;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Product;
+use App\Models\User;
+use DomainException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Throwable;
+
+/**
+ * Captures what an order costs when the parcel leaves, and tracks every unit until it is
+ * delivered, restocked or written off. Profit (revenue and cost of goods) is posted later,
+ * when the courier settles.
+ */
+class OrderCostingService
+{
+    /** Order statuses that mean the goods have left the warehouse. */
+    public const DISPATCH_STATUSES = ['processing', 'shipped', 'delivered'];
+
+    /** Order statuses that mean dispatched goods are not going to be delivered. */
+    protected const RETURN_STATUSES = ['cancelled', 'pending', 'returned'];
+
+    public function __construct(
+        protected InventoryService $inventory,
+        protected LedgerService $ledger
+    ) {
+    }
+
+    /**
+     * Called by the Order observer. Must NEVER throw: a finance problem may not
+     * break an order status change or a courier webhook.
+     */
+    public function handleStatusChange(Order $order): void
+    {
+        try {
+            if (in_array($order->status, self::DISPATCH_STATUSES, true)) {
+                $finance = $this->dispatch($order);
+
+                if ($finance->attention_note) {
+                    $finance->update(['attention_note' => null]);
+                }
+
+                $this->refreshStatus($finance);
+
+                return;
+            }
+
+            $finance = OrderFinance::where('order_id', $order->id)->first();
+
+            if (! $finance || $finance->items()->doesntExist()) {
+                return;
+            }
+
+            if ($order->status === 'cancelled' && $finance->settled_at && $finance->items()->where('qty_delivered', '>', 0)->exists()) {
+                $finance->update(['attention_note' => 'Cancelled after the courier settlement. If money was refunded to the customer, post it in the Ledger and restock the goods.']);
+            } elseif ($order->status === 'pending') {
+                $finance->update(['attention_note' => 'Moved back to Pending after it was dispatched. If the parcel did not leave, restock it from Returns.']);
+            }
+
+            $this->refreshStatus($finance);
+        } catch (Throwable $e) {
+            Log::error('Finance order costing failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+            $this->recordFailure($order->id, $e);
+        }
+    }
+
+    /**
+     * Take the goods out of inventory and remember the cost. Idempotent.
+     *
+     * @param bool $deductStock false = legacy order shipped before finance tracking existed:
+     *                          cost is estimated and stock is NOT touched.
+     */
+    public function dispatch(Order $order, bool $deductStock = true): OrderFinance
+    {
+        return DB::transaction(function () use ($order, $deductStock) {
+            DB::table('order_finance')->insertOrIgnore([
+                'order_id'   => $order->id,
+                'status'     => OrderFinance::STATUS_DISPATCHED,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $finance = OrderFinance::where('order_id', $order->id)->lockForUpdate()->firstOrFail();
+
+            if ($finance->items()->exists()) {
+                return $finance;
+            }
+
+            $order->loadMissing('items');
+
+            if ($order->items->isEmpty()) {
+                throw new DomainException('The order has no items to cost.');
+            }
+
+            $costMissing = false;
+
+            foreach ($order->items as $orderItem) {
+                $parts = $this->partsFor($orderItem);
+
+                $unitCostPerSold = 0.0;
+                $componentRows   = [];
+
+                if (empty($parts)) {
+                    $costMissing = true; // product deleted or unknown
+                }
+
+                foreach ($parts as $part) {
+                    $units = (int) $orderItem->quantity * $part['qty'];
+
+                    if ($deductStock) {
+                        $movement = $this->inventory->record([
+                            'product_id'     => $part['product_id'],
+                            'type'           => 'sale',
+                            'quantity'       => -$units,
+                            'movement_date'  => now(),
+                            'reference_type' => 'order',
+                            'reference_id'   => $order->id,
+                            'source_key'     => "dispatch:{$orderItem->id}:{$part['product_id']}",
+                            'notes'          => "Order {$order->order_number}",
+                        ]);
+
+                        $cost        = (float) $movement->unit_cost;
+                        $costMissing = $costMissing || (bool) $movement->cost_missing;
+                    } else {
+                        $inventory   = ProductInventory::where('product_id', $part['product_id'])->first();
+                        $cost        = $inventory ? $inventory->effectiveCost() : 0.0;
+                        $costMissing = $costMissing || $cost <= 0;
+                    }
+
+                    $unitCostPerSold += $cost * $part['qty'];
+
+                    $componentRows[] = [
+                        'stock_product_id' => $part['product_id'],
+                        'qty_per_unit'     => $part['qty'],
+                        'unit_cost'        => $cost,
+                    ];
+                }
+
+                $item = $finance->items()->create([
+                    'order_id'      => $order->id,
+                    'order_item_id' => $orderItem->id,
+                    'product_id'    => $orderItem->product_id,
+                    'product_name'  => $orderItem->product_name,
+                    'qty'           => (int) $orderItem->quantity,
+                    'unit_price'    => (float) $orderItem->unit_price,
+                    'unit_cost'     => round($unitCostPerSold, 4),
+                ]);
+
+                foreach ($componentRows as $row) {
+                    $item->components()->create($row);
+                }
+            }
+
+            $finance->update([
+                'status'        => OrderFinance::STATUS_DISPATCHED,
+                'is_legacy'     => ! $deductStock,
+                'cost_missing'  => $costMissing,
+                'dispatched_at' => $finance->dispatched_at ?? now(),
+                'error_message' => null,
+            ]);
+
+            return $finance->refresh();
+        });
+    }
+
+    /** Re-derive the state of an order's goods from its unit counters. */
+    public function refreshStatus(OrderFinance $finance): OrderFinance
+    {
+        $finance->load('items');
+
+        if ($finance->items->isEmpty()) {
+            return $finance;
+        }
+
+        $unaccounted   = $finance->items->sum(fn ($item) => $item->pendingUnits());
+        $hasSettlement = CourierSettlementLine::where('order_id', $finance->order_id)->where('status', 'posted')->exists();
+        $orderStatus   = Order::whereKey($finance->order_id)->value('status');
+
+        if ($unaccounted <= 0) {
+            $status = OrderFinance::STATUS_COMPLETED;
+        } elseif (in_array($orderStatus, self::RETURN_STATUSES, true) || $hasSettlement) {
+            $status = OrderFinance::STATUS_RETURN_PENDING;
+        } else {
+            $status = OrderFinance::STATUS_DISPATCHED;
+        }
+
+        $finance->update([
+            'status'       => $status,
+            'settled_at'   => $hasSettlement ? ($finance->settled_at ?? now()) : null,
+            'completed_at' => $status === OrderFinance::STATUS_COMPLETED ? ($finance->completed_at ?? now()) : null,
+        ]);
+
+        return $finance;
+    }
+
+    /**
+     * Make sure an order has cost records before it is settled.
+     * No record at all = shipped before tracking started (legacy: no stock movement).
+     * A record with no items = a failed dispatch: try again and deduct stock.
+     */
+    public function ensureForSettlement(Order $order): OrderFinance
+    {
+        $finance = OrderFinance::where('order_id', $order->id)->first();
+
+        if ($finance && $finance->items()->exists()) {
+            return $finance;
+        }
+
+        return $this->dispatch($order, deductStock: $finance !== null);
+    }
+
+    /** Retry a failed dispatch. */
+    public function retry(OrderFinance $finance): OrderFinance
+    {
+        $order = Order::with('items')->find($finance->order_id);
+
+        if (! $order) {
+            throw new DomainException('The order no longer exists.');
+        }
+
+        if (! in_array($order->status, self::DISPATCH_STATUSES, true)) {
+            throw new DomainException("The order is {$order->status}, so there is nothing to dispatch yet.");
+        }
+
+        return $this->refreshStatus($this->dispatch($order));
+    }
+
+    /**
+     * Decide what happened to units that came back.
+     *
+     * @param array<int, array{restock?:int|string, damaged?:int|string}> $decisions keyed by order_finance_items.id
+     */
+    public function processReturn(OrderFinance $finance, array $decisions, ?User $by = null): OrderFinance
+    {
+        return DB::transaction(function () use ($finance, $decisions, $by) {
+            $finance = OrderFinance::whereKey($finance->id)->lockForUpdate()->firstOrFail();
+
+            if ($finance->status !== OrderFinance::STATUS_RETURN_PENDING) {
+                throw new DomainException('This order has no returns waiting for a decision.');
+            }
+
+            $items = $finance->items()->with('components')->lockForUpdate()->get()->keyBy('id');
+            $token = (string) Str::uuid();
+            $any   = false;
+
+            foreach ($decisions as $itemId => $decision) {
+                $item = $items->get((int) $itemId);
+
+                if (! $item) {
+                    throw new DomainException('An item in this return no longer exists.');
+                }
+
+                $restock = max(0, (int) ($decision['restock'] ?? 0));
+                $damaged = max(0, (int) ($decision['damaged'] ?? 0));
+
+                if ($restock + $damaged === 0) {
+                    continue;
+                }
+
+                if ($restock + $damaged > $item->pendingUnits()) {
+                    throw new DomainException("More units than are waiting for a decision for \"{$item->product_name}\".");
+                }
+
+                if ($restock > 0) {
+                    foreach ($item->components as $component) {
+                        $unitCost = (float) $component->unit_cost;
+
+                        if ($unitCost <= 0) {
+                            $unitCost = (float) (ProductInventory::where('product_id', $component->stock_product_id)->first()?->effectiveCost() ?? 0);
+                        }
+
+                        $this->inventory->record([
+                            'product_id'     => $component->stock_product_id,
+                            'type'           => 'return_restock',
+                            'quantity'       => $restock * $component->qty_per_unit,
+                            'unit_cost'      => $unitCost,
+                            'movement_date'  => now(),
+                            'reference_type' => 'order',
+                            'reference_id'   => $finance->order_id,
+                            'source_key'     => "return_restock:{$token}:{$item->id}:{$component->id}",
+                            'notes'          => "Returned to stock: {$item->product_name}",
+                            'created_by'     => $by?->id,
+                        ]);
+                    }
+                }
+
+                if ($damaged > 0) {
+                    $loss = round($damaged * (float) $item->unit_cost, 2);
+
+                    if ($loss >= 0.005) {
+                        $this->ledger->post([
+                            'entry_type'          => 'expense',
+                            'direction'           => LedgerEntry::OUT,
+                            'amount'              => $loss,
+                            'entry_date'          => now(),
+                            'expense_category_id' => ExpenseCategory::where('slug', config('finance.inventory.write_off_category_slug'))->value('id'),
+                            'expense_type'        => 'direct',
+                            'product_id'          => $item->product_id,
+                            'reference_type'      => 'order_return',
+                            'reference_id'        => $finance->order_id,
+                            'source_key'          => "return_damaged:{$token}:{$item->id}",
+                            'description'         => "Damaged return ({$damaged} × {$item->product_name})",
+                            'created_by'          => $by?->id,
+                        ]);
+                    }
+                }
+
+                $item->update([
+                    'qty_restocked' => $item->qty_restocked + $restock,
+                    'qty_damaged'   => $item->qty_damaged + $damaged,
+                ]);
+
+                $any = true;
+            }
+
+            if (! $any) {
+                throw new DomainException('Enter a quantity to restock or mark as damaged.');
+            }
+
+            $this->refreshStatus($finance);
+
+            activity('finance')
+                ->performedOn($finance)
+                ->causedBy($by ?? auth()->user())
+                ->withProperties(['decisions' => $decisions])
+                ->log('return_processed');
+
+            return $finance;
+        });
+    }
+
+    // ── Internals ─────────────────────────────────────────────
+
+    /** The stocked products behind an order line (a bundle expands into its components). */
+    protected function partsFor(OrderItem $item): array
+    {
+        if (! $item->product_id || ! Product::whereKey($item->product_id)->exists()) {
+            return [];
+        }
+
+        $bundle = ProductBundleItem::where('bundle_product_id', $item->product_id)->get();
+
+        if ($bundle->isEmpty()) {
+            return [['product_id' => (int) $item->product_id, 'qty' => 1]];
+        }
+
+        return $bundle
+            ->map(fn ($b) => ['product_id' => (int) $b->component_product_id, 'qty' => (int) $b->quantity])
+            ->all();
+    }
+
+    protected function recordFailure(int $orderId, Throwable $e): void
+    {
+        try {
+            $message = Str::limit($e->getMessage(), 480, '');
+
+            if (OrderFinanceItem::where('order_id', $orderId)->exists()) {
+                OrderFinance::where('order_id', $orderId)->update(['attention_note' => 'Finance sync problem: ' . $message]);
+
+                return;
+            }
+
+            DB::table('order_finance')->updateOrInsert(
+                ['order_id' => $orderId],
+                ['status' => OrderFinance::STATUS_ERROR, 'error_message' => $message, 'updated_at' => now(), 'created_at' => now()]
+            );
+        } catch (Throwable $inner) {
+            Log::error('Could not record finance failure', ['order_id' => $orderId, 'error' => $inner->getMessage()]);
+        }
+    }
+}
+===== app/Services/Finance/CourierSettlementService.php =====
+<?php
+
+namespace App\Services\Finance;
+
+use App\Models\Finance\CourierSettlement;
+use App\Models\Finance\CourierSettlementLine;
+use App\Models\Finance\ExpenseCategory;
+use App\Models\Finance\FinanceSetting;
+use App\Models\Finance\LedgerEntry;
+use App\Models\Finance\OrderFinance;
+use App\Models\Finance\OrderFinanceItem;
+use App\Models\Order;
+use App\Models\User;
+use DomainException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+class CourierSettlementService
+{
+    public function __construct(
+        protected LedgerService $ledger,
+        protected OrderCostingService $costing
+    ) {
+    }
+
+    /** Delivered orders that no posted settlement covers yet (the courier still owes you). */
+    public function unsettledDeliveredQuery(?string $courier = null)
+    {
+        $start = FinanceSetting::get('orders_start_date');
+
+        return Order::query()
+            ->where('status', 'delivered')
+            ->whereNotIn('id', CourierSettlementLine::where('status', 'posted')->select('order_id'))
+            ->when($start, fn ($q) => $q->whereDate('created_at', '>=', $start))
+            ->when($courier !== null && $courier !== '', fn ($q) => $courier === 'direct'
+                ? $q->whereNull('courier')
+                : $q->where('courier', $courier));
+    }
+
+    /**
+     * Record one courier payout statement.
+     *
+     * $header: courier, settlement_date, financial_account_id?, statement_ref?, other_charge?, notes?, idempotency_key?
+     * $lines : order_id, outcome (delivered|partial|returned), collected_amount, delivery_charge?, cod_fee?,
+     *          return_charge?, delivered_items? [order_item_id => qty] (partial only)
+     */
+    public function create(array $header, array $lines, ?User $by = null): CourierSettlement
+    {
+        $key = $header['idempotency_key'] ?? null;
+
+        if ($key && ($existing = CourierSettlement::where('idempotency_key', $key)->first())) {
+            return $existing;
+        }
+
+        $courier = (string) ($header['courier'] ?? '');
+
+        if (! array_key_exists($courier, config('finance.couriers'))) {
+            throw new DomainException('Choose a courier.');
+        }
+
+        if (empty($lines)) {
+            throw new DomainException('Add at least one parcel.');
+        }
+
+        $orderIds = collect($lines)->pluck('order_id')->map(fn ($id) => (int) $id);
+
+        if ($orderIds->count() !== $orderIds->unique()->count()) {
+            throw new DomainException('A parcel is listed twice.');
+        }
+
+        $other = round((float) ($header['other_charge'] ?? 0), 2);
+
+        if ($other < 0) {
+            throw new DomainException('Other deductions cannot be negative.');
+        }
+
+        $date      = Carbon::parse($header['settlement_date'] ?? now())->startOfDay();
+        $accountId = ! empty($header['financial_account_id']) ? (int) $header['financial_account_id'] : null;
+
+        try {
+            return DB::transaction(function () use ($header, $lines, $orderIds, $courier, $other, $date, $accountId, $by, $key) {
+                $orders = Order::with('items')->whereIn('id', $orderIds)->lockForUpdate()->get()->keyBy('id');
+
+                if ($orders->count() !== $orderIds->count()) {
+                    throw new DomainException('A selected order no longer exists.');
+                }
+
+                $already = CourierSettlementLine::whereIn('order_id', $orderIds)->where('status', 'posted')->pluck('order_number');
+
+                if ($already->isNotEmpty()) {
+                    throw new DomainException('Already on a settlement: ' . $already->take(5)->implode(', ') . '.');
+                }
+
+                $prepared       = [];
+                $totalCollected = 0.0;
+                $parcelCharges  = 0.0;
+
+                foreach ($lines as $line) {
+                    $order = $orders->get((int) $line['order_id']);
+
+                    if ($courier !== 'direct' && $order->isDirectDelivery()) {
+                        throw new DomainException("Order {$order->order_number} is a direct delivery. Settle it under \"" . config('finance.couriers.direct') . '".');
+                    }
+
+                    if ($courier !== 'direct' && $order->courier && $order->courier !== $courier) {
+                        throw new DomainException("Order {$order->order_number} was booked with " . ucfirst($order->courier) . ', not ' . config("finance.couriers.{$courier}") . '.');
+                    }
+
+                    $outcome = (string) ($line['outcome'] ?? '');
+
+                    if (! array_key_exists($outcome, config('finance.settlement_outcomes'))) {
+                        throw new DomainException('Choose an outcome for every parcel.');
+                    }
+
+                    $collected = round((float) ($line['collected_amount'] ?? 0), 2);
+                    $delivery  = round((float) ($line['delivery_charge'] ?? 0), 2);
+                    $cod       = round((float) ($line['cod_fee'] ?? 0), 2);
+                    $returnFee = round((float) ($line['return_charge'] ?? 0), 2);
+
+                    if (min($collected, $delivery, $cod, $returnFee) < 0) {
+                        throw new DomainException("Order {$order->order_number}: amounts cannot be negative.");
+                    }
+
+                    if ($outcome !== 'returned' && $collected <= 0) {
+                        throw new DomainException("Order {$order->order_number}: enter the amount the courier collected.");
+                    }
+
+                    $finance = $this->costing->ensureForSettlement($order);
+                    $finance->load('items');
+
+                    // A "partial delivery" where nothing was handed over is really a returned
+                    // parcel for which the courier only collected a fee. Post it as returned:
+                    // no product revenue, no cost of goods, and the cash offsets the return cost.
+                    if ($outcome === 'partial'
+                        && collect((array) ($line['delivered_items'] ?? []))->sum(fn ($qty) => max(0, (int) $qty)) <= 0) {
+                        $outcome = 'returned';
+                    }
+
+                    $delivered = $this->deliveredMap($order, $finance, $outcome, (array) ($line['delivered_items'] ?? []));
+
+                    $prepared[] = compact('order', 'finance', 'outcome', 'collected', 'delivery', 'cod', 'returnFee', 'delivered');
+
+                    $totalCollected += $collected;
+                    $parcelCharges  += $delivery + $cod + $returnFee;
+                }
+
+                $totalCollected = round($totalCollected, 2);
+                $parcelCharges  = round($parcelCharges, 2);
+                $net            = round($totalCollected - $parcelCharges - $other, 2);
+
+                if (abs($net) >= 0.005 && ! $accountId) {
+                    throw new DomainException('Choose the account that received the payout.');
+                }
+
+                $settlement = CourierSettlement::create([
+                    'idempotency_key'      => $key,
+                    'courier'              => $courier,
+                    'settlement_date'      => $date->toDateString(),
+                    'statement_ref'        => $header['statement_ref'] ?? null,
+                    'financial_account_id' => $accountId,
+                    'total_collected'      => $totalCollected,
+                    'other_charge'         => $other,
+                    'total_charges'        => round($parcelCharges + $other, 2),
+                    'net_payout'           => $net,
+                    'parcel_count'         => count($prepared),
+                    'status'               => CourierSettlement::STATUS_POSTED,
+                    'notes'                => $header['notes'] ?? null,
+                    'created_by'           => $by?->id,
+                ]);
+
+                $base = [
+                    'entry_date'     => $date,
+                    'reference_type' => 'courier_settlement',
+                    'reference_id'   => $settlement->id,
+                    'created_by'     => $by?->id,
+                ];
+
+                $post = fn (array $extra) => $this->ledger->post($extra + $base);
+
+                foreach ($prepared as $p) {
+                    /** @var Order $order */
+                    $order   = $p['order'];
+                    $finance = $p['finance'];
+
+                    $row = $settlement->lines()->create([
+                        'order_id'         => $order->id,
+                        'order_number'     => $order->order_number,
+                        'outcome'          => $p['outcome'],
+                        'collected_amount' => $p['collected'],
+                        'delivery_charge'  => $p['delivery'],
+                        'cod_fee'          => $p['cod'],
+                        'return_charge'    => $p['returnFee'],
+                        'delivered_items'  => collect($p['delivered'])
+                            ->map(fn ($qty, $id) => ['finance_item_id' => (int) $id, 'qty' => (int) $qty])
+                            ->values()
+                            ->all(),
+                        'status'           => 'posted',
+                    ]);
+
+                    $label = "Order {$order->order_number}";
+
+                    if ($p['outcome'] === 'returned') {
+                        // A returned parcel earns no product revenue. If the customer still
+                        // paid something toward the return (and the courier forwarded it),
+                        // that cash offsets the return-shipping cost — it is not a sale.
+                        if ($p['collected'] >= 0.005) {
+                            $post([
+                                'entry_type'          => 'expense',
+                                'direction'           => LedgerEntry::IN,
+                                'amount'              => $p['collected'],
+                                'expense_category_id' => $this->categoryId(config('finance.courier_categories.return_charge')),
+                                'expense_type'        => 'direct',
+                                'source_key'          => "settlement:{$settlement->id}:line:{$row->id}:return_reimbursement",
+                                'description'         => "{$label}: customer paid toward the return",
+                            ]);
+                        }
+                    } else {
+                        foreach ($this->allocateRevenue($order, $finance, $p['delivered'], $p['collected']) as $part) {
+                            $post([
+                                'entry_type'  => 'revenue',
+                                'direction'   => LedgerEntry::IN,
+                                'amount'      => $part['amount'],
+                                'product_id'  => $part['product_id'],
+                                'source_key'  => "settlement:{$settlement->id}:line:{$row->id}:rev:{$part['key']}",
+                                'description' => "{$label}: {$part['label']}",
+                            ]);
+                        }
+                    }
+
+                    foreach ($finance->items as $item) {
+                        $qty = (int) ($p['delivered'][$item->id] ?? 0);
+
+                        if ($qty <= 0) {
+                            continue;
+                        }
+
+                        $cost = round($qty * (float) $item->unit_cost, 2);
+
+                        if ($cost >= 0.005) {
+                            $post([
+                                'entry_type'  => 'cogs',
+                                'direction'   => LedgerEntry::OUT,
+                                'amount'      => $cost,
+                                'product_id'  => $item->product_id,
+                                'source_key'  => "settlement:{$settlement->id}:line:{$row->id}:cogs:{$item->id}",
+                                'description' => "{$label}: cost of {$qty} × {$item->product_name}",
+                            ]);
+                        }
+
+                        $item->increment('qty_delivered', $qty);
+                    }
+
+                    $productId = $finance->items->count() === 1 ? $finance->items->first()->product_id : null;
+
+                    foreach ([
+                        ['delivery', $p['delivery'], 'delivery_fee', 'courier delivery charge'],
+                        ['cod', $p['cod'], 'cod_fee', 'COD charge'],
+                        ['return', $p['returnFee'], 'return_charge', 'return shipping charge'],
+                    ] as [$suffix, $amount, $categoryKey, $text]) {
+                        if ($amount < 0.005) {
+                            continue;
+                        }
+
+                        $post([
+                            'entry_type'          => 'expense',
+                            'direction'           => LedgerEntry::OUT,
+                            'amount'              => $amount,
+                            'expense_category_id' => $this->categoryId(config("finance.courier_categories.{$categoryKey}")),
+                            'expense_type'        => 'direct',
+                            'product_id'          => $productId,
+                            'source_key'          => "settlement:{$settlement->id}:line:{$row->id}:fee:{$suffix}",
+                            'description'         => "{$label}: {$text}",
+                        ]);
+                    }
+
+                    $this->costing->refreshStatus($finance);
+
+                    // The payout is recorded against an account, so the customer's COD cash
+                    // is now actually received. Returned parcels collected nothing, so they stay unpaid.
+                    if ($p['outcome'] !== 'returned' && $p['collected'] >= 0.005) {
+                        $order->markPaidByCourierPayout("courier settlement {$settlement->number}");
+                    }
+                }
+
+                $courierLabel = config("finance.couriers.{$courier}");
+                $ref          = ! empty($header['statement_ref']) ? " ({$header['statement_ref']})" : '';
+
+                if ($other >= 0.005) {
+                    $post([
+                        'entry_type'          => 'expense',
+                        'direction'           => LedgerEntry::OUT,
+                        'amount'              => $other,
+                        'expense_category_id' => $this->categoryId(config('finance.courier_categories.delivery_fee')),
+                        'expense_type'        => 'direct',
+                        'source_key'          => "settlement:{$settlement->id}:other",
+                        'description'         => "{$courierLabel}: other deductions{$ref}",
+                    ]);
+                }
+
+                if (abs($net) >= 0.005) {
+                    $post([
+                        'entry_type'           => 'courier_settlement',
+                        'direction'            => $net > 0 ? LedgerEntry::IN : LedgerEntry::OUT,
+                        'amount'               => abs($net),
+                        'financial_account_id' => $accountId,
+                        'source_key'           => "settlement:{$settlement->id}:payout",
+                        'description'          => "{$courierLabel} payout{$ref}",
+                    ]);
+                }
+
+                activity('finance')
+                    ->performedOn($settlement)
+                    ->causedBy($by ?? auth()->user())
+                    ->withProperties(['parcels' => count($prepared), 'net' => $net])
+                    ->log('settlement_posted');
+
+                return $settlement->refresh();
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            if ($key && ($existing = CourierSettlement::where('idempotency_key', $key)->first())) {
+                return $existing;
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Undo a settlement: every ledger entry is reversed and the parcels go back to
+     * "awaiting payout" (or "awaiting a return decision").
+     */
+    public function reverse(CourierSettlement $settlement, string $reason, $date = null, ?User $by = null): CourierSettlement
+    {
+        $reason = trim($reason);
+
+        if ($reason === '') {
+            throw new DomainException('A reason is required to reverse a settlement.');
+        }
+
+        return DB::transaction(function () use ($settlement, $reason, $date, $by) {
+            $settlement = CourierSettlement::whereKey($settlement->id)->lockForUpdate()->firstOrFail();
+
+            if (! $settlement->isPosted()) {
+                throw new DomainException('This settlement has already been reversed.');
+            }
+
+            $date = Carbon::parse($date ?? now())->startOfDay();
+
+            if ($date->lt($settlement->settlement_date)) {
+                throw new DomainException('The reversal cannot be dated before the settlement.');
+            }
+
+            $entries = LedgerEntry::query()
+                ->where('reference_type', 'courier_settlement')
+                ->where('reference_id', $settlement->id)
+                ->whereNull('reverses_entry_id')
+                ->whereDoesntHave('reversedBy')
+                ->get();
+
+            foreach ($entries as $entry) {
+                $this->ledger->reverse($entry, $reason, $date);
+            }
+
+            $orderIds = [];
+
+            foreach ($settlement->lines()->where('status', 'posted')->get() as $line) {
+                foreach ((array) $line->delivered_items as $row) {
+                    OrderFinanceItem::whereKey($row['finance_item_id'])
+                        ->where('qty_delivered', '>=', (int) $row['qty'])
+                        ->decrement('qty_delivered', (int) $row['qty']);
+                }
+
+                $line->update(['status' => 'reversed']);
+                $orderIds[] = $line->order_id;
+            }
+
+            $settlement->update([
+                'status'         => CourierSettlement::STATUS_REVERSED,
+                'reversed_by'    => $by?->id,
+                'reversed_at'    => now(),
+                'reverse_reason' => $reason,
+            ]);
+
+            foreach (OrderFinance::whereIn('order_id', $orderIds)->get() as $finance) {
+                $this->costing->refreshStatus($finance);
+            }
+
+            // Only orders this settlement itself marked paid go back to unpaid.
+            foreach (Order::whereIn('id', $orderIds)->get() as $order) {
+                $order->revertPaidByCourierPayout("courier settlement {$settlement->number}");
+            }
+
+            return $settlement;
+        });
+    }
+
+    // ── Internals ─────────────────────────────────────────────
+
+    /** @return array<int, int> order_finance_items.id => units delivered by this settlement */
+    protected function deliveredMap(Order $order, OrderFinance $finance, string $outcome, array $input): array
+    {
+        $pendingTotal = $finance->items->sum(fn ($item) => $item->pendingUnits());
+
+        if ($pendingTotal <= 0) {
+            throw new DomainException("Order {$order->order_number} has no units left to settle.");
+        }
+
+        if ($outcome === 'returned') {
+            return [];
+        }
+
+        $map = [];
+
+        if ($outcome === 'delivered') {
+            foreach ($finance->items as $item) {
+                if ($item->pendingUnits() > 0) {
+                    $map[$item->id] = $item->pendingUnits();
+                }
+            }
+
+            return $map;
+        }
+
+        $byOrderItem = $finance->items->keyBy('order_item_id');
+        $sum         = 0;
+
+        foreach ($input as $orderItemId => $qty) {
+            $item = $byOrderItem->get((int) $orderItemId);
+            $qty  = (int) $qty;
+
+            if (! $item || $qty <= 0) {
+                continue;
+            }
+
+            if ($qty > $item->pendingUnits()) {
+                throw new DomainException("Order {$order->order_number}: more \"{$item->product_name}\" delivered than were sent.");
+            }
+
+            $map[$item->id] = $qty;
+            $sum += $qty;
+        }
+
+        if ($sum <= 0 || $sum >= $pendingTotal) {
+            throw new DomainException("Order {$order->order_number}: for a partly delivered parcel, enter how many of each item were delivered (fewer than the total).");
+        }
+
+        return $map;
+    }
+
+    /**
+     * Split the cash actually collected across the delivered products and the delivery charge.
+     * Discounts are spread in proportion; if the collected cash differs from what was expected,
+     * every part is scaled so the parts always add up to exactly the collected amount.
+     *
+     * @return array<int, array{key:string, product_id:?int, label:string, amount:float}>
+     */
+    protected function allocateRevenue(Order $order, OrderFinance $finance, array $delivered, float $collected): array
+    {
+        if ($collected <= 0) {
+            return [];
+        }
+
+        $subtotal = (float) $order->items->sum('subtotal');
+        $shipping = (float) $order->shipping_cost;
+        $total    = (float) $order->total;
+        $discount = max(0.0, $subtotal + $shipping - $total);
+        $factor   = $subtotal > 0 ? max(0.0, 1 - $discount / $subtotal) : 1.0;
+
+        $parts = [];
+
+        foreach ($finance->items as $item) {
+            $qty = (int) ($delivered[$item->id] ?? 0);
+
+            if ($qty <= 0) {
+                continue;
+            }
+
+            $parts[] = [
+                'key'        => "item{$item->id}",
+                'product_id' => $item->product_id,
+                'label'      => $item->product_name,
+                'weight'     => $qty * (float) $item->unit_price * $factor,
+            ];
+        }
+
+        if (empty($parts)) {
+            return [];
+        }
+
+        if ($shipping > 0) {
+            $parts[] = ['key' => 'ship', 'product_id' => null, 'label' => 'Delivery charge', 'weight' => $shipping];
+        }
+
+        $expected = array_sum(array_column($parts, 'weight'));
+
+        if ($expected <= 0) {
+            return [['key' => 'all', 'product_id' => $parts[0]['product_id'], 'label' => $parts[0]['label'], 'amount' => round($collected, 2)]];
+        }
+
+        $result   = [];
+        $assigned = 0.0;
+        $largest  = 0;
+
+        foreach ($parts as $i => $part) {
+            $amount = round($collected * $part['weight'] / $expected, 2);
+
+            $result[] = ['key' => $part['key'], 'product_id' => $part['product_id'], 'label' => $part['label'], 'amount' => $amount];
+            $assigned += $amount;
+
+            if ($part['weight'] > $parts[$largest]['weight']) {
+                $largest = $i;
+            }
+        }
+
+        $result[$largest]['amount'] = round($result[$largest]['amount'] + ($collected - $assigned), 2);
+
+        return array_values(array_filter($result, fn ($r) => $r['amount'] >= 0.005));
+    }
+
+    protected function categoryId(?string $slug): ?int
+    {
+        return $slug ? ExpenseCategory::where('slug', $slug)->value('id') : null;
+    }
+}
+===== app/Services/Finance/InventoryService.php =====
+<?php
+
+namespace App\Services\Finance;
+
+use App\Models\Finance\ExpenseCategory;
+use App\Models\Finance\InventoryMovement;
+use App\Models\Finance\LedgerEntry;
+use App\Models\Finance\ProductBundleItem;
+use App\Models\Finance\ProductInventory;
+use App\Models\Product;
+use App\Models\User;
+use DomainException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+/**
+ * Perpetual inventory with weighted-average cost, per product.
+ *
+ * Costs are computed in the order movements are entered (backdating a movement
+ * does not re-cost earlier ones).
+ */
+class InventoryService
+{
+    public function __construct(protected LedgerService $ledger)
+    {
+    }
+
+    /**
+     * Record one stock movement.
+     *
+     * Required : product_id, type, quantity (signed, non-zero)
+     * Inbound  : unit_cost required (the cost of the stock arriving)
+     * Outbound : unit_cost optional. Default is the current average cost, then the
+     *            product's fallback cost. Stock may go negative (sold before purchase);
+     *            when the real cost arrives, the difference is posted as a COGS correction.
+     * Optional : movement_date, reference_type, reference_id, source_key (idempotent),
+     *            notes, created_by, sync_storefront (mirror the change on products.stock_quantity)
+     */
+    public function record(array $data): InventoryMovement
+    {
+        $type = (string) ($data['type'] ?? '');
+
+        if (! array_key_exists($type, config('finance.movement_types'))) {
+            throw new InvalidArgumentException("Unknown stock movement type [{$type}].");
+        }
+
+        $qty = (int) ($data['quantity'] ?? 0);
+
+        if ($qty === 0) {
+            throw new InvalidArgumentException('Quantity cannot be zero.');
+        }
+
+        $productId = (int) ($data['product_id'] ?? 0);
+        $sourceKey = $data['source_key'] ?? null;
+
+        try {
+            return DB::transaction(function () use ($data, $type, $qty, $productId, $sourceKey) {
+                if ($sourceKey && ($existing = InventoryMovement::where('source_key', $sourceKey)->first())) {
+                    return $existing;
+                }
+
+                $product = Product::find($productId);
+
+                if (! $product) {
+                    throw new DomainException('The product no longer exists.');
+                }
+
+                if (ProductBundleItem::where('bundle_product_id', $productId)->exists()) {
+                    throw new DomainException("\"{$product->name}\" is a bundle. Its stock is tracked on its components.");
+                }
+
+                DB::table('product_inventory')->insertOrIgnore([
+                    'product_id' => $productId,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                $inv = ProductInventory::where('product_id', $productId)->lockForUpdate()->firstOrFail();
+
+                $oldQty   = (int) $inv->qty_on_hand;
+                $oldAvg   = (float) $inv->avg_cost;
+                $oldValue = (float) $inv->inventory_value;
+
+                $variance    = 0.0;
+                $costMissing = false;
+
+                if ($qty > 0) {
+                    if (! isset($data['unit_cost']) || $data['unit_cost'] === '' || (float) $data['unit_cost'] < 0) {
+                        throw new InvalidArgumentException('A unit cost is required for stock coming in.');
+                    }
+
+                    $unitCost = (float) $data['unit_cost'];
+                    $total    = round($qty * $unitCost, 2);
+                    $newQty   = $oldQty + $qty;
+
+                    if ($oldQty < 0) {
+                        // Real cost replaces the provisional cost used for the units already sold.
+                        $covered  = min($qty, -$oldQty);
+                        $variance = round($covered * ($unitCost - $oldAvg), 2);
+                        $newAvg   = $unitCost;
+                        $newValue = round($newQty * $unitCost, 2);
+                    } elseif ($oldQty === 0) {
+                        $newAvg   = $unitCost;
+                        $newValue = $total;
+                    } else {
+                        $newValue = round($oldValue + $total, 2);
+                        $newAvg   = round($newValue / $newQty, 4);
+                    }
+                } else {
+                    $out = -$qty;
+
+                    $unitCost = isset($data['unit_cost']) && $data['unit_cost'] !== ''
+                        ? (float) $data['unit_cost']
+                        : $oldAvg;
+
+                    if ($unitCost <= 0) {
+                        $unitCost = (float) $inv->fallback_cost;
+                    }
+
+                    if ($unitCost <= 0) {
+                        $costMissing = true;
+                    }
+
+                    $total  = -round($out * $unitCost, 2);
+                    $newQty = $oldQty - $out;
+
+                    if ($newQty > 0) {
+                        $newValue = round($oldValue + $total, 2);
+                        $newAvg   = round($newValue / $newQty, 4);
+                    } elseif ($newQty === 0) {
+                        $newValue = 0.0;
+                        $newAvg   = $oldAvg > 0 ? $oldAvg : $unitCost; // remember the last known cost
+                    } else {
+                        $newValue = round($newQty * $unitCost, 2);
+                        $newAvg   = $unitCost;
+                    }
+                }
+
+                $movement = InventoryMovement::create([
+                    'product_id'     => $productId,
+                    'movement_date'  => Carbon::parse($data['movement_date'] ?? now())->toDateString(),
+                    'type'           => $type,
+                    'quantity'       => $qty,
+                    'unit_cost'      => $unitCost,
+                    'total_cost'     => $total,
+                    'balance_qty'    => $newQty,
+                    'balance_value'  => $newValue,
+                    'avg_cost_after' => $newAvg,
+                    'cost_variance'  => $variance,
+                    'cost_missing'   => $costMissing,
+                    'reference_type' => $data['reference_type'] ?? null,
+                    'reference_id'   => $data['reference_id'] ?? null,
+                    'source_key'     => $sourceKey,
+                    'notes'          => $data['notes'] ?? null,
+                    'created_by'     => $data['created_by'] ?? auth()->id(),
+                ]);
+
+                $inv->update([
+                    'qty_on_hand'     => $newQty,
+                    'avg_cost'        => $newAvg,
+                    'inventory_value' => $newValue,
+                ]);
+
+                if (abs($variance) >= 0.005) {
+                    $this->ledger->post([
+                        'entry_type'     => 'cogs',
+                        'direction'      => $variance > 0 ? LedgerEntry::OUT : LedgerEntry::IN,
+                        'amount'         => abs($variance),
+                        'entry_date'     => $movement->movement_date,
+                        'product_id'     => $productId,
+                        'reference_type' => 'inventory_movement',
+                        'reference_id'   => $movement->id,
+                        'source_key'     => "inventory_variance:{$movement->id}",
+                        'description'    => "Cost correction for {$product->name}: real purchase cost replaced the provisional cost",
+                        'created_by'     => $movement->created_by,
+                    ]);
+                }
+
+                if (! empty($data['sync_storefront']) && config('finance.inventory.sync_storefront_stock')) {
+                    $this->syncStorefront($product, $qty);
+                }
+
+                return $movement;
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            if ($sourceKey && ($existing = InventoryMovement::where('source_key', $sourceKey)->first())) {
+                return $existing;
+            }
+
+            throw $e;
+        }
+    }
+
+    /** Stock that existed before you started using the finance module. No ledger entry (nothing was paid now). */
+    public function openingStock(int $productId, int $qty, float $unitCost, $date, ?User $by = null): InventoryMovement
+    {
+        if ($qty <= 0) {
+            throw new DomainException('The opening quantity must be greater than zero.');
+        }
+
+        if (InventoryMovement::where('product_id', $productId)->exists()) {
+            throw new DomainException('This product already has stock history. Use a stock adjustment instead.');
+        }
+
+        return $this->record([
+            'product_id'    => $productId,
+            'type'          => 'opening',
+            'quantity'      => $qty,
+            'unit_cost'     => $unitCost,
+            'movement_date' => $date,
+            'source_key'    => "opening:{$productId}",
+            'notes'         => 'Opening stock',
+            'created_by'    => $by?->id,
+        ]);
+    }
+
+    /**
+     * Manual stock correction. Losses are booked as an expense, gains as a COGS credit,
+     * both valued at the current average cost.
+     */
+    public function adjust(int $productId, int $delta, string $reason, ?string $note, $date, ?User $by = null, ?float $unitCost = null): InventoryMovement
+    {
+        if ($delta === 0) {
+            throw new DomainException('The quantity change cannot be zero.');
+        }
+
+        $reasons = config('finance.inventory.adjustment_reasons');
+
+        if (! isset($reasons[$reason])) {
+            throw new DomainException('Choose a valid reason.');
+        }
+
+        $sign = $reasons[$reason]['sign'];
+
+        if ($sign === 'out' && $delta > 0) {
+            throw new DomainException("\"{$reasons[$reason]['label']}\" removes stock. Enter a negative quantity.");
+        }
+
+        if ($sign === 'in' && $delta < 0) {
+            throw new DomainException("\"{$reasons[$reason]['label']}\" adds stock. Enter a positive quantity.");
+        }
+
+        return DB::transaction(function () use ($productId, $delta, $reason, $reasons, $note, $date, $by, $unitCost) {
+            $data = [
+                'product_id'     => $productId,
+                'type'           => 'adjustment',
+                'quantity'       => $delta,
+                'movement_date'  => $date,
+                'notes'          => trim($reasons[$reason]['label'] . ($note ? ": {$note}" : '')),
+                'reference_type' => 'stock_adjustment',
+                'created_by'     => $by?->id,
+            ];
+
+            if ($delta > 0) {
+                $inv  = ProductInventory::where('product_id', $productId)->first();
+                $cost = $unitCost ?? ($inv ? $inv->effectiveCost() : 0.0);
+
+                if ($cost <= 0) {
+                    throw new DomainException('Enter a unit cost for the stock being added.');
+                }
+
+                $data['unit_cost'] = $cost;
+            }
+
+            $movement = $this->record($data);
+            $value    = abs((float) $movement->total_cost);
+
+            // A stock count correction fixes a bookkeeping/counting error — it is not
+            // a real economic gain or loss, so it must never touch COGS or Expense
+            // (which would distort reported profit). Only the balance-sheet side
+            // (inventory qty/value, already updated by record() above) is affected.
+            if ($value >= 0.005 && $reason !== 'count_correction') {
+                $productName = Product::whereKey($productId)->value('name') ?? "Product #{$productId}";
+
+                if ($delta < 0) {
+                    $category = ExpenseCategory::where('slug', config('finance.inventory.write_off_category_slug'))->first();
+
+                    $this->ledger->post([
+                        'entry_type'          => 'expense',
+                        'direction'           => LedgerEntry::OUT,
+                        'amount'              => $value,
+                        'entry_date'          => $movement->movement_date,
+                        'expense_category_id' => $category?->id,
+                        'expense_type'        => 'direct',
+                        'product_id'          => $productId,
+                        'reference_type'      => 'inventory_movement',
+                        'reference_id'        => $movement->id,
+                        'source_key'          => "inventory_adjustment:{$movement->id}",
+                        'description'         => "Stock loss ({$reasons[$reason]['label']}): {$productName}",
+                        'created_by'          => $by?->id,
+                    ]);
+                } else {
+                    $this->ledger->post([
+                        'entry_type'     => 'cogs',
+                        'direction'      => LedgerEntry::IN,
+                        'amount'         => $value,
+                        'entry_date'     => $movement->movement_date,
+                        'product_id'     => $productId,
+                        'reference_type' => 'inventory_movement',
+                        'reference_id'   => $movement->id,
+                        'source_key'     => "inventory_adjustment:{$movement->id}",
+                        'description'    => "Stock gain ({$reasons[$reason]['label']}): {$productName}",
+                        'created_by'     => $by?->id,
+                    ]);
+                }
+            }
+
+            return $movement;
+        });
+    }
+
+    /** Manual cost estimate used while a product has no purchase history. */
+    public function setFallbackCost(int $productId, float $cost): ProductInventory
+    {
+        if ($cost < 0) {
+            throw new DomainException('The cost cannot be negative.');
+        }
+
+        if (! Product::whereKey($productId)->exists()) {
+            throw new DomainException('The product no longer exists.');
+        }
+
+        if (ProductBundleItem::where('bundle_product_id', $productId)->exists()) {
+            throw new DomainException('A bundle takes its cost from its components.');
+        }
+
+        DB::table('product_inventory')->insertOrIgnore([
+            'product_id' => $productId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $inv = ProductInventory::where('product_id', $productId)->firstOrFail();
+        $inv->update(['fallback_cost' => round($cost, 2)]);
+
+        return $inv;
+    }
+
+    /**
+     * Replace the component list of a bundle.
+     *
+     * @param array<int, array{product_id:int|string, quantity:int|string}> $components
+     */
+    public function saveBundle(int $bundleProductId, array $components): void
+    {
+        $bundle = Product::find($bundleProductId);
+
+        if (! $bundle) {
+            throw new DomainException('The product no longer exists.');
+        }
+
+        if (InventoryMovement::where('product_id', $bundleProductId)->exists()) {
+            throw new DomainException('This product already has its own stock history, so it cannot become a bundle.');
+        }
+
+        if (empty($components)) {
+            throw new DomainException('Add at least one component.');
+        }
+
+        $clean = [];
+
+        foreach ($components as $row) {
+            $componentId = (int) ($row['product_id'] ?? 0);
+            $qty         = (int) ($row['quantity'] ?? 0);
+
+            if ($componentId === $bundleProductId) {
+                throw new DomainException('A bundle cannot contain itself.');
+            }
+
+            if ($qty < 1) {
+                throw new DomainException('Every component needs a quantity of at least 1.');
+            }
+
+            if (isset($clean[$componentId])) {
+                throw new DomainException('Each component can only be listed once. Combine the quantities instead.');
+            }
+
+            $clean[$componentId] = $qty;
+        }
+
+        $found = Product::whereIn('id', array_keys($clean))->pluck('id')->all();
+
+        if (count($found) !== count($clean)) {
+            throw new DomainException('A selected component no longer exists.');
+        }
+
+        if (ProductBundleItem::whereIn('bundle_product_id', array_keys($clean))->exists()) {
+            throw new DomainException('A component cannot itself be a bundle.');
+        }
+
+        if (ProductBundleItem::where('component_product_id', $bundleProductId)->exists()) {
+            throw new DomainException('This product is used as a component in another bundle, so it cannot be a bundle itself.');
+        }
+
+        DB::transaction(function () use ($bundleProductId, $clean, $bundle) {
+            ProductBundleItem::where('bundle_product_id', $bundleProductId)->delete();
+
+            foreach ($clean as $componentId => $qty) {
+                ProductBundleItem::create([
+                    'bundle_product_id'    => $bundleProductId,
+                    'component_product_id' => $componentId,
+                    'quantity'             => $qty,
+                ]);
+            }
+
+            activity('finance')
+                ->performedOn($bundle)
+                ->causedBy(auth()->user())
+                ->withProperties(['components' => $clean])
+                ->log('bundle_saved');
+        });
+    }
+
+    public function removeBundle(int $bundleProductId): void
+    {
+        DB::transaction(function () use ($bundleProductId) {
+            ProductBundleItem::where('bundle_product_id', $bundleProductId)->delete();
+
+            activity('finance')
+                ->causedBy(auth()->user())
+                ->withProperties(['product_id' => $bundleProductId])
+                ->log('bundle_removed');
+        });
+    }
+
+    protected function syncStorefront(Product $product, int $delta): void
+    {
+        if (! $product->track_stock) {
+            return;
+        }
+
+        DB::table('products')->where('id', $product->id)->update([
+            'stock_quantity' => DB::raw('GREATEST(0, CAST(stock_quantity AS SIGNED) + ' . (int) $delta . ')'),
+        ]);
+
+        Cache::forget("landing_page:{$product->slug}");
+    }
+}
+===== app/Services/Finance/LedgerService.php =====
+<?php
+
+namespace App\Services\Finance;
+
+use App\Models\Finance\FinanceSetting;
+use App\Models\Finance\FinancialAccount;
+use App\Models\Finance\LedgerEntry;
+use DomainException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+class LedgerService
+{
+    public function __construct(protected PeriodService $periods)
+    {
+    }
+
+    /**
+     * Post one immutable ledger entry.
+     *
+     * Required : entry_type, direction (in|out), amount (> 0)
+     * Optional : entry_date, financial_account_id, expense_category_id, expense_type,
+     *            product_id, reference_type, reference_id, source_key, description,
+     *            meta, pl_class (only for 'variable' types such as adjustment)
+     *
+     * If source_key is given the call is idempotent: posting the same key twice
+     * returns the original entry.
+     */
+    public function post(array $data): LedgerEntry
+    {
+        $type       = (string) ($data['entry_type'] ?? '');
+        $definition = config("finance.entry_types.{$type}");
+
+        if (! $definition) {
+            throw new InvalidArgumentException("Unknown ledger entry type [{$type}].");
+        }
+
+        $direction = $data['direction'] ?? null;
+        if (! in_array($direction, [LedgerEntry::IN, LedgerEntry::OUT], true)) {
+            throw new InvalidArgumentException('Direction must be "in" or "out".');
+        }
+
+        $amount = round((float) ($data['amount'] ?? 0), 2);
+        if ($amount <= 0) {
+            throw new InvalidArgumentException('Amount must be greater than zero.');
+        }
+
+        $accountId = $data['financial_account_id'] ?? null;
+        if (($definition['requires_account'] ?? false) && ! $accountId) {
+            throw new InvalidArgumentException("A financial account is required for {$definition['label']} entries.");
+        }
+
+        $plClass = $definition['pl_class'];
+        if ($plClass === 'variable') {
+            $plClass = $data['pl_class'] ?? null;
+            if (! in_array($plClass, config('finance.pl_classes'), true)) {
+                throw new InvalidArgumentException('This entry type needs a valid P&L class.');
+            }
+        }
+
+        if (! empty($data['expense_type']) && ! array_key_exists($data['expense_type'], config('finance.expense_types'))) {
+            throw new InvalidArgumentException('Invalid expense type.');
+        }
+
+        $date        = Carbon::parse($data['entry_date'] ?? now())->startOfDay();
+        $sourceKey   = $data['source_key'] ?? null;
+        $isReversal  = ! empty($data['reverses_entry_id']);
+
+        try {
+            return DB::transaction(function () use ($data, $type, $direction, $amount, $accountId, $plClass, $date, $sourceKey, $isReversal) {
+                if ($sourceKey && ($existing = LedgerEntry::where('source_key', $sourceKey)->first())) {
+                    return $existing;
+                }
+
+                $account = null;
+                if ($accountId) {
+                    $account = FinancialAccount::findOrFail($accountId);
+
+                    if (! $account->is_active && ! $isReversal) {
+                        throw new DomainException("Account \"{$account->name}\" is archived.");
+                    }
+                }
+
+                $period = $this->periods->resolveForPosting($date);
+
+                if (
+                    $account
+                    && $direction === LedgerEntry::OUT
+                    && ! $isReversal
+                    && ! FinanceSetting::get('allow_negative_balance', true)
+                    && ($this->accountBalance($account->id) - $amount) < -0.004
+                ) {
+                    throw new DomainException("Insufficient balance in \"{$account->name}\".");
+                }
+
+                return LedgerEntry::create([
+                    'entry_date'           => $date->toDateString(),
+                    'financial_period_id'  => $period->id,
+                    'entry_type'           => $type,
+                    'pl_class'             => $plClass,
+                    'direction'            => $direction,
+                    'amount'               => $amount,
+                    'financial_account_id' => $account?->id,
+                    'expense_category_id'  => $data['expense_category_id'] ?? null,
+                    'expense_type'         => $data['expense_type'] ?? null,
+                    'product_id'           => $data['product_id'] ?? null,
+                    'reference_type'       => $data['reference_type'] ?? null,
+                    'reference_id'         => $data['reference_id'] ?? null,
+                    'source_key'           => $sourceKey,
+                    'reverses_entry_id'    => $data['reverses_entry_id'] ?? null,
+                    'description'          => $data['description'] ?? null,
+                    'meta'                 => $data['meta'] ?? null,
+                    'created_by'           => $data['created_by'] ?? auth()->id(),
+                ]);
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            // Concurrent request already posted the same source_key.
+            if ($sourceKey && ($existing = LedgerEntry::where('source_key', $sourceKey)->first())) {
+                return $existing;
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Cancel an entry by posting its mirror image in an open period.
+     */
+    public function reverse(LedgerEntry $entry, string $reason, Carbon|string|null $date = null): LedgerEntry
+    {
+        $reason = trim($reason);
+
+        if ($reason === '') {
+            throw new DomainException('A reason is required to reverse a ledger entry.');
+        }
+
+        if ($entry->isReversal()) {
+            throw new DomainException('A reversal cannot itself be reversed. Post a new entry instead.');
+        }
+
+        if ($entry->reversedBy()->exists()) {
+            throw new DomainException('This entry has already been reversed.');
+        }
+
+        $reversal = $this->post([
+            'entry_type'           => $entry->entry_type,
+            'pl_class'             => $entry->pl_class,
+            'direction'            => $entry->direction === LedgerEntry::IN ? LedgerEntry::OUT : LedgerEntry::IN,
+            'amount'               => $entry->amount,
+            'entry_date'           => $date ?? now(),
+            'financial_account_id' => $entry->financial_account_id,
+            'expense_category_id'  => $entry->expense_category_id,
+            'expense_type'         => $entry->expense_type,
+            'product_id'           => $entry->product_id,
+            'reference_type'       => $entry->reference_type,
+            'reference_id'         => $entry->reference_id,
+            'reverses_entry_id'    => $entry->id,
+            'source_key'           => "reversal:{$entry->id}",
+            'description'          => "Reversal of #{$entry->id}: {$reason}",
+            'meta'                 => ['reason' => $reason],
+        ]);
+
+        activity('finance')
+            ->performedOn($entry)
+            ->causedBy(auth()->user())
+            ->withProperties(['reason' => $reason, 'reversal_id' => $reversal->id])
+            ->log('ledger_entry_reversed');
+
+        return $reversal;
+    }
+
+    public function accountBalance(int $accountId): float
+    {
+        return (float) ($this->accountBalances()[$accountId] ?? 0.0);
+    }
+
+    /** [account_id => balance] calculated from the ledger. */
+    public function accountBalances(): Collection
+    {
+        return LedgerEntry::query()
+            ->whereNotNull('financial_account_id')
+            ->selectRaw("financial_account_id, SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END) AS balance")
+            ->groupBy('financial_account_id')
+            ->pluck('balance', 'financial_account_id')
+            ->map(fn ($value) => round((float) $value, 2));
+    }
+}
+===== app/Services/Finance/ProfitCalculator.php =====
+<?php
+
+namespace App\Services\Finance;
+
+use App\Models\Finance\FinancialPeriod;
+use App\Models\Finance\LedgerEntry;
+use App\Models\Finance\ProfitSnapshot;
+use App\Models\Product;
+use Illuminate\Support\Collection;
+
+/**
+ * The single source of truth for profit math. Business P&L, Product P&L and the
+ * period-close snapshot all call this instead of querying the ledger themselves,
+ * so there is exactly one definition of "profit" in the system.
+ *
+ * Formula: Gross Profit = Revenue − COGS − Direct Expenses
+ *          Net Profit   = Gross Profit − Indirect Expenses (overhead)
+ */
+class ProfitCalculator
+{
+    /**
+     * Live calculation straight from the ledger. Use this for an open period,
+     * or for previewing what a close would freeze.
+     */
+    public function forPeriod(FinancialPeriod $period): array
+    {
+        $entries = LedgerEntry::query()
+            ->where('financial_period_id', $period->id)
+            ->whereIn('pl_class', ['revenue', 'cogs', 'expense'])
+            ->get(['pl_class', 'direction', 'amount', 'expense_type', 'product_id']);
+
+        return $this->summarize($entries);
+    }
+
+    /** Same shape, but for the snapshot already frozen when the period was closed. */
+    public function forSnapshot(FinancialPeriod $period): ?array
+    {
+        $snapshot = ProfitSnapshot::where('financial_period_id', $period->id)->first();
+
+        return $snapshot?->toResultArray();
+    }
+
+    /** Snapshot if the period is closed and one exists, otherwise a live calculation. */
+    public function resolve(FinancialPeriod $period): array
+    {
+        if ($period->isClosed() && ($snapshot = $this->forSnapshot($period))) {
+            return $snapshot;
+        }
+
+        return $this->forPeriod($period) + ['is_frozen' => false];
+    }
+
+    protected function summarize(Collection $entries): array
+    {
+        $net = fn (Collection $rows, string $inSign) => round(
+            $rows->sum(fn ($e) => $e->direction === 'in' ? (float) $e->amount : -(float) $e->amount) * ($inSign === 'in' ? 1 : -1),
+            2
+        );
+
+        $revenue = $net($entries->where('pl_class', 'revenue'), 'in');
+        $cogs    = $net($entries->where('pl_class', 'cogs'), 'out');
+
+        $expenseRows    = $entries->where('pl_class', 'expense');
+        $directExpense  = $net($expenseRows->where('expense_type', 'direct'), 'out');
+        $indirectExpense = $net(
+            $expenseRows->filter(fn ($e) => $e->expense_type !== 'direct'),
+            'out'
+        );
+
+        $grossProfit = round($revenue - $cogs - $directExpense, 2);
+        $netProfit   = round($grossProfit - $indirectExpense, 2);
+
+        return [
+            'revenue'          => $revenue,
+            'cogs'             => $cogs,
+            'direct_expense'   => $directExpense,
+            'indirect_expense' => $indirectExpense,
+            'gross_profit'     => $grossProfit,
+            'net_profit'       => $netProfit,
+            'by_product'       => $this->byProduct($entries),
+        ];
+    }
+
+    /**
+     * Product-level rows for contribution-margin reporting: revenue, COGS and
+     * DIRECT expense only. Indirect (overhead) is never allocated to a product —
+     * it is shown once, separately, as a business-level memo line.
+     */
+    protected function byProduct(Collection $entries): Collection
+    {
+        $net = fn (Collection $rows, string $inSign) => round(
+            $rows->sum(fn ($e) => $e->direction === 'in' ? (float) $e->amount : -(float) $e->amount) * ($inSign === 'in' ? 1 : -1),
+            2
+        );
+
+        $productIds = $entries
+            ->whereIn('pl_class', ['revenue', 'cogs'])
+            ->pluck('product_id')
+            ->merge($entries->where('pl_class', 'expense')->where('expense_type', 'direct')->pluck('product_id'))
+            ->filter()
+            ->unique();
+
+        $names = Product::whereIn('id', $productIds)->pluck('name', 'id');
+
+        $rows = $productIds->map(function ($productId) use ($entries, $names, $net) {
+            $revenue = $net($entries->where('pl_class', 'revenue')->where('product_id', $productId), 'in');
+            $cogs    = $net($entries->where('pl_class', 'cogs')->where('product_id', $productId), 'out');
+            $direct  = $net(
+                $entries->where('pl_class', 'expense')->where('expense_type', 'direct')->where('product_id', $productId),
+                'out'
+            );
+
+            return [
+                'product_id'          => $productId,
+                'product_name'        => $names[$productId] ?? 'Deleted product',
+                'revenue'             => $revenue,
+                'cogs'                => $cogs,
+                'direct_expense'      => $direct,
+                'gross_margin'        => round($revenue - $cogs, 2),
+                'contribution_margin' => round($revenue - $cogs - $direct, 2),
+            ];
+        });
+
+        // Direct expenses with no product tag (e.g. a bulk packaging bill) — never dropped, never allocated.
+        $unassignedDirect = $net(
+            $entries->where('pl_class', 'expense')->where('expense_type', 'direct')->whereNull('product_id'),
+            'out'
+        );
+
+        if (abs($unassignedDirect) >= 0.005) {
+            $rows->push([
+                'product_id'          => null,
+                'product_name'        => 'General direct expenses (not tied to one product)',
+                'revenue'             => 0.0,
+                'cogs'                => 0.0,
+                'direct_expense'      => $unassignedDirect,
+                'contribution_margin' => -$unassignedDirect,
+            ]);
+        }
+
+        return $rows->sortByDesc('contribution_margin')->values();
+    }
+}
+===== app/Models/Finance/OrderFinance.php =====
+<?php
+
+namespace App\Models\Finance;
+
+use App\Models\Order;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
+
+class OrderFinance extends Model
+{
+    use LogsActivity;
+
+    public const STATUS_DISPATCHED     = 'dispatched';
+    public const STATUS_RETURN_PENDING = 'return_pending';
+    public const STATUS_COMPLETED      = 'completed';
+    public const STATUS_ERROR          = 'error';
+
+    protected $table = 'order_finance';
+
+    protected $fillable = [
+        'order_id', 'status', 'is_legacy', 'cost_missing',
+        'dispatched_at', 'settled_at', 'completed_at', 'attention_note', 'error_message',
+    ];
+
+    protected $casts = [
+        'is_legacy'     => 'boolean',
+        'cost_missing'  => 'boolean',
+        'dispatched_at' => 'datetime',
+        'settled_at'    => 'datetime',
+        'completed_at'  => 'datetime',
+    ];
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(OrderFinanceItem::class);
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly(['status', 'attention_note'])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs()
+            ->useLogName('finance');
+    }
+}
+===== app/Models/Finance/OrderFinanceComponent.php =====
+<?php
+
+namespace App\Models\Finance;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class OrderFinanceComponent extends Model
+{
+    protected $fillable = ['order_finance_item_id', 'stock_product_id', 'qty_per_unit', 'unit_cost'];
+
+    protected $casts = [
+        'qty_per_unit' => 'integer',
+        'unit_cost'    => 'decimal:4',
+    ];
+
+    public function item(): BelongsTo
+    {
+        return $this->belongsTo(OrderFinanceItem::class, 'order_finance_item_id');
+    }
+}
+===== app/Observers/OrderFinanceObserver.php =====
+<?php
+
+namespace App\Observers;
+
+use App\Models\Finance\OrderFinance;
+use App\Models\Order;
+use App\Services\Finance\OrderCostingService;
+
+class OrderFinanceObserver
+{
+    /** Fires for every $order->update(), including courier webhooks and bulk status changes. */
+    public function updated(Order $order): void
+    {
+        if ($order->wasChanged('status')) {
+            app(OrderCostingService::class)->handleStatusChange($order);
+        }
+    }
+
+    /** An order with finance records is part of the books: cancel it, don't delete it. */
+    public function deleting(Order $order): ?bool
+    {
+        if (OrderFinance::where('order_id', $order->id)->whereHas('items')->exists()) {
+            return false;
+        }
+
+        return null;
+    }
+}
+===== config/finance.php =====
+<?php
+
+return [
+
+    'currency' => [
+        'code'   => 'BDT',
+        'symbol' => '৳',
+    ],
+
+    /*
+    | Lists below drive validation and dropdowns. Add a key here and it becomes
+    | available everywhere without touching code.
+    */
+    'account_types' => [
+        'cash'               => 'Cash',
+        'bank'               => 'Bank Account',
+        'mobile_wallet'      => 'Mobile Wallet (bKash / Nagad / Rocket)',
+        'payment_gateway'    => 'Payment Gateway',
+        'courier_receivable' => 'Courier Receivable',
+        'other'              => 'Other',
+        'ad_wallet'          => 'Ad Platform Wallet',
+    ],
+
+    'recurring_frequencies' => [
+        'weekly'    => 'Weekly',
+        'monthly'   => 'Monthly',
+        'quarterly' => 'Quarterly',
+        'yearly'    => 'Yearly',
+    ],
+
+    'expense_statuses' => [
+        'pending'   => 'Pending Approval',
+        'paid'      => 'Paid',
+        'rejected'  => 'Rejected',
+        'cancelled' => 'Cancelled',
+        'voided'    => 'Voided',
+    ],
+
+    // Receipts live on a PRIVATE disk and are served through an authorized route.
+    'attachments' => [
+        'disk'      => 'local',
+        'directory' => 'finance/receipts',
+        'max_kb'    => 5120,
+        'mimes'     => ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+    ],
+
+    // Category used for the optional fee on transfers (matched by slug).
+    'transfer_fee_category_slug' => 'finance-transaction-fee',
+
+    // Couriers you receive payouts from. Add a key here and it appears everywhere.
+    // "direct" is for prepaid orders (bKash / Nagad / card) that no courier collected.
+    'couriers' => [
+        'steadfast' => 'Steadfast',
+        'carrybee'  => 'Carrybee',
+        'pathao'    => 'Pathao',
+        'redx'      => 'RedX',
+        'direct'    => 'Direct delivery (own team / prepaid)',
+    ],
+
+    'settlement_outcomes' => [
+        'delivered' => 'Delivered',
+        'partial'   => 'Partly delivered',
+        'returned'  => 'Returned',
+    ],
+
+    // Expense categories (matched by slug) used for charges deducted from courier payouts.
+    'courier_categories' => [
+        'delivery_fee'  => 'operations-courier-fee',
+        'cod_fee'       => 'operations-cod-charge',
+        'return_charge' => 'operations-return-shipping-loss',
+    ],
+
+    'movement_types' => [
+        'opening'        => 'Opening Stock',
+        'purchase'       => 'Purchase',
+        'purchase_void'  => 'Purchase Voided',
+        'sale'           => 'Sale',
+        'sale_reversal'  => 'Sale Reversed',
+        'return_restock' => 'Return (Restocked)',
+        'adjustment'     => 'Adjustment',
+    ],
+
+    'inventory' => [
+        // Mirror purchases and voids on products.stock_quantity so the shop shows the new stock.
+        'sync_storefront_stock'   => true,
+        'write_off_category_slug' => 'operations-inventory-write-off',
+
+        // sign: out = must be a negative quantity, in = must be positive, any = either
+        'adjustment_reasons' => [
+            'damaged'          => ['label' => 'Damaged',                'sign' => 'out'],
+            'lost'             => ['label' => 'Lost / stolen',          'sign' => 'out'],
+            'expired'          => ['label' => 'Expired',                'sign' => 'out'],
+            'count_correction' => ['label' => 'Stock count correction', 'sign' => 'any'],
+            'found'            => ['label' => 'Found / other gain',     'sign' => 'in'],
+        ],
+    ],
+
+    /*
+    | Lost / damaged / sample incidents (see StockIncidentService).
+    |  kind      : order = parcel already left the warehouse, stock = goods still on the shelf
+    |  counter   : order_finance_items column that tracks the written-off units
+    |  category  : key in incidents.categories used for the expense
+    */
+    'incident_types' => [
+        'courier_lost'     => ['label' => 'Lost by courier',    'kind' => 'order', 'counter' => 'qty_lost',    'claimable' => true],
+        'courier_damaged'  => ['label' => 'Damaged by courier', 'kind' => 'order', 'counter' => 'qty_damaged', 'claimable' => true],
+        'internal_lost'    => ['label' => 'Lost by us',         'kind' => 'stock', 'category' => 'loss',   'claimable' => false],
+        'internal_damaged' => ['label' => 'Damaged by us',      'kind' => 'stock', 'category' => 'loss',   'claimable' => false],
+        'sample'           => ['label' => 'Free sample',        'kind' => 'stock', 'category' => 'sample', 'claimable' => false],
+    ],
+
+    'incidents' => [
+        // Mirror internal incidents on products.stock_quantity (same switch idea as purchases).
+        'sync_storefront_stock' => false,
+
+        // Expense categories, matched by slug. A missing category posts the entry uncategorised.
+        'categories' => [
+            'loss'   => 'operations-inventory-write-off',
+            'sample' => 'marketing-free-samples',
+        ],
+    ],
+
+    'purchase_statuses' => [
+        'received' => 'Received',
+        'voided'   => 'Voided',
+    ],
+
+    'payment_statuses' => [
+        'unpaid'  => 'Unpaid',
+        'partial' => 'Partly paid',
+        'paid'    => 'Paid',
+    ],
+
+    'expense_types' => [
+        'direct'   => 'Direct',
+        'indirect' => 'Indirect',
+    ],
+
+    'pl_classes' => ['revenue', 'cogs', 'expense', 'none'],
+
+    /*
+    | Ledger entry types.
+    |  pl_class         : how the entry affects profit ('variable' = chosen at posting time)
+    |  requires_account : whether a financial account must be supplied
+    |
+    | P&L rule: revenue net = IN - OUT ; cogs / expense net = OUT - IN
+    */
+    'entry_types' => [
+        'courier_settlement' => ['label' => 'Courier Payout', 'pl_class' => 'none', 'requires_account' => true],
+        'opening_balance'  => ['label' => 'Opening Balance',      'pl_class' => 'none',     'requires_account' => true],
+        'revenue'          => ['label' => 'Revenue',              'pl_class' => 'revenue',  'requires_account' => false],
+        'refund'           => ['label' => 'Refund / Return',      'pl_class' => 'revenue',  'requires_account' => false],
+        'cogs'             => ['label' => 'Cost of Goods Sold',   'pl_class' => 'cogs',     'requires_account' => false],
+        'expense'          => ['label' => 'Expense',              'pl_class' => 'expense',  'requires_account' => false],
+        'transfer'         => ['label' => 'Transfer',             'pl_class' => 'none',     'requires_account' => true],
+        'purchase'         => ['label' => 'Inventory Purchase',   'pl_class' => 'none',     'requires_account' => false],
+        'supplier_payment' => ['label' => 'Supplier Payment',     'pl_class' => 'none',     'requires_account' => true],
+        'capital_in'       => ['label' => 'Capital / Investment', 'pl_class' => 'none',     'requires_account' => true],
+        'capital_out'      => ['label' => 'Capital Withdrawal',   'pl_class' => 'none',     'requires_account' => true],
+        'distribution'     => ['label' => 'Profit Distribution',  'pl_class' => 'none',     'requires_account' => true],
+        'reinvestment'     => ['label' => 'Reinvestment',         'pl_class' => 'none',     'requires_account' => false],
+        'reserve'          => ['label' => 'Reserve',               'pl_class' => 'none',     'requires_account' => false],
+        'investor_distribution' => ['label' => 'Investor Profit Share', 'pl_class' => 'none', 'requires_account' => false],
+        'adjustment'       => ['label' => 'Adjustment',           'pl_class' => 'variable', 'requires_account' => false],
+    ],
+
+    /*
+    | Default values for settings stored in the finance_settings table.
+    */
+    'defaults' => [
+        'orders_start_date' => null, // delivered orders created before this date are ignored by "awaiting payout"
+        'currency_symbol'                => '৳',
+        'expense_approval_threshold'     => 5000,  // 0 = every expense needs approval
+        'auto_create_periods'            => true,  // create the calendar-month period on demand
+        'allow_negative_balance'         => true,  // false = block payments that overdraw an account
+        'allow_self_approval'            => false, // true = creators holding the approve permission can approve their own expenses
+    ],
+
+    /*
+    | Finance Home widgets. Each widget is its own Livewire component and is only
+    | rendered for users who hold the permission. span: normal | wide | full
+    */
+    'investment_basis' => [
+        'gross_margin'         => 'Gross Margin (Revenue − COGS)',
+        'contribution_margin'  => 'Contribution Margin (Revenue − COGS − Direct Expenses)',
+    ],
+
+    'investment_models' => [
+        'investor_first' => 'Investor share first, remainder to business',
+    ],
+
+    'investment_txn_types' => [
+        'investment' => 'Investment',
+        'withdrawal' => 'Withdrawal',
+    ],
+
+    'investment_withdrawal_reasons' => [
+        'capital_return' => 'Capital Return',
+        'other'          => 'Other',
+    ],
+
+    'capital_return_modes' => [
+        'none'       => 'Not specified / ongoing equity',
+        'on_exit'    => 'Returned when the investor exits',
+        'fixed_term' => 'Returned after a fixed term',
+    ],
+
+    'widgets' => [
+        ['key' => 'investor_summary', 'component' => 'admin.finance.widgets.investor-summary', 'permission' => 'finance_investors.view', 'order' => 7, 'span' => 'full'],
+        ['key' => 'owner_summary', 'component' => 'admin.finance.widgets.owner-summary', 'permission' => 'finance_owners.view', 'order' => 6, 'span' => 'full'],
+        ['key' => 'net_profit', 'component' => 'admin.finance.widgets.net-profit', 'permission' => 'finance_sensitive.view_profit', 'order' => 5, 'span' => 'normal'],
+        ['key' => 'marketing_spend', 'component' => 'admin.finance.widgets.marketing-spend-summary', 'permission' => 'finance_marketing.view', 'order' => 24, 'span' => 'normal'],
+        ['key' => 'courier_receivable', 'component' => 'admin.finance.widgets.courier-receivable', 'permission' => 'finance_settlements.view', 'order' => 22, 'span' => 'normal'],
+        ['key' => 'pending_returns',    'component' => 'admin.finance.widgets.pending-returns',    'permission' => 'finance_returns.view',     'order' => 23, 'span' => 'normal'],
+        ['key' => 'payables',        'component' => 'admin.finance.widgets.payables',        'permission' => 'finance_purchases.view',    'order' => 27, 'span' => 'normal'],
+        ['key' => 'inventory_value', 'component' => 'admin.finance.widgets.inventory-value', 'permission' => 'finance_sensitive.view_cost', 'order' => 28, 'span' => 'normal'],
+        ['key' => 'pending_approvals',  'component' => 'admin.finance.widgets.pending-approvals',  'permission' => 'finance_expenses.approve', 'order' => 25, 'span' => 'wide'],
+        ['key' => 'upcoming_recurring', 'component' => 'admin.finance.widgets.upcoming-recurring', 'permission' => 'finance_recurring.view',   'order' => 26, 'span' => 'normal'],
+        ['key' => 'cash_balances', 'component' => 'admin.finance.widgets.cash-balances', 'permission' => 'finance_accounts.view', 'order' => 10, 'span' => 'wide'],
+        ['key' => 'period_status', 'component' => 'admin.finance.widgets.period-status', 'permission' => 'finance_periods.view',  'order' => 20, 'span' => 'normal'],
+        ['key' => 'recent_ledger', 'component' => 'admin.finance.widgets.recent-ledger', 'permission' => 'finance_ledger.view',   'order' => 30, 'span' => 'full'],
+    ],
+];
+===== resources/views/pdf/invoice.blade.php =====
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+<style>
+    /* ── Reset & Base ───────────────────────────────────────────────────────── */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+        font-family: 'notosansbengali', sans-serif;
+        font-size: 10pt;
+        color: #374151; /* Gray 700 */
+        background: #ffffff;
+        line-height: 1.5;
+    }
+
+    table { border-collapse: collapse; width: 100%; }
+    th, td { vertical-align: top; }
+
+    /* ── Typography & Colors ────────────────────────────────────────────────── */
+    .text-gray-400 { color: #9ca3af; }
+    .text-gray-500 { color: #6b7280; }
+    .text-gray-600 { color: #4b5563; }
+    .text-gray-800 { color: #1f2937; }
+    .text-red-500  { color: #ef4444; }
+    .text-purple-600 { color: #7c3aed; }
+
+    .font-bold { font-weight: bold; }
+    .text-sm { font-size: 9pt; }
+    .text-xs { font-size: 8pt; }
+    .text-lg { font-size: 12pt; }
+    .uppercase { text-transform: uppercase; }
+
+    /* ── Top Header ─────────────────────────────────────────────────────────── */
+    .invoice-title {
+        font-size: 22pt;
+        font-weight: bold;
+        color: #111827;
+        margin-bottom: 8px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    .badge {
+        display: inline-block;
+        padding: 3px 12px;
+        border-radius: 12px;
+        font-size: 8.5pt;
+        font-weight: bold;
+        text-transform: uppercase;
+    }
+    .badge-delivered { background: #10b981; color: #ffffff; }
+    .badge-pending   { background: #f59e0b; color: #ffffff; }
+    .badge-processing{ background: #3b82f6; color: #ffffff; }
+    .badge-shipped   { background: #8b5cf6; color: #ffffff; }
+    .badge-cancelled { background: #ef4444; color: #ffffff; }
+    .badge-purple    { background: #ede9fe; color: #7c3aed; } /* Light purple for tracking */
+
+    .store-info {
+        text-align: right;
+        font-size: 9pt;
+        color: #6b7280;
+        line-height: 1.4;
+    }
+    .logo-img { max-height: 36px; margin-bottom: 6px; }
+
+    hr.divider {
+        border: 0;
+        border-bottom: 1px solid #e5e7eb;
+        margin: 20px 0;
+    }
+
+    /* ── Meta Row ───────────────────────────────────────────────────────────── */
+    .meta-label {
+        font-size: 8.5pt;
+        font-weight: bold;
+        color: #6b7280;
+        text-transform: uppercase;
+        margin-bottom: 4px;
+        letter-spacing: 0.5px;
+    }
+    .meta-value {
+        font-size: 10pt;
+        color: #1f2937;
+    }
+
+    /* ── Items Table ────────────────────────────────────────────────────────── */
+    .items-table {
+        margin-top: 20px;
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+    }
+    .items-table th {
+        background-color: #f9fafb;
+        color: #6b7280;
+        font-size: 8pt;
+        font-weight: bold;
+        text-transform: uppercase;
+        padding: 12px 15px;
+        border-bottom: 1px solid #e5e7eb;
+    }
+    .items-table td {
+        padding: 12px 15px;
+        border-bottom: 1px solid #f3f4f6;
+        vertical-align: middle;
+    }
+    .items-table tbody tr:last-child td { border-bottom: none; }
+
+    /* ── Summary Box ────────────────────────────────────────────────────────── */
+    .summary-box {
+        background-color: #f3f4f6;
+        border-radius: 8px;
+        padding: 20px;
+        margin-top: 20px;
+    }
+    .summary-value {
+        font-size: 11pt;
+        color: #4b5563;
+        font-weight: bold;
+        margin-top: 5px;
+    }
+
+    /* ── Tracking Box ───────────────────────────────────────────────────────── */
+    .tracking-wrapper {
+        background-color: #f3f4f6;
+        border-radius: 8px;
+        padding: 15px;
+        margin-top: 20px;
+    }
+    .tracking-title {
+        font-size: 11pt;
+        font-weight: bold;
+        color: #111827;
+        margin-bottom: 12px;
+    }
+    /* mPDF uses cellspacing as border-spacing equivalent */
+    .tracking-grid td {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+        padding: 12px;
+        width: 25%;
+    }
+
+    /* Watermark is now rendered natively by mPDF (see InvoiceController::download())
+       instead of via CSS, because mPDF does not reliably honor rgba()/opacity on
+       position:fixed text — it was rendering as a solid opaque block. */
+</style>
+</head>
+<body>
+
+    @php
+        $storeName    = \App\Models\Setting::get('store_name', config('app.name', 'ShopName'));
+        $storeEmail   = \App\Models\Setting::get('store_email', config('mail.from.address', 'support@example.com'));
+        $storePhone   = \App\Models\Setting::get('store_phone', '');
+        $storeAddress = \App\Models\Setting::get('store_address', '');
+        // cf_worker_url is the Facebook Conversions API worker endpoint, not a
+        // customer-facing URL — it should never be shown on the invoice.
+        $storeWebsite = config('app.url');
+        $currency     = \App\Models\Setting::get('store_currency', '৳');
+
+        $logoRelative = \App\Models\Setting::get('store_logo', '');
+        $logoAbsolute = null;
+        $logoWidthPx  = null;
+        $logoHeightPx = 36;
+
+        if (!empty($logoRelative)) {
+            $candidate = public_path('storage/' . ltrim($logoRelative, '/'));
+            if (file_exists($candidate)) {
+                $dims = @getimagesize($candidate);
+                if ($dims && (int) $dims[0] > 0 && (int) $dims[1] > 0) {
+                    $logoAbsolute = $candidate;
+                    $logoWidthPx  = (int) round($logoHeightPx * ($dims[0] / $dims[1]));
+                }
+            }
+        }
+
+        $statusClass = match(strtolower($order->status ?? '')) {
+            'delivered', 'completed' => 'badge-delivered',
+            'pending'                => 'badge-pending',
+            'processing'             => 'badge-processing',
+            'shipped'                => 'badge-shipped',
+            'cancelled', 'returned'  => 'badge-cancelled',
+            default                  => 'badge-pending',
+        };
+    @endphp
+
+    {{-- ══════════════════════════════════════════════════════════════════════
+         HEADER
+    ══════════════════════════════════════════════════════════════════════ --}}
+    <table width="100%">
+        <tr>
+            <td width="50%">
+                <div class="invoice-title">INVOICE</div>
+                <div style="font-size: 9pt; color: #6b7280; font-weight: bold;">
+                    STATUS <span class="badge {{ $statusClass }}">{{ ucfirst($order->status ?? 'Pending') }}</span>
+                </div>
+            </td>
+            <td width="50%" class="store-info">
+                @if ($logoAbsolute)
+                    <img src="{{ $logoAbsolute }}" width="{{ $logoWidthPx }}" height="{{ $logoHeightPx }}" alt="{{ $storeName }}" class="logo-img"><br>
+                @else
+                    <div style="font-size: 16pt; font-weight: bold; color: #10b981; margin-bottom: 6px;">{{ $storeName }}</div>
+                @endif
+
+                @if (!empty($storeAddress)) <div>{{ $storeAddress }}</div> @endif
+                @if (!empty($storePhone)) <div>{{ $storePhone }}</div> @endif
+                <div>{{ $storeEmail }}</div>
+                @if (!empty($storeWebsite)) <div>{{ $storeWebsite }}</div> @endif
+            </td>
+        </tr>
+    </table>
+
+    <hr class="divider">
+
+    {{-- ══════════════════════════════════════════════════════════════════════
+         META INFO ROW (Date, Invoice No, Invoice To)
+    ══════════════════════════════════════════════════════════════════════ --}}
+    <table width="100%">
+        <tr>
+            <td width="25%">
+                <div class="meta-label">Date</div>
+                <div class="meta-value">{{ $order->created_at->format('M j, Y') }}</div>
+            </td>
+            <td width="25%">
+                <div class="meta-label">Invoice No</div>
+                <div class="meta-value">#{{ $order->invoice_number ?? $order->id }}</div>
+            </td>
+            <td width="50%" style="text-align: right;">
+                <div class="meta-label">Invoice To</div>
+                <div class="meta-value font-bold">{{ $order->user->name ?? $order->customer_name }}</div>
+                <div style="font-size: 9pt; color: #6b7280; margin-top: 2px;">
+                    @if ($order->user?->phone ?? $order->customer_phone)
+                        {{ $order->user?->phone ?? $order->customer_phone }}<br>
+                    @endif
+
+                    @php $addr = $order->shippingAddress ?? null; @endphp
+                    @if ($addr)
+                        {{ $addr->address_line_1 }}@if(!empty($addr->address_line_2)), {{ $addr->address_line_2 }}@endif<br>
+                        {{ $addr->city }}@if($addr->state), {{ $addr->state }}@endif {{ $addr->postal_code }}
+                    @elseif (!empty($order->shipping_address))
+                        {{ $order->shipping_address }}<br>
+                        {{ $order->city }}@if(!empty($order->postal_code)) - {{ $order->postal_code }}@endif
+                    @endif
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    {{-- ══════════════════════════════════════════════════════════════════════
+         ITEMS TABLE
+    ══════════════════════════════════════════════════════════════════════ --}}
+    <table class="items-table">
+        <thead>
+            <tr>
+                <th style="text-align: left; width: 8%;">SR.</th>
+                <th style="text-align: left; width: 47%;">Product Title</th>
+                <th style="text-align: center; width: 15%;">Quantity</th>
+                <th style="text-align: right; width: 15%;">Item Price</th>
+                <th style="text-align: right; width: 15%;">Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach ($order->items as $index => $item)
+                @php
+                    $unitPrice = $item->unit_price ?? $item->price ?? 0;
+                    $lineTotal = $item->subtotal ?? ($unitPrice * $item->quantity);
+                    $variantText = $item->variant_name ?? (is_string($item->variant ?? null) ? $item->variant : null);
+                @endphp
+                <tr>
+                    <td class="text-gray-500">{{ $index + 1 }}</td>
+                    <td>
+                        <span class="font-bold text-gray-800">{{ $item->product_name ?? $item->product?->name }}</span>
+                        @if (!empty($variantText))
+                            <br><span style="font-size: 8pt; color: #6b7280;">{{ $variantText }}</span>
+                        @endif
+                    </td>
+                    <td style="text-align: center;" class="font-bold text-gray-800">{{ $item->quantity }}</td>
+                    <td style="text-align: right;" class="text-gray-800">{{ $currency }}{{ number_format($unitPrice, 2) }}</td>
+                    <td style="text-align: right; font-weight: bold;" class="text-red-500">{{ $currency }}{{ number_format($lineTotal, 2) }}</td>
+                </tr>
+            @endforeach
+        </tbody>
+    </table>
+
+    {{-- ══════════════════════════════════════════════════════════════════════
+         SUMMARY TOTALS BOX
+    ══════════════════════════════════════════════════════════════════════ --}}
+    @php
+        $subtotal       = $order->subtotal ?? $order->items->sum(fn($i) => ($i->unit_price ?? $i->price ?? 0) * $i->quantity);
+        $discountAmount = $order->discount_amount ?? 0;
+        $shippingAmount = $order->shipping_amount ?? $order->shipping_cost ?? 0;
+        $grandTotal     = $order->total_amount ?? $order->total ?? ($subtotal - $discountAmount + $shippingAmount);
+    @endphp
+
+    <div class="summary-box">
+        <table width="100%">
+            <tr>
+                <td width="25%">
+                    <div class="meta-label">Payment Method</div>
+                    <div class="summary-value">{{ ucfirst($order->payment_method ?? 'Cash') }}</div>
+                </td>
+                <td width="25%">
+                    <div class="meta-label">Shipping Cost</div>
+                    <div class="summary-value">{{ $currency }}{{ number_format($shippingAmount, 2) }}</div>
+                </td>
+                <td width="25%">
+                    <div class="meta-label">Discount</div>
+                    <div class="summary-value">{{ $currency }}{{ number_format($discountAmount, 2) }}</div>
+                </td>
+                <td width="25%">
+                    <div class="meta-label">Total Amount</div>
+                    <div class="summary-value text-red-500" style="font-size: 14pt;">{{ $currency }}{{ number_format($grandTotal, 2) }}</div>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    {{-- ══════════════════════════════════════════════════════════════════════
+         DELIVERY & TRACKING MODULE
+    ══════════════════════════════════════════════════════════════════════ --}}
+    @if ($order->tracking_number || $order->courier)
+    <div class="tracking-wrapper">
+        <div class="tracking-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: -3px; margin-right: 4px;"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+            Delivery & Tracking
+        </div>
+
+        <table width="100%" cellpadding="0" cellspacing="12" class="tracking-grid">
+            <tr>
+                <td valign="top">
+                    <div class="text-gray-500 text-xs mb-2">Tracking ID</div>
+                    <div class="text-purple-600 font-bold text-sm" style="word-break: break-all;">
+                        {{ $order->tracking_number ?? 'N/A' }}
+                    </div>
+                </td>
+                <td valign="top">
+                    <div class="text-gray-500 text-xs mb-2">Tracking Status</div>
+                    <div>
+                        <span class="badge badge-purple" style="margin-top: 4px;">
+                            {{ ucfirst($order->courier_status ?? $order->status) }}
+                        </span>
+                    </div>
+                </td>
+                <td valign="top">
+                    <div class="text-gray-500 text-xs mb-2">Delivery Partner</div>
+                    <div class="font-bold text-sm text-gray-800">
+                        {{ ucfirst($order->courier ?? 'Standard') }}
+                    </div>
+                </td>
+                <td valign="top">
+                    <div class="text-gray-500 text-xs mb-2">Last Updated At</div>
+                    <div class="font-bold text-sm text-gray-800">
+                        {{ $order->updated_at->format('M j, Y') }}
+                    </div>
+                </td>
+            </tr>
+        </table>
+    </div>
+    @endif
+
+</body>
+</html>

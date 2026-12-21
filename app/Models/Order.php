@@ -527,6 +527,11 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    public function adjustments(): HasMany
+    {
+        return $this->hasMany(OrderAdjustment::class)->latest('id');
+    }
+
     // Named internalNotes() (not notes()) because 'notes' is already a column
     // on this model (the customer-facing order note) — a same-named relation
     // method would be shadowed by that column and silently return null.
