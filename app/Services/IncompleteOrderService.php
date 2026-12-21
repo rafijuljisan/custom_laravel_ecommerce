@@ -175,7 +175,15 @@ class IncompleteOrderService
 
         $payload = array_merge($payload, $attribution);
 
+        // Staff edited this cart: customer autosaves must not replace it.
+        if ($cycle?->cart_edited_at) {
+            unset($payload['cart_snapshot'], $payload['subtotal'], $payload['shipping_cost'], $payload['total']);
+        }
+
         if ($newCycle) {
+            $payload['staff_note']             = null;
+            $payload['staff_note_updated_at']  = null;
+            $payload['cart_edited_at']         = null;
             $payload['call_status']            = 'not_called';
             $payload['call_status_updated_at'] = null;
             $payload['call_status_updated_by'] = null;

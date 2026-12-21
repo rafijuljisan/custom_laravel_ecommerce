@@ -8,6 +8,8 @@ use App\Livewire\Admin\Orders;
 use App\Models\IncompleteOrder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use App\Models\Product;
+use App\Services\IncompleteCartService;
 
 class IncompleteOrderController extends Controller
 {
@@ -56,6 +58,39 @@ class IncompleteOrderController extends Controller
         ]);
 
         return new IncompleteOrderResource($incompleteOrder->fresh('shippingZone'));
+    }
+        public function products(Request $request)
+    {
+        $validated = $request->validate(['search' => 'nullable|string|max:100']);
+
+        $products = Product::where('is_active', true)
+            ->when($validated['search'] ?? null, fn ($q, $s) => $q->where('name', 'like', "%{$s}%"))
+            ->orderBy('name')
+            ->limit(30)
+            ->get()
+            ->map(fn ($p) => ['id' => $p->id, 'name' => $p->name, 'price' => (float) $p->effective_price]);
+
+        return response()->json(['data' => $products]);
+    }
+
+    public function updateItems(Request $request, IncompleteOrder $incompleteOrder, IncompleteCartService $cart)
+    {
+        $validated = $request->validate(
+            IncompleteCartService::rules('items') + ['cart_version' => 'required|string']
+        );
+
+        $saved = $cart->saveCart($incompleteOrder->id, $validated['items'], $validated['cart_version']);
+
+        return new IncompleteOrderResource($saved->fresh('shippingZone'));
+    }
+
+    public function updateNote(Request $request, IncompleteOrder $incompleteOrder, IncompleteCartService $cart)
+    {
+        $validated = $request->validate(['note' => 'nullable|string|max:1000']);
+
+        $saved = $cart->saveNote($incompleteOrder->id, $validated['note'] ?? null);
+
+        return new IncompleteOrderResource($saved->fresh('shippingZone'));
     }
 
     public function markAbandoned(IncompleteOrder $incompleteOrder)

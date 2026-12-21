@@ -146,6 +146,12 @@ Route::prefix('v1')->group(function () {
 
         Route::prefix('incomplete-orders')->middleware('can:orders.view')->group(function () {
             Route::get('/', [IncompleteOrderController::class, 'index']);
+            Route::get('/products', [IncompleteOrderController::class, 'products'])
+                ->middleware('can:orders.edit');
+            Route::patch('/{incompleteOrder}/items', [IncompleteOrderController::class, 'updateItems'])
+                ->middleware('can:orders.edit');
+            Route::patch('/{incompleteOrder}/note', [IncompleteOrderController::class, 'updateNote'])
+                ->middleware('can:orders.edit');
             Route::patch('/{incompleteOrder}/call-status', [IncompleteOrderController::class, 'updateCallStatus'])
                 ->middleware('can:orders.edit');
             Route::post('/{incompleteOrder}/abandon', [IncompleteOrderController::class, 'markAbandoned'])

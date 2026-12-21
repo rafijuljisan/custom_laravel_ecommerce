@@ -44,6 +44,9 @@ class IncompleteOrderResource extends JsonResource
                 ])
                 ->values()
                 ->all(),
+            'cart_version'          => \App\Services\IncompleteCartService::version($this->resource),
+            'staff_note'            => $this->staff_note,
+            'staff_note_updated_at' => $this->staff_note_updated_at?->toIso8601String(),
             'failed_reason'         => $this->failed_reason,
             'attempts'              => (int) $this->attempts,
             'call_status'           => $callStatus,

@@ -1328,6 +1328,7 @@
                     @if ($io->failed_reason)
                         <p class="text-xs text-red-500 font-medium mt-1.5 line-clamp-2">⚠️ {{ $io->failed_reason }}</p>
                     @endif
+                                        @include('livewire.admin.partials.incomplete-cart-note', ['io' => $io])
 
                     {{-- Call outcome — single control, badge lives inside the select's context via color ring --}}
                     <div class="mt-3">
@@ -1388,6 +1389,9 @@
             </div>
         @endif
     @endif
+
+    {{-- Incomplete order popups: cart editor and staff note (each checks its own state) --}}
+    @include('livewire.admin.partials.incomplete-modals')
 
     {{-- ============================================================
          CONFIRM INCOMPLETE ORDER MODAL — phone-confirmed → real order

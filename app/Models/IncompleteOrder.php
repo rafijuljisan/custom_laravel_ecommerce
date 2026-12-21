@@ -16,6 +16,7 @@ class IncompleteOrder extends Model
         'traffic_source', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term',
         'utm_content', 'utm_id', 'fbclid', 'gclid', 'referrer_host',
         'last_touch_source', 'last_touch',
+                'staff_note', 'staff_note_updated_at', 'cart_edited_at',
     ];
 
     protected $casts = [
@@ -26,6 +27,8 @@ class IncompleteOrder extends Model
         'last_activity_at'       => 'datetime',
         'call_status_updated_at' => 'datetime',
         'last_touch'             => 'array',
+        'staff_note_updated_at'  => 'datetime',
+        'cart_edited_at'         => 'datetime',
     ];
 
     public function shippingZone(): BelongsTo
@@ -98,6 +101,7 @@ class IncompleteOrder extends Model
             'traffic_source' => \App\Services\TrafficSource::label($this->traffic_source),
             'campaign'       => $this->utm_campaign,
             'failed_reason'  => $this->failed_reason,
+            'staff_note'     => $this->staff_note,
             'last_activity'  => $this->last_activity_at?->format('d M Y, h:i A'),
         ];
     }

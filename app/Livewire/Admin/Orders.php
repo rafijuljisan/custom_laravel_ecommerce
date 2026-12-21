@@ -37,6 +37,7 @@ use App\Notifications\OrderPlacedNotification;
 use App\Rules\ValidBangladeshiPhone;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use App\Services\IncompleteCartService;
 
 #[Layout('components.layouts.admin')]
 #[Title('Manage Orders')]
@@ -199,6 +200,16 @@ class Orders extends Component
 
     // Incomplete Orders tab
     public string $incompleteSearch = '';
+        // Incomplete order: cart editor and staff note
+    #[Locked]
+    public ?int   $cartEditingId = null;
+    #[Locked]
+    public string $cartVersion = '';
+    public array  $cartLines = [];
+    public $cart_add_product_id = null;
+    #[Locked]
+    public ?int   $staffNoteId = null;
+    public string $staffNoteText = '';
 
     // Customer / address edit fields
     public $edit_name    = '';
@@ -1406,6 +1417,117 @@ class Orders extends Component
     private function icFallbackUrl(IncompleteOrder $io): string
     {
         return $io->landing_slug ? url('/' . $io->landing_slug) : route('checkout');
+    }
+    public function openCartEditor(int $id): void
+    {
+        $this->authorizeIncomplete();
+
+        $io = IncompleteOrder::notRecovered()->findOrFail($id);
+
+        $this->resetValidation();
+        $this->cartEditingId = $io->id;
+        $this->cartVersion   = IncompleteCartService::version($io);
+        $this->cartLines     = collect(IncompleteCartService::lines($io))
+            ->map(fn ($l, $i) => [
+                'key'          => (string) Str::uuid(),
+                'source_index' => $i,
+                'product_id'   => $l['product_id'] ?? null,
+                'name'         => $l['name'] ?? 'Unknown product',
+                'variant'      => $l['variant'] ?? null,
+                'price'        => (float) ($l['price'] ?? 0),
+                'quantity'     => max(1, (int) ($l['quantity'] ?? 1)),
+            ])->all();
+    }
+
+    public function addCartProduct(): void
+    {
+        $product = Product::where('is_active', true)->find($this->cart_add_product_id);
+
+        if (! $product) {
+            return;
+        }
+
+        $this->cart_add_product_id = null;
+
+        foreach ($this->cartLines as $i => $line) {
+            if ((int) $line['product_id'] === (int) $product->id && empty($line['variant'])) {
+                $this->cartLines[$i]['quantity'] = (int) $line['quantity'] + 1;
+                return;
+            }
+        }
+
+        $this->cartLines[] = [
+            'key'          => (string) Str::uuid(),
+            'source_index' => null,
+            'product_id'   => $product->id,
+            'name'         => $product->name,
+            'variant'      => null,
+            'price'        => (float) $product->effective_price,
+            'quantity'     => 1,
+        ];
+    }
+
+    public function removeCartLine(int $index): void
+    {
+        unset($this->cartLines[$index]);
+        $this->cartLines = array_values($this->cartLines);
+    }
+
+    public function saveCart(): void
+    {
+        $this->authorizeIncomplete();
+
+        if (! $this->cartEditingId) {
+            return;
+        }
+
+        $this->validate(IncompleteCartService::rules('cartLines'), [
+            'cartLines.required' => 'Keep at least one product in the cart.',
+        ]);
+
+        app(IncompleteCartService::class)->saveCart($this->cartEditingId, $this->cartLines, $this->cartVersion);
+
+        $this->closeCartEditor();
+        session()->flash('success', 'Cart updated.');
+    }
+
+    public function closeCartEditor(): void
+    {
+        $this->reset(['cartEditingId', 'cartVersion', 'cartLines', 'cart_add_product_id']);
+        $this->resetValidation();
+    }
+
+    public function openStaffNote(int $id): void
+    {
+        $this->authorizeIncomplete();
+
+        $io = IncompleteOrder::notRecovered()->findOrFail($id);
+
+        $this->resetValidation();
+        $this->staffNoteId   = $io->id;
+        $this->staffNoteText = (string) $io->staff_note;
+    }
+
+    public function saveStaffNote(): void
+    {
+        $this->authorizeIncomplete();
+
+        if (! $this->staffNoteId) {
+            return;
+        }
+
+        $this->validate(['staffNoteText' => 'nullable|string|max:1000']);
+
+        app(IncompleteCartService::class)->saveNote($this->staffNoteId, $this->staffNoteText);
+
+        $this->closeStaffNote();
+        session()->flash('success', 'Note saved.');
+    }
+
+    public function closeStaffNote(): void
+    {
+        $this->reset(['staffNoteId', 'staffNoteText']);
+        $this->resetValidation();
     }
 
     public function markIncompleteAbandoned(int $id): void
@@ -3706,6 +3828,9 @@ class Orders extends Component
             'orderStatuses'       => Order::STATUS_META,
             'icZones'             => $icZones,
             'icProducts'          => $icProducts,
+            'cartProducts'        => $this->cartEditingId
+                ? Product::where('is_active', true)->orderBy('name')->get(['id', 'name'])
+                : collect(),
             'orders'              => $orders,
             'customerOrderCounts' => $customerOrderCounts,
             'settlementInfo'      => $this->settlementInfoFor($orders),
