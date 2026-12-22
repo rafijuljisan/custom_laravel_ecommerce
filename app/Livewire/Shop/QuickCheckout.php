@@ -28,6 +28,7 @@ use App\Services\CustomerResolverService;
 class QuickCheckout extends Component
 {
     use HasIncompleteOrderTracking;
+    use \App\Livewire\Concerns\HandlesRepeatOrders;
     use HasCartActions;
 
     // --- Guest customer auto-create / merge ---
@@ -352,6 +353,13 @@ public function mount(): void
             return;
         }
 
+        // ── Repeat order protection ────────────────────────────────────────
+        $productIds = app(CartService::class)->all()->pluck('product_id')->all();
+
+        if (! $this->claimRepeatOrderSlot($this->customer_phone, $productIds)) {
+            return;
+        }
+
         // ── Auto-create / merge guest customer account ─────────────────────
         if (auth()->check()) {
             $resolvedUserId = auth()->id();
@@ -364,6 +372,7 @@ public function mount(): void
             );
 
             if ($resolution['status'] === 'conflict') {
+                $this->releaseRepeatOrderSlot();
                 $this->conflictMaskedEmail       = $resolution['conflict']['masked_email'];
                 $this->showCustomerConflictModal = true;
                 return;
@@ -405,6 +414,7 @@ public function mount(): void
             'status'           => 'pending',
             'payment_status'   => 'unpaid',
             'ip_address'       => request()->ip(),
+            'device_id'        => app(\App\Services\RepeatOrderGuard::class)->deviceId(),
             'user_agent'       => request()->userAgent(),
             ...\App\Services\TrafficSource::fromRequest(request()),
         ]);
@@ -455,6 +465,8 @@ public function mount(): void
 
         // NOTE: Purchase CAPI event is NO LONGER auto-fired here — confirmed
         // manually by admin. See AnalyticsService::trackPurchase().
+        $this->releaseRepeatOrderSlot();
+
         $order->load('items');
 
         if (! empty($order->customer_email)) {

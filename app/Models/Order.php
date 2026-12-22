@@ -38,7 +38,7 @@ class Order extends Model
         'utm_content', 'utm_id', 'fbclid', 'gclid', 'referrer_host',
         'last_touch_source', 'last_touch',
         'confirmed_by', 'confirmed_at', 'confirmed_from',
-        'delivery_method', 'cancel_reason',
+        'delivery_method', 'cancel_reason', 'device_id',
     ];
 
     protected $casts = [
@@ -460,6 +460,13 @@ class Order extends Model
     // e.g. order_prefix "LS" placed in Sep 2026 -> LS2609483027
     protected static function booted(): void
     {
+        // Normalised phone for repeat-order matching, whichever path saves the order.
+        static::saving(function (Order $order) {
+            if (! $order->exists || $order->isDirty('customer_phone')) {
+                $order->phone_key = \App\Services\RepeatOrderGuard::phoneKey($order->customer_phone);
+            }
+        });
+
         // Confirmation: first time a logged-in person moves the order into Processing.
         static::updating(function (Order $order) {
             $order->captureConfirmation();

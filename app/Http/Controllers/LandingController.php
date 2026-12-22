@@ -192,6 +192,11 @@ class LandingController extends Controller
 
         $subtotal = $product->effective_price * $validated['quantity'];
 
+        // ── Repeat order protection ───────────────────────────────────
+        if ($blocked = app(\App\Services\RepeatOrderGuard::class)->blockedResponse($request, $validated, [$product->id], $slug)) {
+            return $blocked;
+        }
+
         $order = Order::create([
             'fb_event_id'       => $validated['event_id'],
             'customer_name'     => $validated['name'],
@@ -207,6 +212,7 @@ class LandingController extends Controller
             'payment_method'    => 'cod',
             'payment_status'    => 'unpaid',
             'ip_address'        => $request->ip(),
+            'device_id'         => app(\App\Services\RepeatOrderGuard::class)->deviceId(),
             'user_agent'        => $request->userAgent(),
             'fbc'               => $request->cookie('_fbc'),
             'fbp'               => $request->cookie('_fbp'),
@@ -232,9 +238,10 @@ class LandingController extends Controller
         // ── Layers 2, 5, 10: IP limit / duplicate / blacklist (flag only) ──
         try {
             $guard = $guardService->evaluate([
-                'phone'   => $validated['phone'],
-                'address' => $validated['address'],
-                'ip'      => $request->ip(),
+                'phone'            => $validated['phone'],
+                'address'          => $validated['address'],
+                'ip'               => $request->ip(),
+                'exclude_order_id' => $order->id,
             ]);
 
             if ($guard['flagged']) {

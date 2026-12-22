@@ -325,6 +325,8 @@
 
     @endif
 
+    <x-shop.repeat-order-popup :popup="$repeatOrderPopup" />
+
     @if ($showCustomerConflictModal)
         <div class="fixed inset-0 z-[60] flex items-center justify-center p-4">
             <div class="absolute inset-0 bg-black/50" wire:click="cancelCustomerConflict"></div>

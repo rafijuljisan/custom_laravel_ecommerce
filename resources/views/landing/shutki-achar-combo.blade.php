@@ -949,5 +949,6 @@ $('#orderForm').addEventListener('submit', e => { e.preventDefault(); submitOrde
 
 {{-- Visitor activity tracking (same component the main shop layout uses) --}}
 <x-visitor-tracker />
+@include('landing.partials.repeat-order-popup')
 </body>
 </html>

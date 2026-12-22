@@ -98,6 +98,17 @@ class Settings extends Component
     public string $free_shipping_above = '0';
     public string $order_prefix        = 'ORD';
 
+    // ── Repeat Order Protection ────────────────────────────────────────────────
+    public bool   $repeat_order_protection_enabled = false;
+    public string $repeat_order_scope              = 'any'; // any | product
+    public string $repeat_order_window_value       = '24';
+    public string $repeat_order_window_unit        = 'hours'; // hours | days
+    public string $repeat_order_fraud_window_value = '30';
+    public string $repeat_order_fraud_window_unit  = 'days';  // hours | days
+    public string $repeat_order_message            = 'আপনি অলরেডি এটা অর্ডার করেছেন, আমাদের প্রতিনিধি আপনার সাথে যোগাযোগ করবে। আপনি যদি এখনই আরো কিছু অর্ডার করতে চান, তাহলে নিচের নাম্বারে কল করুন অথবা মেসেজ করুন।';
+    public string $repeat_order_call_number        = '';
+    public string $repeat_order_message_number     = '';
+
     // ── Social ─────────────────────────────────────────────────────────────────
     public string $facebook  = '';
     public string $instagram = '';
@@ -210,6 +221,9 @@ class Settings extends Component
             'glass_payment_methods', 'glass_trade_license',
             'glass_hero_title', 'glass_hero_text', 'glass_hero_btn_primary', 'glass_hero_btn_secondary',
             'glass_story_title', 'glass_story_text', 'glass_story_points',
+            'repeat_order_scope', 'repeat_order_window_value', 'repeat_order_window_unit',
+            'repeat_order_fraud_window_value', 'repeat_order_fraud_window_unit',
+            'repeat_order_message', 'repeat_order_call_number', 'repeat_order_message_number',
         ];
     }
 
@@ -229,6 +243,7 @@ class Settings extends Component
             'scroller_enabled', 'scroller_show_top', 'scroller_show_checkout',
             'scroller_show_quick_checkout', 'scroller_show_landing',
             'caravan_name_show_desktop', 'caravan_name_show_mobile', 'caravan_name_show_footer',
+            'repeat_order_protection_enabled',
         ];
     }
 
@@ -388,8 +403,35 @@ class Settings extends Component
             'steadfast_pickup_police_station_id' => 'nullable|integer|min:1',
             'steadfast_pickup_address'           => 'nullable|string|max:255',
             'steadfast_pickup_contact'           => ['nullable', 'regex:/^01[3-9][0-9]{8}$/'],
+            // Repeat order protection
+            'repeat_order_protection_enabled' => 'boolean',
+            'repeat_order_scope'              => 'required|in:any,product',
+            'repeat_order_window_value'       => 'required|integer|min:1|max:365',
+            'repeat_order_window_unit'        => 'required|in:hours,days',
+            'repeat_order_fraud_window_value' => 'required|integer|min:1|max:3650',
+            'repeat_order_fraud_window_unit'  => 'required|in:hours,days',
+            'repeat_order_message'            => 'required|string|max:500',
+            'repeat_order_call_number'        => ['nullable', 'regex:/^\+?[0-9]{11,15}$/'],
+            'repeat_order_message_number'     => ['nullable', 'regex:/^\+?[0-9]{11,15}$/'],
             // Booleans excluded for brevity (handled by default boolean casting in save)
         ]);
+
+        $toHours = fn (string $value, string $unit): int => (int) $value * ($unit === 'days' ? 24 : 1);
+
+        if ($toHours($this->repeat_order_fraud_window_value, $this->repeat_order_fraud_window_unit)
+            < $toHours($this->repeat_order_window_value, $this->repeat_order_window_unit)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'repeat_order_fraud_window_value' => 'The fraud block time cannot be shorter than the normal block time.',
+            ]);
+        }
+
+        if ($this->repeat_order_protection_enabled
+            && $this->repeat_order_call_number === ''
+            && $this->repeat_order_message_number === '') {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'repeat_order_call_number' => 'Add a call number or a message number before enabling protection.',
+            ]);
+        }
 
         // 1. Handle Images First
         if ($this->new_logo) {

@@ -298,7 +298,12 @@ class ShutkiLandingController extends Controller
         $subtotal       = $cart['subtotal'];
         $shippingCharge = $this->shippingFor($validated['shipping_zone_id'] ?? null, $cart);
         $total          = max(0, $subtotal + $shippingCharge);
+        // ── Repeat order protection ───────────────────────────────────
+        $productIds = collect($cart['lines'])->pluck('product_id')->unique()->values()->all();
 
+        if ($blocked = app(\App\Services\RepeatOrderGuard::class)->blockedResponse($request, $validated, $productIds, self::LANDING_SLUG)) {
+            return $blocked;
+        }
         // ── Auto-create / merge guest customer account ───────────────────────
         if (auth()->check()) {
             $customerUserId = auth()->id();
@@ -339,6 +344,7 @@ class ShutkiLandingController extends Controller
             'payment_method'   => 'cod',
             'payment_status'   => 'unpaid',
             'ip_address'       => $request->ip(),
+            'device_id'        => app(\App\Services\RepeatOrderGuard::class)->deviceId(),
             'user_agent'       => $request->userAgent(),
             // Captured here: this is the only moment these cookies/headers
             // exist. Purchase CAPI runs later from an admin browser.

@@ -356,6 +356,10 @@ class OceanCampaignLandingController extends Controller
 
         $total = max(0, $subtotal + $shippingCharge);
 
+                // ── Repeat order protection ───────────────────────────────────
+        if ($blocked = app(\App\Services\RepeatOrderGuard::class)->blockedResponse($request, $validated, [$product->id], self::PRODUCT_SLUG)) {
+            return $blocked;
+        }
         // ── Auto-create / merge guest customer account ─────────────────────
         if (auth()->check()) {
             $customerUserId = auth()->id();
@@ -396,6 +400,7 @@ class OceanCampaignLandingController extends Controller
             'payment_method'    => 'cod',
             'payment_status'    => 'unpaid',
             'ip_address'        => $request->ip(),
+            'device_id'         => app(\App\Services\RepeatOrderGuard::class)->deviceId(),
             'user_agent'        => $request->userAgent(),
             // Captured HERE because this is the only point in the order
             // lifecycle where these cookies/headers are still available —

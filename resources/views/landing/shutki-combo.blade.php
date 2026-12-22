@@ -1152,5 +1152,6 @@ checkSticky();
 </script>
 {{-- Visitor activity tracking (same component the main shop layout uses) --}}
 <x-visitor-tracker />
+@include('landing.partials.repeat-order-popup')
 </body>
 </html>

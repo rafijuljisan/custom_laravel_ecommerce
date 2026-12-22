@@ -1401,5 +1401,6 @@ document.getElementById('orderForm').addEventListener('submit', function (e) {
 
 {{-- Visitor activity tracking (same component the main shop layout uses) --}}
 <x-visitor-tracker />
+@include('landing.partials.repeat-order-popup')
 </body>
 </html>

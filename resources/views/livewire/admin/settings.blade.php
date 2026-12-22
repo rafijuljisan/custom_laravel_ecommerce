@@ -15,62 +15,39 @@
         <form wire:submit="saveAllSettings" class="flex flex-col h-full">
 
             {{-- Tabs Navigation --}}
-            <div class="border-b border-gray-200 bg-gray-50 px-4 pt-3 flex gap-5 overflow-x-auto hide-scrollbar">
-                <button type="button" @click="activeTab = 'store'" :class="activeTab === 'store' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="pb-3 border-b-2 font-bold text-sm transition flex items-center gap-2 whitespace-nowrap">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                    Store Info
-                </button>
+            @php
+                $settingsTabs = [
+                    'store'      => ['Store Info', 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4'],
+                    'appearance' => ['Appearance', 'M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01'],
+                    'orders'     => ['Orders & Shipping', 'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z'],
+                    'social'     => ['Social Links', 'M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1'],
+                    'checkout'   => ['Checkout Fields', 'M3 3h2l.4 2M7 13h10l4-4H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z'],
+                    'seo'        => ['SEO & Analytics', 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z'],
+                    'scroller'   => ['Scroller', 'M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z'],
+                    'protection' => ['Order Protection', 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.040A12.02 12.02 0 003 9c0 5.591 3.824 10.290 9 11.622 5.176-1.332 9-6.030 9-11.622 0-1.042-.133-2.052-.382-3.016z'],
+                    'courier'    => ['Courier', 'M20 13V7a2 2 0 00-2-2H6a2 2 0 00-2 2v6m16 0l-1.5 5H5.5L4 13m16 0H4m4 5a2 2 0 11-4 0 2 2 0 014 0zm12 0a2 2 0 11-4 0 2 2 0 014 0z'],
+                ];
+            @endphp
 
-                {{-- NEW TAB NAVIGATION --}}
-                <button type="button" @click="activeTab = 'appearance'" :class="activeTab === 'appearance' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="pb-3 border-b-2 font-bold text-sm transition flex items-center gap-2 whitespace-nowrap">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>
-                    Appearance
-                </button>
-
-                <button type="button" @click="activeTab = 'orders'" :class="activeTab === 'orders' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="pb-3 border-b-2 font-bold text-sm transition flex items-center gap-2 whitespace-nowrap">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
-                    Orders & Shipping
-                </button>
-                <button type="button" @click="activeTab = 'social'" :class="activeTab === 'social' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="pb-3 border-b-2 font-bold text-sm transition flex items-center gap-2 whitespace-nowrap">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
-                    Social Links
-                </button>
-                <button type="button" @click="activeTab = 'checkout'"
-                    :class="activeTab === 'checkout' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
-                    class="pb-3 border-b-2 font-bold text-sm transition flex items-center gap-2 whitespace-nowrap">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-4H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
-                    </svg>
-                    Checkout Fields
-                </button>
-                <button type="button" @click="activeTab = 'seo'"
-                    :class="activeTab === 'seo' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
-                    class="pb-3 border-b-2 font-bold text-sm transition flex items-center gap-2 whitespace-nowrap">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                    </svg>
-                    SEO & Analytics
-                </button>
-                <button type="button" @click="activeTab = 'scroller'"
-                    :class="activeTab === 'scroller' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
-                    class="pb-3 border-b-2 font-bold text-sm transition flex items-center gap-2 whitespace-nowrap">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/>
-                    </svg>
-                    Scroller
-                </button>
-                <button type="button" @click="activeTab = 'courier'"
-                    :class="activeTab === 'courier' ? 'border-primary-600 text-primary-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
-                    class="pb-3 border-b-2 font-bold text-sm transition flex items-center gap-2 whitespace-nowrap">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V7a2 2 0 00-2-2H6a2 2 0 00-2 2v6m16 0l-1.5 5H5.5L4 13m16 0H4m4 5a2 2 0 11-4 0 2 2 0 014 0zm12 0a2 2 0 11-4 0 2 2 0 014 0z"/>
-                    </svg>
-                    Courier
-                </button>
-            </div>
+            <div class="flex flex-col md:flex-row">
+                <nav aria-label="Settings sections"
+                     class="flex md:flex-col gap-1 p-3 overflow-x-auto hide-scrollbar bg-gray-50 border-b md:border-b-0 md:border-r border-gray-200 md:w-56 md:shrink-0">
+                    @foreach ($settingsTabs as $tab => [$label, $icon])
+                        <button type="button"
+                                @click="activeTab = '{{ $tab }}'"
+                                :class="activeTab === '{{ $tab }}' ? 'bg-primary-50 text-primary-700' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'"
+                                :aria-current="activeTab === '{{ $tab }}' ? 'page' : null"
+                                class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-left whitespace-nowrap transition md:w-full">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $icon }}"/>
+                            </svg>
+                            {{ $label }}
+                        </button>
+                    @endforeach
+                </nav>
 
             {{-- Tab Contents --}}
-            <div class="p-4 sm:p-5 flex-1">
+            <div class="p-4 sm:p-5 flex-1 min-w-0">
 
                 {{-- TAB: Store Info --}}
                 <div x-show="activeTab === 'store'" x-transition:enter="transition ease-out duration-200 delay-100" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" class="space-y-6" style="display: none;">
@@ -1117,6 +1094,57 @@
                     </div>
                 </div>
 
+                {{-- TAB: Order Protection --}}
+                <div x-show="activeTab === 'protection'" class="space-y-6" style="display: none;">
+                    <label class="flex items-start justify-between gap-4 bg-gray-50 border border-gray-100 rounded-2xl px-5 py-4 cursor-pointer">
+                        <span>
+                            <span class="block text-sm font-bold text-gray-800">Enable repeat order protection</span>
+                            <span class="block text-xs text-gray-500 mt-1">Customers are matched by phone number or device.</span>
+                        </span>
+                        <input type="checkbox" wire:model="repeat_order_protection_enabled" class="w-5 h-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500">
+                    </label>
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Block repeat orders for</label>
+                        <select wire:model="repeat_order_scope" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm bg-gray-50">
+                            <option value="any">Any new order</option>
+                            <option value="product">Only the same product</option>
+                        </select>
+                        @error('repeat_order_scope') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        @foreach (['repeat_order_window' => 'Normal block time', 'repeat_order_fraud_window' => 'Fraud-marked block time'] as $prefix => $label)
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">{{ $label }}</label>
+                                <div class="flex gap-2">
+                                    <input type="number" min="1" wire:model="{{ $prefix }}_value" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm bg-gray-50">
+                                    <select wire:model="{{ $prefix }}_unit" class="w-32 rounded-xl border border-gray-200 px-3 py-3 text-sm bg-gray-50">
+                                        <option value="hours">Hours</option>
+                                        <option value="days">Days</option>
+                                    </select>
+                                </div>
+                                @error($prefix . '_value') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                                @error($prefix . '_unit') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                            </div>
+                        @endforeach
+
+                        @foreach (['repeat_order_call_number' => 'Call number', 'repeat_order_message_number' => 'Message (WhatsApp) number'] as $key => $label)
+                            <div>
+                                <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">{{ $label }}</label>
+                                <input type="text" wire:model="{{ $key }}" placeholder="+8801XXXXXXXXX" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm bg-gray-50">
+                                @error($key) <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Popup message</label>
+                        <textarea wire:model="repeat_order_message" rows="4" maxlength="500" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm bg-gray-50"></textarea>
+                        @error('repeat_order_message') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                    </div>
+                </div>
+
                 {{-- TAB: Courier (Carrybee) --}}
                 <div x-show="activeTab === 'courier'"
                     x-transition:enter="transition ease-out duration-200 delay-100"
@@ -1331,6 +1359,8 @@
                 </div>
 
             </div>
+
+            </div> {{-- end sidebar + content row --}}
 
             {{-- Universal Footer / Save Button --}}
             <div class="border-t border-gray-200 bg-gray-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">

@@ -732,5 +732,6 @@ window.IC_CONFIG = {
 };
 </script>
 <script src="{{ asset('js/incomplete-capture.js') }}" defer></script>
+@include('landing.partials.repeat-order-popup')
 </body>
 </html>

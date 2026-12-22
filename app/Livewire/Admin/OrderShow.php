@@ -625,6 +625,7 @@ class OrderShow extends Component
     /**
      * Applies stock change for one item. $diff > 0 means more units are now
      * needed (deduct stock); $diff < 0 means units are returned to stock.
+     * Products with stock tracking switched off are left untouched.
      * Must be called inside a DB transaction.
      */
     private function adjustStock(OrderItem $item, int $diff): void
@@ -635,25 +636,21 @@ class OrderShow extends Component
 
         $product = Product::lockForUpdate()->find($item->product_id);
 
-        if (! $product) {
+        // Same rule as Product::isInStock(): untracked products have no stock limit.
+        if (! $product || ! $product->track_stock) {
             return;
         }
 
         $column = self::STOCK_COLUMN;
-        $stock  = $product->{$column};
+        $stock  = (int) $product->{$column};
 
-        // Stock not tracked for this product — nothing to adjust.
-        if ($stock === null) {
-            return;
-        }
-
-        if ($diff > 0 && (int) $stock < $diff) {
+        if ($diff > 0 && $stock < $diff) {
             throw new \DomainException(
                 "Not enough stock for \"{$item->product_name}\" (available: {$stock}, need {$diff} more)."
             );
         }
 
-        $product->{$column} = (int) $stock - $diff;
+        $product->{$column} = $stock - $diff;
         $product->save();
     }
 

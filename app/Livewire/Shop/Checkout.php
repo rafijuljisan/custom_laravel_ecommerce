@@ -24,6 +24,7 @@ use App\Services\CustomerResolverService;
 class Checkout extends Component
 {
     use HasIncompleteOrderTracking;
+    use \App\Livewire\Concerns\HandlesRepeatOrders;
     // Customer fields
     public string $customer_name    = '';
     public string $customer_email   = '';
@@ -400,6 +401,13 @@ class Checkout extends Component
             }
         }
 
+        // ── Repeat order protection ────────────────────────────────────────
+        $productIds = app(CartService::class)->all()->pluck('product_id')->all();
+
+        if (! $this->claimRepeatOrderSlot($this->customer_phone, $productIds)) {
+            return;
+        }
+
         // ── Auto-create / merge guest customer account ─────────────────────
         if (auth()->check()) {
             $resolvedUserId = auth()->id();
@@ -412,6 +420,7 @@ class Checkout extends Component
             );
 
             if ($resolution['status'] === 'conflict') {
+                $this->releaseRepeatOrderSlot();
                 $this->conflictMaskedEmail       = $resolution['conflict']['masked_email'];
                 $this->showCustomerConflictModal = true;
                 return;
@@ -448,6 +457,7 @@ class Checkout extends Component
             'status'           => 'pending',
             'payment_status'   => $this->payment_method === 'cod' ? 'unpaid' : 'paid',
             'ip_address'       => request()->ip(),
+            'device_id'        => app(\App\Services\RepeatOrderGuard::class)->deviceId(),
             'user_agent'       => request()->userAgent(),
             ...\App\Services\TrafficSource::fromRequest(request()),
         ]);
@@ -502,6 +512,8 @@ class Checkout extends Component
         // Admin now manually confirms genuine orders from Admin → Orders,
         // which prevents fake/fraud orders from polluting Meta's ad
         // optimization data. See AnalyticsService::trackPurchase().
+        $this->releaseRepeatOrderSlot();
+
         $order->load('items');
 
         // Email the customer
