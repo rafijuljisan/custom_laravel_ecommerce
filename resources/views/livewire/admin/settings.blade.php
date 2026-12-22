@@ -25,6 +25,7 @@
                     'seo'        => ['SEO & Analytics', 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z'],
                     'scroller'   => ['Scroller', 'M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z'],
                     'protection' => ['Order Protection', 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.040A12.02 12.02 0 003 9c0 5.591 3.824 10.290 9 11.622 5.176-1.332 9-6.030 9-11.622 0-1.042-.133-2.052-.382-3.016z'],
+                    'ai'         => ['AI Address', 'M13 10V3L4 14h7v7l9-11h-7z'],
                     'courier'    => ['Courier', 'M20 13V7a2 2 0 00-2-2H6a2 2 0 00-2 2v6m16 0l-1.5 5H5.5L4 13m16 0H4m4 5a2 2 0 11-4 0 2 2 0 014 0zm12 0a2 2 0 11-4 0 2 2 0 014 0z'],
                 ];
             @endphp
@@ -1142,6 +1143,24 @@
                         <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Popup message</label>
                         <textarea wire:model="repeat_order_message" rows="4" maxlength="500" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm bg-gray-50"></textarea>
                         @error('repeat_order_message') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                    </div>
+                </div>
+
+                {{-- TAB: AI Address --}}
+                <div x-show="activeTab === 'ai'" class="space-y-5" style="display: none;">
+                    <label class="flex items-center justify-between gap-4 bg-gray-50 border border-gray-100 rounded-2xl px-5 py-4 cursor-pointer">
+                        <span class="text-sm font-bold text-gray-800">Suggest corrected addresses with Gemini</span>
+                        <input type="checkbox" wire:model="ai_address_enabled" class="w-5 h-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500">
+                    </label>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Gemini API key</label>
+                        <input type="password" wire:model="gemini_api_key" autocomplete="off" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm font-mono bg-gray-50">
+                        @error('gemini_api_key') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Model</label>
+                        <input type="text" wire:model="gemini_model" class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm font-mono bg-gray-50">
+                        @error('gemini_model') <p class="text-red-500 text-xs mt-1.5 font-bold">{{ $message }}</p> @enderror
                     </div>
                 </div>
 

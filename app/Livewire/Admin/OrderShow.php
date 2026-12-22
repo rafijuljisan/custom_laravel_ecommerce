@@ -34,6 +34,8 @@ use Illuminate\Support\Facades\Notification;
 #[Title('Order Details')]
 class OrderShow extends Component
 {
+    use \App\Livewire\Concerns\HandlesAddressSuggestion;
+
     public int $orderId;
 
     // ── Customer / address edit ────────────────────────────────────────────────

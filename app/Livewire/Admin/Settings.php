@@ -109,6 +109,11 @@ class Settings extends Component
     public string $repeat_order_call_number        = '';
     public string $repeat_order_message_number     = '';
 
+    // ── AI Address ─────────────────────────────────────────────────────────────
+    public bool   $ai_address_enabled = false;
+    public string $gemini_api_key     = '';
+    public string $gemini_model       = \App\Services\AddressAiService::DEFAULT_MODEL;
+
     // ── Social ─────────────────────────────────────────────────────────────────
     public string $facebook  = '';
     public string $instagram = '';
@@ -224,6 +229,7 @@ class Settings extends Component
             'repeat_order_scope', 'repeat_order_window_value', 'repeat_order_window_unit',
             'repeat_order_fraud_window_value', 'repeat_order_fraud_window_unit',
             'repeat_order_message', 'repeat_order_call_number', 'repeat_order_message_number',
+            'gemini_api_key', 'gemini_model',
         ];
     }
 
@@ -244,6 +250,7 @@ class Settings extends Component
             'scroller_show_quick_checkout', 'scroller_show_landing',
             'caravan_name_show_desktop', 'caravan_name_show_mobile', 'caravan_name_show_footer',
             'repeat_order_protection_enabled',
+            'ai_address_enabled',
         ];
     }
 
@@ -413,6 +420,9 @@ class Settings extends Component
             'repeat_order_message'            => 'required|string|max:500',
             'repeat_order_call_number'        => ['nullable', 'regex:/^\+?[0-9]{11,15}$/'],
             'repeat_order_message_number'     => ['nullable', 'regex:/^\+?[0-9]{11,15}$/'],
+            'ai_address_enabled' => 'boolean',
+            'gemini_api_key'     => 'nullable|required_if:ai_address_enabled,true|string|max:255',
+            'gemini_model'       => ['required', 'string', 'max:80', 'regex:/^[a-z0-9.\-]+$/'],
             // Booleans excluded for brevity (handled by default boolean casting in save)
         ]);
 

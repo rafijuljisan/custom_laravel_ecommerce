@@ -1188,6 +1188,8 @@
         <div class="lg:col-span-4 space-y-5">
 
             {{-- ── A. Customer Profile ───────────────────────────────────────── --}}
+            @include('livewire.admin.partials.address-suggestion', ['order' => $order])
+
             <div id="customer-card" class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-4">
                 <div class="flex items-center justify-between">
                     <h2 class="text-sm font-black text-gray-900 flex items-center gap-1.5">

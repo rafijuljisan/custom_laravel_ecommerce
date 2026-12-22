@@ -61,6 +61,8 @@ class Order extends Model
         'steadfast_checked_at'     => 'datetime',
         'last_touch'               => 'array',
         'confirmed_at'             => 'datetime',
+        'address_ai_data'          => 'array',
+        'address_ai_at'            => 'datetime',
     ];
 
     /**
@@ -480,6 +482,11 @@ class Order extends Model
             if (! $order->order_number) {
                 $order->order_number = static::generateOrderNumber();
             }
+        });
+
+        // AI address suggestion for every new order; does nothing when switched off.
+        static::created(function (Order $order) {
+            app(\App\Services\AddressAiService::class)->queue($order);
         });
 
         // Look up the customer's Steadfast delivery history (display only).
