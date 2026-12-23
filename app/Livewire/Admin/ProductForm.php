@@ -18,6 +18,7 @@ use Illuminate\Validation\ValidationException;
 class ProductForm extends Component
 {
     use WithFileUploads;
+    use \App\Livewire\Concerns\HandlesProductAiContent;
 
     public ?Product $product = null;
     public bool $isEditMode = false;

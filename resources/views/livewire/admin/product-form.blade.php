@@ -28,6 +28,8 @@
         {{-- ══ LEFT COLUMN ═══════════════════════════════════════════════════ --}}
         <div class="space-y-5 xl:col-span-2">
 
+            @include('livewire.admin.partials.product-ai-writer')
+
             {{-- Basic information --}}
             <div class="admin-card">
                 <h2 class="admin-card-title mb-4">Basic information</h2>

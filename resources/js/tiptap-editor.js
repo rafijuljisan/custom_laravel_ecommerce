@@ -108,6 +108,7 @@ document.addEventListener('alpine:init', () => {
     window.Alpine.data('tiptapEditor', (config) => {
         // Kept outside Alpine's reactive proxy on purpose: proxying the editor breaks transactions.
         let editor = null;
+        let contentListener = null;
 
         return {
             updatedAt: 0,
@@ -219,9 +220,19 @@ document.addEventListener('alpine:init', () => {
                         this.updatedAt = Date.now();
                     },
                 });
+
+                // Lets the server replace the content (e.g. AI writer). The server already holds the value.
+                contentListener = (event) => {
+                    if (event.detail?.model !== config.model || !editor) return;
+
+                    editor.commands.setContent(normalizeStoredHtml(event.detail.html), { emitUpdate: false });
+                    this.source = serialize(editor);
+                };
+                window.addEventListener('rte-set-content', contentListener);
             },
 
             destroy() {
+                window.removeEventListener('rte-set-content', contentListener);
                 editor?.destroy();
                 editor = null;
             },

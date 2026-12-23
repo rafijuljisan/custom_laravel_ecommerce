@@ -137,35 +137,11 @@ class AddressAiService
      */
     private function ask(string $prompt, array $fields): array
     {
-        $model = (string) Setting::get('gemini_model', self::DEFAULT_MODEL) ?: self::DEFAULT_MODEL;
-
-        $response = Http::timeout(30)
-            ->withHeaders(['x-goog-api-key' => (string) Setting::get('gemini_api_key', '')])
-            ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
-                'contents'         => [['parts' => [['text' => $prompt]]]],
-                'generationConfig' => [
-                    'responseMimeType' => 'application/json',
-                    'responseSchema'   => [
-                        'type'       => 'OBJECT',
-                        'properties' => array_fill_keys($fields, ['type' => 'STRING']),
-                        'required'   => $fields,
-                    ],
-                ],
-            ])
-            ->throw();
-
-        $text = collect($response->json('candidates.0.content.parts', []))
-            ->reject(fn ($part) => ! empty($part['thought']))
-            ->pluck('text')
-            ->implode('');
-
-        $data = json_decode($text, true);
-
-        if (! is_array($data)) {
-            throw new \RuntimeException('Gemini returned an unreadable response.');
-        }
-
-        return $data;
+        return app(GeminiClient::class)->json($prompt, [
+            'type'       => 'OBJECT',
+            'properties' => array_fill_keys($fields, ['type' => 'STRING']),
+            'required'   => $fields,
+        ], 30);
     }
 
     private function match(string $value, array $options): ?string
