@@ -2,25 +2,43 @@
 
 # Custom Laravel E-commerce (ShopBD)
 
-A Laravel + Livewire e-commerce platform with dynamic store settings, flash sales, coupons, shipping zones, product reviews, and full **browser + server-side Facebook Pixel / Conversions API tracking** (via a Cloudflare Worker) alongside Google Analytics 4.
+A Laravel + Livewire e-commerce platform for Bangladesh, with cash-on-delivery checkout, landing pages, courier booking, finance management, fraud protection, AI tools, and browser + server-side ad tracking. with dynamic store settings, flash sales, coupons, shipping zones, product reviews, and full **browser + server-side Facebook Pixel / Conversions API tracking** (via a Cloudflare Worker) alongside Google Analytics 4.
 
 ---
 
-## Table of Contents-
+## Table of Contents
 
+- [Features](#features)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Environment Setup](#environment-setup)
 - [Running the App](#running-the-app)
 - [Facebook Pixel + Conversions API (Server-Side Tracking)](#facebook-pixel--conversions-api-server-side-tracking)
-  - [How it works](#how-it-works)
-  - [Step 1 — Get your Facebook Pixel ID & CAPI Token](#step-1--get-your-facebook-pixel-id--capi-token)
-  - [Step 2 — Deploy the Cloudflare Worker](#step-2--deploy-the-cloudflare-worker)
-  - [Step 3 — Configure the store admin settings](#step-3--configure-the-store-admin-settings)
-  - [Step 4 — Test it](#step-4--test-it)
-  - [Events fired](#events-fired)
 - [Google Analytics 4](#google-analytics-4)
+- [TikTok Pixel + Events API](#tiktok-pixel--events-api)
+- [Queue and Scheduler](#queue-and-scheduler)
+- [Courier Integration](#courier-integration)
+- [Repeat Order Protection](#repeat-order-protection)
+- [AI Features](#ai-features)
+- [Deployment Checklist](#deployment-checklist)
 - [License](#license)
+
+---
+
+## Features
+
+**Storefront**
+- Product variants, flash sales, coupons, shipping zones, reviews and order tracking
+- Full checkout and quick checkout drawer
+- Themes: Indigo, Blue, Orange, Green, Red, Likey, Ocean Glass, Ocean Caravan and Glass
+- Generic landing pages (`/lp/{slug}`) and dedicated campaign pages
+
+**Admin**
+- Orders, incomplete orders, customers, staff roles and permissions
+- Courier booking and status sync
+- Finance: ledger, expenses, purchases, inventory, settlements, owners and investors
+- Fraud lists, login attempts, activity log, analytics and team chat
+- AI address correction and product content writing
 
 ---
 
@@ -30,6 +48,8 @@ A Laravel + Livewire e-commerce platform with dynamic store settings, flash sale
 - Composer
 - Node.js 18+ & NPM
 - MySQL / MariaDB
+- A queue worker and a cron job on the server
+- Optional: a Google Gemini API key for the AI features
 - A [Cloudflare account](https://dash.cloudflare.com/sign-up) (free tier is enough) for server-side Facebook tracking
 
 ---
@@ -92,7 +112,7 @@ Laravel → Cloudflare Worker ───────┘
 
 - **Laravel never talks to Facebook's API directly.** It sends event data to your Cloudflare Worker.
 - **The Worker holds the real Facebook access token as a secret** — it never touches your database, your `.env`, or your admin panel. This keeps the token safe even if your Laravel app is ever compromised.
-- **The `Purchase` event is the most important one** — it's generated with a `fb_event_id` UUID on the `orders` table at checkout time, then fired from both `order-success.blade.php` (browser) and `AnalyticsService::trackPurchase()` (server) using that same ID.
+- **The `Purchase` event is the most important one.** Each order stores a `fb_event_id`. The server event is not sent automatically at checkout: an admin confirms genuine orders from the order page, which keeps fake orders out of ad data.
 
 ### Step 1 — Get your Facebook Pixel ID & CAPI Token
 
@@ -276,7 +296,7 @@ Laravel → Cloudflare Worker ───────┘
 
 1. In [Meta Events Manager](https://business.facebook.com/events_manager2), open your Pixel → **Test Events** tab.
 2. If you set `TEST_EVENT_CODE` as a Worker secret, events will show up here immediately when triggered.
-3. Browse a product page (`ViewContent`), add to cart (`AddToCart`), go to checkout (`InitiateCheckout`), and place a test order (`Purchase`).
+3. Browse a product, add it to the cart, go to checkout and place a test order. Then open the order in admin and click **Meta: Not Sent** to send the server `Purchase` event.
 4. Confirm in Events Manager that each event shows **"Browser" and "Server" both firing**, and that they're marked as **deduplicated** (this confirms the shared `event_id` is working correctly).
 
 ### Events fired
@@ -286,8 +306,8 @@ Laravel → Cloudflare Worker ───────┘
 | `PageView` | every page load | ✅ | — | no |
 | `ViewContent` | product page visited | ✅ | ✅ | no (low priority) |
 | `AddToCart` | item added to cart / Buy Now | ✅ | ✅ | no (low priority) |
-| `InitiateCheckout` | "Proceed to Checkout" clicked | ✅ | — | no |
-| `Purchase` | order placed successfully | ✅ | ✅ | **yes — required** |
+| `InitiateCheckout` | checkout opened | ✅ | ✅ | yes |
+| `Purchase` | server event sent when admin confirms | ✅ | ✅ | **yes (required)** |
 
 `Purchase` is the only event where an exact match is required (it drives your ROAS reporting), which is why it's the only one built with a persisted `fb_event_id` stored on the `orders` table.
 
@@ -298,7 +318,90 @@ Laravel → Cloudflare Worker ───────┘
 Set your GA4 Measurement ID and enable it from the same **SEO & Analytics** tab in admin settings. No Worker is needed for GA4 — it runs entirely client-side via `gtag.js`.
 
 ---
+## TikTok Pixel + Events API
 
+In **Settings → SEO & Analytics**, enter the TikTok Pixel ID and Events API access token, then enable it. Server events go through the same Cloudflare Worker. Clear the test event code after testing.
+
+---
+
+## Queue and Scheduler
+
+Set a real queue driver in `.env` (not `sync`):
+
+```env
+QUEUE_CONNECTION=database
+```
+
+Run a worker, kept alive by Supervisor in production:
+
+```bash
+php artisan queue:work
+```
+
+Add the Laravel scheduler to cron:
+
+```bash
+* * * * * cd /path/to/lara_ecommerce && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Run `php artisan list` to see the project's maintenance and sync commands.
+
+---
+
+## Courier Integration
+
+Configure couriers in **Settings → Courier**.
+
+| Courier | Needed | Webhook URL |
+|---|---|---|
+| Steadfast | API key, secret key, webhook token, pickup details | `https://yourdomain.com/webhooks/steadfast` |
+| Carrybee | Client ID, secret, context, pickup stores, webhook secret | `https://yourdomain.com/webhooks/carrybee` |
+
+Orders can also be delivered directly by your own team without a courier.
+
+---
+
+## Repeat Order Protection
+
+Configure in **Settings → Order Protection**.
+
+- Customers are matched by phone number or device.
+- Block any new order, or only the same product.
+- Set a normal block time and a longer one for blacklisted customers.
+- Edit the popup message, call number and WhatsApp number.
+- Whitelisted phones are never blocked. Admin-created orders are never blocked.
+
+Device matching uses a cookie, so clearing browser data bypasses it. Phone matching still applies.
+
+---
+
+## AI Features
+
+1. Create a key at `aistudio.google.com/apikey`.
+2. Add it in **Settings → AI Address**. The default model is `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as backup.
+3. Enable billing before sending real customer data. Free-tier content can be used to improve Google's products.
+
+**Address correction:** each new order gets a suggested address, district and thana. Review it on the order page and click **Accept** or **Reject**. It needs the queue worker.
+
+**Product content writer:** in the product form, paste rough notes and click **Optimize with AI**. Choose Bangla, mixed or English, review the copy, then pick FAQs and specifications. Click **Save** to keep them.
+
+Always check AI output, especially health claims, before publishing.
+
+---
+
+## Deployment Checklist
+
+```bash
+composer install --no-dev --optimize-autoloader
+npm ci && npm run build
+php artisan migrate --force
+php artisan optimize:clear
+php artisan queue:restart
+```
+
+Also run `php artisan storage:link` on the first deployment, and set `APP_ENV=production` and `APP_DEBUG=false`.
+
+---
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
