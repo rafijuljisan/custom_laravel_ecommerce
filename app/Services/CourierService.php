@@ -5,8 +5,6 @@ namespace App\Services;
 use App\Models\Order;
 use Illuminate\Support\Facades\Log;
 use Codeboxr\RedxCourier\Facade\RedxCourier;
-use Enan\PathaoCourier\Facades\PathaoCourier;
-use Illuminate\Http\Request as HttpRequest;
 
 class CourierService
 {
@@ -29,7 +27,7 @@ class CourierService
         return match ($courier) {
             'steadfast' => $this->bookSteadfast($order, $options),
             'redx'      => $this->bookRedx($order),
-            'pathao'    => $this->bookPathao($order),
+            'pathao'    => app(PathaoBookingService::class)->book($order, $options),
             'carrybee'  => $this->bookCarrybee($order, $options),
             default     => throw new \InvalidArgumentException("Unsupported courier: {$courier}"),
         };
@@ -119,50 +117,6 @@ class CourierService
             'tracking_number' => (string) $trackingId,
             'tracking_url'    => 'https://redx.com.bd/track-parcel/?trackingId=' . $trackingId,
             'courier_status'  => 'pending',
-        ];
-    }
-
-    // ---------------------------------------------------------------
-    // Pathao
-    // ---------------------------------------------------------------
-
-    private function bookPathao(Order $order): array
-    {
-        // Pathao requires pre-configured store + city/zone/area IDs.
-        // Run: php artisan set:pathao-courier  (one-time setup)
-        $fakeRequest = new HttpRequest([
-            'store_id'           => config('services.pathao.store_id'),
-            'merchant_order_id'  => $order->order_number,
-            'sender_name'        => config('app.name'),
-            'sender_phone'       => config('services.pathao.sender_phone'),
-            'recipient_name'     => $order->customer_name,
-            'recipient_phone'    => $order->customer_phone,
-            'recipient_address'  => $order->shipping_address,
-            'recipient_city'     => config('services.pathao.default_city_id'),
-            'recipient_zone'     => config('services.pathao.default_zone_id'),
-            'recipient_area'     => config('services.pathao.default_area_id'),
-            'delivery_type'      => 48,  // Normal delivery
-            'item_type'          => 2,   // Parcel
-            'item_quantity'      => $order->items->count(),
-            'item_weight'        => $order->weight_kg ?? 0.5,
-            'amount_to_collect'  => $order->payment_method === 'cod' ? (float) $order->total : 0,
-            'item_description'   => 'Order #' . $order->order_number,
-        ]);
-
-        $response = PathaoCourier::CREATE_ORDER($fakeRequest);
-
-        $consignmentId = $response['consignment_id'] ?? null;
-
-        if (! $consignmentId) {
-            throw new \RuntimeException('Pathao: Booking failed — ' . json_encode($response));
-        }
-
-        return [
-            'courier'         => 'pathao',
-            'consignment_id'  => (string) $consignmentId,
-            'tracking_number' => (string) $consignmentId,
-            'tracking_url'    => null,
-            'courier_status'  => 'in_review',
         ];
     }
 

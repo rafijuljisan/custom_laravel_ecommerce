@@ -35,6 +35,7 @@ use Illuminate\Support\Facades\Notification;
 class OrderShow extends Component
 {
     use \App\Livewire\Concerns\HandlesAddressSuggestion;
+    use \App\Livewire\Concerns\HandlesPathaoBooking;
 
     public int $orderId;
 
@@ -871,6 +872,19 @@ class OrderShow extends Component
         session()->flash('success', 'Steadfast courier history updated.');
     }
 
+    public function recheckPathaoRating(): void
+    {
+        try {
+            app(\App\Services\PathaoRatingService::class)->checkAndStore($this->findOrder(), fresh: true);
+        } catch (\Throwable $e) {
+            Log::warning('Pathao rating check failed (order page): ' . $e->getMessage());
+            session()->flash('error', 'Pathao rating check failed: ' . $e->getMessage());
+            return;
+        }
+
+        session()->flash('success', 'Pathao customer rating updated.');
+    }
+
     public function markAsFraud(bool $blacklistPhone = true): void
     {
         $order = $this->findOrder();
@@ -1210,6 +1224,15 @@ class OrderShow extends Component
             ];
         }
 
+        if ($this->selectedCourier === 'pathao') {
+            try {
+                $options = $this->pathaoOptions();
+            } catch (\DomainException $e) {
+                session()->flash('error', $e->getMessage());
+                return;
+            }
+        }
+
         if ($this->selectedCourier === 'steadfast') {
             if (! $this->steadfastDistrictName || ! $this->steadfastThanaName) {
                 session()->flash('error', 'Please select a District and Thana for Steadfast before booking.');
@@ -1267,6 +1290,7 @@ class OrderShow extends Component
             'steadfastDistrictName', 'steadfastThanaName',
         ]);
         $this->steadfastGroupedCache = null;
+        $this->resetPathaoBooking();
     }
 
     /**

@@ -3,6 +3,8 @@
 namespace App\Livewire\Admin\Finance;
 
 use App\Livewire\Concerns\AuthorizesFinance;
+use App\Models\Finance\CourierPayoutCheck;
+use Livewire\Attributes\On;
 use App\Models\Finance\CourierSettlement;
 use App\Models\Finance\CourierSettlementLine;
 use App\Models\Finance\FinanceSetting;
@@ -48,6 +50,7 @@ class Settlements extends Component
     public array   $lines           = [];
     public bool    $payoutImportIncomplete = false;
     public ?float   $payoutExpectedTotal = null;
+    public array    $importIssues = [];
 
     // ── Details / reverse ─────────────────────────────────────
     #[Url(as: 'open', except: null)]
@@ -55,6 +58,10 @@ class Settlements extends Component
     public ?int    $reversingId   = null;
     public string  $reverseReason = '';
     public ?string $reverseDate   = null;
+
+    // ── Warnings ──────────────────────────────────────────────
+    public array   $payoutRows    = [];
+    public string  $formError     = '';
 
     public function mount(): void
     {
@@ -163,6 +170,12 @@ class Settlements extends Component
             : 'No unpaid delivered parcels found for this courier.');
     }
 
+    #[On('reconcile-steadfast-payout')]
+    public function reconcileFromList(CourierPayoutImporter $importer, string $paymentId): void
+    {
+        $this->importSteadfastPayout($importer, $paymentId);
+    }
+
     /** Prefill the whole form from one Steadfast payout; posting requires a complete reconciliation. */
     public function importSteadfastPayout(CourierPayoutImporter $importer, ?string $paymentId = null): void
     {
@@ -210,7 +223,19 @@ class Settlements extends Component
         $partials = 0;
         $issues   = [];
 
+        $ignored = CourierPayoutCheck::ignoredFor($data['payment_id']);
+
+        $this->payoutRows = collect($data['rows'])
+            ->reject(fn ($r) => isset($ignored[$r['consignment_id']]) && $r['cod_amount'] == 0)
+            ->map(fn ($r) => collect($r)->only(['invoice', 'consignment_id', 'recipient', 'phone', 'cod_amount'])->all())
+            ->values()
+            ->all();
+
         foreach ($data['rows'] as $row) {
+            if (isset($ignored[$row['consignment_id']]) && $row['cod_amount'] == 0) {
+                continue;
+            }
+
             $label = $row['invoice'] !== ''
                 ? $row['invoice']
                 : trim("CN {$row['consignment_id']} ({$row['recipient']}, {$row['phone']}, {$row['cod_amount']})");
@@ -273,6 +298,7 @@ class Settlements extends Component
         }
 
         $this->payoutImportIncomplete = ! empty($issues);
+        $this->importIssues           = $issues;
         $net     = $this->formTotals()['net'];
         $message = "Imported {$added} parcel(s) from {$data['payment_id']}. Net {$net} vs Steadfast total {$data['total']}.";
 
@@ -302,6 +328,11 @@ class Settlements extends Component
     public function save(CourierSettlementService $service): void
     {
         $this->authorizeFinance('finance_settlements.create');
+
+        if ($missing = $this->missingParcels()) {
+            session()->flash('error', count($missing) . ' parcel(s) missing from this settlement. See the red list.');
+            return;
+        }
 
         if ($this->payoutImportIncomplete) {
             session()->flash('error', 'This payout has unmatched or unsupported parcels. Cancel this form and reconcile every parcel before posting.');
@@ -388,6 +419,7 @@ class Settlements extends Component
         }
 
         $this->resetForm();
+        $this->dispatch('settlement-posted');
         session()->flash('success', "Settlement {$settlement->number} posted: revenue, cost of goods, courier charges and the payout are in the ledger.");
     }
 
@@ -530,10 +562,60 @@ class Settlements extends Component
         ];
     }
 
+    /** Ignore a 0 COD parcel that is not a sale (such as a Steadfast return parcel), then reload the payout. */
+    public function ignoreNonOrderParcel(CourierPayoutImporter $importer, string $consignmentId): void
+    {
+        $this->authorizeFinance('finance_settlements.create');
+
+        $row = collect($this->payoutRows)->firstWhere('consignment_id', $consignmentId);
+        $key = CourierPayoutCheck::keyFor($this->statement_ref);
+
+        if (! $row || $consignmentId === '' || $key === '' || (float) $row['cod_amount'] != 0) {
+            session()->flash('error', 'Only a payout parcel with 0 COD can be ignored.');
+            return;
+        }
+
+        $check = CourierPayoutCheck::firstOrCreate(
+            ['payment_key' => $key],
+            ['payment_id' => $this->statement_ref]
+        );
+
+        $ignored = $check->ignored ?? [];
+        $ignored[$consignmentId] = [
+            'reason' => 'Not a customer order (return parcel)',
+            'by'     => auth()->user()->name,
+            'at'     => now()->toDateTimeString(),
+        ];
+
+        $check->update([
+            'ignored' => $ignored,
+            'issues'  => collect($check->issues ?? [])->where('consignment_id', '!=', $consignmentId)->values()->all(),
+        ]);
+
+        activity('finance')
+            ->performedOn($check)
+            ->withProperties(['consignment_id' => $consignmentId])
+            ->log('payout_parcel_ignored');
+
+        $this->formError = '';
+        $this->importSteadfastPayout($importer, $this->statement_ref);
+    }
+
+    /** Payout parcels that are not in the form. */
+    private function missingParcels(): array
+    {
+        $numbers      = array_column($this->lines, 'order_number');
+        $consignments = array_map('strval', array_filter(array_column($this->lines, 'consignment')));
+
+        return array_values(array_filter($this->payoutRows, fn ($r) => ! in_array($r['invoice'], $numbers, true)
+            && ! in_array($r['consignment_id'], $consignments, true)));
+    }
+
     private function resetForm(): void
     {
+        $this->reset(['payoutRows', 'formError']);
         $this->reset([
-            'showForm', 'token', 'courier', 'settlement_date', 'account_id', 'statement_ref', 'payoutImportIncomplete', 'payoutExpectedTotal',
+            'showForm', 'token', 'courier', 'settlement_date', 'account_id', 'statement_ref', 'payoutImportIncomplete', 'payoutExpectedTotal', 'importIssues',
             'other_charge', 'notes', 'orderSearch', 'lines',
         ]);
         $this->resetValidation();
@@ -572,7 +654,15 @@ class Settlements extends Component
             $steadfastBalanceError = $e->getMessage();
         }
 
+        // Keep the last error on screen after the toast disappears.
+        if (session()->has('error')) {
+            $this->formError = (string) session('error');
+        } elseif (session()->has('success')) {
+            $this->formError = '';
+        }
+
         return view('livewire.admin.finance.settlements', [
+            'missingParcels' => $this->missingParcels(),
             'settlements' => $settlements,
             'parcelsOwed' => (int) ($owed->parcels ?? 0),
             'amountOwed'  => (float) ($owed->amount ?? 0),

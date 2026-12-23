@@ -70,6 +70,12 @@
             <p class="px-5 py-4 text-xs text-gray-500">No payout records returned.</p>
         @endif
     </div>
+    @unless ($showForm)
+        @include('livewire.admin.finance.partials.settlement-alerts')
+    @endunless
+
+    <livewire:admin.finance.payout-reconciliation />
+
     {{-- New settlement form --}}
     @if ($showForm)
         <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
@@ -248,6 +254,8 @@
                 </div>
                 <p class="text-[11px] text-gray-400 mt-2">Check that the net payout matches the amount the courier actually paid you.</p>
             @endif
+
+            @include('livewire.admin.finance.partials.settlement-alerts')
 
             <div class="flex items-center gap-3 mt-6">
                 <button type="button" wire:click="save" wire:loading.attr="disabled"

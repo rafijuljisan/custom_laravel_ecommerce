@@ -76,6 +76,8 @@
 
     <x-admin.flash-toast />
 
+    <livewire:admin.pathao-bulk-progress />
+
         {{-- Returned = solid red with white text. Cancelled = half red with dark text. --}}
     <style>
         .order-row-returned { background-color: #dc2626; border-color: #b91c1c; }
@@ -413,6 +415,15 @@
                             <option value="{{ $thanaName }}">
                         @endforeach
                     </datalist>
+                @endif
+
+                @if ($bulkDispatchCourier === 'pathao')
+                    <select wire:model="pathaoStoreId"
+                        class="text-xs font-bold rounded-lg px-2 py-1.5 border border-gray-200 bg-white">
+                        @foreach ($this->pathaoStoreOptions as $store)
+                            <option value="{{ $store['store_id'] }}">{{ $store['name'] }}</option>
+                        @endforeach
+                    </select>
                 @endif
 
                 <button type="button" wire:click="applyBulkDispatch"
@@ -992,6 +1003,7 @@
                                     <div class="min-w-0">
                                         <p class="text-xs font-bold text-gray-700 truncate">{{ $order->customer_name }}</p>
                                         <x-admin.copy-text :text="$order->customer_phone" class="text-xs font-mono text-gray-500" />
+                                        @include('livewire.admin.partials.pathao-rating-badge', ['order' => $order])
                                     </div>
                                 </div>
                             </div>
@@ -1170,6 +1182,7 @@
                                     <div class="min-w-0">
                                         <p class="text-sm font-bold text-gray-800">{{ $order->customer_name }}</p>
                                         <x-admin.copy-text :text="$order->customer_phone" class="text-xs text-gray-500" />
+                                        @include('livewire.admin.partials.pathao-rating-badge', ['order' => $order])
                                         @include('livewire.admin.partials.order-items-summary', ['order' => $order])
                                     </div>
                                 </div>
@@ -1768,6 +1781,10 @@
                                 </div>
                             @endif
 
+                            @if ($selectedCourier === 'pathao')
+                                @include('livewire.admin.partials.pathao-booking', ['order' => $qv])
+                            @endif
+
                             <button type="button" wire:click="bookShipment({{ $qv->id }})"
                                 wire:loading.attr="disabled" wire:target="bookShipment({{ $qv->id }})"
                                 class="w-full py-2 px-3 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-semibold text-xs transition shadow-sm disabled:opacity-60">
@@ -2310,9 +2327,7 @@
                             </div>
 
                             @if ($selectedCourier === 'pathao')
-                                <p class="text-[11px] text-amber-600 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
-                                    ⚠️ Pathao requires pre-configured store/city/zone IDs in <code>.env</code>.
-                                </p>
+                                @include('livewire.admin.partials.pathao-booking', ['order' => $selectedOrder])
                             @endif
 
                             @if ($selectedCourier === 'steadfast')

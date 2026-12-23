@@ -157,6 +157,10 @@ Route::post('/webhooks/steadfast', [\App\Http\Controllers\SteadfastWebhookContro
     ->name('webhooks.steadfast')
     ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
 
+Route::post('/webhooks/pathao', [\App\Http\Controllers\PathaoWebhookController::class, 'handle'])
+    ->name('webhooks.pathao')
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
+
 // Web push service worker (must be served from the site root).
 Route::get('/firebase-messaging-sw.js', [\App\Http\Controllers\WebPushController::class, 'serviceWorker'])
     ->name('firebase.service-worker');

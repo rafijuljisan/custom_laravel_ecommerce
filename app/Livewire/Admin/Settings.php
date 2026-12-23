@@ -156,6 +156,16 @@ class Settings extends Component
     public array $carrybee_stores = [];
     public $carrybee_default_store = 0; // index into $carrybee_stores
 
+    // ── Pathao Courier ─────────────────────────────────────────────────────────
+    public string $pathao_environment   = 'sandbox'; // sandbox | production
+    public string $pathao_client_id     = '';
+    public string $pathao_client_secret = '';
+    public string $pathao_username      = '';
+    public string $pathao_password      = '';
+    public string $pathao_store_id      = ''; // default pickup store
+    public array  $pathao_stores        = [];
+    public string $pathao_webhook_secret = '';
+
     // ── Steadfast Courier ──────────────────────────────────────────────────────
     public string $steadfast_api_key      = '';
     public string $steadfast_secret_key   = '';
@@ -230,6 +240,8 @@ class Settings extends Component
             'repeat_order_fraud_window_value', 'repeat_order_fraud_window_unit',
             'repeat_order_message', 'repeat_order_call_number', 'repeat_order_message_number',
             'gemini_api_key', 'gemini_model',
+            'pathao_environment', 'pathao_client_id', 'pathao_client_secret',
+            'pathao_username', 'pathao_password', 'pathao_store_id', 'pathao_webhook_secret',
         ];
     }
 
@@ -264,6 +276,7 @@ class Settings extends Component
         }
 
         $this->loadCarrybeeStores();
+        $this->pathao_stores = app(\App\Services\PathaoService::class)->stores();
 
         // Load existing images
         $this->current_logo = Setting::get('store_logo', '');
@@ -401,6 +414,14 @@ class Settings extends Component
             'carrybee_stores.*.store_id' => 'required|string|max:100|distinct',
             'carrybee_default_store'     => 'integer|min:0',
             'carrybee_webhook_secret' => 'nullable|string|max:255',
+
+            'pathao_environment'   => 'required|in:sandbox,production',
+            'pathao_client_id'     => 'nullable|string|max:255',
+            'pathao_client_secret' => 'nullable|string|max:255',
+            'pathao_username'      => 'nullable|email|max:255',
+            'pathao_password'      => 'nullable|string|max:255',
+            'pathao_store_id'      => 'nullable|integer|min:1',
+            'pathao_webhook_secret' => 'nullable|string|min:16|max:255',
 
             'steadfast_api_key'       => 'nullable|string|max:255',
             'steadfast_secret_key'    => 'nullable|string|max:255',
@@ -563,6 +584,49 @@ class Settings extends Component
         }
 
         $this->carrybee_stores = $stores;
+    }
+
+    /** Saves the Pathao credentials, then loads the stores from Pathao. */
+    public function fetchPathaoStores(): void
+    {
+        $validated = $this->validate([
+            'pathao_environment'   => 'required|in:sandbox,production',
+            'pathao_client_id'     => 'required|string|max:255',
+            'pathao_client_secret' => 'required|string|max:255',
+            'pathao_username'      => 'required|email|max:255',
+            'pathao_password'      => 'required|string|max:255',
+        ]);
+
+        foreach ($validated as $key => $value) {
+            Setting::set($key, $value);
+        }
+
+        try {
+            $stores = app(\App\Services\PathaoService::class)->fetchStores();
+        } catch (\Throwable $e) {
+            Log::warning('Pathao store fetch failed: ' . $e->getMessage());
+            session()->flash('error', $e->getMessage());
+            return;
+        }
+
+        $ids = array_column($stores, 'store_id');
+
+        if (! in_array($this->pathao_store_id, $ids, true)) {
+            $default = collect($stores)->firstWhere('is_default', true) ?? ($stores[0] ?? null);
+            $this->pathao_store_id = $default['store_id'] ?? '';
+        }
+
+        Setting::set('pathao_stores', json_encode($stores, JSON_UNESCAPED_UNICODE));
+        Setting::set('pathao_store_id', $this->pathao_store_id);
+
+        $this->pathao_stores = $stores;
+
+        session()->flash(
+            $stores ? 'success' : 'error',
+            $stores
+                ? count($stores) . ' Pathao store(s) loaded.'
+                : 'Connected, but Pathao returned no active stores.'
+        );
     }
 
     public function addCarrybeeStore(): void

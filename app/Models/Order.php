@@ -59,6 +59,7 @@ class Order extends Model
         'courier_paid_at'          => 'datetime',
         'steadfast_check_data'     => 'array',
         'steadfast_checked_at'     => 'datetime',
+        'pathao_checked_at'        => 'datetime',
         'last_touch'               => 'array',
         'confirmed_at'             => 'datetime',
         'address_ai_data'          => 'array',
@@ -484,6 +485,35 @@ class Order extends Model
             }
         });
 
+        // A saved Pathao rating belongs to the old number.
+        static::updating(function (Order $order) {
+            if (! $order->isDirty('customer_phone')) {
+                return;
+            }
+
+            $old = \App\Support\BdPhone::normalize($order->getOriginal('customer_phone'));
+            $new = \App\Support\BdPhone::normalize($order->customer_phone);
+
+            if ($old !== $new) {
+                $order->pathao_rating      = null;
+                $order->pathao_checked_at  = null;
+                $order->pathao_check_error = null;
+            }
+        });
+
+        // Pathao customer rating (display only). Never breaks order placement.
+        static::created(function (Order $order) {
+            if (! $order->customer_phone) {
+                return;
+            }
+
+            try {
+                \App\Jobs\CheckPathaoCustomerRating::dispatch($order->id)->afterCommit();
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Could not queue Pathao rating check: ' . $e->getMessage());
+            }
+        });
+
         // AI address suggestion for every new order; does nothing when switched off.
         static::created(function (Order $order) {
             app(\App\Services\AddressAiService::class)->queue($order);
@@ -663,6 +693,42 @@ class Order extends Model
     public function scopeFlagged($query)
     {
         return $query->where('is_flagged', true);
+    }
+
+    /**
+     * This customer's other Pathao parcels from OUR shop, matched by phone.
+     * Pathao does not give us its own delivery counts. Null = no usable phone.
+     *
+     * @return array{total: int, delivered: int, returned: int, other: int, success_ratio: ?int}|null
+     */
+    public function pathaoShopHistory(): ?array
+    {
+        if (! $this->phone_key) {
+            return null;
+        }
+
+        $counts = static::query()
+            ->where('phone_key', $this->phone_key)
+            ->whereKeyNot($this->getKey())
+            ->where('courier', 'pathao')
+            ->whereNotNull('consignment_id')
+            ->toBase()
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        $total     = (int) $counts->sum();
+        $delivered = (int) $counts->get('delivered', 0);
+        $returned  = (int) $counts->get('returning', 0) + (int) $counts->get('returned', 0);
+        $finished  = $delivered + $returned;
+
+        return [
+            'total'         => $total,
+            'delivered'     => $delivered,
+            'returned'      => $returned,
+            'other'         => $total - $finished,
+            'success_ratio' => $finished > 0 ? (int) round(($delivered / $finished) * 100) : null,
+        ];
     }
 
     /**

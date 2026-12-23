@@ -55,6 +55,7 @@ return [
         'default_city_id' => env('PATHAO_DEFAULT_CITY_ID', 1),
         'default_zone_id' => env('PATHAO_DEFAULT_ZONE_ID', 1),
         'default_area_id' => env('PATHAO_DEFAULT_AREA_ID', 1),
+        'webhook_integration_secret' => env('PATHAO_WEBHOOK_INTEGRATION_SECRET', 'f3992ecc-59da-4cbe-a049-a13da2018d51'),
     ],
 
     'slack' => [

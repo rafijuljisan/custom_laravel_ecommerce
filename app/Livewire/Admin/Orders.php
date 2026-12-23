@@ -44,8 +44,15 @@ use App\Services\IncompleteCartService;
 class Orders extends Component
 {
     use WithPagination;
+    use \App\Livewire\Concerns\HandlesPathaoBooking;
     use \App\Livewire\Concerns\WithPerPage {
         updatedPerPage as protected traitUpdatedPerPage;
+    }
+
+    /** Re-renders the table when a Pathao batch finishes. */
+    #[\Livewire\Attributes\On('pathao-batch-finished')]
+    public function refreshAfterPathaoBatch(): void
+    {
     }
 
     public function updatedPerPage($value): void
@@ -1865,6 +1872,25 @@ class Orders extends Component
 
         $options = [];
 
+        if ($this->bulkDispatchCourier === 'pathao') {
+            abort_unless(auth()->user()->can('orders.edit'), 403);
+
+            try {
+                $batchId = app(\App\Services\PathaoBulkBooking::class)->queue(
+                    $this->selectedOrders,
+                    array_filter(['store_id' => $this->pathaoStoreId]),
+                    auth()->id()
+                );
+            } catch (\DomainException $e) {
+                session()->flash('error', $e->getMessage());
+                return;
+            }
+
+            $this->clearSelection();
+            $this->dispatch('pathao-batch-started', batchId: $batchId);
+            return;
+        }
+
         if ($this->bulkDispatchCourier === 'steadfast') {
             if (! $this->steadfastDistrictName || ! $this->steadfastThanaName) {
                 session()->flash('error', 'Select a District and Thana for the batch before dispatching with Steadfast.');
@@ -2503,6 +2529,8 @@ class Orders extends Component
         $this->edit_tracking_number = $order->tracking_number ?? '';
         $this->edit_tracking_url    = $order->tracking_url    ?? '';
 
+        $this->resetPathaoBooking();
+
         // Parcel weight for courier booking: sum of product weights × quantity
         $this->resetValidation('courierWeightGrams');
         $this->courierWeightGrams = $order->calculateParcelWeightGrams();
@@ -2602,6 +2630,7 @@ class Orders extends Component
             'steadfastDistrictName', 'steadfastThanaName',
         ]);
         $this->steadfastGroupedCache = null;
+        $this->resetPathaoBooking();
     }
 
     public function closeQuickView(): void
@@ -2925,6 +2954,15 @@ class Orders extends Component
             ];
         }
 
+        if ($this->selectedCourier === 'pathao') {
+            try {
+                $options = $this->pathaoOptions();
+            } catch (\DomainException $e) {
+                session()->flash('error', $e->getMessage());
+                return;
+            }
+        }
+
         if ($this->selectedCourier === 'steadfast') {
             if (! $this->steadfastDistrictName || ! $this->steadfastThanaName) {
                 session()->flash('error', 'Please select a District and Thana for Steadfast before booking.');
@@ -2955,6 +2993,8 @@ class Orders extends Component
                 'tracking_number' => $result['tracking_number'],
                 'tracking_url'    => $result['tracking_url'] ?? null,
                 'courier_status'  => $result['courier_status'] ?? null,
+                'courier_delivery_fee' => $result['delivery_fee'] ?? null,
+                'courier_cod_fee'      => $result['cod_fee'] ?? null,
                 'status'          => 'processing',
             ]);
 
@@ -2985,6 +3025,7 @@ class Orders extends Component
             'steadfastDistrictName', 'steadfastThanaName',
         ]);
         $this->steadfastGroupedCache = null;
+        $this->resetPathaoBooking();
     }
 
     public function syncCourierStatus(int $orderId): void

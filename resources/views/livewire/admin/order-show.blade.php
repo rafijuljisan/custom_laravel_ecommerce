@@ -875,10 +875,7 @@
                     </div>
 
                     @if ($selectedCourier === 'pathao')
-                        <p class="text-[11px] text-amber-600 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 flex items-start gap-1.5">
-                            <span class="material-symbols-outlined text-[15px] shrink-0">warning</span>
-                            Pathao requires pre-configured store/city/zone IDs in <code>.env</code>.
-                        </p>
+                        @include('livewire.admin.partials.pathao-booking', ['order' => $order])
                     @endif
 
                     {{-- Steadfast --}}
@@ -1724,6 +1721,77 @@
         @endif
     @endif
 </div>
+
+{{-- ── Pathao customer rating (display only) ─────────────────────── --}}
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-black text-gray-900">Pathao Rating</h2>
+                    @if ($order->customer_phone)
+                        <button type="button" wire:click="recheckPathaoRating" wire:loading.attr="disabled" wire:target="recheckPathaoRating"
+                            class="text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 disabled:opacity-60 px-3 py-1.5 rounded-lg transition">
+                            <span wire:loading.remove wire:target="recheckPathaoRating">{{ $order->pathao_checked_at ? 'Check again' : 'Check Now' }}</span>
+                            <span wire:loading wire:target="recheckPathaoRating">Checking…</span>
+                        </button>
+                    @endif
+                </div>
+
+                @if ($order->pathao_rating === 'new_customer')
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                        New customer
+                    </span>
+                @elseif ($order->pathao_rating)
+                    @include('livewire.admin.partials.pathao-rating-badge', ['order' => $order])
+                @else
+                    <p class="text-xs text-gray-400">{{ $order->pathao_checked_at ? 'Not available for this number.' : 'Not checked yet.' }}</p>
+                @endif
+
+                @php $pathaoShop = $order->pathaoShopHistory(); @endphp
+                @if ($pathaoShop !== null)
+                    <div class="pt-3 border-t border-gray-100 space-y-2">
+                        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Pathao history with your shop</p>
+
+                        @if ($pathaoShop['total'] === 0)
+                            <p class="text-xs text-gray-500">No other Pathao parcels from your shop.</p>
+                        @else
+                            <div class="grid grid-cols-3 gap-2 text-center">
+                                <div class="bg-gray-50 border border-gray-100 rounded-xl py-2">
+                                    <p class="text-lg font-black text-gray-800 font-mono">{{ $pathaoShop['total'] }}</p>
+                                    <p class="text-[10px] font-bold text-gray-500 uppercase">Total</p>
+                                </div>
+                                <div class="bg-green-50 border border-green-100 rounded-xl py-2">
+                                    <p class="text-lg font-black text-green-700 font-mono">{{ $pathaoShop['delivered'] }}</p>
+                                    <p class="text-[10px] font-bold text-green-600 uppercase">Delivered</p>
+                                </div>
+                                <div class="bg-orange-50 border border-orange-100 rounded-xl py-2">
+                                    <p class="text-lg font-black text-orange-700 font-mono">{{ $pathaoShop['returned'] }}</p>
+                                    <p class="text-[10px] font-bold text-orange-600 uppercase">Returned</p>
+                                </div>
+                            </div>
+
+                            <p class="text-[11px] text-gray-500">
+                                @if ($pathaoShop['success_ratio'] !== null)
+                                    Success rate: <span class="font-bold text-gray-800">{{ $pathaoShop['success_ratio'] }}%</span>
+                                @else
+                                    No finished parcels yet.
+                                @endif
+                                @if ($pathaoShop['other'] > 0)
+                                    · {{ $pathaoShop['other'] }} other (open or cancelled)
+                                @endif
+                            </p>
+                        @endif
+                    </div>
+                @endif
+
+                @if ($order->pathao_check_error)
+                    <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 break-words">
+                        Last check failed: {{ $order->pathao_check_error }}
+                    </p>
+                @endif
+
+                @if ($order->pathao_checked_at)
+                    <p class="text-[10px] text-gray-400">Checked {{ $order->pathao_checked_at->diffForHumans() }} · display only</p>
+                @endif
+            </div>
 
 {{-- ── D. Steadfast Courier History (display only) ───────────────── --}}
             @php
