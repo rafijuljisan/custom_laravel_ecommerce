@@ -1981,6 +1981,57 @@ class Orders extends Component
         }
     }
 
+    /** Flags the selected orders as fraud and blacklists their phone numbers. */
+    public function applyBulkMarkFraud(): void
+    {
+        abort_unless(auth()->user()->can('orders.edit'), 403);
+
+        if (empty($this->selectedOrders)) {
+            session()->flash('error', 'Select at least one order first.');
+            return;
+        }
+
+        $guard   = app(\App\Services\OrderFraudGuardService::class);
+        $marked  = 0;
+        $skipped = [];
+
+        foreach (Order::whereIn('id', $this->selectedOrders)->get() as $order) {
+            $label = '#' . ($order->order_number ?? $order->id);
+
+            try {
+                if ($order->fraud_status === 'fraud') {
+                    $skipped[] = "{$label} (already fraud)";
+                    continue;
+                }
+
+                if ($guard->isWhitelisted((string) $order->customer_phone)) {
+                    $skipped[] = "{$label} (whitelisted phone)";
+                    continue;
+                }
+
+                DB::transaction(fn () => $this->markAsFraud($order->id, blacklistPhone: true));
+                $marked++;
+            } catch (\Throwable $e) {
+                Log::error('Bulk fraud marking failed', ['order' => $order->id, 'error' => $e->getMessage()]);
+                $skipped[] = "{$label} (failed to save)";
+            }
+        }
+
+        $this->clearSelection();
+        session()->forget('success'); // drop the per-order message from markAsFraud()
+
+        if ($marked > 0) {
+            session()->flash('success', "{$marked} order(s) marked as fraud and phone numbers blacklisted.");
+        }
+
+        if (! empty($skipped)) {
+            session()->flash('error', count($skipped) . ' order(s) skipped: ' . implode(', ', $skipped));
+        }
+    }
+
+    /**
+     * Bulk courier status sync for the selected orders that have a courier booked.
+     */
     public function applyBulkSync(): void
     {
         if (empty($this->selectedOrders)) {

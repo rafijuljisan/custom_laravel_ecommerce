@@ -76,24 +76,37 @@
 
     <x-admin.flash-toast />
 
-    {{-- Cancelled orders: solid red row, white text. Badges, the select and .keep-colors keep their own colors. --}}
+        {{-- Returned = solid red with white text. Cancelled = half red with dark text. --}}
     <style>
-        .order-row-cancelled { background-color: #dc2626; border-color: #b91c1c; }
-        .order-row-cancelled:hover { background-color: #b91c1c; }
+        .order-row-returned { background-color: #dc2626; border-color: #b91c1c; }
+        .order-row-returned:hover { background-color: #b91c1c; }
 
-        .order-row-cancelled *:not(
-            select, option, .keep-colors, .keep-colors *,
-            .order-row-cancelled :is([class^="bg-"], [class*=" bg-"]),
-            .order-row-cancelled :is([class^="bg-"], [class*=" bg-"]) *
+        .order-row-returned *:not(
+            input, select, option, .keep-colors, .keep-colors *,
+            .order-row-returned :is([class^="bg-"], [class*=" bg-"]),
+            .order-row-returned :is([class^="bg-"], [class*=" bg-"]) *
         ) { color: #fff !important; }
 
-        .order-row-cancelled td:last-child :is(a, button):hover { background-color: rgba(255, 255, 255, 0.2) !important; }
+        .order-row-returned td:last-child :is(a, button):hover { background-color: rgba(255, 255, 255, 0.2) !important; }
 
-        /* The dropdown inherits the row's white text, so set its colors explicitly. */
-        .order-row-cancelled select,
-        .order-row-cancelled select option {
+        .order-row-cancelled { background-color: #fca5a5; border-color: #f87171; }
+        .order-row-cancelled:hover { background-color: #f89393; }
+        .order-row-cancelled [class*="text-gray-"] { color: #450a0a !important; }
+
+        /* Dropdowns keep readable colors on red rows. */
+        :is(.order-row-returned, .order-row-cancelled) :is(select, select option) {
             color: #111827 !important;
             background-color: #fff !important;
+        }
+
+        /* Checkbox: dark when ticked, so the white tick stays visible. */
+        :is(.order-row-returned, .order-row-cancelled, .order-row-flagged) input[type="checkbox"] {
+            color: #111827 !important;
+            accent-color: #111827;
+            border: 2px solid #111827;
+        }
+        :is(.order-row-returned, .order-row-cancelled, .order-row-flagged) input[type="checkbox"]:checked {
+            background-color: #111827 !important;
         }
     </style>
 
@@ -452,6 +465,14 @@
                 class="bg-primary-600 hover:bg-primary-700 text-white px-3 py-1.5 rounded-lg font-bold text-xs shadow-xs transition whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">
                 <span wire:loading.remove wire:target="applyBulkStatus">✓ Apply Status</span>
                 <span wire:loading wire:target="applyBulkStatus">Updating…</span>
+            </button>
+
+            <button type="button" wire:click="applyBulkMarkFraud"
+                wire:confirm="Mark {{ count($selectedOrders) }} order(s) as fraud and blacklist their phone numbers?"
+                wire:loading.attr="disabled" wire:target="applyBulkMarkFraud"
+                class="bg-red-50 hover:bg-red-100 text-red-700 px-3 py-1.5 rounded-lg border border-red-300 font-bold text-xs shadow-xs transition whitespace-nowrap disabled:opacity-60">
+                <span wire:loading.remove wire:target="applyBulkMarkFraud">🚫 Mark Fraud</span>
+                <span wire:loading wire:target="applyBulkMarkFraud">Marking…</span>
             </button>
 
             <x-admin.toolbar-button variant="danger" wire:click="bulkDelete"
@@ -947,15 +968,14 @@
                     }
                  "
                  class="rounded-2xl border shadow-sm p-4 cursor-pointer transition
-                        {{ $order->status === 'cancelled'
-                            ? 'order-row-cancelled'
-                            : ($order->is_flagged
-                                ? 'bg-red-100 border-red-200 active:bg-red-200'
-                                : (in_array($order->id, $selectedOrders)
-                                    ? 'bg-white border-primary-300 ring-1 ring-primary-100 active:bg-gray-50'
-                                    : ($order->needs_attention
-                                        ? 'bg-amber-50 border-amber-200 active:bg-gray-50'
-                                        : 'bg-white border-gray-100 active:bg-gray-50'))) }}">
+                        {{ match (true) {
+                            $order->status === 'returned'          => 'order-row-returned',
+                            $order->status === 'cancelled'         => 'order-row-cancelled',
+                            (bool) $order->is_flagged              => 'order-row-flagged bg-red-100 border-red-200 active:bg-red-200',
+                            in_array($order->id, $selectedOrders)  => 'bg-white border-primary-300 ring-1 ring-primary-100 active:bg-gray-50',
+                            $order->needs_attention                => 'bg-amber-50 border-amber-200 active:bg-gray-50',
+                            default                                => 'bg-white border-gray-100 active:bg-gray-50',
+                        } }}">
 
                 <div class="flex items-start gap-3">
                     <input type="checkbox" wire:model.live="selectedOrders" value="{{ $order->id }}"
@@ -1114,15 +1134,14 @@
                                 }
                             "
                             class="cursor-pointer transition-colors
-                                   {{ $order->status === 'cancelled'
-                                        ? 'order-row-cancelled'
-                                        : ($order->is_flagged
-                                            ? 'bg-red-100 hover:bg-red-200'
-                                            : (in_array($order->id, $selectedOrders)
-                                                ? 'bg-primary-50/30 hover:bg-primary-50/50'
-                                                : ($order->needs_attention
-                                                    ? 'bg-amber-50/30 hover:bg-gray-50'
-                                                    : 'hover:bg-gray-50'))) }}">
+                                   {{ match (true) {
+                                        $order->status === 'returned'         => 'order-row-returned',
+                                        $order->status === 'cancelled'        => 'order-row-cancelled',
+                                        (bool) $order->is_flagged             => 'order-row-flagged bg-red-100 hover:bg-red-200',
+                                        in_array($order->id, $selectedOrders) => 'bg-primary-50/30 hover:bg-primary-50/50',
+                                        $order->needs_attention               => 'bg-amber-50/30 hover:bg-gray-50',
+                                        default                               => 'hover:bg-gray-50',
+                                   } }}">
                             <td class="px-4 py-3.5">
                                 <input type="checkbox" wire:model.live="selectedOrders" value="{{ $order->id }}"
                                     class="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 cursor-pointer">
