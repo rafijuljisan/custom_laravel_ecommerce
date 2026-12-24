@@ -264,6 +264,55 @@ class SteadfastService
     }
 
     /**
+     * The only way to look up customer history. One request per phone at a time,
+     * results cached for 6 hours, failures for 5 minutes.
+     * $fresh skips both caches, but never the 401/429 pause.
+     */
+    public function history(string $phone, bool $fresh = false): array
+    {
+        $phone    = $this->normalizeBdPhone($phone);
+        $key      = 'steadfast_fraud_score:' . $phone;
+        $errorKey = $key . ':error';
+
+        return Cache::lock($key . ':lock', 30)->block(25, function () use ($phone, $key, $errorKey, $fresh) {
+            if (! $fresh) {
+                $cached = Cache::get($key);
+
+                if (is_array($cached)) {
+                    return $cached;
+                }
+
+                if ($error = Cache::get($errorKey)) {
+                    throw new \RuntimeException($error['message'], $error['code']);
+                }
+            }
+
+            if (Cache::has('steadfast_history_check_paused')) {
+                throw new \RuntimeException('Steadfast history checks are paused. Try again later.', 429);
+            }
+
+            Log::info('Steadfast history lookup sent', ['phone' => $phone]);
+
+            try {
+                $result = $this->fraudCheck($phone);
+            } catch (\Throwable $e) {
+                if (in_array($e->getCode(), [401, 429], true)) {
+                    Cache::put('steadfast_history_check_paused', true, now()->addMinutes(60));
+                }
+
+                Cache::put($errorKey, ['message' => $e->getMessage(), 'code' => (int) $e->getCode()], now()->addMinutes(5));
+
+                throw $e;
+            }
+
+            Cache::put($key, $result, now()->addHours(6));
+            Cache::forget($errorKey);
+
+            return $result;
+        });
+    }
+
+    /**
      * Runs the check for an order's phone number and saves the result on the
      * order. On failure the error is saved too (so the UI can show it) and the
      * exception is re-thrown for the caller to handle.
@@ -277,17 +326,7 @@ class SteadfastService
                 throw new \RuntimeException('This order has no phone number.');
             }
 
-            $cacheKey = 'steadfast_fraud_score:' . $this->normalizeBdPhone((string) $order->customer_phone);
-
-            if ($fresh) {
-                Cache::forget($cacheKey);
-            }
-
-            $result = Cache::remember(
-                $cacheKey,
-                now()->addHours(6),
-                fn () => $this->fraudCheck($order->customer_phone)
-            );
+            $result = $this->history((string) $order->customer_phone, $fresh);
         } catch (\Throwable $e) {
             $order->update([
                 'steadfast_check_error' => \Illuminate\Support\Str::limit($e->getMessage(), 250, '…'),

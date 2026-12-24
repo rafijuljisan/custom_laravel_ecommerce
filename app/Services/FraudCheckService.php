@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 class FraudCheckService
@@ -49,11 +48,7 @@ class FraudCheckService
 
         // ── Steadfast: documented API, shared 6-hour cache with checkAndStore() ──
         try {
-            $sf = Cache::remember(
-                'steadfast_fraud_score:' . $phone,
-                now()->addHours(6),
-                fn () => app(SteadfastService::class)->fraudCheck($phone)
-            );
+            $sf = app(SteadfastService::class)->history($phone);
 
             $raw['steadfast_score'] = $sf;
             $sfCancelRatio          = $sf['cancellation_ratio'] ?? null;

@@ -1,0 +1,16 @@
+[90m= [39m[
+    [34m"[39m[34mscore[39m[34m"[39m => [36mnull[39m,
+    [34m"[39m[34mlevel[39m[34m"[39m => [36mnull[39m,
+    [34m"[39m[34mdelivery_ratio[39m[34m"[39m => [35m90.0[39m,
+    [34m"[39m[34mcancellation_ratio[39m[34m"[39m => [35m10.0[39m,
+    [34m"[39m[34mhas_history[39m[34m"[39m => [36mtrue[39m,
+    [34m"[39m[34mreturn_ratio[39m[34m"[39m => [36mnull[39m,
+    [34m"[39m[34mtotal_reports[39m[34m"[39m => [35m0[39m,
+    [34m"[39m[34mdoubtful_reports[39m[34m"[39m => [36mfalse[39m,
+    [34m"[39m[34mdelivered_count[39m[34m"[39m => [36mnull[39m,
+    [34m"[39m[34mcancelled_count[39m[34m"[39m => [36mnull[39m,
+    [34m"[39m[34mvolume_band[39m[34m"[39m => [36mnull[39m,
+    [34m"[39m[34mvolume_range[39m[34m"[39m => [36mnull[39m,
+    [34m"[39m[34mfraud_categories[39m[34m"[39m => [],
+    [34m"[39m[34mreasons[39m[34m"[39m => [],
+  ]
