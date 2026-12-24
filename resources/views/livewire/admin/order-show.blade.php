@@ -1013,6 +1013,8 @@
                         </div>
                     @endif
 
+                    @include('livewire.admin.partials.courier-note-box', ['order' => $order])
+
                     <button wire:click="bookShipment"
                         wire:loading.attr="disabled" wire:target="bookShipment"
                         class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl transition shadow-sm disabled:opacity-50 flex items-center justify-center gap-2">

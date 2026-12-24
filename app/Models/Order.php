@@ -690,6 +690,46 @@ class Order extends Model
         return true;
     }
 
+    public const COURIER_NOTE_MAX = 500;
+
+    /** Joins notes with " | " and drops blanks and repeats. */
+    public static function mergeCourierNotes(?string ...$notes): string
+    {
+        $parts = [];
+
+        foreach ($notes as $note) {
+            foreach (explode('|', (string) $note) as $part) {
+                $part = trim((string) preg_replace('/\s+/u', ' ', $part));
+
+                if ($part !== '') {
+                    $parts[mb_strtolower($part)] ??= $part;
+                }
+            }
+        }
+
+        return implode(' | ', $parts);
+    }
+
+    /** The saved rules of the products in this parcel. */
+    public function productCourierNote(): string
+    {
+        $this->loadMissing('items.product');
+
+        return self::mergeCourierNotes(
+            ...$this->items->map(fn ($item) => $item->product?->courier_note)->values()->all()
+        );
+    }
+
+    /** What the courier receives: the order note (or $base) plus product rules. */
+    public function courierNote(?string $base = null): string
+    {
+        return \Illuminate\Support\Str::limit(
+            self::mergeCourierNotes($base ?? $this->notes, $this->productCourierNote()),
+            self::COURIER_NOTE_MAX,
+            ''
+        );
+    }
+
     public function scopeFlagged($query)
     {
         return $query->where('is_flagged', true);

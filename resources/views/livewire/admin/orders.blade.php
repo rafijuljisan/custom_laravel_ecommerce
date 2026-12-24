@@ -433,6 +433,13 @@
                 </button>
             </div>
 
+            @can('orders.edit')
+                <button type="button" wire:click="openCourierNoteModal"
+                    class="bg-white hover:bg-gray-50 text-gray-700 px-3 py-1.5 rounded-lg border border-gray-200 font-bold text-xs transition whitespace-nowrap">
+                    📝 Courier Note
+                </button>
+            @endcan
+
             <button type="button" wire:click="applyBulkMarkPaid"
                 wire:confirm="Mark {{ count($selectedOrders) }} order(s) paid? COD orders will only be marked paid if already delivered/settled."
                 class="bg-white hover:bg-gray-50 text-gray-700 px-3 py-1.5 rounded-lg border border-gray-200 font-bold text-xs shadow-xs transition">
@@ -629,6 +636,13 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21V5m0 0h13l-2 4 2 4H3"/></svg>
                 Flagged
             </button>
+
+            @can('orders.edit')
+                <button type="button" wire:click="openCourierNoteModal"
+                    class="inline-flex items-center h-10 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-sm font-medium text-slate-600">
+                    Courier Notes
+                </button>
+            @endcan
 
             {{-- Filters (opens drawer) --}}
             <button type="button" @click="filtersOpen = true"
@@ -1424,6 +1438,7 @@
 
     {{-- Incomplete order popups: cart editor and staff note (each checks its own state) --}}
     @include('livewire.admin.partials.incomplete-modals')
+    @include('livewire.admin.partials.courier-note-modal')
 
     {{-- ============================================================
          CONFIRM INCOMPLETE ORDER MODAL — phone-confirmed → real order
@@ -1784,6 +1799,8 @@
                             @if ($selectedCourier === 'pathao')
                                 @include('livewire.admin.partials.pathao-booking', ['order' => $qv])
                             @endif
+
+                            @include('livewire.admin.partials.courier-note-box', ['order' => $qv])
 
                             <button type="button" wire:click="bookShipment({{ $qv->id }})"
                                 wire:loading.attr="disabled" wire:target="bookShipment({{ $qv->id }})"

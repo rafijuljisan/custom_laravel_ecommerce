@@ -76,7 +76,7 @@
     </div>
 
     <div>
-        <label class="{{ $ptLabel }}">Instruction (empty = delivery note)</label>
+        <label class="{{ $ptLabel }}">Pathao instruction (empty = courier note)</label>
         <input type="text" maxlength="200" wire:model="pathaoInstruction" class="{{ $ptInput }}">
     </div>
 

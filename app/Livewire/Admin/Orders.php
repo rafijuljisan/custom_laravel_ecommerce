@@ -45,6 +45,8 @@ class Orders extends Component
 {
     use WithPagination;
     use \App\Livewire\Concerns\HandlesPathaoBooking;
+    use \App\Livewire\Concerns\HandlesCourierNote;
+    use \App\Livewire\Concerns\HandlesBulkCourierNote;
     use \App\Livewire\Concerns\WithPerPage {
         updatedPerPage as protected traitUpdatedPerPage;
     }
@@ -2618,6 +2620,7 @@ class Orders extends Component
 
         $this->quickViewOrderId       = $orderId;
         $this->quickViewWarehouseNote = (string) $order->warehouse_note;
+        $this->loadCourierNote($order);
 
         // Reuse the same courier-picker state the booking form needs,
         // exactly like viewOrder() does for the Details modal's courier tab.
@@ -2919,6 +2922,8 @@ class Orders extends Component
                 : 'This order is already booked with ' . ucfirst($order->courier) . '.');
             return;
         }
+
+        $this->persistCourierNote($order);
 
         $options = [];
 

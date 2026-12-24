@@ -56,7 +56,7 @@ class CourierService
             'recipient_phone'   => $order->customer_phone,
             'recipient_address' => implode(', ', $addressParts),
             'cod_amount'        => $order->payment_method === 'cod' ? (float) $order->total : 0,
-            'note'              => $order->notes ?? '',
+            'note'              => $order->courierNote(),
         ]);
 
         return [
@@ -100,7 +100,7 @@ class CourierService
             'merchant_invoice_id'    => $order->order_number,
             'cash_collection_amount' => $order->payment_method === 'cod' ? (float) $order->total : 0,
             'parcel_weight'          => (int) (($order->weight_kg ?? 0.5) * 1000), // kg → grams
-            'instruction'            => $order->notes ?? '',
+            'instruction'            => $order->courierNote(),
             'value'                  => (float) $order->total,
             'pickup_store_id'        => config('services.redx.store_id'),
         ]);
@@ -147,7 +147,7 @@ class CourierService
             'city_id'                => $options['city_id'],
             'zone_id'                => $options['zone_id'],
             'area_id'                => $options['area_id'] ?? null,
-            'special_instruction'   => $order->notes ?? null,
+            'special_instruction'   => $order->courierNote() ?: null,
             'product_description'   => 'Order #' . $order->order_number,
             // Grams. The admin-confirmed weight from the booking modal wins; otherwise fall back
             // to the order's stored kg. Carrybee accepts 1–25,000 g.

@@ -121,10 +121,10 @@ class PathaoBookingService
             'amount_to_collect' => $order->payment_method === 'cod' ? (int) round((float) $order->total) : 0,
         ];
 
-        $instruction = trim((string) ($options['special_instruction'] ?? $order->notes));
+        $instruction = $order->courierNote($options['special_instruction'] ?? null);
 
         if ($instruction !== '') {
-            $payload['special_instruction'] = Str::limit($instruction, 200);
+            $payload['special_instruction'] = Str::limit($instruction, 200, '');
         }
 
         // Pathao rejects null locations, so they are added only when picked.

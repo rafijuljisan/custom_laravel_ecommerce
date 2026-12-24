@@ -36,6 +36,7 @@ class OrderShow extends Component
 {
     use \App\Livewire\Concerns\HandlesAddressSuggestion;
     use \App\Livewire\Concerns\HandlesPathaoBooking;
+    use \App\Livewire\Concerns\HandlesCourierNote;
 
     public int $orderId;
 
@@ -126,6 +127,8 @@ class OrderShow extends Component
 
         $this->fillCustomerFields($order);
         $this->fillTrackingFields($order);
+
+        $this->loadCourierNote($order);
 
         // Parcel weight = sum of (product weight × quantity); falls back to the order's weight.
         $this->courierWeightGrams = $order->calculateParcelWeightGrams();
@@ -429,6 +432,7 @@ class OrderShow extends Component
         ]);
 
         $this->editingCustomer = false;
+        $this->loadCourierNote($this->findOrder());
 
         session()->flash('success', 'Order details updated successfully.');
     }
@@ -1188,6 +1192,8 @@ class OrderShow extends Component
             $order->update(['customer_phone' => $cleanPhone]);
             $this->edit_phone = $cleanPhone;
         }
+
+        $this->persistCourierNote($order);
 
         $options   = [];
         $storeName = null;
