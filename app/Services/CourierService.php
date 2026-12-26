@@ -185,6 +185,18 @@ class CourierService
             if ($order->courier === 'steadfast') {
                 return $this->steadfast->statusByConsignmentId($order->consignment_id);
             }
+            if ($order->courier === 'pathao') {
+                $info = app(PathaoService::class)->orderInfo($order->consignment_id);
+
+                app(PathaoStatusService::class)->apply(
+                    $order,
+                    (string) ($info['order_status_slug'] ?? $info['order_status'] ?? ''),
+                    ['updated_at' => $info['updated_at'] ?? null],
+                    'sync'
+                );
+
+                return $order->fresh()->courier_status;
+            }
             if ($order->courier === 'redx') {
                 $res = RedxCourier::order()->orderDetails($order->consignment_id);
                 return $res['parcel']['status'] ?? null;

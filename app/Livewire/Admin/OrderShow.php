@@ -1598,9 +1598,11 @@ class OrderShow extends Component
             $order->update(['courier_status' => $status]);
             session()->flash('success', 'Courier status synced: ' . $status);
 
-            $resolved = $order->courier === 'carrybee'
-                ? (Order::resolveCarrybeeStatus($status) ?? Order::resolveCourierStatus($status))
-                : Order::resolveCourierStatus($status);
+            $resolved = match ($order->courier) {
+                'carrybee' => Order::resolveCarrybeeStatus($status) ?? Order::resolveCourierStatus($status),
+                'pathao'   => Order::resolveCourierStatusFor('pathao', $status),
+                default    => Order::resolveCourierStatus($status),
+            };
 
             // A finished parcel now awaits a payout from the courier (never downgrade a paid one).
             if (in_array($resolved, ['delivered', 'returned', 'cancelled'], true) && $order->courier_payout_status !== 'paid') {

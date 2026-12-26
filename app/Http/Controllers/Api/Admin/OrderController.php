@@ -48,7 +48,10 @@ class OrderController extends Controller
             'per_page'       => 'nullable|integer|min:1|max:50',
         ]);
 
-        $filters = $validated;
+        $validated += $request->validate(\App\Services\Admin\OrderListFilters::rules());
+
+        // Search is applied by OrderListFilters, which also covers courier references.
+        $filters = Arr::except($validated, ['search']);
 
         // Follow Dhaka calendar days for the mobile app's date filter.
         if (! empty($validated['date_start']) || ! empty($validated['date_end'])) {
@@ -59,10 +62,17 @@ class OrderController extends Controller
             $filters['created_to']   = $to;
         }
 
-        $orders = Order::with(['items', 'shippingZone', 'latestTrackingEvent'])
-            ->adminFilter($filters)
+        $query = Order::with(['items', 'shippingZone', 'latestTrackingEvent', 'confirmedBy:id,name'])
+            ->adminFilter($filters);
+
+        app(\App\Services\Admin\OrderListFilters::class)->apply($query, $validated);
+
+        $orders = $query
             ->orderBy($validated['sort_field'] ?? 'created_at', $validated['sort_direction'] ?? 'desc')
+            ->orderByDesc('id')
             ->paginate($validated['per_page'] ?? 15);
+
+        app(\App\Services\Admin\OrderListBadges::class)->attach($orders->getCollection());
 
         return OrderListResource::collection($orders);
     }
@@ -90,24 +100,28 @@ class OrderController extends Controller
         $validated = $request->validate([
             'name'    => 'required|string|max:255',
             'email'   => 'nullable|email|max:255',
-            'phone'   => 'nullable|string|max:20',
+            'phone'   => ['nullable', 'string', 'max:20', function (string $attribute, mixed $value, \Closure $fail) {
+                if (filled($value) && ! \App\Support\BdPhone::isValid((string) $value)) {
+                    $fail('Enter a valid 11-digit mobile number, e.g. 01712345678.');
+                }
+            }],
             'address' => 'required|string|max:255',
             'city'    => 'nullable|string|max:100',
             'postal'  => 'nullable|string|max:100',
         ]);
 
+        $phone = $validated['phone'] ?? null;
+
         $order->update([
             'customer_name'    => trim($validated['name']),
-            'customer_email'   => $validated['email'] ?: null,
-            'customer_phone'   => $validated['phone'] ?: null,
+            'customer_email'   => $validated['email'] ?? null,
+            'customer_phone'   => filled($phone) ? \App\Support\BdPhone::normalize($phone) : null,
             'shipping_address' => $validated['address'],
-            'city'             => $validated['city'] ?: null,
-            'postal_code'      => $validated['postal'] ?: null,
+            'city'             => $validated['city'] ?? null,
+            'postal_code'      => $validated['postal'] ?? null,
         ]);
 
-        return new OrderResource(
-            $order->fresh(['items.product', 'statusHistory', 'shippingZone', 'purchaseConfirmedBy', 'internalNotes.user'])
-        );
+        return new OrderResource($order->fresh(self::DETAIL_RELATIONS));
     }
 
     /**
@@ -205,6 +219,10 @@ class OrderController extends Controller
             ],
         ]);
 
+        if ($validated['status'] !== $order->status && ($validated['status'] === 'lost' || $order->status === 'lost')) {
+            return $this->lostResponse();
+        }
+
         $isCancel     = $validated['status'] === 'cancelled';
         $cancelReason = $isCancel ? trim((string) ($validated['cancel_reason'] ?? $order->cancel_reason)) : null;
 
@@ -289,7 +307,7 @@ class OrderController extends Controller
         // mirroring the web admin's behavior exactly.
         if (
             ! empty($validated['tracking_number']) &&
-            ! in_array($order->status, ['shipped', 'delivered', 'cancelled'])
+            ! in_array($order->status, ['shipped', 'delivered', 'cancelled', 'lost'], true)
         ) {
             $order->update(['status' => 'shipped']);
 
@@ -368,6 +386,10 @@ class OrderController extends Controller
             'cancel_reason' => 'required|string|min:3|max:255',
         ]);
 
+        if ($order->status === 'lost') {
+            return $this->lostResponse();
+        }
+
         $reason = trim($validated['cancel_reason']);
 
         $order->update(['status' => 'cancelled', 'cancel_reason' => $reason]);
@@ -434,6 +456,10 @@ class OrderController extends Controller
             'note'       => 'nullable|string|max:500',
         ]);
 
+        if ($order->status === 'lost') {
+            return $this->lostResponse();
+        }
+
         $shipAfter = \Illuminate\Support\Carbon::parse($validated['ship_after']);
 
         if ($shipAfter->isPast()) {
@@ -479,6 +505,10 @@ class OrderController extends Controller
 
         if ($order->status === 'on_hold') {
             return response()->json(['message' => 'Order is already on hold.'], 422);
+        }
+
+        if ($order->status === 'lost') {
+            return $this->lostResponse();
         }
 
         $order->update([
@@ -848,25 +878,20 @@ class OrderController extends Controller
 
         $product = \App\Models\Product::lockForUpdate()->find($item->product_id);
 
-        if (! $product) {
+        if (! $product || ! $product->track_stock) {
             return;
         }
 
         $column = self::STOCK_COLUMN;
-        $stock  = $product->{$column};
+        $stock  = (int) $product->{$column};
 
-        // Stock not tracked for this product — nothing to adjust.
-        if ($stock === null) {
-            return;
-        }
-
-        if ($diff > 0 && (int) $stock < $diff) {
+        if ($diff > 0 && $stock < $diff) {
             throw new \DomainException(
                 "Not enough stock for \"{$item->product_name}\" (available: {$stock}, need {$diff} more)."
             );
         }
 
-        $product->{$column} = (int) $stock - $diff;
+        $product->{$column} = $stock - $diff;
         $product->save();
     }
 
@@ -963,6 +988,11 @@ class OrderController extends Controller
         $skipped = $this->missingOrderNotes($validated['ids'], $orders);
 
         foreach ($orders as $order) {
+            if ($order->status === 'lost') {
+                $skipped[] = $this->orderLabel($order) . ' (written off as lost)';
+                continue;
+            }
+
             if ($order->status === $status) {
                 $skipped[] = $this->orderLabel($order)
                     . ' (already ' . (Order::STATUS_META[$status]['label'] ?? $status) . ')';
@@ -1059,7 +1089,7 @@ class OrderController extends Controller
 
                 $order->update(['courier_status' => $status]);
 
-                $resolved = Order::resolveCourierStatus($status);
+                $resolved = Order::resolveCourierStatusFor($order->courier, $status);
 
                 // A finished parcel now awaits a payout from the courier (never downgrade a paid one).
                 if (
@@ -1199,6 +1229,44 @@ class OrderController extends Controller
         return $this->bulkResponse($done, $skipped);
     }
 
+    /** Mirrors Orders::applyBulkMarkFraud(). */
+    public function bulkMarkFraud(Request $request)
+    {
+        $validated = $request->validate([
+            'ids'   => 'required|array|min:1|max:' . self::BULK_MAX,
+            'ids.*' => 'required|integer|distinct',
+        ]);
+
+        $guard   = app(\App\Services\OrderFraudGuardService::class);
+        $orders  = Order::whereIn('id', $validated['ids'])->get();
+        $done    = 0;
+        $skipped = $this->missingOrderNotes($validated['ids'], $orders);
+
+        foreach ($orders as $order) {
+            $label = $this->orderLabel($order);
+
+            try {
+                if ($order->fraud_status === 'fraud') {
+                    $skipped[] = "{$label} (already fraud)";
+                    continue;
+                }
+
+                if ($guard->isWhitelisted((string) $order->customer_phone)) {
+                    $skipped[] = "{$label} (whitelisted phone)";
+                    continue;
+                }
+
+                DB::transaction(fn () => $this->markAsFraud($order));
+                $done++;
+            } catch (\Throwable $e) {
+                Log::error('Bulk fraud marking failed (API)', ['order' => $order->id, 'error' => $e->getMessage()]);
+                $skipped[] = "{$label} (failed to save)";
+            }
+        }
+
+        return $this->bulkResponse($done, $skipped);
+    }
+
     /** Mirrors Orders::bulkDelete(). Orders with finance records are kept. */
     public function bulkDelete(Request $request)
     {
@@ -1252,15 +1320,23 @@ class OrderController extends Controller
 
         return app(\App\Http\Controllers\InvoiceController::class)->thermalLabelsA4($request);
     }
-    
+
     /** Status change used by the bulk actions: history + direct-delivery payout flag + customer mail. */
     private function applyBulkStatus(Order $order, string $status, string $note, ?string $cancelReason = null): void
     {
         DB::transaction(function () use ($order, $status, $note, $cancelReason) {
-            $order->update([
-                'status'        => $status,
-                'cancel_reason' => $status === 'cancelled' ? $cancelReason : null,
-            ]);
+            $attributes = [
+                'status'          => $status,
+                'cancel_reason'   => $status === 'cancelled' ? $cancelReason : null,
+                'previous_status' => $status === 'on_hold' ? $order->status : null,
+                'hold_reason'     => $status === 'on_hold' ? 'Bulk status update via mobile app' : null,
+            ];
+
+            if (! in_array($status, ['scheduled', 'on_hold'], true)) {
+                $attributes['ship_after'] = null;
+            }
+
+            $order->update($attributes);
 
             // Same rule as updateStatus(): direct deliveries have no courier sync to flag the payout.
             if (
@@ -1290,6 +1366,13 @@ class OrderController extends Controller
     private function courierStatusLooksSettled(?string $status): bool
     {
         return $status && (bool) preg_match('/delivered|settled|complete/i', $status);
+    }
+
+    private function lostResponse()
+    {
+        return response()->json([
+            'message' => 'Lost / damaged parcels are managed through Stock Incidents on the web admin.',
+        ], 422);
     }
 
     private function orderLabel(Order $order): string

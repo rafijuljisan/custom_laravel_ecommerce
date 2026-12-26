@@ -1316,121 +1316,52 @@
          INCOMPLETE ORDERS TAB
     ============================================================ --}}
     @if ($mainTab === 'incomplete')
-        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 sm:p-4">
-            <div class="relative">
-                <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                </svg>
+        <div class="flex items-center gap-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-2.5">
+            <div class="relative flex-1 min-w-0">
+                <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                 <input type="text" wire:model.live.debounce.300ms="incompleteSearch" placeholder="Search by name or phone"
-                    class="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50 focus:bg-white transition">
+                    class="w-full h-10 pl-10 pr-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
+            </div>
+
+            <div class="flex shrink-0 gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="Layout">
+                @foreach (['grid' => ['Grid', 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z'], 'list' => ['List', 'M4 6h16M4 12h16M4 18h16']] as $viewKey => [$viewLabel, $iconPath])
+                    <button type="button" wire:key="io-view-{{ $viewKey }}" wire:click="setIncompleteView('{{ $viewKey }}')"
+                        aria-pressed="{{ $incompleteView === $viewKey ? 'true' : 'false' }}"
+                        class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-bold transition {{ $incompleteView === $viewKey ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800' }}">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $iconPath }}"/></svg>
+                        <span class="hidden sm:inline">{{ $viewLabel }}</span>
+                    </button>
+                @endforeach
             </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+        <div wire:loading.class="opacity-60" wire:target="setIncompleteView, incompleteSearch"
+            class="{{ $incompleteView === 'list' ? 'space-y-2' : 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3' }}">
             @forelse ($incompleteOrders as $io)
                 @php
-                    $csKey   = $io->call_status ?? 'not_called';
-                    $csInfo  = \App\Livewire\Admin\Orders::CALL_STATUSES[$csKey] ?? \App\Livewire\Admin\Orders::CALL_STATUSES['not_called'];
-                    $csColor = match ($csInfo['color']) {
-                        'green'  => 'bg-green-50 text-green-700 border-green-200',
-                        'amber'  => 'bg-amber-50 text-amber-700 border-amber-200',
-                        'red'    => 'bg-red-50 text-red-700 border-red-200',
-                        'blue'   => 'bg-blue-50 text-blue-700 border-blue-200',
-                        'sky'    => 'bg-sky-50 text-sky-700 border-sky-200',
-                        'teal'   => 'bg-teal-50 text-teal-700 border-teal-200',
-                        'purple' => 'bg-purple-50 text-purple-700 border-purple-200',
-                        'rose'   => 'bg-rose-50 text-rose-700 border-rose-200',
-                        default  => 'bg-gray-100 text-gray-600 border-gray-200',
+                    $csKey = array_key_exists($io->call_status ?? '', \App\Livewire\Admin\Orders::CALL_STATUSES) ? $io->call_status : 'not_called';
+                    $hours = $io->last_activity_at ? $io->last_activity_at->diffInHours(now()) : null;
+
+                    // Fresh leads are the most likely to convert.
+                    [$heatBorder, $heatBadge, $heatLabel] = match (true) {
+                        $hours !== null && $hours < 1  => ['border-emerald-500', 'bg-emerald-50 text-emerald-700', 'Hot'],
+                        $hours !== null && $hours < 24 => ['border-amber-400', 'bg-amber-50 text-amber-700', 'Warm'],
+                        default                        => ['border-slate-300', 'bg-slate-100 text-slate-600', 'Cold'],
                     };
+
+                    $cart = \App\Services\IncompleteCartService::lines($io);
                 @endphp
-                <div wire:key="io-card-{{ $io->id }}"
-                     class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex flex-col">
 
-                    {{-- Header: name + amount --}}
-                    <div class="flex items-start justify-between gap-2">
-                        <div class="min-w-0">
-                            <p class="text-sm font-black text-gray-900 truncate">{{ $io->name }}</p>
-                            <div class="flex items-center gap-1.5 flex-wrap mt-1">
-                                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-gray-100 text-gray-600 uppercase">{{ str_replace('_', ' ', $io->source) }}</span>
-                                <x-admin.source-badge :source="$io->traffic_source" />
-                                @if ($io->attempts > 1)
-                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-700">{{ $io->attempts }}× attempts</span>
-                                @endif
-                            </div>
-                        </div>
-                        <div class="text-right shrink-0">
-                            @if ($io->total)
-                                <p class="text-sm font-bold text-primary-600 whitespace-nowrap">৳{{ number_format($io->total, 2) }}</p>
-                            @endif
-                            <p class="text-[10px] text-gray-400 mt-0.5 whitespace-nowrap">{{ $io->last_activity_at?->diffForHumans() }}</p>
-                        </div>
-                    </div>
-
-                    {{-- Contact + address --}}
-                    <p class="text-xs text-gray-500 mt-2 truncate">{{ $io->phone }} @if($io->email) · {{ $io->email }} @endif</p>
-                    @if ($io->shipping_address)
-                        <p class="text-xs text-gray-400 mt-0.5 truncate">{{ $io->shipping_address }}{{ $io->city ? ', ' . $io->city : '' }}</p>
-                    @endif
-                    @if ($io->failed_reason)
-                        <p class="text-xs text-red-500 font-medium mt-1.5 line-clamp-2">⚠️ {{ $io->failed_reason }}</p>
-                    @endif
-                                        @include('livewire.admin.partials.incomplete-cart-note', ['io' => $io])
-
-                    {{-- Call outcome — single control, badge lives inside the select's context via color ring --}}
-                    <div class="mt-3">
-                        <div class="flex items-center justify-between mb-1">
-                            <label class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Contact Status</label>
-                            @if ($io->call_status_updated_at)
-                                <span class="text-[10px] text-gray-400">{{ $io->call_status_updated_at->diffForHumans() }}</span>
-                            @endif
-                        </div>
-                        <select wire:key="io-status-{{ $io->id }}-{{ $csKey }}"
-                            wire:change="updateIncompleteCallStatus({{ $io->id }}, $event.target.value)"
-                            class="w-full text-xs font-bold rounded-lg px-2.5 py-2 border focus:outline-none focus:ring-2 focus:ring-primary-500 cursor-pointer transition {{ $csColor }}">
-                            @foreach (collect(\App\Livewire\Admin\Orders::CALL_STATUSES)->groupBy('group', true) as $groupName => $groupItems)
-                                <optgroup label="{{ $groupName }}">
-                                    @foreach ($groupItems as $key => $info)
-                                        <option value="{{ $key }}" @selected($csKey === $key)>{{ $info['label'] }}</option>
-                                    @endforeach
-                                </optgroup>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    {{-- Actions — 2x2 grid, always tappable regardless of card width --}}
-                    <div class="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-gray-100 mt-auto">
-                        @if ($io->phone)
-                            <a href="tel:{{ $io->phone }}"
-                                class="text-center text-green-600 text-xs font-bold bg-green-50 hover:bg-green-100 px-3 py-2 rounded-xl transition truncate">
-                                📞 Call
-                            </a>
-                        @else
-                            <span></span>
-                        @endif
-                        <button type="button" wire:click="openConfirmIncomplete({{ $io->id }})"
-                            class="text-white text-xs font-bold bg-primary-600 hover:bg-primary-700 px-3 py-2 rounded-xl transition truncate">
-                            ✓ Confirm
-                        </button>
-                        <button wire:click="markIncompleteAbandoned({{ $io->id }})"
-                            class="text-gray-500 text-xs font-bold bg-gray-50 hover:bg-gray-100 px-3 py-2 rounded-xl transition truncate">
-                            Abandon
-                        </button>
-                        <button wire:click="deleteIncompleteOrder({{ $io->id }})"
-                            wire:confirm="Remove this incomplete order record?"
-                            class="text-red-600 text-xs font-bold bg-red-50 hover:bg-red-100 px-3 py-2 rounded-xl transition truncate">
-                            Delete
-                        </button>
-                    </div>
-                </div>
+                @include('livewire.admin.partials.incomplete-' . ($incompleteView === 'list' ? 'row' : 'card'))
             @empty
-                <div class="sm:col-span-2 xl:col-span-3 bg-white rounded-2xl border border-gray-100 p-10 text-center text-gray-500 font-medium text-sm">
-                    No incomplete orders right now — nice.
+                <div class="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500 text-sm font-medium">
+                    {{ $incompleteSearch !== '' ? 'No incomplete orders match your search.' : 'No incomplete orders right now.' }}
                 </div>
             @endforelse
         </div>
 
         @if ($incompleteOrders->hasPages())
-            <div class="bg-white rounded-2xl border border-gray-100 px-4 py-3">
+            <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3">
                 {{ $incompleteOrders->links('livewire.admin.partials.pagination') }}
             </div>
         @endif

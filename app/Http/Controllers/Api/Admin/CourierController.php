@@ -39,7 +39,11 @@ class CourierController extends Controller
             'city_id'       => 'required_if:courier,carrybee|nullable|integer',
             'zone_id'       => 'required_if:courier,carrybee|nullable|integer',
             'area_id'       => 'nullable|integer',
-            'delivery_type' => ['nullable', Rule::in([1, 2])],
+            'delivery_type' => ['nullable', Rule::in($request->input('courier') === 'pathao' ? [48, 12] : [1, 2])],
+            // Pathao
+            'item_type'           => ['nullable', Rule::in([1, 2])],
+            'special_instruction' => 'nullable|string|max:200',
+            'courier_note'        => 'nullable|string|max:' . Order::COURIER_NOTE_MAX,
             'store_id'      => 'nullable|string|max:100',
             'weight_grams'  => 'nullable|integer|min:' . CourierBookingService::CARRYBEE_MIN_GRAMS
                 . '|max:' . CourierBookingService::CARRYBEE_MAX_GRAMS,

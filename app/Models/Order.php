@@ -141,6 +141,10 @@ class Order extends Model
      */
     public static function resolveCourierStatusFor(?string $courier, ?string $rawStatus): ?string
     {
+        if ($courier === 'pathao') {
+            return app(\App\Services\PathaoStatusService::class)->internalStatus($rawStatus);
+        }
+
         if ($courier === 'steadfast' && strtolower(trim((string) $rawStatus)) === 'pending') {
             return 'shipped';
         }

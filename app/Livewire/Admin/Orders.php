@@ -209,6 +209,12 @@ class Orders extends Component
 
     // Incomplete Orders tab
     public string $incompleteSearch = '';
+
+    public const INCOMPLETE_VIEWS = ['grid', 'list'];
+    private const INCOMPLETE_VIEW_SESSION_KEY = 'admin.orders.incomplete_view';
+
+    #[Url(as: 'view', except: 'grid')]
+    public string $incompleteView = 'grid';
         // Incomplete order: cart editor and staff note
     #[Locked]
     public ?int   $cartEditingId = null;
@@ -3447,8 +3453,29 @@ class Orders extends Component
     // Reorder (opened from the order page: /admin/orders?reorder=ID)
     // ---------------------------------------------------------------
 
+    public function setIncompleteView(string $view): void
+    {
+        $this->authorizeIncomplete();
+
+        if (! in_array($view, self::INCOMPLETE_VIEWS, true)) {
+            return;
+        }
+
+        $this->incompleteView = $view;
+        session()->put(self::INCOMPLETE_VIEW_SESSION_KEY, $view);
+    }
+
     public function mount(): void
     {
+        // A ?view= link wins; otherwise restore the last choice.
+        if (! request()->has('view')) {
+            $this->incompleteView = (string) session(self::INCOMPLETE_VIEW_SESSION_KEY, 'grid');
+        }
+
+        if (! in_array($this->incompleteView, self::INCOMPLETE_VIEWS, true)) {
+            $this->incompleteView = 'grid';
+        }
+
         $id = (int) request()->query('reorder');
 
         if ($id > 0) {

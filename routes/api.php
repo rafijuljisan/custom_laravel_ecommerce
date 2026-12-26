@@ -11,6 +11,12 @@ use App\Http\Controllers\Api\Admin\DeviceTokenController;
 use App\Http\Controllers\Api\Admin\NotificationController;
 use App\Http\Controllers\Api\Admin\ChatController;
 use App\Http\Controllers\Api\Admin\PickupController;
+use App\Http\Controllers\Api\Admin\PathaoController;
+use App\Http\Controllers\Api\Admin\CourierNoteController;
+use App\Http\Controllers\Api\Admin\OrderExtrasController;
+use App\Http\Controllers\Api\Admin\AdjustmentController;
+use App\Http\Controllers\Api\Admin\OrderFilterController;
+use App\Http\Controllers\Api\Admin\AddressSuggestionController;
 
 /*
 |--------------------------------------------------------------------------
@@ -36,6 +42,7 @@ Route::prefix('v1')->group(function () {
 
         Route::prefix('orders')->middleware('can:orders.view')->group(function () {
             Route::get('/', [OrderController::class, 'index']);
+            Route::get('/filter-options', [OrderFilterController::class, 'options']);
             Route::post('/', [OrderFormController::class, 'store'])
                 ->middleware('can:orders.edit');
 
@@ -54,7 +61,49 @@ Route::prefix('v1')->group(function () {
             Route::post('/bulk/confirm-purchase', [OrderController::class, 'bulkConfirmPurchase'])
                 ->middleware('can:orders.edit');
             Route::post('/bulk/delete', [OrderController::class, 'bulkDelete'])
+                ->middleware('can:orders.delete');
+            Route::post('/bulk/courier-note', [CourierNoteController::class, 'bulk'])
                 ->middleware('can:orders.edit');
+
+            Route::post('/bulk/mark-fraud', [OrderController::class, 'bulkMarkFraud'])
+                ->middleware('can:orders.edit');
+
+            Route::get('/{order}/address-suggestion', [AddressSuggestionController::class, 'show']);
+            Route::post('/{order}/address-suggestion/accept', [AddressSuggestionController::class, 'accept'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/address-suggestion/reject', [AddressSuggestionController::class, 'reject'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/address-suggestion/retry', [AddressSuggestionController::class, 'retry'])
+                ->middleware('can:orders.edit');
+
+            Route::post('/bulk/pathao', [PathaoController::class, 'queue'])
+                ->middleware('can:orders.edit');
+            Route::get('/pathao-batch/{batchId}', [PathaoController::class, 'batch'])
+                ->middleware('can:orders.edit');
+            Route::post('/pathao-batch/{batchId}/retry', [PathaoController::class, 'retry'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/courier/pathao/price', [PathaoController::class, 'price'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/pathao-rating', [PathaoController::class, 'rating'])
+                ->middleware('can:orders.edit');
+
+            Route::get('/{order}/extras', [OrderExtrasController::class, 'show']);
+            Route::post('/{order}/link-steadfast', [OrderExtrasController::class, 'linkSteadfast'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/cancel-carrybee', [OrderExtrasController::class, 'cancelCarrybee'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/confirmed-by', [OrderExtrasController::class, 'overrideConfirmation']);
+
+            Route::get('/{order}/reorder', [OrderExtrasController::class, 'reorder'])
+                ->middleware('can:orders.edit');
+
+            // OrderAdjustmentService enforces who may request and approve.
+            Route::get('/{order}/adjustments', [AdjustmentController::class, 'index']);
+            Route::post('/{order}/adjustments', [AdjustmentController::class, 'store']);
+            Route::post('/{order}/adjustments/{adjustment}/approve', [AdjustmentController::class, 'approve']);
+            Route::post('/{order}/adjustments/{adjustment}/reject', [AdjustmentController::class, 'reject']);
+            Route::post('/{order}/adjustments/{adjustment}/reverse', [AdjustmentController::class, 'reverse']);
+            Route::post('/{order}/adjustments/{adjustment}/refund', [AdjustmentController::class, 'refund']);
 
             Route::get('/{order}', [OrderController::class, 'show']);
             Route::get('/{order}/ip-location', [OrderController::class, 'ipLocation']);
@@ -119,6 +168,12 @@ Route::prefix('v1')->group(function () {
                 ->middleware('can:orders.edit');
         });
 
+        Route::prefix('courier-note-rules')->middleware(['can:orders.view', 'can:orders.edit'])->group(function () {
+            Route::get('/', [CourierNoteController::class, 'rules']);
+            Route::post('/', [CourierNoteController::class, 'store']);
+            Route::delete('/{productId}', [CourierNoteController::class, 'destroy'])->whereNumber('productId');
+        });
+
         // Steadfast pickup request + status
         Route::prefix('pickup')->middleware('can:orders.view')->group(function () {
             Route::get('/status', [PickupController::class, 'status']);
@@ -135,6 +190,13 @@ Route::prefix('v1')->group(function () {
         Route::get('/courier/steadfast/locations', [CourierController::class, 'steadfastLocations'])
             ->middleware('can:orders.edit');
 
+        Route::prefix('courier/pathao')->middleware('can:orders.edit')->group(function () {
+            Route::get('/stores', [PathaoController::class, 'stores']);
+            Route::get('/cities', [PathaoController::class, 'cities']);
+            Route::get('/cities/{cityId}/zones', [PathaoController::class, 'zones'])->whereNumber('cityId');
+            Route::get('/zones/{zoneId}/areas', [PathaoController::class, 'areas'])->whereNumber('zoneId');
+        });
+
         // Carrybee cascading location pickers (city -> zone -> area)
         Route::prefix('courier/carrybee')->middleware('can:orders.edit')->group(function () {
             Route::get('/cities', [CourierController::class, 'carrybeeCities']);
@@ -144,7 +206,7 @@ Route::prefix('v1')->group(function () {
                 ->whereNumber(['cityId', 'zoneId']);
         });
 
-        Route::prefix('incomplete-orders')->middleware('can:orders.view')->group(function () {
+        Route::prefix('incomplete-orders')->middleware(['can:orders.view', 'can:orders.view-incomplete'])->group(function () {
             Route::get('/', [IncompleteOrderController::class, 'index']);
             Route::get('/products', [IncompleteOrderController::class, 'products'])
                 ->middleware('can:orders.edit');

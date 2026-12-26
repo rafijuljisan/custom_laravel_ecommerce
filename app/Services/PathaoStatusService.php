@@ -55,6 +55,12 @@ class PathaoStatusService
         return trim((string) preg_replace('/[\s_]+/', '-', $key), '-');
     }
 
+    /** Internal order status for a Pathao status, or null when it must not move the order. */
+    public function internalStatus(?string $status): ?string
+    {
+        return self::STATUS_MAP[$this->normalize($status)] ?? null;
+    }
+
     /**
      * @param array $data Optional: collected_amount, delivery_fee, reason, updated_at
      * @return string|null The new internal status, or null when the order was not moved.

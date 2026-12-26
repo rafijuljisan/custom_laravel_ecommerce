@@ -27,6 +27,8 @@ class OrderListResource extends JsonResource
             'traffic_source'       => $this->traffic_source,
             'traffic_source_label' => $this->traffic_source_label,
             'utm_campaign'         => $this->utm_campaign,
+            'pathao_rating'        => $this->pathao_rating,
+            'badges'               => $this->list_badges,
             'courier'         => $this->courier,
             'consignment_id'  => $this->consignment_id,
             'courier_status'  => $this->courier_status,

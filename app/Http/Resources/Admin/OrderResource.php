@@ -122,6 +122,15 @@ class OrderResource extends JsonResource
 
             'is_direct_delivery' => $this->isDirectDelivery(),
 
+            'pathao' => [
+                'rating'       => $this->pathao_rating,
+                'checked_at'   => $this->pathao_checked_at
+                    ? \Illuminate\Support\Carbon::parse($this->pathao_checked_at)->toIso8601String()
+                    : null,
+                'error'        => $this->pathao_check_error,
+                'shop_history' => $this->resource->pathaoShopHistory(),
+            ],
+
             // Shown in the app's IP Location card (null for manual / admin-created orders).
             'ip_address' => $this->ip_address,
 

@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  */
 class CourierBookingService
 {
-    public const SUPPORTED_COURIERS = ['steadfast', 'carrybee'];
+    public const SUPPORTED_COURIERS = ['steadfast', 'carrybee', 'pathao', 'redx'];
 
     public const CARRYBEE_MIN_GRAMS = 1;
     public const CARRYBEE_MAX_GRAMS = 25000;
@@ -53,6 +53,8 @@ class CourierBookingService
             'couriers' => [
                 ['key' => 'steadfast', 'label' => 'Steadfast'],
                 ['key' => 'carrybee',  'label' => 'Carrybee'],
+                ['key' => 'pathao',    'label' => 'Pathao'],
+                ['key' => 'redx',      'label' => 'RedX'],
             ],
             'destination' => [
                 'name'       => $order->customer_name,
@@ -63,6 +65,10 @@ class CourierBookingService
                 'cod_amount' => $isCod ? (float) $order->total : 0.0,
             ],
             'suggested_weight_grams' => (int) $order->calculateParcelWeightGrams(),
+            'courier_note' => [
+                'note'      => (string) $order->notes,
+                'rule_note' => $order->productCourierNote(),
+            ],
             'weight_missing'         => $order->items->contains(fn ($i) => empty($i->product?->weight_grams)),
             'limits' => [
                 'weight_min_grams' => self::CARRYBEE_MIN_GRAMS,
@@ -76,6 +82,8 @@ class CourierBookingService
         if ($order->courier) {
             return $data;
         }
+
+        $data['pathao'] = ['stores' => app(PathaoService::class)->stores()];
 
         // Steadfast: one grouped list (district -> thanas).
         $locations = $this->steadfastLocations();
@@ -236,6 +244,18 @@ class CourierBookingService
             $order->update(['customer_phone' => $cleanPhone]);
         }
 
+        // Sent by the app only when staff changed the note.
+        if (array_key_exists('courier_note', $input)) {
+            $note = trim((string) $input['courier_note']);
+            $order->update(['notes' => $note !== '' ? $note : null]);
+        }
+
+        // Pathao runs outside a DB transaction, as on web: its duplicate-booking
+        // claim must not be rolled back when Pathao does not reply.
+        if ($courierKey === 'pathao') {
+            return $this->bookPathao($order, $input);
+        }
+
         $options   = [];
         $storeName = null;
 
@@ -291,6 +311,56 @@ class CourierBookingService
 
             throw new CourierBookingException('Booking failed: ' . $e->getMessage(), 422);
         }
+    }
+
+    private function bookPathao(Order $order, array $input): Order
+    {
+        $options = array_filter(\Illuminate\Support\Arr::only($input, [
+            'store_id', 'city_id', 'zone_id', 'area_id', 'delivery_type',
+            'item_type', 'weight_grams', 'special_instruction',
+        ]));
+
+        try {
+            $result = app(CourierService::class)->book($order, 'pathao', $options);
+        } catch (\Throwable $e) {
+            Log::error('Pathao booking failed (API)', ['order' => $order->id, 'error' => $e->getMessage()]);
+
+            throw new CourierBookingException('Booking failed: ' . $e->getMessage(), 422);
+        }
+
+        try {
+            DB::transaction(function () use ($order, $result) {
+                $order->update([
+                    'courier'              => $result['courier'],
+                    'consignment_id'       => $result['consignment_id'],
+                    'tracking_number'      => $result['tracking_number'],
+                    'tracking_url'         => $result['tracking_url'],
+                    'courier_status'       => $result['courier_status'],
+                    'courier_delivery_fee' => $result['delivery_fee'],
+                    'status'               => 'processing',
+                ]);
+
+                OrderStatusHistory::create([
+                    'order_id'   => $order->id,
+                    'status'     => 'processing',
+                    'note'       => 'Pathao shipment booked via mobile app. Consignment: ' . $result['consignment_id'],
+                    'created_at' => now(),
+                ]);
+            });
+        } catch (\Throwable $e) {
+            Log::error('Pathao parcel created but not saved', [
+                'order'          => $order->id,
+                'consignment_id' => $result['consignment_id'],
+                'error'          => $e->getMessage(),
+            ]);
+
+            throw new CourierBookingException(
+                'Parcel ' . $result['consignment_id'] . ' was created at Pathao but not saved here. Do not book again.',
+                500
+            );
+        }
+
+        return $order;
     }
 
     private function buildSteadfastOptions(array $input): array
@@ -395,6 +465,8 @@ class CourierBookingService
             throw new CourierBookingException('This order has not been booked with a courier yet.', 422);
         }
 
+        $before = $order->status;
+
         try {
             $status = app(CourierService::class)->syncStatus($order);
         } catch (\Throwable $e) {
@@ -410,7 +482,7 @@ class CourierBookingService
 
         // A finished parcel now awaits a payout from the courier (never downgrade a paid one).
         if (
-            in_array(Order::resolveCourierStatus($status), ['delivered', 'returned', 'cancelled'], true)
+            in_array(Order::resolveCourierStatusFor($order->courier, $status), ['delivered', 'returned', 'cancelled'], true)
             && $order->courier_payout_status !== 'paid'
         ) {
             $order->update(['courier_payout_status' => 'unpaid']);
@@ -423,10 +495,13 @@ class CourierBookingService
             'Auto-updated from courier sync (' . $status . ')'
         );
 
+        $fresh = $order->fresh();
+
         return [
-            'order'                   => $order->fresh(),
+            'order'                   => $fresh,
             'courier_status'          => $status,
-            'order_status_changed_to' => $changedTo,
+            // Pathao moves the order inside syncStatus(), so compare with the earlier status too.
+            'order_status_changed_to' => $changedTo ?? ($fresh->status !== $before ? $fresh->status : null),
         ];
     }
 
