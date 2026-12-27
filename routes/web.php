@@ -261,6 +261,7 @@ Route::prefix('admin')
         Route::get('/orders/thermal-labels-a4',   [InvoiceController::class, 'thermalLabelsA4'])->name('admin.orders.thermal-labels-a4')->middleware('can:orders.view');
         Route::get('/orders/{order}',             \App\Livewire\Admin\OrderShow::class)->name('admin.orders.show')->middleware('can:orders.view');
         Route::get('/order-confirmations',        \App\Livewire\Admin\OrderConfirmations::class)->name('admin.order-confirmations')->middleware('can:orders.view');
+        Route::get('/fraud-checker',              \App\Livewire\Admin\FraudChecker::class)->name('admin.fraud-checker')->middleware('can:fraud-checker.view');
         Route::get('/stock-incidents',            \App\Livewire\Admin\StockIncidents::class)->name('admin.stock-incidents')->middleware('can:stock-incidents.view');
         Route::get('/customers/{user}',           Customers::class)->name('admin.customers.show')->middleware('can:customers.view');
         Route::get('/customers',                  Customers::class)->name('admin.customers')->middleware('can:customers.view');

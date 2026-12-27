@@ -43,6 +43,12 @@ class CarrybeeHistoryService
             && (string) config('courier-checker.carrybee.password') !== '';
     }
 
+    /** Drops the cached result so the next check() asks Carrybee again. */
+    public function forget(string $phone): void
+    {
+        Cache::forget('carrybee_customer_history:' . $this->normalizePhone($phone));
+    }
+
     /**
      * @return array{
      *   success: int, cancel: int, total: int, success_ratio: ?float,

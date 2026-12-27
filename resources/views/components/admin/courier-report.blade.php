@@ -1,13 +1,15 @@
 @props(['report'])
 
 @php
-    [$color, $textClass, $message] = match ($report['level']) {
-        'good'   => ['#15803d', 'text-emerald-700', 'ভালো কাস্টমার। ক্যাশ অন ডেলিভারিতে পার্সেল পাঠানো যাবে।'],
-        'medium' => ['#d97706', 'text-amber-700', 'মাঝারি ঝুঁকি। পাঠানোর আগে ফোনে কনফার্ম করুন।'],
-        'risky'  => ['#dc2626', 'text-red-700', 'ঝুঁকিপূর্ণ কাস্টমার। অগ্রিম পেমেন্ট নিয়ে পাঠানো ভালো।'],
-        'new'    => ['#0369a1', 'text-sky-700', 'নতুন কাস্টমার। কোনো ডেলিভারি হিস্টোরি নেই।'],
-        default  => ['#9ca3af', 'text-gray-500', 'কোনো তথ্য পাওয়া যায়নি। আবার চেক করুন।'],
+    [$color, $textClass] = match ($report['level']) {
+        'good'   => ['#15803d', 'text-emerald-700'],
+        'medium' => ['#d97706', 'text-amber-700'],
+        'risky'  => ['#dc2626', 'text-red-700'],
+        'new'    => ['#0369a1', 'text-sky-700'],
+        default  => ['#9ca3af', 'text-gray-500'],
     };
+
+    $message = \App\Support\CourierReport::message($report['level']);
 
     $rate     = $report['rate'];
     $gradient = $rate === null

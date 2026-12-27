@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\Admin\OrderExtrasController;
 use App\Http\Controllers\Api\Admin\AdjustmentController;
 use App\Http\Controllers\Api\Admin\OrderFilterController;
 use App\Http\Controllers\Api\Admin\AddressSuggestionController;
+use App\Http\Controllers\Api\Admin\FraudCheckerController;
 
 /*
 |--------------------------------------------------------------------------
@@ -36,6 +37,9 @@ Route::prefix('v1')->group(function () {
 
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
+
+        Route::post('/fraud-checker', [FraudCheckerController::class, 'search'])
+            ->middleware('can:fraud-checker.view');
 
         Route::get('/dashboard', [DashboardController::class, 'index'])
             ->middleware('can:dashboard.view');
@@ -88,6 +92,8 @@ Route::prefix('v1')->group(function () {
                 ->middleware('can:orders.edit');
 
             Route::get('/{order}/extras', [OrderExtrasController::class, 'show']);
+            Route::post('/{order}/courier-check', [FraudCheckerController::class, 'checkOrder'])
+                ->middleware('can:orders.edit');
             Route::post('/{order}/link-steadfast', [OrderExtrasController::class, 'linkSteadfast'])
                 ->middleware('can:orders.edit');
             Route::post('/{order}/cancel-carrybee', [OrderExtrasController::class, 'cancelCarrybee'])

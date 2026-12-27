@@ -27,6 +27,10 @@
         </div>
 
         @if ($order->customer_phone)
+            @can('fraud-checker.view')
+                <a href="{{ route('admin.fraud-checker', ['phone' => $order->customer_phone]) }}"
+                    class="ml-auto text-xs font-bold text-primary-600 hover:underline">Open in Fraud Checker</a>
+            @endcan
             <button type="button" wire:click="checkAllCouriers"
                 wire:loading.attr="disabled" wire:target="checkAllCouriers"
                 class="text-xs font-bold text-white bg-gray-900 hover:bg-gray-800 disabled:opacity-60 px-3 py-1.5 rounded-lg transition">

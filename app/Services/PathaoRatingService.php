@@ -54,7 +54,7 @@ class PathaoRatingService
     }
 
     /** @return string|null e.g. "excellent_customer". Null = Pathao has no rating. */
-    private function rating(string $phone, bool $fresh): ?string
+    public function rating(string $phone, bool $fresh): ?string
     {
         if (! $this->isConfigured()) {
             throw new \DomainException('Set up Pathao in Production mode to check ratings.');

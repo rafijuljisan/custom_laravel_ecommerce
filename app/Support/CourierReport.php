@@ -114,6 +114,67 @@ class CourierReport
             ->all();
     }
 
+    public static function message(string $level): string
+    {
+        return match ($level) {
+            'good'   => 'ভালো কাস্টমার। ক্যাশ অন ডেলিভারিতে পার্সেল পাঠানো যাবে।',
+            'medium' => 'মাঝারি ঝুঁকি। পাঠানোর আগে ফোনে কনফার্ম করুন।',
+            'risky'  => 'ঝুঁকিপূর্ণ কাস্টমার। অগ্রিম পেমেন্ট নিয়ে পাঠানো ভালো।',
+            'new'    => 'নতুন কাস্টমার। কোনো ডেলিভারি হিস্টোরি নেই।',
+            default  => 'কোনো তথ্য পাওয়া যায়নি। আবার চেক করুন।',
+        };
+    }
+
+    /** Short overall status for list views. */
+    public static function badgeLabel(array $report): string
+    {
+        $label = match ($report['level']) {
+            'good'   => 'Good',
+            'medium' => 'Medium',
+            'risky'  => 'Risky',
+            'new'    => 'New customer',
+            default  => 'Not checked',
+        };
+
+        if ($report['basis'] === 'counts') {
+            return "{$label} · {$report['success']}/{$report['total']}";
+        }
+
+        if ($report['basis'] === 'ratio') {
+            return "{$label} · {$report['rate']}%";
+        }
+
+        $rating = $report['rows']['pathao']['rating'] ?? null;
+
+        return $report['level'] === 'unchecked' && $rating ? "Pathao: {$rating}" : $label;
+    }
+
+    /** JSON shape used by the mobile app. */
+    public static function toApi(array $report): array
+    {
+        return [
+            'rows' => collect($report['rows'])->map(fn (array $row, string $key) => [
+                'key'      => $key,
+                'label'    => $row['label'],
+                'logo_url' => $row['logo'] ? asset($row['logo']) : null,
+                'state'    => $row['state'],
+                'total'    => $row['total'],
+                'success'  => $row['success'],
+                'cancel'   => $row['cancel'],
+                'rate'     => $row['rate'] === null ? null : round($row['rate'], 1),
+                'rating'   => $row['rating'],
+                'details'  => array_values($row['details']),
+            ])->values()->all(),
+            'total'   => $report['total'],
+            'success' => $report['success'],
+            'cancel'  => $report['cancel'],
+            'rate'    => $report['rate'],
+            'level'   => $report['level'],
+            'message' => self::message($report['level']),
+            'basis'   => $report['basis'],
+        ];
+    }
+
     private static function emptyRow(string $state = 'none'): array
     {
         return [

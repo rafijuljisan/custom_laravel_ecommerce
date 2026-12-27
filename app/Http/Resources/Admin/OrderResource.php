@@ -120,6 +120,10 @@ class OrderResource extends JsonResource
                 'raw'        => $this->fraud_data,
             ],
 
+            'courier_report' => \App\Support\CourierReport::toApi(
+                \App\Support\CourierReport::forOrder($this->resource)
+            ),
+
             'is_direct_delivery' => $this->isDirectDelivery(),
 
             'pathao' => [
