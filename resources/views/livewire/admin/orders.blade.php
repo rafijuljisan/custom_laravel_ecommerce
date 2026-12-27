@@ -1017,7 +1017,7 @@
                                     <div class="min-w-0">
                                         <p class="text-xs font-bold text-gray-700 truncate">{{ $order->customer_name }}</p>
                                         <x-admin.copy-text :text="$order->customer_phone" class="text-xs font-mono text-gray-500" />
-                                        @include('livewire.admin.partials.pathao-rating-badge', ['order' => $order])
+                                        <x-admin.courier-summary :order="$order" />
                                     </div>
                                 </div>
                             </div>
@@ -1196,7 +1196,7 @@
                                     <div class="min-w-0">
                                         <p class="text-sm font-bold text-gray-800">{{ $order->customer_name }}</p>
                                         <x-admin.copy-text :text="$order->customer_phone" class="text-xs text-gray-500" />
-                                        @include('livewire.admin.partials.pathao-rating-badge', ['order' => $order])
+                                        <x-admin.courier-summary :order="$order" />
                                         @include('livewire.admin.partials.order-items-summary', ['order' => $order])
                                     </div>
                                 </div>

@@ -861,6 +861,62 @@ class OrderShow extends Component
         session()->flash('success', 'Fraud check completed: ' . ucfirst($result['status'] ?? 'unknown'));
     }
 
+    /** One button for every courier source. One failure never blocks the others. */
+    public function checkAllCouriers(): void
+    {
+        $order = $this->findOrder();
+
+        if (\App\Support\BdPhone::normalize($order->customer_phone) === null) {
+            session()->flash('error', 'Enter a valid 11-digit mobile number before checking.');
+            return;
+        }
+
+        $failed    = [];
+        $steadfast = app(CourierService::class)->steadfast();
+
+        // Runs first so the fraud check below reuses this fresh, cached result.
+        if ($steadfast->isConfigured()) {
+            try {
+                $steadfast->checkAndStore($order, fresh: true);
+            } catch (\Throwable $e) {
+                Log::warning('Steadfast history check failed (order page): ' . $e->getMessage());
+                $failed[] = 'Steadfast';
+            }
+        }
+
+        try {
+            $result = app(FraudCheckService::class)->check($order->customer_phone);
+
+            $order->update([
+                'fraud_status'     => $result['status'],
+                'fraud_score'      => $result['score'],
+                'fraud_data'       => $result['raw'],
+                'fraud_checked_at' => now(),
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Fraud check failed (order page): ' . $e->getMessage());
+            $failed[] = 'Courier check';
+        }
+
+        $ratings = app(\App\Services\PathaoRatingService::class);
+
+        if ($ratings->isConfigured() && ! $ratings->isPaused()) {
+            try {
+                $ratings->checkAndStore($order, fresh: true);
+            } catch (\Throwable $e) {
+                Log::warning('Pathao rating check failed (order page): ' . $e->getMessage());
+                $failed[] = 'Pathao rating';
+            }
+        }
+
+        if ($failed !== []) {
+            session()->flash('error', 'These checks failed: ' . implode(', ', $failed) . '. Other results were updated.');
+            return;
+        }
+
+        session()->flash('success', 'Courier report updated.');
+    }
+
     public function recheckSteadfastHistory(): void
     {
         $order = $this->findOrder();
