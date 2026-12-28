@@ -120,6 +120,17 @@ class Settings extends Component
     public string $telegram_bot_username = '';
     public string $telegram_chat_id      = '';
 
+    // ── SMS Gateway ────────────────────────────────────────────────────────────
+    public bool   $sms_gateway_enabled      = false;
+    public string $sms_gateway_username     = '';
+    public string $sms_gateway_password     = ''; // write-only, never pre-filled
+    public bool   $sms_gateway_has_password = false;
+    public string $sms_gateway_sim          = '';
+    public string $sms_test_phone           = '';
+    public string $sms_test_message         = 'This is a test SMS from our store.';
+    public string $sms_test_message_id      = '';
+    public string $sms_test_status          = '';
+
     // ── Social ─────────────────────────────────────────────────────────────────
     public string $facebook  = '';
     public string $instagram = '';
@@ -249,6 +260,7 @@ class Settings extends Component
             'pathao_environment', 'pathao_client_id', 'pathao_client_secret',
             'pathao_username', 'pathao_password', 'pathao_store_id', 'pathao_webhook_secret',
             'telegram_bot_token', 'telegram_bot_username', 'telegram_chat_id',
+            'sms_gateway_username', 'sms_gateway_sim',
         ];
     }
 
@@ -271,6 +283,7 @@ class Settings extends Component
             'repeat_order_protection_enabled',
             'ai_address_enabled',
             'telegram_enabled',
+            'sms_gateway_enabled',
         ];
     }
 
@@ -284,6 +297,7 @@ class Settings extends Component
         }
 
         $this->loadCarrybeeStores();
+        $this->sms_gateway_has_password = app(\App\Services\SmsGatewayService::class)->hasPassword();
         $this->pathao_stores = app(\App\Services\PathaoService::class)->stores();
 
         // Load existing images
@@ -458,6 +472,12 @@ class Settings extends Component
             'telegram_bot_token'    => ['nullable', 'required_if:telegram_enabled,true', 'string', 'regex:/^\d+:[A-Za-z0-9_-]{30,}$/'],
             'telegram_bot_username' => 'nullable|string|max:64',
             'telegram_chat_id'      => ['nullable', 'required_if:telegram_enabled,true', 'string', 'regex:/^(-?\d{5,20}|@[A-Za-z0-9_]{5,32})$/'],
+
+            // SMS Gateway
+            'sms_gateway_enabled'  => 'boolean',
+            'sms_gateway_username' => 'nullable|required_if:sms_gateway_enabled,true|string|max:100',
+            'sms_gateway_password' => 'nullable|string|max:255',
+            'sms_gateway_sim'      => 'nullable|in:1,2',
             // Booleans excluded for brevity (handled by default boolean casting in save)
         ]);
 
@@ -475,6 +495,14 @@ class Settings extends Component
             && $this->repeat_order_message_number === '') {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'repeat_order_call_number' => 'Add a call number or a message number before enabling protection.',
+            ]);
+        }
+
+        if ($this->sms_gateway_enabled
+            && ! $this->sms_gateway_has_password
+            && $this->sms_gateway_password === '') {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'sms_gateway_password' => 'Add the password before enabling SMS.',
             ]);
         }
 
@@ -541,6 +569,12 @@ class Settings extends Component
         // 3. Save bool settings
         foreach ($this->boolKeys() as $key) {
             Setting::set($key, $this->$key ? '1' : '0');
+        }
+
+        if ($this->sms_gateway_password !== '') {
+            app(\App\Services\SmsGatewayService::class)->storePassword($this->sms_gateway_password);
+            $this->sms_gateway_password     = '';
+            $this->sms_gateway_has_password = true;
         }
 
         // 4. Save Carrybee stores. The default store's ID is mirrored into the
@@ -871,6 +905,75 @@ class Settings extends Component
         } catch (\Throwable $e) {
             session()->flash('error', $e->getMessage());
         }
+    }
+
+    // ── SMS Gateway ────────────────────────────────────────────────────────────
+
+    public function sendSmsGatewayTest(): void
+    {
+        $this->validate([
+            'sms_gateway_username' => 'required|string|max:100',
+            'sms_gateway_password' => 'nullable|string|max:255',
+            'sms_gateway_sim'      => 'nullable|in:1,2',
+            'sms_test_phone'       => ['required', new \App\Rules\ValidBangladeshiPhone()],
+            'sms_test_message'     => 'required|string|max:500',
+        ]);
+
+        $key = 'sms-gateway-test:' . auth()->id();
+
+        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($key, 5)) {
+            session()->flash('error', 'Too many test messages. Wait a minute and try again.');
+            return;
+        }
+
+        \Illuminate\Support\Facades\RateLimiter::hit($key, 60);
+
+        $this->sms_test_message_id = '';
+        $this->sms_test_status     = '';
+
+        try {
+            $result = app(\App\Services\SmsGatewayService::class)->send(
+                phone: $this->sms_test_phone,
+                text: $this->sms_test_message,
+                ttl: 600,
+                type: \App\Models\SmsLog::TYPE_TEST,
+                overrides: $this->smsGatewayOverrides()
+            );
+
+            $this->sms_test_message_id = $result['id'];
+            $this->sms_test_status     = $result['state'];
+
+            session()->flash('success', 'Test SMS queued. Use "Check status" in a few seconds.');
+        } catch (\Throwable $e) {
+            Log::warning('SMS Gateway test failed: ' . $e->getMessage());
+            session()->flash('error', $e->getMessage());
+        }
+    }
+
+    public function checkSmsGatewayTest(): void
+    {
+        if ($this->sms_test_message_id === '') {
+            return;
+        }
+
+        try {
+            $result = app(\App\Services\SmsGatewayService::class)
+                ->status($this->sms_test_message_id, $this->smsGatewayOverrides());
+
+            $this->sms_test_status = $result['state']
+                . ($result['error'] ? ' (' . $result['error'] . ')' : '');
+        } catch (\Throwable $e) {
+            session()->flash('error', $e->getMessage());
+        }
+    }
+
+    private function smsGatewayOverrides(): array
+    {
+        return [
+            'username' => $this->sms_gateway_username,
+            'password' => $this->sms_gateway_password,
+            'sim'      => $this->sms_gateway_sim,
+        ];
     }
 
     public function clearCache(): void

@@ -11,6 +11,7 @@ use Illuminate\View\View;
 
 class AuthenticatedSessionController extends Controller
 {
+    use \App\Http\Controllers\Auth\Concerns\ChallengesStaffOtp;
     /**
      * Display the login view.
      */
@@ -35,6 +36,10 @@ class AuthenticatedSessionController extends Controller
             Auth::guard('web')->logout();
 
             return redirect()->route('two-factor.challenge');
+        }
+
+        if ($challenge = $this->staffOtpChallenge($request, $user, $request->boolean('remember'))) {
+            return $challenge;
         }
 
         $request->session()->regenerate();

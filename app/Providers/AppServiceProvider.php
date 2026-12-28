@@ -31,6 +31,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Ad platforms: Shipped / Delivered / Returning / Returned custom events.
         Order::observe(\App\Observers\OrderTrackingObserver::class);
+        Order::observe(\App\Observers\OrderSmsObserver::class);
 
         // Finance: every morning, turn due recurring templates into PENDING expenses.
         $this->app->booted(function () {

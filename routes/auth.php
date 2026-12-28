@@ -22,6 +22,14 @@ Route::middleware('guest')->group(function () {
 
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
 
+    Route::controller(\App\Http\Controllers\Auth\OtpLoginController::class)->group(function () {
+        Route::get('login/phone', 'create')->name('otp.request');
+        Route::post('login/phone', 'send')->middleware('throttle:6,1')->name('otp.send');
+        Route::get('login/otp', 'verifyForm')->name('otp.verify');
+        Route::post('login/otp', 'verify')->middleware('throttle:10,1')->name('otp.verify.store');
+        Route::post('login/otp/resend', 'resend')->middleware('throttle:6,1')->name('otp.resend');
+    });
+
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
         ->name('password.request');
 

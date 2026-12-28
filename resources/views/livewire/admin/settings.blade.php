@@ -27,7 +27,9 @@
                     'protection' => ['Order Protection', 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.040A12.02 12.02 0 003 9c0 5.591 3.824 10.290 9 11.622 5.176-1.332 9-6.030 9-11.622 0-1.042-.133-2.052-.382-3.016z'],
                     'ai'         => ['AI Address', 'M13 10V3L4 14h7v7l9-11h-7z'],
                     'courier'    => ['Courier', 'M20 13V7a2 2 0 00-2-2H6a2 2 0 00-2 2v6m16 0l-1.5 5H5.5L4 13m16 0H4m4 5a2 2 0 11-4 0 2 2 0 014 0zm12 0a2 2 0 11-4 0 2 2 0 014 0z'],
-                                        'telegram'   => ['Telegram', 'M12 19l9 2-9-18-9 18 9-2zm0 0v-8'],
+                    'telegram'   => ['Telegram', 'M12 19l9 2-9-18-9 18 9-2zm0 0v-8'],
+                    'sms'        => ['SMS Gateway', 'M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z'],
+                    'sms_history' => ['SMS History', 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'],
                 ];
             @endphp
 
@@ -1168,6 +1170,16 @@
                 @include('livewire.admin.settings.courier')
 
                 @include('livewire.admin.settings.telegram')
+
+                @include('livewire.admin.settings.sms-gateway')
+
+                <div x-show="activeTab === 'sms'" style="display: none;">
+                    <livewire:admin.sms-rules />
+                </div>
+
+                <div x-show="activeTab === 'sms_history'" style="display: none;">
+                    <livewire:admin.sms-history />
+                </div>
 
             </div>
 

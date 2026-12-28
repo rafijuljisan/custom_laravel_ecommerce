@@ -76,6 +76,8 @@
 
     <x-admin.flash-toast />
 
+    @php $smsOn = app(\App\Services\SmsGatewayService::class)->isEnabled() && auth()->user()->can('orders.edit'); @endphp
+
     <livewire:admin.pathao-bulk-progress />
 
         {{-- Returned = solid red with white text. Cancelled = half red with dark text. --}}
@@ -1105,7 +1107,12 @@
                             <span>{{ $order->items->count() }} item(s) · {{ $order->created_at->format('d M, h:i A') }}</span>
                         </div>
 
-                        <div class="grid grid-cols-4 gap-1.5 mt-3">
+                        <div class="grid grid-cols-5 gap-1.5 mt-3">
+                            <button type="button" wire:click="$dispatch('open-order-sms', { orderId: {{ $order->id }} })"
+                                title="Send SMS" aria-label="Send SMS"
+                                class="flex items-center justify-center h-10 rounded-xl text-emerald-700 bg-emerald-50 active:bg-emerald-100 transition">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+                            </button>
                         <x-admin.meta-purchase-button :order="$order" :icon-only="true" />
 
                         <button type="button" wire:click="openQuickView({{ $order->id }})"
@@ -1293,6 +1300,11 @@
                                 </select>
                             </td>
                             <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                                <button type="button" wire:click="$dispatch('open-order-sms', { orderId: {{ $order->id }} })"
+                                    title="Send SMS" aria-label="Send SMS"
+                                    class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+                                </button>
                                 <button type="button" wire:click="openQuickView({{ $order->id }})"
                                     class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-primary-600 hover:bg-primary-50 transition" title="Quick View">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
@@ -1383,6 +1395,7 @@
     {{-- Incomplete order popups: cart editor and staff note (each checks its own state) --}}
     @include('livewire.admin.partials.incomplete-modals')
     @include('livewire.admin.partials.courier-note-modal')
+    <livewire:admin.order-sms />
 
     {{-- ============================================================
          CONFIRM INCOMPLETE ORDER MODAL — phone-confirmed → real order

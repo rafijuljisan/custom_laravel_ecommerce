@@ -69,6 +69,9 @@
                     </div>
                 @endif
             </form>
+            @if (app(\App\Services\SmsOtpService::class)->isEnabled('customer'))
+                <a href="{{ route('otp.request') }}" class="block mt-4 text-center px-4 py-2.5 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50">Log in with phone code</a>
+            @endif
             <div class="mt-6 flex items-center gap-3">
                 <div class="flex-1 border-t border-gray-200"></div>
                 <span class="text-xs text-gray-400 uppercase tracking-wide">Or continue with</span>

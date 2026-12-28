@@ -15,6 +15,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class SocialAuthController extends Controller
 {
+    use \App\Http\Controllers\Auth\Concerns\ChallengesStaffOtp;
+
     protected array $allowedProviders = ['google', 'facebook'];
 
     public function redirect(string $provider): RedirectResponse
@@ -84,6 +86,10 @@ class SocialAuthController extends Controller
             $request->session()->put('login.2fa.remember', true);
 
             return redirect()->route('two-factor.challenge');
+        }
+
+        if ($challenge = $this->staffOtpChallenge($request, $user, true)) {
+            return $challenge;
         }
 
         Auth::login($user, true);

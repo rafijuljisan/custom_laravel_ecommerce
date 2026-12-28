@@ -167,6 +167,10 @@ Route::post('/webhooks/telegram', [\App\Http\Controllers\TelegramWebhookControll
     ->name('webhooks.telegram')
     ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
 
+Route::post('/webhooks/sms-gateway', [\App\Http\Controllers\SmsGatewayWebhookController::class, 'handle'])
+    ->name('webhooks.sms-gateway')
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
+
 // Web push service worker (must be served from the site root).
 Route::get('/firebase-messaging-sw.js', [\App\Http\Controllers\WebPushController::class, 'serviceWorker'])
     ->name('firebase.service-worker');
