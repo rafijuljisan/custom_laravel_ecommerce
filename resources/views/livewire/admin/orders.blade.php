@@ -388,6 +388,10 @@
                 </button>
             </div>
 
+            <div class="order-last w-full">
+                @include('livewire.admin.partials.wish-card-bar')
+            </div>
+
             {{-- Dispatch to courier --}}
             <div class="flex items-center gap-1.5">
                 <select wire:model.live="bulkDispatchCourier"
@@ -732,20 +736,28 @@
                             placeholder="Search product name…" autocomplete="off"
                             class="w-full h-10 px-3 mb-2 rounded-lg border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
 
-                        <div class="max-h-56 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
+                        <div class="max-h-80 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
                             @foreach ($productFilterSelected as $p)
-                                <label wire:key="drawer-pf-sel-{{ $p->id }}" class="flex items-start gap-2.5 px-3 py-2 bg-emerald-50 cursor-pointer">
+                                <label wire:key="drawer-pf-sel-{{ $p->id }}" class="flex items-center gap-2.5 px-3 py-2 bg-emerald-50 cursor-pointer">
                                     <input type="checkbox" wire:model.live="productFilter" value="{{ $p->id }}"
-                                        class="mt-0.5 w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0">
-                                    <span class="text-sm font-medium text-emerald-800 break-words">{{ $p->name }}</span>
+                                        class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0">
+                                    @include('livewire.admin.partials.product-thumb', ['product' => $p])
+                                    <span class="min-w-0 flex-1">
+                                        <span class="block text-sm font-medium text-emerald-800 break-words">{{ $p->name }}</span>
+                                        <span class="block text-xs font-semibold text-emerald-600 mt-0.5">৳{{ number_format($p->effective_price, 2) }}</span>
+                                    </span>
                                 </label>
                             @endforeach
 
                             @forelse ($productFilterOptions as $p)
-                                <label wire:key="drawer-pf-opt-{{ $p->id }}" class="flex items-start gap-2.5 px-3 py-2 hover:bg-slate-50 cursor-pointer">
+                                <label wire:key="drawer-pf-opt-{{ $p->id }}" class="flex items-center gap-2.5 px-3 py-2 hover:bg-slate-50 cursor-pointer">
                                     <input type="checkbox" wire:model.live="productFilter" value="{{ $p->id }}"
-                                        class="mt-0.5 w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0">
-                                    <span class="text-sm text-slate-600 break-words">{{ $p->name }}</span>
+                                        class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 shrink-0">
+                                    @include('livewire.admin.partials.product-thumb', ['product' => $p])
+                                    <span class="min-w-0 flex-1">
+                                        <span class="block text-sm text-slate-600 break-words">{{ $p->name }}</span>
+                                        <span class="block text-xs font-semibold text-slate-400 mt-0.5">৳{{ number_format($p->effective_price, 2) }}</span>
+                                    </span>
                                 </label>
                             @empty
                                 @if ($productFilterSelected->isEmpty())
@@ -885,11 +897,12 @@
     @if ($productFilterSelected->isNotEmpty())
         @php
             $statCards = [
-                'total'     => ['Total',     'bg-slate-50 border-slate-200 text-slate-800',       'text-slate-500'],
-                'delivered' => ['Delivered', 'bg-emerald-50 border-emerald-200 text-emerald-800', 'text-emerald-600'],
-                'pending'   => ['Pending',   'bg-amber-50 border-amber-200 text-amber-800',       'text-amber-600'],
-                'returned'  => ['Returned',  'bg-orange-50 border-orange-200 text-orange-800',    'text-orange-600'],
-                'cancelled' => ['Cancelled', 'bg-rose-50 border-rose-200 text-rose-800',          'text-rose-600'],
+                'total'      => ['Total',      'bg-slate-50 border-slate-200 text-slate-800',       'text-slate-500'],
+                'delivered'  => ['Delivered',  'bg-emerald-50 border-emerald-200 text-emerald-800', 'text-emerald-600'],
+                'in_courier' => ['In Courier', 'bg-indigo-50 border-indigo-200 text-indigo-800',    'text-indigo-600'],
+                'pending'    => ['Pending',    'bg-amber-50 border-amber-200 text-amber-800',       'text-amber-600'],
+                'returned'   => ['Returned',   'bg-orange-50 border-orange-200 text-orange-800',    'text-orange-600'],
+                'cancelled'  => ['Cancelled',  'bg-rose-50 border-rose-200 text-rose-800',          'text-rose-600'],
             ];
         @endphp
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2 bg-white border border-gray-100 rounded-2xl shadow-sm px-3 py-2.5">
@@ -1505,18 +1518,58 @@
                             </p>
                         @endforelse
 
-                        {{-- Add product --}}
-                        <div class="flex gap-2">
-                            <select wire:model="ic_add_product_id" class="flex-1 min-w-0 px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white">
-                                <option value="">Add a product…</option>
-                                @foreach ($icProducts as $product)
-                                    <option value="{{ $product->id }}">{{ $product->name }}</option>
-                                @endforeach
-                            </select>
-                            <button type="button" wire:click="addIcProduct"
-                                class="px-4 py-2.5 text-xs font-bold text-primary-700 bg-primary-50 hover:bg-primary-100 rounded-xl transition shrink-0">
-                                + Add
-                            </button>
+                        {{-- Add product (searchable picker with images) --}}
+                        <div wire:key="ic-product-picker" x-data="{ open: false }"
+                             x-on:click.outside="open = false"
+                             x-on:keydown.escape="open = false">
+                            <div class="relative">
+                                <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                                <input type="text" wire:model.live.debounce.300ms="ic_product_search"
+                                    x-on:focus="open = true; $nextTick(() => $refs.results.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))"
+                                    x-on:click="open = true"
+                                    x-on:input="open = true"
+                                    placeholder="Search product to add…" autocomplete="off"
+                                    class="w-full pl-10 pr-20 py-2.5 text-sm border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-primary-500">
+                                <span wire:loading wire:target="ic_product_search"
+                                    class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-gray-400">
+                                    Searching…
+                                </span>
+                            </div>
+
+                            @error('ic_add_product_id') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+
+                            <div x-ref="results" x-show="open" x-cloak
+                                 class="mt-2 max-h-72 overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-sm divide-y divide-gray-100">
+                                @forelse ($icProducts as $product)
+                                    @php
+                                        $inOrder  = (int) collect($ic_items)->where('product_id', $product->id)->sum('quantity');
+                                    @endphp
+                                    <button type="button" wire:key="ic-product-option-{{ $product->id }}"
+                                        wire:click="addIcProduct({{ $product->id }})"
+                                        wire:loading.attr="disabled" wire:target="addIcProduct"
+                                        x-on:click="open = false"
+                                        class="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-primary-50 focus:bg-primary-50 focus:outline-none transition disabled:opacity-60">
+                                        @include('livewire.admin.partials.product-thumb', ['product' => $product])
+                                        <span class="min-w-0 flex-1">
+                                            <span class="block text-sm font-bold text-gray-800 break-words">{{ $product->name }}</span>
+                                            <span class="block text-xs font-semibold text-primary-600 mt-0.5">৳{{ number_format($product->effective_price, 2) }}</span>
+                                        </span>
+                                        @if ($inOrder > 0)
+                                            <span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                Added × {{ $inOrder }}
+                                            </span>
+                                        @endif
+                                    </button>
+                                @empty
+                                    <p class="px-3 py-3 text-xs text-gray-400">
+                                        {{ trim($ic_product_search) !== '' ? 'No products match your search.' : 'No active products found.' }}
+                                    </p>
+                                @endforelse
+
+                                @if ($icProducts->count() >= 20)
+                                    <p class="px-3 py-2 text-[11px] text-gray-400">Showing the first 20. Type to narrow down.</p>
+                                @endif
+                            </div>
                         </div>
                     </div>
 

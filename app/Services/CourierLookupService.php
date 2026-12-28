@@ -89,59 +89,105 @@ class CourierLookupService
             return $cached;
         }
 
-        $errors    = [];
-        $steadfast = [];
-        $rating    = null;
-
-        // Steadfast runs first so the fraud check below reuses its fresh cache.
-        $steadfastService = app(SteadfastService::class);
-
-        if ($steadfastService->isConfigured()) {
-            try {
-                $steadfast = $steadfastService->history($phone, $fresh);
-            } catch (\Throwable $e) {
-                Log::warning('Fraud checker: Steadfast failed: ' . $e->getMessage());
-                $errors['steadfast'] = $e->getMessage();
-            }
-        }
+        $errors = [];
 
         if ($fresh) {
             app(CarrybeeHistoryService::class)->forget($phone);
         }
 
-        $fraud = app(FraudCheckService::class)->check($phone);
+        // Steadfast runs first so the fraud check reuses its fresh cache.
+        $steadfast = $this->steadfast($phone, $fresh, $errors);
+        $fraud     = app(FraudCheckService::class)->check($phone);
+        $rating    = $this->pathaoRating($phone, $fresh, $errors);
 
-        $ratings = app(PathaoRatingService::class);
-
-        if ($ratings->isConfigured()) {
-            if ($ratings->isPaused()) {
-                $errors['pathao'] = 'Pathao rating checks are paused. Try again later.';
-            } else {
-                try {
-                    $rating = $ratings->rating($phone, $fresh);
-                } catch (\Throwable $e) {
-                    Log::warning('Fraud checker: Pathao rating failed: ' . $e->getMessage());
-                    $errors['pathao'] = $e->getMessage();
-                }
-            }
-        }
-
-        $result = [
+        return $this->store($phone, [
             'fraud'         => $fraud['raw'],
             'status'        => $fraud['status'],
             'steadfast'     => $steadfast,
             'pathao_rating' => $rating,
             'errors'        => $errors,
             'checked_at'    => now()->toIso8601String(),
-        ];
+        ]);
+    }
 
-        $hasFailure = $errors !== []
-            || collect($fraud['raw'])->contains(fn ($row) => is_array($row) && isset($row['error']));
+    /** Checks one courier again and keeps the rest of $result. */
+    public function retry(array $result, string $phone, string $courier): array
+    {
+        unset($result['errors'][$courier]);
+
+        if ($courier === 'steadfast') {
+            $result['steadfast'] = $this->steadfast($phone, true, $result['errors']);
+        }
+
+        if ($courier === 'carrybee') {
+            app(CarrybeeHistoryService::class)->forget($phone);
+        }
+
+        $fraud = app(FraudCheckService::class)->recheck($phone, $courier, $result['fraud']);
+
+        $result['fraud']  = $fraud['raw'];
+        $result['status'] = $fraud['status'];
+
+        if ($courier === 'pathao') {
+            $result['pathao_rating'] = $this->pathaoRating($phone, true, $result['errors'])
+                ?? $result['pathao_rating'];
+        }
+
+        return $this->store($phone, $result);
+    }
+
+    private function steadfast(string $phone, bool $fresh, array &$errors): array
+    {
+        $service = app(SteadfastService::class);
+
+        if (! $service->isConfigured()) {
+            return [];
+        }
+
+        try {
+            return $service->history($phone, $fresh);
+        } catch (\Throwable $e) {
+            Log::warning('Fraud checker: Steadfast failed: ' . $e->getMessage());
+            $errors['steadfast'] = $e->getMessage();
+
+            return [];
+        }
+    }
+
+    private function pathaoRating(string $phone, bool $fresh, array &$errors): ?string
+    {
+        $ratings = app(PathaoRatingService::class);
+
+        if (! $ratings->isConfigured()) {
+            return null;
+        }
+
+        if ($ratings->isPaused()) {
+            $errors['pathao'] = 'Pathao rating checks are paused. Try again later.';
+
+            return null;
+        }
+
+        try {
+            return $ratings->rating($phone, $fresh);
+        } catch (\Throwable $e) {
+            Log::warning('Fraud checker: Pathao rating failed: ' . $e->getMessage());
+            $errors['pathao'] = $e->getMessage();
+
+            return null;
+        }
+    }
+
+    /** Failed results are cached briefly so they can be retried soon. */
+    private function store(string $phone, array $result): array
+    {
+        $failed = $result['errors'] !== []
+            || collect($result['fraud'])->contains(fn ($row) => is_array($row) && isset($row['error']));
 
         Cache::put(
             $this->key($phone),
             $result,
-            $hasFailure ? now()->addMinutes(self::ERROR_CACHE_MINUTES) : now()->addHours(self::CACHE_HOURS)
+            $failed ? now()->addMinutes(self::ERROR_CACHE_MINUTES) : now()->addHours(self::CACHE_HOURS)
         );
 
         return $result;

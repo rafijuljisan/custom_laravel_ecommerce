@@ -49,7 +49,7 @@
                     </div>
                 @endif
 
-                <x-admin.courier-report :report="$report" />
+                <x-admin.courier-report :report="$report" retry="retryCourier" />
             </div>
 
             @if ($shop)

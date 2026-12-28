@@ -57,7 +57,7 @@
         </div>
     @endif
 
-    <x-admin.courier-report :report="$report" />
+    <x-admin.courier-report :report="$report" retry="retryCourier" />
 
     @if ($pathaoShop !== null && $pathaoShop['total'] > 0)
         <p class="text-xs text-gray-600 bg-gray-50 border border-gray-100 rounded-lg px-3 py-2">

@@ -1,4 +1,4 @@
-@props(['report'])
+@props(['report', 'retry' => null])
 
 @php
     [$color, $textClass] = match ($report['level']) {
@@ -57,7 +57,7 @@
                         <th class="px-2 py-2.5 font-bold">ডেলিভারি হার</th>
                     </tr>
                 </thead>
-                @foreach ($report['rows'] as $row)
+                @foreach ($report['rows'] as $key => $row)
                     <tbody class="border-t border-gray-200">
                         <tr>
                             <td class="px-3 py-2.5 text-left">
@@ -85,13 +85,23 @@
                             @endif
                         </tr>
 
-                        @if (! empty($row['details']))
+                        @if (! empty($row['details']) || ($retry && $row['failed']))
                             <tr>
                                 <td colspan="5" class="px-3 pb-2.5 text-left">
-                                    <div class="flex flex-wrap gap-1">
+                                    <div class="flex flex-wrap items-center gap-1">
                                         @foreach ($row['details'] as $detail)
                                             <span class="px-1.5 py-0.5 rounded bg-gray-100 text-[10px] text-gray-600 break-all">{{ $detail }}</span>
                                         @endforeach
+
+                                        @if ($retry && $row['failed'])
+                                            <button type="button" wire:key="retry-{{ $key }}"
+                                                wire:click="{{ $retry }}('{{ $key }}')"
+                                                wire:loading.attr="disabled" wire:target="{{ $retry }}('{{ $key }}')"
+                                                class="ml-auto px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 disabled:opacity-60 text-[11px] font-bold text-amber-800">
+                                                <span wire:loading.remove wire:target="{{ $retry }}('{{ $key }}')">↻ Re-check {{ $row['label'] }}</span>
+                                                <span wire:loading wire:target="{{ $retry }}('{{ $key }}')">Checking…</span>
+                                            </button>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>

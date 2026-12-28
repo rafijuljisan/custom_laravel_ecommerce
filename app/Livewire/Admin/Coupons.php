@@ -2,68 +2,130 @@
 
 namespace App\Livewire\Admin;
 
-use Livewire\Component;
+use App\Livewire\Concerns\HandlesCardPrintOptions;
 use App\Models\Coupon;
+use App\Models\CouponCard;
+use App\Models\CouponCardBackground;
+use App\Models\Product;
+use App\Support\WishCard;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
+use Livewire\Component;
+use Livewire\WithFileUploads;
 
 #[Layout('components.layouts.admin')]
 #[Title('Manage Coupons')]
 class Coupons extends Component
 {
-    // Form fields
-    public $code = '';
-    public $type = 'fixed';
-    public $value = '';
-    public $min_spend = '';
-    public $expires_at = '';
-    public $is_active = true;
+    use WithFileUploads;
+    use HandlesCardPrintOptions;
 
-    // Edit state
-    public $editingId = null;
+    // Form fields
+    public $name       = '';
+    public $code       = '';
+    public $code_mode  = 'shared';
+    public $scope      = 'order';
+    public $type       = 'fixed';
+    public $value      = '';
+    public $min_spend  = '';
+    public $starts_at  = '';
+    public $expires_at = '';
+    public string $periodPreset = 'custom';
+    public $is_active  = true;
+    public array $productIds = [];
+    public string $productSearch = '';
+    public array $cardTexts = WishCard::DEFAULT_TEXTS;
+
+    // Edit, print and upload state
+    public $editingId  = null;
+    public $printingId = null;
+    public $quantity   = 10;
+    public $uploads    = [];
+
+    /** Fills the dates from today, e.g. for a shared code valid for 15 days. */
+    public function updatedPeriodPreset(string $value): void
+    {
+        if ($value !== 'custom' && array_key_exists($value, WishCard::PERIODS)) {
+            $this->starts_at  = today()->toDateString();
+            $this->expires_at = WishCard::periodEnd(today(), $value)->toDateString();
+        }
+    }
+
+    public function resetCardTexts(): void
+    {
+        $this->cardTexts = WishCard::DEFAULT_TEXTS;
+    }
 
     public function save()
     {
+        $this->code = strtoupper(trim($this->code));
+
         $this->validate([
-            'code' => 'required|string|max:50|unique:coupons,code,' . ($this->editingId ?? 'NULL'),
-            'type' => 'required|in:fixed,percent',
-            'value' => 'required|numeric|min:0',
-            'min_spend' => 'nullable|numeric|min:0',
-            'expires_at' => 'nullable|date',
-        ]);
+            'name'         => 'nullable|string|max:100',
+            'code'         => ['required', 'string', 'max:40', Rule::unique('coupons', 'code')->ignore($this->editingId)],
+            'code_mode'    => 'required|in:shared,unique',
+            'scope'        => 'required|in:order,products',
+            'type'         => 'required|in:fixed,percent',
+            'value'        => 'required|numeric|min:0.01' . ($this->type === 'percent' ? '|max:100' : ''),
+            'min_spend'    => 'nullable|numeric|min:0',
+            'starts_at'    => 'nullable|date',
+            'expires_at'   => 'nullable|date' . ($this->starts_at ? '|after_or_equal:starts_at' : ''),
+            'productIds'   => $this->scope === 'products' ? 'required|array|min:1' : 'array',
+            'productIds.*' => 'integer|exists:products,id',
+            'cardTexts.*'  => 'nullable|string|max:300',
+        ], ['productIds.required' => 'Select at least one product.']);
 
-        $data = [
-            'code'       => strtoupper($this->code),
-            'type'       => $this->type,
-            'value'      => $this->value,
-            'min_spend'  => $this->min_spend ?: null,
-            'expires_at' => $this->expires_at ?: null,
-            'is_active'  => $this->is_active,
-        ];
+        $coupon = $this->editingId ? Coupon::findOrFail($this->editingId) : new Coupon();
 
-        if ($this->editingId) {
-            Coupon::findOrFail($this->editingId)->update($data);
-            session()->flash('success', 'Coupon successfully updated!');
-        } else {
-            Coupon::create($data);
-            session()->flash('success', 'Coupon successfully created!');
+        if ($coupon->exists && $coupon->code_mode !== $this->code_mode && $coupon->cards()->exists()) {
+            $this->addError('code_mode', 'Cards were already printed, so the code type cannot change.');
+            return;
         }
 
+        DB::transaction(function () use ($coupon) {
+            $coupon->fill([
+                'name'       => $this->name ?: null,
+                'code'       => $this->code,
+                'code_mode'  => $this->code_mode,
+                'scope'      => $this->scope,
+                'type'       => $this->type,
+                'value'      => $this->value,
+                'min_spend'  => $this->min_spend ?: null,
+                'starts_at'  => $this->starts_at ?: null,
+                'expires_at' => $this->expires_at ?: null,
+                'is_active'  => $this->is_active,
+                'card_texts' => $this->cardTexts,
+            ])->save();
+
+            $coupon->products()->sync($this->scope === 'products' ? $this->productIds : []);
+        });
+
+        session()->flash('success', $this->editingId ? 'Coupon successfully updated!' : 'Coupon successfully created!');
         $this->resetForm();
     }
 
     public function edit(int $id)
     {
-        $coupon = Coupon::findOrFail($id);
+        $coupon = Coupon::with('products:id')->findOrFail($id);
 
+        $this->resetValidation();
+        $this->periodPreset = 'custom';
         $this->editingId  = $coupon->id;
+        $this->name       = (string) $coupon->name;
         $this->code       = $coupon->code;
+        $this->code_mode  = $coupon->code_mode;
+        $this->scope      = $coupon->scope;
         $this->type       = $coupon->type;
         $this->value      = $coupon->value;
         $this->min_spend  = $coupon->min_spend;
-        // Format date string for the HTML date input if it exists
-        $this->expires_at = $coupon->expires_at ? \Carbon\Carbon::parse($coupon->expires_at)->format('Y-m-d') : '';
+        $this->starts_at  = $coupon->starts_at?->format('Y-m-d') ?? '';
+        $this->expires_at = $coupon->expires_at?->format('Y-m-d') ?? '';
         $this->is_active  = $coupon->is_active;
+        $this->productIds = $coupon->products->pluck('id')->all();
+        $this->cardTexts  = array_merge(WishCard::DEFAULT_TEXTS, $coupon->card_texts ?? []);
     }
 
     public function cancelEdit()
@@ -71,23 +133,122 @@ class Coupons extends Component
         $this->resetForm();
     }
 
-    public function delete($id)
+    public function delete(int $id)
     {
         Coupon::findOrFail($id)->delete();
+
+        if ($this->printingId === $id) {
+            $this->printingId = null;
+        }
+
         session()->flash('success', 'Coupon deleted!');
+    }
+
+    public function addProduct(int $id): void
+    {
+        $this->productIds    = array_values(array_unique([...$this->productIds, $id]));
+        $this->productSearch = '';
+    }
+
+    public function removeProduct(int $id): void
+    {
+        $this->productIds = array_values(array_diff($this->productIds, [$id]));
+    }
+
+    public function updatedUploads(): void
+    {
+        $this->validate([
+            'uploads'   => 'array|max:10',
+            'uploads.*' => 'image|mimes:jpg,jpeg,png,webp|max:4096|dimensions:max_width=4000,max_height=4000',
+        ]);
+
+        foreach ($this->uploads as $file) {
+            CouponCardBackground::create([
+                'name' => pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME),
+                'path' => $file->store('coupon-cards', 'public'),
+            ]);
+        }
+
+        $this->uploads = [];
+        unset($this->cardBackgrounds);
+        session()->flash('success', 'Background uploaded!');
+    }
+
+    public function deleteBackground(int $id): void
+    {
+        $background = CouponCardBackground::findOrFail($id);
+        Storage::disk('public')->delete($background->path);
+        $background->delete();
+
+        if ((int) $this->cardBackground === $id) {
+            $this->cardBackground = '';
+        }
+
+        unset($this->cardBackgrounds);
+    }
+
+    public function openPrint(int $id): void
+    {
+        $this->printingId = $id;
+    }
+
+    public function printCards(bool $preview = false): void
+    {
+        $coupon = Coupon::findOrFail((int) $this->printingId);
+        $params = ['coupon' => $coupon->id] + $this->cardQuery();
+
+        if ($preview) {
+            $window  = $coupon->isUnique() ? $this->cardWindow() : ['starts_at' => null, 'expires_at' => null];
+            $params += ['preview' => 1, 'from' => $window['starts_at'], 'to' => $window['expires_at']];
+            $params['layout'] = 'single';
+        } else {
+            $this->validate(['quantity' => 'required|integer|min:1|max:300']);
+
+            if ($coupon->isUnique()) {
+                $window = $this->cardWindow();
+
+                if (! $window['expires_at'] && $coupon->status() === 'expired') {
+                    $this->addError('quantity', 'The coupon dates have passed. Choose a validity period.');
+                    return;
+                }
+
+                $ids = DB::transaction(fn () => collect(range(1, (int) $this->quantity))
+                    ->map(fn () => $coupon->cards()->create(['code' => CouponCard::generateCode($coupon->code)] + $window)->id)
+                    ->all());
+
+                $params += ['ids' => implode(',', $ids)];
+            } else {
+                $params += ['qty' => (int) $this->quantity];
+            }
+        }
+
+        $this->dispatch('open-new-tab', url: route('admin.coupons.cards.print', $params));
     }
 
     private function resetForm()
     {
-        $this->reset(['editingId', 'code', 'type', 'value', 'min_spend', 'expires_at']);
-        $this->type = 'fixed';
-        $this->is_active = true;
+        $this->reset([
+            'editingId', 'name', 'code', 'code_mode', 'scope', 'type', 'value', 'min_spend',
+            'starts_at', 'expires_at', 'periodPreset', 'is_active', 'productIds', 'productSearch', 'cardTexts',
+        ]);
+        $this->resetValidation();
     }
 
     public function render()
     {
+        $search = trim($this->productSearch);
+
         return view('livewire.admin.coupons', [
-            'coupons' => Coupon::latest()->get(),
+            'coupons'  => Coupon::withCount([
+                'cards',
+                'cards as used_cards_count' => fn ($q) => $q->whereNotNull('redeemed_order_id'),
+            ])->latest()->get(),
+            'selectedProducts' => Product::whereIn('id', $this->productIds)->get(['id', 'name']),
+            'productResults'   => mb_strlen($search) >= 2
+                ? Product::where('name', 'like', '%' . $search . '%')
+                    ->whereNotIn('id', $this->productIds)->limit(8)->get(['id', 'name'])
+                : collect(),
+            'printing' => $this->printingId ? Coupon::find($this->printingId) : null,
         ]);
     }
 }

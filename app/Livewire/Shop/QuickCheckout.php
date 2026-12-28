@@ -101,6 +101,11 @@ class QuickCheckout extends Component
     public bool  $submitting           = false;
     public string $hp_website          = '';
 
+    // --- Coupon ---
+    public string $coupon_code  = '';
+    public float  $discount     = 0;
+    public ?string $couponError = null;
+
     /** false = cart step, true = order form step */
     public bool $showForm = false;
 
@@ -110,12 +115,59 @@ class QuickCheckout extends Component
             return;
         }
 
+        // Pick up a coupon applied elsewhere (e.g. on the full checkout page)
+        $this->coupon_code = (string) session(\App\Services\CouponService::SESSION_KEY, '');
+        $this->couponError = null;
+
         $this->showForm = true;
     }
 
     public function backToCart(): void
     {
         $this->showForm = false;
+    }
+
+    // ---------------------------------------------------------------
+    // Coupon
+    // ---------------------------------------------------------------
+
+    public function applyCoupon(): void
+    {
+        $this->resetErrorBag('coupon_code');
+
+        $result = app(\App\Services\CouponService::class)->evaluate($this->coupon_code, app(CartService::class)->all());
+
+        if (! $result['ok']) {
+            session()->forget(\App\Services\CouponService::SESSION_KEY);
+            $this->couponError = $result['error'];
+            $this->discount    = 0;
+            $this->saveIncompleteOrder();
+            return;
+        }
+
+        session()->put(\App\Services\CouponService::SESSION_KEY, $result['code']);
+        $this->coupon_code = $result['code'];
+        $this->couponError = null;
+        $this->discount    = $result['discount'];
+
+        $this->recalculateShipping();
+        $this->saveIncompleteOrder();
+    }
+
+    /** Keeps the discount correct after any cart change. */
+    private function refreshCoupon(): void
+    {
+        $code = (string) session(\App\Services\CouponService::SESSION_KEY, '');
+
+        if ($code === '') {
+            $this->discount = 0;
+            return;
+        }
+
+        $result = app(\App\Services\CouponService::class)->evaluate($code, app(CartService::class)->all());
+
+        $this->discount    = $result['discount'] ?? 0;
+        $this->couponError = $result['error'] ?? null;
     }
 
     /**
@@ -181,9 +233,11 @@ public function mount(): void
 
     protected function ioCollectData(): array
     {
+        $this->refreshCoupon();
+
         $cart     = app(CartService::class)->all();
         $subtotal = app(CartService::class)->subtotal();
-        $total    = max(0, $subtotal + $this->shippingCharge);
+        $total    = max(0, $subtotal - $this->discount + $this->shippingCharge);
 
         return [
             'address'          => $this->shipping_address,
@@ -381,20 +435,33 @@ public function mount(): void
             $resolvedUserId = $resolution['user']->id;
         }
 
-        $this->submitting = true;
-
-        // Row-level lock note: unlike confirmPurchase() (which updates an
-        // EXISTING row and needed lockForUpdate to serialize concurrent
-        // updates), this path INSERTS a new Order — there's no existing row
-        // to lock. The $submitting flag above is the correct guard for this
-        // shape of race; a DB lock doesn't apply to a row that doesn't exist
-        // yet.
-
         $cart     = app(CartService::class)->all();
         $subtotal = app(CartService::class)->subtotal();
-        $total    = max(0, $subtotal + $this->shippingCharge);
 
-        $order = Order::create([
+        // Re-check the coupon against the final cart before charging.
+        $couponCode = (string) session(\App\Services\CouponService::SESSION_KEY, '');
+        $applied    = null;
+
+        if ($couponCode !== '') {
+            $applied = app(\App\Services\CouponService::class)->evaluate($couponCode, $cart);
+
+            if (! $applied['ok']) {
+                session()->forget(\App\Services\CouponService::SESSION_KEY);
+                $this->releaseRepeatOrderSlot();
+                $this->discount    = 0;
+                $this->couponError = $applied['error'];
+                $this->addError('coupon_code', $applied['error'] . ' Please review the total and place the order again.');
+                return;
+            }
+        }
+
+        // Set only after all early returns, so a rejected coupon never locks the button.
+        $this->submitting = true;
+
+        $this->discount = $applied['discount'] ?? 0;
+        $total          = max(0, $subtotal - $this->discount + $this->shippingCharge);
+
+        $attributes = [
             'user_id'          => $resolvedUserId,
             'fb_event_id'      => (string) Str::uuid(),
             'fbc'              => request()->cookie('_fbc'),
@@ -417,7 +484,18 @@ public function mount(): void
             'device_id'        => app(\App\Services\RepeatOrderGuard::class)->deviceId(),
             'user_agent'       => request()->userAgent(),
             ...\App\Services\TrafficSource::fromRequest(request()),
-        ]);
+        ];
+
+        $order = app(\App\Services\CouponService::class)->createOrder($attributes, $applied);
+
+        if (! $order) {
+            session()->forget(\App\Services\CouponService::SESSION_KEY);
+            $this->releaseRepeatOrderSlot();
+            $this->submitting = false;
+            $this->discount   = 0;
+            $this->addError('coupon_code', 'This coupon has just been used. Please review the total and place the order again.');
+            return;
+        }
 
         // Fraud check (non-blocking)
         try {
@@ -490,6 +568,10 @@ public function mount(): void
 
         $this->customerChoice = '';
 
+        session()->forget(\App\Services\CouponService::SESSION_KEY);
+        $this->coupon_code = '';
+        $this->discount    = 0;
+
         app(CartService::class)->clear();
         $this->dispatch('cart-updated');
         $this->dispatch('quick-order-placed');
@@ -524,9 +606,11 @@ public function mount(): void
 
     public function render()
     {
+        $this->refreshCoupon();
+
         $cart     = app(CartService::class)->all();
         $subtotal = app(CartService::class)->subtotal();
-        $total    = max(0, $subtotal + $this->shippingCharge);
+        $total    = max(0, $subtotal - $this->discount + $this->shippingCharge);
         $zones    = ShippingZone::active()->get();
 
         // Skipped on the form step so typing in the form never triggers this query

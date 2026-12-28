@@ -151,6 +151,7 @@ class Checkout extends Component
         }
         // Load checkout field settings once
         $this->loadFieldSettings();
+        $this->coupon_code = (string) session(\App\Services\CouponService::SESSION_KEY, '');
 
         if (app(CartService::class)->count() === 0) {
             redirect()->route('cart');
@@ -291,22 +292,39 @@ class Checkout extends Component
 
     public function applyCoupon(): void
     {
-        $this->couponError = null;
-        $coupon   = Coupon::where('code', strtoupper($this->coupon_code))->first();
-        $subtotal = app(CartService::class)->subtotal();
+        $result = app(\App\Services\CouponService::class)->evaluate($this->coupon_code, app(CartService::class)->all());
 
-        if (! $coupon || ! $coupon->isValid($subtotal)) {
-            $this->couponError = 'Invalid or expired coupon.';
+        if (! $result['ok']) {
+            session()->forget(\App\Services\CouponService::SESSION_KEY);
+            $this->couponError = $result['error'];
             $this->discount    = 0;
             return;
         }
 
-        $this->discount = $coupon->calculateDiscount($subtotal);
+        session()->put(\App\Services\CouponService::SESSION_KEY, $result['code']);
+        $this->couponError = null;
+        $this->discount    = $result['discount'];
 
         // Shipping might become free after coupon changes effective subtotal
         $this->recalculateShipping();
 
         $this->saveIncompleteOrder();
+    }
+
+    /** Keeps the discount correct after any cart change. */
+    private function refreshCoupon(): void
+    {
+        $code = (string) session(\App\Services\CouponService::SESSION_KEY, '');
+
+        if ($code === '') {
+            $this->discount = 0;
+            return;
+        }
+
+        $result = app(\App\Services\CouponService::class)->evaluate($code, app(CartService::class)->all());
+
+        $this->discount    = $result['discount'];
+        $this->couponError = $result['error'];
     }
 
     // ---------------------------------------------------------------
@@ -431,9 +449,27 @@ class Checkout extends Component
 
         $cart     = app(CartService::class)->all();
         $subtotal = app(CartService::class)->subtotal();
-        $total    = max(0, $subtotal - $this->discount + $this->shippingCharge);
+        // Re-check the coupon against the final cart before charging.
+        $couponCode = (string) session(\App\Services\CouponService::SESSION_KEY, '');
+        $applied    = null;
 
-        $order = Order::create([
+        if ($couponCode !== '') {
+            $applied = app(\App\Services\CouponService::class)->evaluate($couponCode, $cart);
+
+            if (! $applied['ok']) {
+                session()->forget(\App\Services\CouponService::SESSION_KEY);
+                $this->releaseRepeatOrderSlot();
+                $this->discount    = 0;
+                $this->couponError = $applied['error'];
+                $this->addError('customer_name', $applied['error'] . ' Please review the total and place the order again.');
+                return;
+            }
+        }
+
+        $this->discount = $applied['discount'] ?? 0;
+        $total          = max(0, $subtotal - $this->discount + $this->shippingCharge);
+
+        $attributes = [
             'user_id'          => $resolvedUserId,
             'fb_event_id'      => (string) Str::uuid(),
             'fbc'              => request()->cookie('_fbc'),
@@ -460,7 +496,17 @@ class Checkout extends Component
             'device_id'        => app(\App\Services\RepeatOrderGuard::class)->deviceId(),
             'user_agent'       => request()->userAgent(),
             ...\App\Services\TrafficSource::fromRequest(request()),
-        ]);
+        ];
+
+        $order = app(\App\Services\CouponService::class)->createOrder($attributes, $applied);
+
+        if (! $order) {
+            session()->forget(\App\Services\CouponService::SESSION_KEY);
+            $this->releaseRepeatOrderSlot();
+            $this->discount = 0;
+            $this->addError('customer_name', 'This coupon has just been used. Please review the total and place the order again.');
+            return;
+        }
 
         // ── Fraud check (non-blocking) ──────────────────────────────────────
         try {
@@ -538,6 +584,7 @@ class Checkout extends Component
 
         $this->customerChoice = '';
 
+        session()->forget(\App\Services\CouponService::SESSION_KEY);
         app(CartService::class)->clear();
         $this->dispatch('cart-updated');
 
@@ -575,6 +622,7 @@ class Checkout extends Component
 
     public function render()
     {
+        $this->refreshCoupon();
         $cart     = app(CartService::class)->all();
         $subtotal = app(CartService::class)->subtotal();
         $total    = max(0, $subtotal - $this->discount + $this->shippingCharge);

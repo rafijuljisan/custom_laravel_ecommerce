@@ -878,7 +878,26 @@ class OrderShow extends Component
 
         session()->flash('success', 'Courier report updated.');
     }
+    public function retryCourier(string $courier): void
+    {
+        abort_unless(auth()->user()->can('orders.edit'), 403);
 
+        try {
+            $ok = app(\App\Services\OrderCourierCheckService::class)->retry($this->findOrder(), $courier);
+        } catch (\DomainException $e) {
+            session()->flash('error', $e->getMessage());
+            return;
+        } catch (\Throwable $e) {
+            Log::error('Courier re-check failed', ['order' => $this->orderId, 'error' => $e->getMessage()]);
+            session()->flash('error', 'Could not re-check this courier. Please try again.');
+            return;
+        }
+
+        session()->flash(
+            $ok ? 'success' : 'error',
+            ucfirst($courier) . ($ok ? ' updated.' : ' still fails. See the message in its row.')
+        );
+    }
     public function recheckSteadfastHistory(): void
     {
         $order = $this->findOrder();

@@ -51,6 +51,32 @@ class FraudChecker extends Component
             $this->runCheck($this->checkedPhone, true);
         }
     }
+    public function retryCourier(string $courier): void
+    {
+        abort_unless(auth()->user()->can(self::PERMISSION), 403);
+
+        if ($this->result === null) {
+            return;
+        }
+
+        $this->resetValidation();
+        $service = app(CourierLookupService::class);
+
+        if ($wait = $service->retryAfter(auth()->id(), $this->checkedPhone, true)) {
+            $this->addError('phone', "Too many checks. Try again in {$wait} seconds.");
+            return;
+        }
+
+        try {
+            set_time_limit(60);
+            $this->result = $service->retry($this->result, $this->checkedPhone, $courier);
+        } catch (\DomainException $e) {
+            $this->addError('phone', $e->getMessage());
+        } catch (\Throwable $e) {
+            Log::error('Courier re-check failed', ['courier' => $courier, 'error' => $e->getMessage()]);
+            $this->addError('phone', 'Could not re-check this courier. Please try again.');
+        }
+    }
 
     private function runCheck(string $input, bool $fresh): void
     {

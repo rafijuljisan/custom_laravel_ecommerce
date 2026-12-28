@@ -1,134 +1,240 @@
-<div class="space-y-6">
+<div class="space-y-6" x-data x-on:open-new-tab.window="window.open($event.detail.url, '_blank')">
+    @php
+        $input = 'w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 transition';
+        $label = 'block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1.5';
+        $badges = [
+            'active'    => 'bg-green-50 text-green-700 border-green-200',
+            'scheduled' => 'bg-blue-50 text-blue-700 border-blue-200',
+            'expired'   => 'bg-red-50 text-red-700 border-red-200',
+            'inactive'  => 'bg-gray-100 text-gray-500 border-gray-200',
+        ];
+    @endphp
 
     <div>
-        <h1 class="text-2xl font-bold text-gray-900">Coupons</h1>
-        <p class="text-sm text-gray-500 mt-0.5">Manage promotional codes and discounts</p>
+        <h1 class="text-2xl font-bold text-gray-900">Coupons &amp; Wish Cards</h1>
+        <p class="text-sm text-gray-500 mt-0.5">Manage promotional codes and print thank-you cards</p>
     </div>
 
-    {{-- Flash Messages (floating toast, top-right) --}}
     <x-admin.flash-toast />
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-        <!-- Form (Left Column) -->
-        <div class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100 col-span-1 h-fit">
-            <h2 class="text-lg font-bold text-gray-900 mb-5 flex items-center gap-2">
-                @if($editingId)
-                    <span class="w-2 h-2 rounded-full bg-amber-500"></span> Edit Coupon
-                @else
-                    <span class="w-2 h-2 rounded-full bg-primary-600"></span> Create New Coupon
-                @endif
-            </h2>
+        <div class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100 h-fit">
+            <h2 class="text-lg font-bold text-gray-900 mb-5">{{ $editingId ? 'Edit Coupon' : 'Create New Coupon' }}</h2>
 
             <form wire:submit="save" class="space-y-4">
                 <div>
-                    <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Coupon Code</label>
-                    <input type="text" wire:model="code" class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition uppercase font-mono tracking-widest" placeholder="e.g. EID2026">
-                    @error('code') <span class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</span> @enderror
+                    <label class="{{ $label }}">Campaign Name (optional)</label>
+                    <input type="text" wire:model="name" class="{{ $input }}" placeholder="e.g. Eid thank-you">
+                    @error('name') <span class="text-red-500 text-xs font-bold">{{ $message }}</span> @enderror
                 </div>
 
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Type</label>
-                        <select wire:model="type" class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition font-medium">
+                        <label class="{{ $label }}">Code Type</label>
+                        <select wire:model.live="code_mode" class="{{ $input }}">
+                            <option value="shared">One shared code</option>
+                            <option value="unique">Single-use per card</option>
+                        </select>
+                        @error('code_mode') <span class="text-red-500 text-xs font-bold">{{ $message }}</span> @enderror
+                    </div>
+                    <div>
+                        <label class="{{ $label }}">{{ $code_mode === 'unique' ? 'Code Prefix' : 'Coupon Code' }}</label>
+                        <input type="text" wire:model="code" class="{{ $input }} uppercase font-mono" placeholder="EID2026">
+                        @error('code') <span class="text-red-500 text-xs font-bold">{{ $message }}</span> @enderror
+                    </div>
+                    <div>
+                        <label class="{{ $label }}">Discount Type</label>
+                        <select wire:model.live="type" class="{{ $input }}">
                             <option value="fixed">Fixed (৳)</option>
                             <option value="percent">Percent (%)</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Discount Value</label>
-                        <input type="number" step="0.01" wire:model="value" class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition">
-                        @error('value') <span class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</span> @enderror
+                        <label class="{{ $label }}">Discount Value</label>
+                        <input type="number" step="0.01" wire:model="value" class="{{ $input }}">
+                        @error('value') <span class="text-red-500 text-xs font-bold">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="col-span-2">
+                        <label class="{{ $label }}">Validity Period</label>
+                        <select wire:model.live="periodPreset" class="{{ $input }}">
+                            @foreach (\App\Support\WishCard::PERIODS as $key => $title)
+                                <option value="{{ $key }}">{{ $key === 'custom' ? $title : $title . ' from today' }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="{{ $label }}">Start Date</label>
+                        <input type="date" wire:model="starts_at" x-on:input="$wire.periodPreset = 'custom'" class="{{ $input }}">
+                        @error('starts_at') <span class="text-red-500 text-xs font-bold">{{ $message }}</span> @enderror
+                    </div>
+                    <div>
+                        <label class="{{ $label }}">End Date</label>
+                        <input type="date" wire:model="expires_at" x-on:input="$wire.periodPreset = 'custom'" class="{{ $input }}">
+                        @error('expires_at') <span class="text-red-500 text-xs font-bold">{{ $message }}</span> @enderror
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Minimum Spend (৳) <span class="text-gray-400 lowercase normal-case">- Optional</span></label>
-                    <input type="number" step="0.01" wire:model="min_spend" class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition">
+                    <label class="{{ $label }}">Minimum Spend (৳, optional)</label>
+                    <input type="number" step="0.01" wire:model="min_spend" class="{{ $input }}">
+                    @error('min_spend') <span class="text-red-500 text-xs font-bold">{{ $message }}</span> @enderror
                 </div>
 
                 <div>
-                    <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Expiry Date <span class="text-gray-400 lowercase normal-case">- Optional</span></label>
-                    <input type="date" wire:model="expires_at" class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 bg-gray-50 focus:bg-white transition">
+                    <label class="{{ $label }}">Applies To</label>
+                    <select wire:model.live="scope" class="{{ $input }}">
+                        <option value="order">Whole order</option>
+                        <option value="products">Selected products only</option>
+                    </select>
                 </div>
 
-                <div class="flex items-center justify-between px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl mt-2">
-                    <span class="text-sm font-bold text-gray-700">Status</span>
-                    <button type="button" wire:click="$toggle('is_active')" class="relative inline-flex h-5 w-9 rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none cursor-pointer {{ $is_active ? 'bg-primary-600' : 'bg-gray-300' }}">
-                        <span class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 {{ $is_active ? 'translate-x-4' : 'translate-x-0' }}"></span>
-                    </button>
-                </div>
+                @if ($scope === 'products')
+                    <div class="space-y-2">
+                        <input type="text" wire:model.live.debounce.300ms="productSearch" class="{{ $input }}" placeholder="Search products…">
 
-                <div class="flex gap-3 pt-2">
-                    @if($editingId)
-                        <button type="button" wire:click="cancelEdit" class="flex-1 py-2.5 px-4 border border-gray-200 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-50 transition shadow-sm">
-                            Cancel
-                        </button>
+                        @foreach ($productResults as $product)
+                            <button type="button" wire:key="result-{{ $product->id }}" wire:click="addProduct({{ $product->id }})"
+                                class="block w-full text-left text-xs px-3 py-2 rounded-lg border border-gray-100 hover:bg-primary-50">
+                                + {{ $product->name }}
+                            </button>
+                        @endforeach
+
+                        <div class="flex flex-wrap gap-1.5">
+                            @foreach ($selectedProducts as $product)
+                                <button type="button" wire:key="picked-{{ $product->id }}" wire:click="removeProduct({{ $product->id }})"
+                                    class="text-xs font-bold bg-primary-50 text-primary-700 rounded-lg px-2 py-1">
+                                    {{ $product->name }} ×
+                                </button>
+                            @endforeach
+                        </div>
+                        @error('productIds') <span class="text-red-500 text-xs font-bold">{{ $message }}</span> @enderror
+                    </div>
+                @endif
+
+                <details class="border border-gray-200 rounded-xl p-4">
+                    <summary class="text-sm font-bold text-gray-700 cursor-pointer">Card text</summary>
+                    <div class="space-y-3 mt-3">
+                        <p class="text-[11px] text-gray-400 break-words">
+                            {customer_name} {store_name} {discount} {start_date} {end_date} {period} {today} {code} {min_spend} {products}
+                        </p>
+                        <button type="button" wire:click="resetCardTexts" class="text-xs font-bold text-primary-600">Reset to default text</button>
+                        @foreach (['headline' => 'Headline', 'message' => 'Message', 'footer' => 'Footer', 'badge_label' => 'Badge label', 'code_label' => 'Code label'] as $key => $title)
+                            <div>
+                                <label class="{{ $label }}">{{ $title }}</label>
+                                <textarea wire:model="cardTexts.{{ $key }}" rows="{{ $key === 'message' ? 4 : 1 }}" class="{{ $input }}"></textarea>
+                                @error('cardTexts.' . $key) <span class="text-red-500 text-xs font-bold">{{ $message }}</span> @enderror
+                            </div>
+                        @endforeach
+                    </div>
+                </details>
+
+                <label class="flex items-center justify-between px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl">
+                    <span class="text-sm font-bold text-gray-700">Active</span>
+                    <input type="checkbox" wire:model="is_active" class="rounded border-gray-300 text-primary-600">
+                </label>
+
+                <div class="flex gap-3">
+                    @if ($editingId)
+                        <button type="button" wire:click="cancelEdit" class="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm font-bold text-gray-600">Cancel</button>
                     @endif
-                    <button type="submit" class="flex-1 py-2.5 px-4 border border-transparent rounded-xl shadow-sm text-sm font-bold text-white bg-primary-600 hover:bg-primary-700 transition">
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-primary-600 hover:bg-primary-700">
                         {{ $editingId ? 'Save Changes' : 'Create Coupon' }}
                     </button>
                 </div>
             </form>
         </div>
 
-        <!-- Coupons Table (Right Columns) -->
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 col-span-1 lg:col-span-2 overflow-hidden">
-            <div class="overflow-x-auto">
+        <div class="lg:col-span-2 space-y-6">
+
+            @if ($printing)
+                <div class="bg-primary-50 border border-primary-200 rounded-2xl p-5 space-y-3">
+                    <div class="flex justify-between items-center">
+                        <h2 class="font-bold text-gray-900">Print cards: {{ $printing->name ?: $printing->code }}</h2>
+                        <button type="button" wire:click="$set('printingId', null)" class="text-xs font-bold text-gray-500">Close</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        @include('livewire.admin.partials.card-print-options')
+                    </div>
+                    @if ($printing->isUnique())
+                        @include('livewire.admin.partials.card-period-options')
+                    @else
+                        <p class="text-[11px] text-gray-500">Shared code: every card uses the dates saved on the coupon.</p>
+                    @endif
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label class="text-xs font-bold text-gray-600">Quantity</label>
+                        <input type="number" min="1" max="300" wire:model="quantity" class="w-24 rounded-lg border border-gray-200 px-2 py-2 text-xs">
+                        <button type="button" wire:click="printCards(true)" class="px-4 py-2 rounded-lg bg-white border border-gray-200 text-xs font-bold">Preview one</button>
+                        <button type="button" wire:click="printCards" wire:loading.attr="disabled" wire:target="printCards"
+                            class="px-4 py-2 rounded-lg bg-primary-600 text-white text-xs font-bold">Print cards</button>
+                    </div>
+                    @error('quantity') <span class="text-red-500 text-xs font-bold">{{ $message }}</span> @enderror
+                    @if ($printing->isUnique())
+                        <p class="text-[11px] text-gray-500">Each “Print cards” click creates new single-use codes.</p>
+                    @endif
+                </div>
+            @endif
+
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-x-auto">
                 <table class="min-w-full divide-y divide-gray-100">
                     <thead class="bg-gray-50/50">
                         <tr>
-                            <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Code</th>
-                            <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Discount</th>
-                            <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Conditions</th>
-                            <th class="px-6 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-wider">Status</th>
-                            <th class="px-6 py-4 text-right text-xs font-bold text-gray-400 uppercase tracking-wider">Action</th>
+                            @foreach (['Coupon', 'Discount', 'Validity', 'Status', 'Action'] as $heading)
+                                <th class="px-4 py-3 text-left text-xs font-bold text-gray-400 uppercase">{{ $heading }}</th>
+                            @endforeach
                         </tr>
                     </thead>
-                    <tbody class="bg-white divide-y divide-gray-50">
+                    <tbody class="divide-y divide-gray-50">
                         @forelse ($coupons as $coupon)
-                            <tr class="hover:bg-gray-50 transition-colors {{ $editingId === $coupon->id ? 'bg-primary-50/50' : '' }}">
-                                <td class="px-6 py-4 whitespace-nowrap">
-                                    <span class="px-3 py-1.5 bg-gray-100 text-gray-900 font-bold text-sm rounded-lg border border-gray-200 tracking-widest font-mono shadow-sm">
-                                        {{ $coupon->code }}
-                                    </span>
+                            <tr wire:key="coupon-{{ $coupon->id }}" class="hover:bg-gray-50">
+                                <td class="px-4 py-3">
+                                    <span class="font-mono font-bold text-sm bg-gray-100 rounded-lg px-2 py-1">{{ $coupon->code }}</span>
+                                    <div class="text-[11px] text-gray-500 mt-1">
+                                        {{ $coupon->isUnique() ? "Single-use · {$coupon->used_cards_count}/{$coupon->cards_count} used" : 'Shared' }}
+                                        {{ $coupon->scope === 'products' ? '· Selected products' : '' }}
+                                    </div>
                                 </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-black text-primary-600">
-                                    @if($coupon->type === 'fixed')
-                                        ৳{{ number_format($coupon->value, 2) }}
-                                    @else
-                                        {{ number_format($coupon->value, 0) }}%
-                                    @endif
+                                <td class="px-4 py-3 text-sm font-black text-primary-600 whitespace-nowrap">
+                                    {{ $coupon->type === 'percent' ? (float) $coupon->value . '%' : '৳' . number_format($coupon->value, 2) }}
                                 </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-xs text-gray-500 space-y-1">
-                                    <div>Min Spend: <span class="font-bold text-gray-900">{{ $coupon->min_spend ? '৳'.number_format($coupon->min_spend, 2) : 'None' }}</span></div>
-                                    <div>Expires: <span class="font-bold text-gray-900">{{ $coupon->expires_at ? \Carbon\Carbon::parse($coupon->expires_at)->format('d M Y') : 'Never' }}</span></div>
+                                <td class="px-4 py-3 text-xs text-gray-600 whitespace-nowrap">
+                                    {{ $coupon->starts_at?->format('d M Y') ?? 'Now' }} – {{ $coupon->expires_at?->format('d M Y') ?? 'Never' }}
+                                    <div>Min: {{ $coupon->min_spend ? '৳' . number_format($coupon->min_spend, 2) : 'None' }}</div>
                                 </td>
-                                <td class="px-6 py-4 whitespace-nowrap">
-                                    @if($coupon->is_active && (!$coupon->expires_at || \Carbon\Carbon::parse($coupon->expires_at)->isFuture()))
-                                        <span class="px-2.5 py-1 inline-flex text-[10px] font-bold uppercase tracking-wider rounded-full bg-green-50 text-green-700 border border-green-200">Active</span>
-                                    @else
-                                        <span class="px-2.5 py-1 inline-flex text-[10px] font-bold uppercase tracking-wider rounded-full bg-red-50 text-red-700 border border-red-200">Expired / Inactive</span>
-                                    @endif
+                                <td class="px-4 py-3">
+                                    <span class="px-2 py-1 text-[10px] font-bold uppercase rounded-full border {{ $badges[$coupon->status()] }}">{{ $coupon->status() }}</span>
                                 </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-right space-x-2">
-                                    <button wire:click="edit({{ $coupon->id }})" class="text-xs text-primary-600 hover:text-white font-bold bg-primary-50 hover:bg-primary-600 px-3 py-1.5 rounded-lg transition shadow-sm">Edit</button>
-                                    <button wire:click="delete({{ $coupon->id }})" wire:confirm="Delete this coupon permanently?" class="text-xs text-red-500 hover:text-red-700 font-bold px-2 py-1.5 transition hover:underline">Delete</button>
+                                <td class="px-4 py-3 whitespace-nowrap space-x-2 text-xs font-bold">
+                                    <button type="button" wire:click="openPrint({{ $coupon->id }})" class="text-emerald-600">Cards</button>
+                                    <button type="button" wire:click="edit({{ $coupon->id }})" class="text-primary-600">Edit</button>
+                                    <button type="button" wire:click="delete({{ $coupon->id }})" wire:confirm="Delete this coupon and all its printed codes?" class="text-red-500">Delete</button>
                                 </td>
                             </tr>
                         @empty
-                            <tr>
-                                <td colspan="5" class="px-6 py-12 text-center">
-                                    <div class="w-12 h-12 bg-gray-50 border border-gray-100 rounded-xl flex items-center justify-center mx-auto mb-3">
-                                        <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
-                                    </div>
-                                    <p class="text-gray-900 font-bold text-sm">No coupons found.</p>
-                                    <p class="text-gray-500 text-xs mt-1">Create your first promo code using the form on the left.</p>
-                                </td>
-                            </tr>
+                            <tr><td colspan="5" class="px-6 py-12 text-center text-sm text-gray-500">No coupons found.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+                <h2 class="font-bold text-gray-900 mb-3">Card backgrounds</h2>
+                <input type="file" wire:model="uploads" multiple accept="image/png,image/jpeg,image/webp" class="text-xs">
+                <p wire:loading wire:target="uploads" class="text-xs text-gray-500 mt-1">Uploading…</p>
+                @error('uploads') <p class="text-red-500 text-xs font-bold">{{ $message }}</p> @enderror
+                @error('uploads.*') <p class="text-red-500 text-xs font-bold">{{ $message }}</p> @enderror
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
+                    @foreach ($this->cardBackgrounds as $background)
+                        <div wire:key="bg-{{ $background->id }}">
+                            <button type="button" wire:click="$set('cardBackground', '{{ $background->id }}')" title="Use this background"
+                                class="block w-full rounded-xl overflow-hidden border-4 {{ (string) $cardBackground === (string) $background->id ? 'border-primary-600' : 'border-transparent' }}">
+                                <img src="{{ Storage::disk('public')->url($background->path) }}" alt="{{ $background->name }}" class="w-full h-24 object-cover">
+                            </button>
+                            <button type="button" wire:click="deleteBackground({{ $background->id }})" wire:confirm="Delete this background?" class="text-[11px] font-bold text-red-500 mt-1">Delete</button>
+                        </div>
+                    @endforeach
+                </div>
             </div>
         </div>
     </div>

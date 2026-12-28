@@ -391,6 +391,18 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
 .sum-row { display: flex; justify-content: space-between; padding: .55rem 0; border-bottom: 1px dashed #B9C3D3; }
 .sum-row.grand { border: 0; padding-top: 1rem; font-family: var(--serif); font-size: 1.6rem; color: var(--sea); }
 .sum-col .btn { margin-top: 18px; }
+.coupon { margin-bottom: 12px; background: #fff; border: 1.5px solid var(--line); border-radius: 3px; }
+.coupon summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 48px; padding: .6rem .9rem; font-weight: 600; font-size: .94rem; }
+.coupon summary::-webkit-details-marker { display: none; }
+.coupon summary::after { content: ""; width: 9px; height: 9px; margin-right: 4px; border-right: 2px solid var(--sea-2); border-bottom: 2px solid var(--sea-2); transform: rotate(45deg); transition: transform .2s; flex-shrink: 0; }
+.coupon[open] summary::after { transform: rotate(225deg); }
+.coupon-body { padding: 0 .9rem .9rem; }
+.coupon-row { display: flex; gap: 8px; }
+.coupon-row input { flex: 1; min-width: 0; text-transform: uppercase; }
+.coupon-btn { padding: 0 1.1rem; border: 0; border-radius: 3px; background: var(--sea); color: #fff; font-weight: 600; cursor: pointer; }
+.coupon-btn:disabled { opacity: .6; cursor: wait; }
+.coupon-msg { font-size: .88rem; font-weight: 600; color: var(--masala); margin-top: 6px; }
+.coupon-msg.ok { color: #157A3C; }
 .cod { text-align: center; font-size: .9rem; color: var(--muted); margin-top: 12px; }
 .err { color: var(--masala); font-weight: 600; margin-top: 14px; }
 .conflict { margin-top: 12px; padding: 1rem; background: #fff; border: 1.5px solid var(--sea); color: var(--ink); font-weight: 400; }
@@ -709,7 +721,18 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
             </select>
           </div>
           <p class="sum-gift">আপনি পাচ্ছেন <b id="giftCount">১</b>টি নিশ্চিত উপহার</p>
+          <details class="coupon" id="couponBox">
+            <summary><span>কুপন কোড যদি থাকে <i class="opt">(ঐচ্ছিক)</i></span></summary>
+            <div class="coupon-body">
+              <div class="coupon-row">
+                <input type="text" id="couponCode" name="coupon_code" maxlength="50" autocomplete="off" placeholder="কুপন কোড লিখুন" aria-label="কুপন কোড">
+                <button type="button" id="couponBtn" class="coupon-btn">প্রয়োগ</button>
+              </div>
+              <p id="couponMsg" class="coupon-msg" role="status"></p>
+            </div>
+          </details>
           <div class="sum-row"><span>পণ্যের মূল্য</span><span id="subtotalAmount">{{ $money($price) }}</span></div>
+          <div class="sum-row" id="discountRow" style="display:none"><span>ছাড়</span><span id="discountAmount"></span></div>
           <div class="sum-row"><span>ডেলিভারি চার্জ</span><span id="shippingAmount">{{ $productFreeShipping ? 'ফ্রি' : '—' }}</span></div>
           <div class="sum-row grand"><span>সর্বমোট</span><span id="totalAmount">{{ $money($price) }}</span></div>
 
@@ -839,6 +862,9 @@ $$('.wa, .wa-float').forEach(el => el.addEventListener('click', () => {
 
 // ── Price / shipping ──
 const qtyEl = $('#qty');
+let appliedCoupon = '';
+let couponDiscount = 0;
+const moneyExact = n => '৳' + n.toLocaleString('bn-BD', { maximumFractionDigits: 2 });
 function selectedZone() {
     const c = $('input[name=shipping_zone_id]:checked');
     if (!c) return { base: 0, perkg: 0, freeAbove: null };
@@ -860,11 +886,74 @@ function recalc() {
     $('#giftCount').textContent = bn(qty);
     $('#subtotalAmount').textContent = money(subtotal);
     $('#shippingAmount').textContent = shipping === 0 ? 'ফ্রি' : money(shipping);
-    $('#totalAmount').textContent = money(subtotal + shipping);
+    $('#discountRow').style.display = couponDiscount > 0 ? 'flex' : 'none';
+    $('#discountAmount').textContent = '−' + moneyExact(couponDiscount);
+    $('#totalAmount').textContent = moneyExact(Math.max(0, subtotal - couponDiscount + shipping));
 }
 qtyEl.addEventListener('change', recalc);
 $$('input[name=shipping_zone_id]').forEach(i => i.addEventListener('change', recalc));
 recalc();
+
+// ── Coupon ──
+const couponInput = $('#couponCode');
+const couponBtn = $('#couponBtn');
+const couponMsg = $('#couponMsg');
+let couponRequest = 0;
+
+function setCouponState(code, discount, message) {
+    appliedCoupon = code;
+    couponDiscount = discount;
+    couponMsg.textContent = message;
+    couponMsg.classList.toggle('ok', code !== '');
+    // Open the dropdown on errors so the message is never hidden
+    if (message && !code) $('#couponBox').open = true;
+    recalc();
+}
+
+function clearCoupon() {
+    couponRequest++; // ignore any reply still on its way
+    couponBtn.disabled = false;
+    setCouponState('', 0, '');
+}
+
+async function applyCoupon() {
+    clearCoupon();
+    const code = couponInput.value.trim();
+    if (!code) return true;
+
+    const requestId = couponRequest;
+    couponBtn.disabled = true;
+
+    try {
+        const res = await postJson('{{ route('achar.coupon') }}', {
+            coupon_code: code,
+            quantity: parseInt(qtyEl.value, 10) || 1,
+        });
+        const data = await res.json();
+        if (requestId !== couponRequest) return false;
+
+        if (!res.ok || !data.ok) {
+            setCouponState('', 0, data.message || 'কুপনটি প্রয়োগ করা যায়নি।');
+            return false;
+        }
+
+        couponInput.value = data.code;
+        setCouponState(data.code, data.discount, '✓ কুপন প্রয়োগ হয়েছে');
+        return true;
+    } catch (e) {
+        if (requestId === couponRequest) setCouponState('', 0, 'কুপনটি যাচাই করা যায়নি, আবার চেষ্টা করুন।');
+        return false;
+    } finally {
+        if (requestId === couponRequest) couponBtn.disabled = false;
+    }
+}
+
+couponBtn.addEventListener('click', applyCoupon);
+couponInput.addEventListener('input', clearCoupon);
+couponInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); applyCoupon(); }
+});
+qtyEl.addEventListener('change', applyCoupon);
 
 // ── Incomplete-order autosave (debounced; needs name + phone) ──
 let autosaveTimer = null;
@@ -888,6 +977,14 @@ async function submitOrder(customerChoice) {
     errorMsg.replaceChildren();
     errorMsg.style.display = 'none';
 
+    // A code typed but not applied is checked first, so the customer is never charged unexpectedly.
+    if (couponInput.value.trim() && !appliedCoupon && !(await applyCoupon())) {
+        errorMsg.textContent = 'কুপন কোডটি ঠিক করুন অথবা মুছে দিয়ে অর্ডার করুন।';
+        errorMsg.style.display = 'block';
+        resetSubmit();
+        return;
+    }
+
     if (!currentEventId) currentEventId = newEventId();
 
     const payload = Object.fromEntries(new FormData($('#orderForm')));
@@ -904,6 +1001,7 @@ async function submitOrder(customerChoice) {
         }
         if (!res.ok) {
             const err = await res.json();
+            if (err.coupon_error) setCouponState('', 0, err.message);
             throw new Error(err.message || 'Something went wrong');
         }
         const data = await res.json();

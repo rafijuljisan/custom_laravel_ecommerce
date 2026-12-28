@@ -150,6 +150,39 @@
                     @endif
                 </form>
 
+                {{-- Coupon — collapsed by default --}}
+                <div x-data="{ showCoupon: {{ $discount > 0 ? 'true' : 'false' }} }" class="mt-4" wire:key="quick-coupon">
+                    <button type="button" @click="showCoupon = !showCoupon"
+                            class="flex items-center gap-1.5 text-xs font-bold text-primary-600 hover:text-primary-700 transition">
+                        <span x-text="showCoupon ? 'Hide coupon code' : 'Have a coupon code?'"></span>
+                        <svg class="w-3 h-3 transition-transform duration-200" :class="showCoupon && 'rotate-180'"
+                             fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+
+                    <div x-show="showCoupon" x-transition.duration.150ms class="flex gap-2 mt-2.5" style="display: none;">
+                        <input type="text" wire:model="coupon_code" wire:keydown.enter.prevent="applyCoupon"
+                               placeholder="Coupon code"
+                               class="flex-1 min-w-0 rounded-xl border border-gray-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500 uppercase font-medium">
+                        <button type="button" wire:click="applyCoupon"
+                                wire:loading.attr="disabled"
+                                wire:target="applyCoupon"
+                                class="bg-gray-900 text-white text-xs font-bold px-4 py-2 rounded-xl hover:bg-gray-800 disabled:opacity-60 transition shrink-0">
+                            Apply
+                        </button>
+                    </div>
+
+                    @if ($couponError)
+                        <p class="text-xs text-red-500 mt-2 font-medium" role="alert">{{ $couponError }}</p>
+                    @endif
+                    @if ($discount > 0)
+                        <div class="flex items-center gap-1.5 mt-2 bg-green-50 text-green-700 px-3 py-1.5 rounded-lg text-xs font-bold">
+                            ✓ Saved ৳{{ number_format($discount, 2) }}
+                        </div>
+                    @endif
+                </div>
+
                 @if ((bool) (int) \App\Models\Setting::get('full_checkout_enabled', '1'))
                     <p class="text-center text-[11px] text-gray-400 pt-4">
                         Prefer the full form? <a href="{{ route('checkout') }}" class="font-bold text-primary-600 hover:text-primary-700">Go to full checkout →</a>
@@ -289,6 +322,12 @@
                             <span>Subtotal</span>
                             <span class="text-gray-900 font-bold">৳{{ number_format($subtotal, 2) }}</span>
                         </div>
+                        @if ($discount > 0)
+                            <div class="flex justify-between text-green-600 font-medium">
+                                <span>Discount</span>
+                                <span class="font-bold">−৳{{ number_format($discount, 2) }}</span>
+                            </div>
+                        @endif
                         <div class="flex justify-between text-gray-500 font-medium">
                             <span>Shipping</span>
                             @if ($shippingCharge == 0)
@@ -304,6 +343,10 @@
                     </div>
 
                     <x-shop.scroller placement="quick_checkout" size="md" class="mb-3" />
+
+                    @error('coupon_code')
+                        <p class="text-xs text-red-500 font-semibold mb-2" role="alert">{{ $message }}</p>
+                    @enderror
 
                     <button type="submit" form="quick-order-form"
                             wire:loading.attr="disabled"

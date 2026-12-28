@@ -5,7 +5,7 @@ use Livewire\Component;
 use Livewire\Attributes\Title;
 use App\Services\AnalyticsService;
 use App\Services\CartService;
-use App\Models\Coupon;
+use App\Services\CouponService;
 use App\Models\Setting;
 use Illuminate\Support\Str;
 
@@ -55,38 +55,56 @@ class CartPage extends Component
 
     public function applyCoupon(): void
     {
-        $this->couponError   = null;
-        $this->couponSuccess = null;
+        $result = app(CouponService::class)->evaluate($this->couponCode, app(CartService::class)->all());
 
-        $coupon = Coupon::where('code', strtoupper($this->couponCode))->first();
-
-        if (! $coupon) {
-            $this->couponError = 'Invalid coupon code.';
+        if (! $result['ok']) {
+            session()->forget(CouponService::SESSION_KEY);
+            $this->refreshCoupon();
+            $this->couponError = $result['error'];
             return;
         }
 
-        $subtotal = app(CartService::class)->subtotal();
-
-        if (! $coupon->isValid($subtotal)) {
-            $this->couponError = 'This coupon is expired or minimum spend not met.';
-            return;
-        }
-
-        $this->discount      = $coupon->calculateDiscount($subtotal);
-        $this->appliedCoupon = $coupon->code;
-        $this->couponSuccess = "Coupon applied! You saved ৳" . number_format($this->discount, 2);
+        session()->put(CouponService::SESSION_KEY, $result['code']);
+        $this->refreshCoupon();
     }
 
     public function removeCoupon(): void
     {
+        session()->forget(CouponService::SESSION_KEY);
+        $this->couponCode  = '';
+        $this->couponError = null;
+        $this->refreshCoupon();
+    }
+
+    /** Keeps the discount correct after any cart change. */
+    private function refreshCoupon(): void
+    {
+        $code = (string) session(CouponService::SESSION_KEY, '');
+
         $this->discount      = 0;
         $this->appliedCoupon = null;
-        $this->couponCode    = '';
         $this->couponSuccess = null;
+
+        if ($code === '') {
+            return;
+        }
+
+        $result = app(CouponService::class)->evaluate($code, app(CartService::class)->all());
+
+        if (! $result['ok']) {
+            $this->couponError = $result['error'];
+            return;
+        }
+
+        $this->couponError   = null;
+        $this->discount      = $result['discount'];
+        $this->appliedCoupon = $result['code'];
+        $this->couponSuccess = 'Coupon applied! You saved ৳' . number_format($this->discount, 2);
     }
 
     public function render()
     {
+        $this->refreshCoupon();
         $cart     = app(CartService::class)->all();
         $subtotal = app(CartService::class)->subtotal();
 

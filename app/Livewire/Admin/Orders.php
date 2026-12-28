@@ -47,6 +47,7 @@ class Orders extends Component
     use \App\Livewire\Concerns\HandlesPathaoBooking;
     use \App\Livewire\Concerns\HandlesCourierNote;
     use \App\Livewire\Concerns\HandlesBulkCourierNote;
+    use \App\Livewire\Concerns\HandlesWishCards;
     use \App\Livewire\Concerns\WithPerPage {
         updatedPerPage as protected traitUpdatedPerPage;
     }
@@ -301,6 +302,7 @@ class Orders extends Component
     public $ic_shipping_cost    = 0;
     public $ic_discount         = 0;
     public $ic_add_product_id   = null;
+    public string $ic_product_search = ''; // search box of the product picker in the order modal
     public string $ic_payment_method = 'cod';
     public string $ic_traffic_source = 'messenger'; // manual orders only
     public bool   $manualOrder       = false; // true = "Create Order" modal (no incomplete order behind it)
@@ -556,12 +558,22 @@ class Orders extends Component
             'amount' => (float) collect($statuses)->sum(fn ($s) => (float) ($rows->get($s)->amount ?? 0)),
         ];
 
+        $groups = [
+            'delivered'  => ['delivered'],
+            'in_courier' => ['shipped', 'assigned_for_delivery'],
+            'returned'   => ['returning', 'returned'],
+            'cancelled'  => ['cancelled', 'lost'],
+        ];
+
+        // Pending is everything not claimed above, so the cards always add up to Total.
+        $groups['pending'] = $rows->keys()
+            ->diff(collect($groups)->flatten())
+            ->values()
+            ->all();
+
         return [
             'total'      => $bucket($rows->keys()->all()),
-            'delivered'  => $bucket(['delivered']),
-            'pending'    => $bucket(['pending', 'processing', 'scheduled', 'on_hold', 'shipped', 'assigned_for_delivery']),
-            'returned'   => $bucket(['returning', 'returned']),
-            'cancelled'  => $bucket(['cancelled']),
+            ...array_map($bucket, $groups),
             'settlement' => $this->productSettlementStats(),
         ];
     }
@@ -1006,7 +1018,8 @@ class Orders extends Component
         $this->reset([
             'confirmingIncomplete', 'manualOrder', 'ic_name', 'ic_phone', 'ic_email', 'ic_address',
             'ic_city', 'ic_postal', 'ic_notes', 'ic_zone_id', 'ic_items',
-            'ic_shipping_cost', 'ic_discount', 'ic_add_product_id', 'ic_payment_method', 'ic_traffic_source',
+            'ic_shipping_cost', 'ic_discount', 'ic_add_product_id', 'ic_product_search',
+            'ic_payment_method', 'ic_traffic_source',
         ]);
         $this->resetValidation();
     }
@@ -1028,9 +1041,13 @@ class Orders extends Component
         $this->icRecalculateShipping();
     }
 
-    public function addIcProduct(): void
+    public function addIcProduct(?int $productId = null): void
     {
         $this->resetErrorBag('ic_add_product_id');
+
+        if ($productId !== null) {
+            $this->ic_add_product_id = $productId;
+        }
 
         if (! $this->ic_add_product_id) {
             return;
@@ -1039,15 +1056,17 @@ class Orders extends Component
         $product = Product::where('is_active', true)->find($this->ic_add_product_id);
 
         if (! $product) {
+            $this->ic_add_product_id = null;
             $this->addError('ic_add_product_id', 'Product not found or inactive.');
             return;
         }
+
+        $this->reset(['ic_add_product_id', 'ic_product_search']);
 
         // Same product (no variant) already in the list → just bump the quantity.
         foreach ($this->ic_items as $i => $item) {
             if ((int) ($item['product_id'] ?? 0) === (int) $product->id && empty($item['variant'])) {
                 $this->ic_items[$i]['quantity'] = (int) $item['quantity'] + 1;
-                $this->ic_add_product_id = null;
                 $this->icRecalculateShipping();
                 return;
             }
@@ -1062,8 +1081,24 @@ class Orders extends Component
             'is_free_shipping' => (bool) $product->is_free_shipping,
         ];
 
-        $this->ic_add_product_id = null;
         $this->icRecalculateShipping();
+    }
+
+    /**
+     * Active products for the order modal's picker, filtered by the search box.
+     * Images are eager loaded so primary_image_url causes no N+1 queries.
+     */
+    private function icProductResults()
+    {
+        $term = trim($this->ic_product_search);
+
+        return Product::query()
+            ->with(['media', 'images'])
+            ->where('is_active', true)
+            ->when($term !== '', fn ($q) => $q->where('name', 'like', '%' . addcslashes($term, '%_\\') . '%'))
+            ->orderBy('name')
+            ->limit(20)
+            ->get();
     }
 
     public function getIcSubtotalProperty(): float
@@ -3911,7 +3946,7 @@ class Orders extends Component
 
         $icModalOpen = $this->confirmingIncomplete || $this->manualOrder;
         $icZones     = $icModalOpen ? ShippingZone::active()->get(['id', 'name']) : collect();
-        $icProducts  = $icModalOpen ? Product::where('is_active', true)->orderBy('name')->get(['id', 'name']) : collect();
+        $icProducts  = $icModalOpen ? $this->icProductResults() : collect();
 
         [$stats, $macroCounts] = $this->buildStats();
 
@@ -3925,17 +3960,18 @@ class Orders extends Component
             $term        = trim($this->productSearch);
 
             if (! empty($selectedIds)) {
-                $productFilterSelected = Product::whereIn('id', $selectedIds)
+                $productFilterSelected = Product::with(['media', 'images'])
+                    ->whereIn('id', $selectedIds)
                     ->orderBy('name')
-                    ->get(['id', 'name']);
+                    ->get();
             }
 
-            $productFilterOptions = Product::query()
+            $productFilterOptions = Product::with(['media', 'images'])
                 ->when(! empty($selectedIds), fn ($q) => $q->whereNotIn('id', $selectedIds))
-                ->when($term !== '', fn ($q) => $q->where('name', 'like', '%' . $term . '%'))
+                ->when($term !== '', fn ($q) => $q->where('name', 'like', '%' . addcslashes($term, '%_\\') . '%'))
                 ->orderBy('name')
                 ->limit(40)
-                ->get(['id', 'name']);
+                ->get();
         }
 
         $productStats = ($this->mainTab === 'orders' && ! empty($this->productFilter))

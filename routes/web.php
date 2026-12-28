@@ -11,6 +11,7 @@ use App\Livewire\Admin\Orders;
 use App\Livewire\Admin\Customers;
 use App\Livewire\Admin\Settings;
 use App\Livewire\Admin\Coupons;
+use App\Http\Controllers\CouponCardController;
 use App\Livewire\Admin\ProductForm;
 use App\Livewire\Admin\Banners;
 use App\Livewire\Admin\Roles;
@@ -65,6 +66,7 @@ Route::post('/shutki-achar-combo/autosave', [AcharComboLandingController::class,
 Route::post('/shutki-achar-combo/add-to-cart', [AcharComboLandingController::class, 'addToCart'])->name('achar.add-to-cart');
 Route::post('/shutki-achar-combo/initiate-checkout', [AcharComboLandingController::class, 'initiateCheckout'])->name('achar.initiate-checkout');
 Route::post('/shutki-achar-combo/order', [AcharComboLandingController::class, 'placeOrder'])->name('achar.order');
+Route::post('/achar-combo/apply-coupon', [\App\Http\Controllers\AcharComboLandingController::class, 'applyCoupon'])->name('achar.coupon');
 Route::get('/shop/{slug}',         ProductDetail::class)->name('product.detail');
 Route::get('/category/{slug}',     ProductList::class)->name('category');
 Route::get('/cart',                CartPage::class)->middleware(\App\Http\Middleware\RequireFullCheckout::class)->name('cart');
@@ -268,6 +270,7 @@ Route::prefix('admin')
         Route::get('/staff',                      \App\Livewire\Admin\Staff::class)->name('admin.staff')->middleware('can:settings.view');
         Route::get('/settings',                   Settings::class)->name('admin.settings')->middleware('can:settings.view');
         Route::get('/coupons',                    Coupons::class)->name('admin.coupons')->middleware('can:coupons.view');
+                Route::get('/coupons/{coupon}/cards/print', [CouponCardController::class, 'print'])->name('admin.coupons.cards.print')->middleware('can:coupons.view');
         Route::get('/banners',                    Banners::class)->name('admin.banners')->middleware('can:banners.view');
         Route::get('/roles', Roles::class)->name('admin.roles')->middleware('can:roles.view');
         Route::get('/reviews', ProductReviews::class)->name('admin.reviews')->middleware('can:product-reviews.view');
@@ -323,5 +326,8 @@ Route::prefix('admin/finance')
         Route::get('/investor-distributions', \App\Livewire\Admin\Finance\InvestorDistributions::class)->name('admin.finance.investor-distributions')->middleware('can:finance_investor_distributions.view');
         Route::get('/investor-withdrawals',   \App\Livewire\Admin\Finance\InvestorWithdrawals::class)->name('admin.finance.investor-withdrawals')->middleware('can:finance_investor_withdrawals.view');
     });
+Route::get('/c/{code}', [CouponCardController::class, 'claim'])
+    ->where('code', '[A-Za-z0-9_%\- ]+')
+    ->name('coupons.claim');
 
 require __DIR__.'/auth.php';

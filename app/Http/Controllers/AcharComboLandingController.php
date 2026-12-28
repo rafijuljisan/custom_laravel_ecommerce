@@ -17,6 +17,7 @@ use Illuminate\Support\Str;
 use App\Services\IncompleteOrderService;
 use App\Services\CustomerResolverService;
 use App\Services\OrderNotificationService;
+use App\Services\CouponService;
 
 class AcharComboLandingController extends Controller
 {
@@ -115,6 +116,64 @@ class AcharComboLandingController extends Controller
     }
 
     /**
+     * "Apply" button on the landing page. Only previews the discount;
+     * placeOrder() evaluates the code again before charging.
+     */
+    public function applyCoupon(Request $request)
+    {
+        $validated = $request->validate([
+            'coupon_code' => 'required|string|max:50',
+            'quantity'    => 'required|integer|min:1|max:20',
+        ]);
+
+        // Stops coupon codes being guessed by brute force.
+        $rateKey = 'coupon-check:' . $request->ip();
+        if (RateLimiter::tooManyAttempts($rateKey, 15)) {
+            return response()->json([
+                'ok'      => false,
+                'message' => 'Too many attempts. Please wait a moment and try again.',
+            ], 429);
+        }
+        RateLimiter::hit($rateKey, 60);
+
+        $product = Product::where('slug', self::PRODUCT_SLUG)
+            ->where('is_active', true)
+            ->firstOrFail();
+
+        $result = $this->evaluateCoupon($validated['coupon_code'], $product, (int) $validated['quantity']);
+
+        if (! $result['ok']) {
+            return response()->json(['ok' => false, 'message' => $result['error']], 422);
+        }
+
+        return response()->json([
+            'ok'       => true,
+            'code'     => $result['code'],
+            'discount' => (float) $result['discount'],
+        ]);
+    }
+
+    /** Builds a one-line cart so CouponService can evaluate this page's order. */
+    private function evaluateCoupon(string $code, Product $product, int $quantity): array
+    {
+        $key = (string) $product->id;
+
+        $cart = collect([
+            $key => [
+                'key'        => $key,
+                'product_id' => $product->id,
+                'name'       => $product->name,
+                'variant'    => null,
+                'quantity'   => $quantity,
+                'price'      => $product->effective_price,
+                'image'      => $product->getFirstMediaUrl('images') ?: null,
+            ],
+        ]);
+
+        return app(CouponService::class)->evaluate($code, $cart);
+    }
+
+    /**
      * Lightweight debounced autosave from the plain-Blade order form.
      * Called by JS on input change; requires at least name + phone.
      */
@@ -143,6 +202,14 @@ class AcharComboLandingController extends Controller
             }
         }
 
+        $discount   = 0;
+        $couponCode = trim((string) $request->input('coupon_code', ''));
+
+        if ($product && $couponCode !== '') {
+            $result   = $this->evaluateCoupon($couponCode, $product, $quantity);
+            $discount = $result['ok'] ? $result['discount'] : 0;
+        }
+
         app(IncompleteOrderService::class)->save(
             source: 'landing',
             data: [
@@ -161,7 +228,7 @@ class AcharComboLandingController extends Controller
                 ]] : null,
                 'subtotal'      => $subtotal,
                 'shipping_cost' => $shippingCharge,
-                'total'         => $subtotal + $shippingCharge,
+                'total'         => max(0, $subtotal - $discount + $shippingCharge),
             ],
             landingSlug: self::PRODUCT_SLUG,
         );
@@ -257,6 +324,7 @@ class AcharComboLandingController extends Controller
             'name'     => 'required|string|max:255',
             'quantity' => 'required|integer|min:1|max:20',
             'event_id' => 'required|uuid',
+            'coupon_code' => 'nullable|string|max:50',
         ];
 
         if ($fields['fieldPhoneVisible']) {
@@ -355,7 +423,22 @@ class AcharComboLandingController extends Controller
             }
         }
 
-        $total = max(0, $subtotal + $shippingCharge);
+        // Re-check the coupon on the server; never trust a discount from the browser.
+        $applied    = null;
+        $couponCode = trim((string) ($validated['coupon_code'] ?? ''));
+
+        if ($couponCode !== '') {
+            $applied = $this->evaluateCoupon($couponCode, $product, (int) $quantity);
+
+            if (! $applied['ok']) {
+                return response()->json([
+                    'message'      => $applied['error'],
+                    'coupon_error' => true,
+                ], 422);
+            }
+        }
+
+        $total = max(0, $subtotal - ($applied['discount'] ?? 0) + $shippingCharge);
 
                 // ── Repeat order protection ───────────────────────────────────
         if ($blocked = app(\App\Services\RepeatOrderGuard::class)->blockedResponse($request, $validated, [$product->id], self::PRODUCT_SLUG)) {
@@ -382,7 +465,7 @@ class AcharComboLandingController extends Controller
             $customerUserId = $resolution['user']->id;
         }
 
-        $order = Order::create([
+        $attributes = [
             'user_id'           => $customerUserId,
             'fb_event_id'       => $validated['event_id'],
             'customer_name'     => $validated['name'],
@@ -412,7 +495,16 @@ class AcharComboLandingController extends Controller
             'ttp'               => $request->cookie('_ttp'),
             'landing_url'       => $request->headers->get('referer'),
             ...\App\Services\TrafficSource::fromRequest($request),
-        ]);
+        ];
+
+        $order = app(CouponService::class)->createOrder($attributes, $applied);
+
+        if (! $order) {
+            return response()->json([
+                'message'      => 'This coupon has just been used. Please review the total and place the order again.',
+                'coupon_error' => true,
+            ], 422);
+        }
 
         // ── Fraud check (non-blocking) ────────────────────────────────
         try {

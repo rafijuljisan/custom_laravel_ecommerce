@@ -43,9 +43,11 @@ class CourierReport
         $rows = [];
 
         foreach (self::COURIERS as $key => $meta) {
-            $row = $key === 'steadfast'
-                ? self::steadfastRow($fraud, $steadfast, $errors['steadfast'] ?? null)
-                : self::countRow($key, $fraud[$key] ?? null);
+            $row = match (true) {
+                $key === 'steadfast' => self::steadfastRow($fraud, $steadfast, $errors['steadfast'] ?? null),
+                in_array($key, $fraud['no_history'] ?? [], true) => self::emptyRow('new'),
+                default => self::countRow($key, $fraud[$key] ?? null),
+            };
 
             if ($key === 'pathao') {
                 $row = self::addPathaoRating($row, $pathaoRating, $errors['pathao'] ?? null);
@@ -74,13 +76,13 @@ class CourierReport
             $basis = 'ratio';
         }
 
-        $hasErrors = collect($rows)->contains('state', 'error');
+        $hasErrors = collect($rows)->contains('failed', true);
 
         $answered = collect($rows)->contains('state', 'new')
             || (isset($fraud['aggregate']) && ! $hasErrors);
 
         $level = match (true) {
-            $rate === null               => $answered ? 'new' : 'unchecked',
+            $rate === null               => $answered && ! $hasErrors ? 'new' : 'unchecked',
             $rate >= self::GOOD_FROM     => 'good',
             $rate >= self::MEDIUM_FROM   => 'medium',
             default                      => 'risky',
@@ -185,6 +187,7 @@ class CourierReport
             'rate'    => null,
             'rating'  => null,
             'details' => [],
+            'failed'  => false,
         ];
     }
 
@@ -211,6 +214,7 @@ class CourierReport
         if (isset($data['error']) || ! is_numeric($data['success'] ?? null) || ! is_numeric($data['cancel'] ?? null)) {
             $message = $data['error'] ?? $data['message'] ?? null;
             $row     = self::emptyRow('error');
+            $row['failed'] = true;
 
             $row['details'][] = is_string($message) ? Str::limit($message, 150) : 'Could not read data.';
 
@@ -247,6 +251,7 @@ class CourierReport
             }
 
             $row = self::emptyRow($error ? 'error' : 'none');
+            $row['failed'] = (bool) $error;
 
             if ($error) {
                 $row['details'][] = Str::limit((string) $error, 150);
@@ -270,6 +275,8 @@ class CourierReport
         }
 
         $row['details'] = self::steadfastDetails($sf);
+
+        $row['failed'] = (bool) $savedError;
 
         if ($savedError) {
             $row['details'][] = 'Last check failed: ' . Str::limit($savedError, 150);
@@ -336,12 +343,13 @@ class CourierReport
             $row['rating']    = $label;
             $row['details'][] = 'Rating: ' . $label;
 
-            if (in_array($row['state'], ['none', 'error'], true)) {
+            if ($row['state'] === 'none') {
                 $row['state'] = $rating === 'new_customer' ? 'new' : 'rating';
             }
         }
 
         if ($error) {
+            $row['failed']    = true;
             $row['details'][] = 'Rating check failed: ' . Str::limit($error, 150);
         }
 
