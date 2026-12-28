@@ -7,11 +7,13 @@ use App\Models\Coupon;
 use App\Models\CouponCard;
 use App\Models\CouponCardBackground;
 use App\Models\Product;
+use App\Services\WishCardPdf;
 use App\Support\WishCard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -57,6 +59,50 @@ class Coupons extends Component
     public function resetCardTexts(): void
     {
         $this->cardTexts = WishCard::DEFAULT_TEXTS;
+    }
+
+    /**
+     * Renders one sample card from the unsaved form values. Nothing is stored in the database.
+     *
+     * @return array{pdf?: string, error?: string}
+     */
+    #[Renderless]
+    public function previewCard(WishCardPdf $pdf): array
+    {
+        try {
+            $code = strtoupper(trim((string) $this->code)) ?: 'SAMPLE';
+            $date = fn ($value) => strtotime((string) $value) !== false ? $value : null;
+
+            $coupon = new Coupon();
+            $coupon->fill([
+                'code'       => $code,
+                'code_mode'  => $this->code_mode,
+                'scope'      => $this->scope,
+                'type'       => $this->type,
+                'value'      => is_numeric($this->value) ? (float) $this->value : 0,
+                'min_spend'  => is_numeric($this->min_spend) ? (float) $this->min_spend : null,
+                'starts_at'  => $date($this->starts_at),
+                'expires_at' => $date($this->expires_at),
+                'card_texts' => array_map(fn ($text) => mb_substr((string) $text, 0, 300), $this->cardTexts),
+            ]);
+
+            $coupon->setRelation('products', $this->scope === 'products'
+                ? Product::whereIn('id', $this->productIds)->get(['id', 'name'])
+                : collect());
+
+            $card = [
+                'name' => 'Nadia Rahman',
+                'code' => $this->code_mode === 'unique' ? $code . '-SAMPLE' : $code,
+            ];
+
+            $options = WishCard::options(['layout' => 'single'] + $this->cardQuery());
+
+            return ['pdf' => base64_encode($pdf->render($coupon, [$card], $options))];
+        } catch (\Throwable $e) {
+            report($e);
+
+            return ['error' => 'The preview could not be created. Check the card settings and try again.'];
+        }
     }
 
     public function save()

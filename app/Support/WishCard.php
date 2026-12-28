@@ -48,6 +48,26 @@ class WishCard
         'custom' => 'Custom dates',
     ];
 
+    /** Insertable card text fields: group => [placeholder => button label]. */
+    public const PLACEHOLDERS = [
+        'Customer & store' => [
+            '{customer_name}' => 'Customer name',
+            '{store_name}'    => 'Store name',
+        ],
+        'Discount' => [
+            '{discount}'  => 'Discount',
+            '{code}'      => 'Coupon code',
+            '{min_spend}' => 'Minimum spend',
+            '{products}'  => 'Products',
+        ],
+        'Dates' => [
+            '{start_date}' => 'Start date',
+            '{end_date}'   => 'End date',
+            '{period}'     => 'Period',
+            '{today}'      => 'Issue date',
+        ],
+    ];
+
     /** Used instead of the default-style message when a coupon has no end date. */
     public const OPEN_MESSAGE = 'আমাদের পেইজে কেনাকাটার জন্য ধন্যবাদ। পুনরায় অর্ডার করলে {products} এর উপর {discount} ডিস্কাউন্ট।';
 

@@ -16,6 +16,7 @@ A Laravel + Livewire e-commerce platform for Bangladesh, with cash-on-delivery c
 - [Facebook Pixel + Conversions API (Server-Side Tracking)](#facebook-pixel--conversions-api-server-side-tracking)
 - [Google Analytics 4](#google-analytics-4)
 - [TikTok Pixel + Events API](#tiktok-pixel--events-api)
+- [Telegram Order Alerts](#telegram-order-alerts)
 - [Queue and Scheduler](#queue-and-scheduler)
 - [Courier Integration](#courier-integration)
 - [Repeat Order Protection](#repeat-order-protection)
@@ -36,6 +37,7 @@ A Laravel + Livewire e-commerce platform for Bangladesh, with cash-on-delivery c
 **Admin**
 - Orders, incomplete orders, customers, staff roles and permissions
 - Courier booking and status sync
+- Telegram new order alerts with courier history and status buttons
 - Finance: ledger, expenses, purchases, inventory, settlements, owners and investors
 - Fraud lists, login attempts, activity log, analytics and team chat
 - AI address correction and product content writing
@@ -324,6 +326,68 @@ In **Settings → SEO & Analytics**, enter the TikTok Pixel ID and Events API ac
 
 ---
 
+## Telegram Order Alerts
+
+Each new order (customer or staff-created) is posted to a Telegram staff group with order details and courier history. Staff can move it to **Processing**, **Hold** or **Cancel** from the message.
+
+### Requirements
+
+- A queue worker (see [Queue and Scheduler](#queue-and-scheduler))
+- A public HTTPS site with the correct `APP_URL` (needed for buttons)
+
+### Setup
+
+1. In Telegram, open **@BotFather**, send `/newbot` and copy the token.
+2. Create a private staff group, add the bot, and send `/start@your_bot_username`.
+3. In **Settings → Telegram**, paste the token and click **Test Connection**.
+4. Click **Detect Chat ID**, then **Send Test Message**.
+5. Turn on **Enable Telegram notifications** and click **Save All Settings**.
+6. Click **Enable Buttons** to register the webhook (`https://yourdomain.com/webhooks/telegram`).
+
+Each environment has its own database, so configure the live site separately from local.
+
+Optional `.env` fallbacks, used only when the Settings fields are empty:
+
+```env
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+```
+
+### How it works
+
+- The alert is queued with a 45-second delay.
+- Courier history is checked before sending if the order has none saved.
+- Buttons work only while the order has no courier booked and its status allows the action.
+- Cancel asks for a preset or typed reason.
+- The Telegram user's name is saved in the order status history. It does not count towards staff confirmation reports.
+- Changes made in the admin panel appear on an old message only after someone taps one of its buttons.
+
+### Test
+
+This creates a real order record, so cancel it afterwards and do not book a courier.
+
+```bash
+php artisan telegram:test-order 01XXXXXXXXX --name="Test Customer"
+```
+
+### Security
+
+- Anyone in the configured group can use the buttons and see customer details. Add staff only, and remove them when they leave.
+- Never commit or share the bot token. If it leaks, send `/revoke` to @BotFather, save the new token and click **Enable Buttons** again.
+
+### Troubleshooting
+
+| Problem | Check |
+|---|---|
+| No alert | Notifications are enabled and saved, and the queue worker is running |
+| `getUpdates` conflict on **Detect Chat ID** | Expected once buttons are enabled. Keep the saved chat ID |
+| Buttons do nothing | `APP_URL` is correct, then click **Enable Buttons** again |
+| Send errors | `storage/logs` and `php artisan queue:failed` |
+
+A bot has only one webhook. Clicking **Enable Buttons** on a local or staging site with the same bot takes the buttons away from the live site, so use a separate bot for testing.
+
+---
+
 ## Queue and Scheduler
 
 Set a real queue driver in `.env` (not `sync`):
@@ -400,6 +464,8 @@ php artisan queue:restart
 ```
 
 Also run `php artisan storage:link` on the first deployment, and set `APP_ENV=production` and `APP_DEBUG=false`.
+
+If you use Telegram alerts, configure **Settings → Telegram** on the live site. Run Artisan commands as the website user, not `root`, to avoid file permission problems.
 
 ---
 ## License

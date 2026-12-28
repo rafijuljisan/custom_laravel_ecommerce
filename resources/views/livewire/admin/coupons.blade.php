@@ -112,22 +112,7 @@
                     </div>
                 @endif
 
-                <details class="border border-gray-200 rounded-xl p-4">
-                    <summary class="text-sm font-bold text-gray-700 cursor-pointer">Card text</summary>
-                    <div class="space-y-3 mt-3">
-                        <p class="text-[11px] text-gray-400 break-words">
-                            {customer_name} {store_name} {discount} {start_date} {end_date} {period} {today} {code} {min_spend} {products}
-                        </p>
-                        <button type="button" wire:click="resetCardTexts" class="text-xs font-bold text-primary-600">Reset to default text</button>
-                        @foreach (['headline' => 'Headline', 'message' => 'Message', 'footer' => 'Footer', 'badge_label' => 'Badge label', 'code_label' => 'Code label'] as $key => $title)
-                            <div>
-                                <label class="{{ $label }}">{{ $title }}</label>
-                                <textarea wire:model="cardTexts.{{ $key }}" rows="{{ $key === 'message' ? 4 : 1 }}" class="{{ $input }}"></textarea>
-                                @error('cardTexts.' . $key) <span class="text-red-500 text-xs font-bold">{{ $message }}</span> @enderror
-                            </div>
-                        @endforeach
-                    </div>
-                </details>
+                @include('livewire.admin.partials.card-text-editor')
 
                 <label class="flex items-center justify-between px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl">
                     <span class="text-sm font-bold text-gray-700">Active</span>

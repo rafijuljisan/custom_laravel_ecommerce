@@ -114,6 +114,12 @@ class Settings extends Component
     public string $gemini_api_key     = '';
     public string $gemini_model       = \App\Services\AddressAiService::DEFAULT_MODEL;
 
+    // ── Telegram ───────────────────────────────────────────────────────────────
+    public bool   $telegram_enabled      = false;
+    public string $telegram_bot_token    = '';
+    public string $telegram_bot_username = '';
+    public string $telegram_chat_id      = '';
+
     // ── Social ─────────────────────────────────────────────────────────────────
     public string $facebook  = '';
     public string $instagram = '';
@@ -242,6 +248,7 @@ class Settings extends Component
             'gemini_api_key', 'gemini_model',
             'pathao_environment', 'pathao_client_id', 'pathao_client_secret',
             'pathao_username', 'pathao_password', 'pathao_store_id', 'pathao_webhook_secret',
+            'telegram_bot_token', 'telegram_bot_username', 'telegram_chat_id',
         ];
     }
 
@@ -263,6 +270,7 @@ class Settings extends Component
             'caravan_name_show_desktop', 'caravan_name_show_mobile', 'caravan_name_show_footer',
             'repeat_order_protection_enabled',
             'ai_address_enabled',
+            'telegram_enabled',
         ];
     }
 
@@ -444,6 +452,12 @@ class Settings extends Component
             'ai_address_enabled' => 'boolean',
             'gemini_api_key'     => 'nullable|required_if:ai_address_enabled,true|string|max:255',
             'gemini_model'       => ['required', 'string', 'max:80', 'regex:/^[a-z0-9.\-]+$/'],
+
+            // Telegram
+            'telegram_enabled'      => 'boolean',
+            'telegram_bot_token'    => ['nullable', 'required_if:telegram_enabled,true', 'string', 'regex:/^\d+:[A-Za-z0-9_-]{30,}$/'],
+            'telegram_bot_username' => 'nullable|string|max:64',
+            'telegram_chat_id'      => ['nullable', 'required_if:telegram_enabled,true', 'string', 'regex:/^(-?\d{5,20}|@[A-Za-z0-9_]{5,32})$/'],
             // Booleans excluded for brevity (handled by default boolean casting in save)
         ]);
 
@@ -783,6 +797,79 @@ class Settings extends Component
             return app(\App\Services\SteadfastService::class)->policeStationOptions();
         } catch (\Throwable $e) {
             return [];
+        }
+    }
+
+    // ── Telegram ───────────────────────────────────────────────────────────────
+
+    public function testTelegramConnection(): void
+    {
+        try {
+            $bot = app(\App\Services\TelegramService::class)->getMe($this->telegram_bot_token ?: null);
+
+            $this->telegram_bot_username = (string) ($bot['username'] ?? '');
+
+            session()->flash('success', 'Connected to @' . $this->telegram_bot_username);
+        } catch (\Throwable $e) {
+            $this->telegram_bot_username = '';
+            session()->flash('error', $e->getMessage());
+        }
+    }
+
+    public function detectTelegramChatId(): void
+    {
+        try {
+            $chat = app(\App\Services\TelegramService::class)->latestChat($this->telegram_bot_token ?: null);
+
+            if (! $chat) {
+                session()->flash('error', 'No chat found. Send /start to the bot, then try again.');
+                return;
+            }
+
+            $this->telegram_chat_id = $chat['id'];
+
+            session()->flash('success', "Found chat \"{$chat['name']}\". Check that it is yours, then save.");
+        } catch (\Throwable $e) {
+            session()->flash('error', $e->getMessage());
+        }
+    }
+
+    public function sendTelegramTestMessage(): void
+    {
+        try {
+            app(\App\Services\TelegramService::class)->sendMessage(
+                '✅ Test message from ' . ($this->store_name ?: config('app.name')),
+                $this->telegram_chat_id ?: null,
+                $this->telegram_bot_token ?: null
+            );
+
+            session()->flash('success', 'Test message sent. Check Telegram.');
+        } catch (\Throwable $e) {
+            session()->flash('error', $e->getMessage());
+        }
+    }
+
+    public function registerTelegramWebhook(): void
+    {
+        try {
+            $url = route('webhooks.telegram');
+
+            if (! str_starts_with($url, 'https://')) {
+                throw new \RuntimeException('A public HTTPS URL is required. Check APP_URL.');
+            }
+
+            $secret = \Illuminate\Support\Str::random(48);
+            Setting::set('telegram_webhook_secret', $secret);
+
+            app(\App\Services\TelegramService::class)->request('setWebhook', [
+                'url'             => $url,
+                'secret_token'    => $secret,
+                'allowed_updates' => json_encode(['message', 'callback_query']),
+            ]);
+
+            session()->flash('success', 'Telegram buttons enabled.');
+        } catch (\Throwable $e) {
+            session()->flash('error', $e->getMessage());
         }
     }
 

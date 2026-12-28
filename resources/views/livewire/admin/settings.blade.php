@@ -27,6 +27,7 @@
                     'protection' => ['Order Protection', 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.040A12.02 12.02 0 003 9c0 5.591 3.824 10.290 9 11.622 5.176-1.332 9-6.030 9-11.622 0-1.042-.133-2.052-.382-3.016z'],
                     'ai'         => ['AI Address', 'M13 10V3L4 14h7v7l9-11h-7z'],
                     'courier'    => ['Courier', 'M20 13V7a2 2 0 00-2-2H6a2 2 0 00-2 2v6m16 0l-1.5 5H5.5L4 13m16 0H4m4 5a2 2 0 11-4 0 2 2 0 014 0zm12 0a2 2 0 11-4 0 2 2 0 014 0z'],
+                                        'telegram'   => ['Telegram', 'M12 19l9 2-9-18-9 18 9-2zm0 0v-8'],
                 ];
             @endphp
 
@@ -1166,6 +1167,8 @@
 
                 @include('livewire.admin.settings.courier')
 
+                @include('livewire.admin.settings.telegram')
+
             </div>
 
             </div> {{-- end sidebar + content row --}}
@@ -1174,7 +1177,7 @@
             <div class="border-t border-gray-200 bg-gray-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
                 <span class="text-xs text-gray-400 font-medium hidden sm:inline-block">Click save to apply changes across all tabs.</span>
                 <div class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-                    <button wire:click="clearCache"
+                    <button type="button" wire:click="clearCache"
                             wire:confirm="This will clear application cache, config cache, and compiled views. Continue?"
                             wire:loading.attr="disabled"
                             class="w-full sm:w-auto flex items-center justify-center gap-2 bg-gray-900 hover:bg-gray-800 disabled:opacity-60 text-white text-sm font-bold px-4 py-2.5 rounded-xl transition shadow-sm">

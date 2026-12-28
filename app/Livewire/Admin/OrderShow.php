@@ -214,56 +214,17 @@ class OrderShow extends Component
 
     public function updateStatus(string $status, string $note = 'Status updated by admin', ?string $cancelReason = null): void
     {
-        if (! array_key_exists($status, Order::STATUS_META)) {
-            session()->flash('error', 'Invalid status.');
+        try {
+            $changed = app(\App\Services\OrderStatusService::class)
+                ->change($this->findOrder(), $status, $note, $cancelReason);
+        } catch (\DomainException $e) {
+            session()->flash('error', $e->getMessage());
             return;
         }
 
-        $order = $this->findOrder();
-
-        if ($order->status === $status) {
-            return;
+        if ($changed) {
+            session()->flash('success', 'Order status updated.');
         }
-
-        if ($status === 'lost' || $order->status === 'lost') {
-            session()->flash('error', $status === 'lost'
-                ? 'Use "Report lost / damaged" to mark a parcel lost.'
-                : 'This order was written off as lost. Reverse the incident in Stock Incidents first.');
-            return;
-        }
-
-        $cancelReason = trim((string) $cancelReason);
-
-        // Server-side guard: a cancellation can never be saved without a reason.
-        if ($status === 'cancelled' && $cancelReason === '') {
-            session()->flash('error', 'A cancel reason is required.');
-            return;
-        }
-
-        $order->update([
-            'status'        => $status,
-            'cancel_reason' => $status === 'cancelled' ? $cancelReason : null,
-        ]);
-
-        // Direct deliveries have no courier sync, so flag the payout here (never downgrade a paid one).
-        if (
-            $order->isDirectDelivery()
-            && in_array($status, ['delivered', 'returned', 'cancelled'], true)
-            && $order->courier_payout_status !== 'paid'
-        ) {
-            $order->update(['courier_payout_status' => 'unpaid']);
-        }
-
-        OrderStatusHistory::create([
-            'order_id'   => $order->id,
-            'status'     => $status,
-            'note'       => $note,
-            'created_at' => now(),
-        ]);
-
-        $this->sendStatusNotification($order->fresh(), $status);
-
-        session()->flash('success', 'Order status updated.');
     }
 
     public function updatePaymentStatus(string $status): void
@@ -332,31 +293,16 @@ class OrderShow extends Component
 
     public function putOnHold(string $reason): void
     {
-        if (trim($reason) === '') {
-            session()->flash('error', 'Please provide a reason for the hold.');
+        try {
+            $changed = app(\App\Services\OrderStatusService::class)->hold($this->findOrder(), $reason);
+        } catch (\DomainException $e) {
+            session()->flash('error', $e->getMessage());
             return;
         }
 
-        $order = $this->findOrder();
-
-        if ($order->status === 'on_hold') {
-            return;
+        if ($changed) {
+            session()->flash('success', 'Order put on hold.');
         }
-
-        $order->update([
-            'previous_status' => $order->status,
-            'status'          => 'on_hold',
-            'hold_reason'     => $reason,
-        ]);
-
-        OrderStatusHistory::create([
-            'order_id'   => $order->id,
-            'status'     => 'on_hold',
-            'note'       => 'Put on hold: ' . $reason,
-            'created_at' => now(),
-        ]);
-
-        session()->flash('success', 'Order put on hold.');
     }
 
     public function releaseHold(): void
@@ -1768,25 +1714,7 @@ class OrderShow extends Component
 
     private function sendStatusNotification(Order $order, string $status): void
     {
-        if (! $order->customer_email) {
-            return;
-        }
-
-        $notificationClass = match ($status) {
-            'shipped'   => OrderShippedNotification::class,
-            'delivered' => OrderDeliveredNotification::class,
-            default     => null,
-        };
-
-        if (! $notificationClass) {
-            return;
-        }
-
-        try {
-            Notification::route('mail', $order->customer_email)->notify(new $notificationClass($order));
-        } catch (\Throwable $e) {
-            Log::warning('Status notification failed (order page): ' . $e->getMessage());
-        }
+        app(\App\Services\OrderStatusService::class)->notifyCustomer($order, $status);
     }
 
     private function normalizePhone(string $phone): string

@@ -163,6 +163,10 @@ Route::post('/webhooks/pathao', [\App\Http\Controllers\PathaoWebhookController::
     ->name('webhooks.pathao')
     ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
 
+Route::post('/webhooks/telegram', [\App\Http\Controllers\TelegramWebhookController::class, 'handle'])
+    ->name('webhooks.telegram')
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
+
 // Web push service worker (must be served from the site root).
 Route::get('/firebase-messaging-sw.js', [\App\Http\Controllers\WebPushController::class, 'serviceWorker'])
     ->name('firebase.service-worker');

@@ -518,6 +518,19 @@ class Order extends Model
             }
         });
 
+        // Telegram alert. The delay lets order items and courier checks finish first.
+        static::created(function (Order $order) {
+            try {
+                if (app(\App\Services\TelegramService::class)->isEnabled()) {
+                    \App\Jobs\SendTelegramNewOrder::dispatch($order->id)
+                        ->delay(now()->addSeconds(45))
+                        ->afterCommit();
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Could not queue Telegram alert: ' . $e->getMessage());
+            }
+        });
+
         // AI address suggestion for every new order; does nothing when switched off.
         static::created(function (Order $order) {
             app(\App\Services\AddressAiService::class)->queue($order);
