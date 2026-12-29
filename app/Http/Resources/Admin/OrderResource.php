@@ -225,7 +225,7 @@ class OrderResource extends JsonResource
 
             'notes'       => $this->notes,
             'ship_after'  => $this->ship_after?->toIso8601String(),
-            'hold_reason' => $this->hold_reason,
+            'hold_reason' => $this->status === 'on_hold' ? $this->hold_reason : null,
             'created_at'  => $this->created_at->toIso8601String(),
         ];
     }

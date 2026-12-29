@@ -10,6 +10,10 @@
         <x-admin.cancel-reason-modal :count="1" />
     @endif
 
+    @if ($showHoldModal)
+        <x-admin.hold-reason-modal />
+    @endif
+
     {{-- Confirmation override popup --}}
     @if ($showConfirmOverride)
         <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
@@ -1535,7 +1539,7 @@
 
                     <div x-show="showHold" x-cloak class="space-y-2 pt-1">
                         <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider">Reason</label>
-                        <input type="text" x-ref="holdReasonInput" placeholder="e.g. Waiting for stock"
+                        <input type="text" x-ref="holdReasonInput" maxlength="255" placeholder="e.g. Waiting for stock"
                             class="w-full text-xs rounded-lg border border-gray-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-500">
                         <button type="button"
                             x-on:click="$wire.putOnHold($refs.holdReasonInput.value); showHold = false"

@@ -217,10 +217,24 @@ class OrderController extends Controller
                 Rule::requiredIf(fn () => $request->input('status') === 'cancelled' && $order->status !== 'cancelled'),
                 'nullable', 'string', 'min:3', 'max:255',
             ],
+            // Required only when this request actually puts the order on hold.
+            'hold_reason' => [
+                Rule::requiredIf(fn () => $request->input('status') === 'on_hold' && $order->status !== 'on_hold'),
+                'nullable', 'string', 'min:3', 'max:255',
+            ],
         ]);
 
         if ($validated['status'] !== $order->status && ($validated['status'] === 'lost' || $order->status === 'lost')) {
             return $this->lostResponse();
+        }
+
+        if ($validated['status'] === 'on_hold' && $order->status !== 'on_hold') {
+            $reason = trim($validated['hold_reason']);
+
+            app(\App\Services\OrderStatusService::class)
+                ->hold($order, $reason, 'Put on hold via mobile app: ' . $reason);
+
+            return new OrderResource($order->fresh(self::DETAIL_RELATIONS));
         }
 
         $isCancel     = $validated['status'] === 'cancelled';
@@ -500,7 +514,7 @@ class OrderController extends Controller
     public function putOnHold(Request $request, Order $order)
     {
         $validated = $request->validate([
-            'reason' => 'required|string|max:500',
+            'reason' => 'required|string|min:3|max:255',
         ]);
 
         if ($order->status === 'on_hold') {
@@ -979,10 +993,15 @@ class OrderController extends Controller
                 Rule::requiredIf(fn () => $request->input('status') === 'cancelled'),
                 'nullable', 'string', 'min:3', 'max:255',
             ],
+            'hold_reason' => [
+                Rule::requiredIf(fn () => $request->input('status') === 'on_hold'),
+                'nullable', 'string', 'min:3', 'max:255',
+            ],
         ]);
 
         $status       = $validated['status'];
         $cancelReason = $status === 'cancelled' ? trim((string) $validated['cancel_reason']) : null;
+        $holdReason   = $status === 'on_hold' ? trim((string) $validated['hold_reason']) : null;
         $orders  = Order::whereIn('id', $validated['ids'])->get();
         $done    = 0;
         $skipped = $this->missingOrderNotes($validated['ids'], $orders);
@@ -1003,10 +1022,13 @@ class OrderController extends Controller
                 $this->applyBulkStatus(
                     $order,
                     $status,
-                    $cancelReason !== null
-                        ? 'Bulk cancelled via mobile app: ' . $cancelReason
-                        : 'Bulk status update via mobile app',
-                    $cancelReason
+                    match (true) {
+                        $cancelReason !== null => 'Bulk cancelled via mobile app: ' . $cancelReason,
+                        $holdReason !== null   => \Illuminate\Support\Str::limit('Bulk hold via mobile app: ' . $holdReason, 250),
+                        default                => 'Bulk status update via mobile app',
+                    },
+                    $cancelReason,
+                    $holdReason
                 );
                 $done++;
             } catch (\Throwable $e) {
@@ -1322,14 +1344,14 @@ class OrderController extends Controller
     }
 
     /** Status change used by the bulk actions: history + direct-delivery payout flag + customer mail. */
-    private function applyBulkStatus(Order $order, string $status, string $note, ?string $cancelReason = null): void
+    private function applyBulkStatus(Order $order, string $status, string $note, ?string $cancelReason = null, ?string $holdReason = null): void
     {
-        DB::transaction(function () use ($order, $status, $note, $cancelReason) {
+        DB::transaction(function () use ($order, $status, $note, $cancelReason, $holdReason) {
             $attributes = [
                 'status'          => $status,
                 'cancel_reason'   => $status === 'cancelled' ? $cancelReason : null,
                 'previous_status' => $status === 'on_hold' ? $order->status : null,
-                'hold_reason'     => $status === 'on_hold' ? 'Bulk status update via mobile app' : null,
+                'hold_reason'     => $status === 'on_hold' ? $holdReason : null,
             ];
 
             if (! in_array($status, ['scheduled', 'on_hold'], true)) {

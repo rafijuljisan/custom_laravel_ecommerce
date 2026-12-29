@@ -325,6 +325,14 @@ class Orders extends Component
     /** 'status' | 'flag_fraud' | 'bulk' */
     #[Locked]
     public string $cancelMode      = 'status';
+    public bool   $showHoldModal = false;
+    public string $holdReason    = '';
+
+    /** @var array<int, int> */
+    #[Locked]
+    public array $holdOrderIds = [];
+    #[Locked]
+    public bool $holdFromBulk = false;
 
     // ---------------------------------------------------------------
     // Pagination reset
@@ -1816,7 +1824,10 @@ class Orders extends Component
             session()->flash('error', 'Use "Report lost / damaged" on the order page to mark parcels lost.');
             return;
         }
-
+        if ($this->bulkStatus === 'on_hold') {
+            $this->openHoldModal($this->selectedOrders, fromBulk: true);
+            return;
+        }
         // Cancelling needs a reason, so ask for it first (confirmCancel() finishes the job).
         if ($this->bulkStatus === 'cancelled') {
             $this->openCancelModal($this->selectedOrders, 'bulk');
@@ -2395,6 +2406,13 @@ class Orders extends Component
      */
     public function handleStatusChange(int $orderId, string $status): void
     {
+        if ($status === 'on_hold') {
+            if (Order::findOrFail($orderId)->status !== 'on_hold') {
+                $this->openHoldModal([$orderId]);
+            }
+
+            return;
+        }
         if ($status === 'cancelled') {
             $order = Order::findOrFail($orderId);
 
@@ -2407,7 +2425,73 @@ class Orders extends Component
 
         $this->updateStatus($orderId, $status);
     }
+    /** @param array<int, mixed> $ids */
+    private function openHoldModal(array $ids, bool $fromBulk = false): void
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
 
+        if (empty($ids)) {
+            session()->flash('error', 'Select at least one order to hold.');
+            return;
+        }
+
+        $this->resetValidation();
+        $this->holdOrderIds  = $ids;
+        $this->holdFromBulk  = $fromBulk;
+        $this->holdReason    = '';
+        $this->showHoldModal = true;
+    }
+
+    public function closeHoldModal(): void
+    {
+        $this->reset(['showHoldModal', 'holdReason', 'holdOrderIds', 'holdFromBulk']);
+        $this->resetValidation();
+        $this->statusSelectNonce++;
+    }
+
+    public function confirmHold(): void
+    {
+        $this->holdReason = trim($this->holdReason);
+
+        $this->validate(
+            ['holdReason' => 'required|string|min:3|max:255'],
+            ['holdReason.required' => 'Please enter a reason for the hold.'],
+            ['holdReason' => 'hold reason']
+        );
+
+        $service = app(\App\Services\OrderStatusService::class);
+        $held    = 0;
+        $skipped = [];
+
+        foreach (Order::whereIn('id', $this->holdOrderIds)->get() as $order) {
+            $number = '#' . ($order->order_number ?? $order->id);
+
+            try {
+                $changed = DB::transaction(fn () => $service->hold($order, $this->holdReason));
+                $changed ? $held++ : $skipped[] = "{$number} (already on hold)";
+            } catch (\DomainException $e) {
+                $skipped[] = "{$number} ({$e->getMessage()})";
+            } catch (\Throwable $e) {
+                Log::error('Order hold failed', ['order' => $order->id, 'error' => $e->getMessage()]);
+                $skipped[] = "{$number} (failed to save)";
+            }
+        }
+
+        if ($this->holdFromBulk) {
+            $this->clearSelection();
+            $this->bulkStatus = '';
+        }
+
+        $this->closeHoldModal();
+
+        if ($held > 0) {
+            session()->flash('success', "{$held} order(s) put on hold.");
+        }
+
+        if ($skipped !== []) {
+            session()->flash('error', 'Skipped: ' . implode(', ', $skipped));
+        }
+    }
     public function requestCancelAndFlag(int $orderId): void
     {
         $this->openCancelModal([$orderId], 'flag_fraud');

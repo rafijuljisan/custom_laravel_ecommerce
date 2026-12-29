@@ -71,6 +71,8 @@ class OrderShow extends Component
     public string $cancelReason      = '';
     /** Bumped when the popup closes so the status <select> re-renders and snaps back. */
     public int    $statusSelectNonce = 0;
+    public bool   $showHoldModal = false;
+    public string $holdReason    = '';
 
     // ── Order item editing (quantity / manual unit price) ──────────────────────
     /** Statuses in which items may still be edited (and only while no courier is booked). */
@@ -172,6 +174,15 @@ class OrderShow extends Component
      */
     public function handleStatusChange(string $status): void
     {
+        if ($status === 'on_hold') {
+            if ($this->findOrder()->status !== 'on_hold') {
+                $this->resetValidation();
+                $this->holdReason    = '';
+                $this->showHoldModal = true;
+            }
+
+            return;
+        }
         if ($status === 'cancelled') {
             if ($this->findOrder()->status !== 'cancelled') {
                 $this->resetValidation();
@@ -210,6 +221,26 @@ class OrderShow extends Component
         $this->updateStatus('cancelled', 'Cancelled by admin: ' . $reason, $reason);
 
         $this->closeCancelModal();
+    }
+    public function closeHoldModal(): void
+    {
+        $this->reset(['showHoldModal', 'holdReason']);
+        $this->resetValidation();
+        $this->statusSelectNonce++;
+    }
+
+    public function confirmHold(): void
+    {
+        $this->holdReason = trim($this->holdReason);
+
+        $this->validate(
+            ['holdReason' => 'required|string|min:3|max:255'],
+            ['holdReason.required' => 'Please enter a reason for the hold.'],
+            ['holdReason' => 'hold reason']
+        );
+
+        $this->putOnHold($this->holdReason);
+        $this->closeHoldModal();
     }
 
     public function updateStatus(string $status, string $note = 'Status updated by admin', ?string $cancelReason = null): void

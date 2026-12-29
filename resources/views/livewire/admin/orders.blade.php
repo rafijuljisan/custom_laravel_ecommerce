@@ -142,7 +142,9 @@
     @if ($showCancelModal)
         <x-admin.cancel-reason-modal :count="count($cancelOrderIds)" :flag-fraud="$cancelMode === 'flag_fraud'" />
     @endif
-
+    @if ($showHoldModal)
+        <x-admin.hold-reason-modal :count="count($holdOrderIds)" />
+    @endif
     {{-- Steadfast pickup request modal --}}
     @if ($showPickupModal)
         <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
@@ -481,7 +483,7 @@
                  "Cancelled" has no browser confirm because the cancel reason popup confirms it. --}}
             <button type="button" wire:key="bulk-apply-{{ $bulkStatus ?: 'none' }}"
                 wire:click="applyBulkStatus"
-                @if ($bulkStatus && $bulkStatus !== 'cancelled')
+                @if ($bulkStatus && ! in_array($bulkStatus, ['cancelled', 'on_hold'], true))
                     wire:confirm="Change {{ count($selectedOrders) }} order(s) to {{ $orderStatuses[$bulkStatus]['label'] ?? $bulkStatus }}?"
                 @endif
                 wire:loading.attr="disabled" wire:target="applyBulkStatus, bulkStatus"
@@ -1080,7 +1082,9 @@
                                 ❌ {{ $order->cancel_reason }}
                             </p>
                         @endif
-
+                        @if ($order->status === 'on_hold' && $order->hold_reason)
+                            <p class="mt-2 text-[11px] font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 break-words">⏸ {{ $order->hold_reason }}</p>
+                        @endif
                         @if ($order->courier && $order->courier_status)
                             <div class="mt-2">
                                 <x-admin.courier-status :status="$order->courier_status" />
@@ -1287,6 +1291,10 @@
                                 @if ($order->status === 'cancelled' && $order->cancel_reason)
                                     <p class="mt-1 text-[10px] font-semibold text-red-900 leading-snug max-w-[180px] line-clamp-2"
                                        title="{{ $order->cancel_reason }}">{{ $order->cancel_reason }}</p>
+                                @endif
+                                @if ($order->status === 'on_hold' && $order->hold_reason)
+                                    <p class="mt-1 text-[10px] font-semibold text-slate-700 leading-snug max-w-[180px] line-clamp-2"
+                                       title="{{ $order->hold_reason }}">⏸ {{ $order->hold_reason }}</p>
                                 @endif
                             </td>
                             <td class="px-5 py-3.5">
@@ -1864,6 +1872,11 @@
                                 @if ($qv->status === 'cancelled' && $qv->cancel_reason)
                                     <p class="mt-1.5 text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-100 rounded-lg px-2.5 py-1.5 break-words">
                                         Cancel reason: {{ $qv->cancel_reason }}
+                                    </p>
+                                @endif
+                                @if ($qv->status === 'on_hold' && $qv->hold_reason)
+                                    <p class="mt-1.5 text-[11px] font-semibold text-slate-700 bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5 break-words">
+                                        Hold reason: {{ $qv->hold_reason }}
                                     </p>
                                 @endif
                             </div>

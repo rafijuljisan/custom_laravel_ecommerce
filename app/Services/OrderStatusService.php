@@ -25,6 +25,9 @@ class OrderStatusService
         if ($order->status === $status) {
             return false;
         }
+        if ($status === 'on_hold') {
+            throw new \DomainException('A hold reason is required.');
+        }
 
         if ($status === 'lost') {
             throw new \DomainException('Use "Report lost / damaged" to mark a parcel lost.');
@@ -62,12 +65,18 @@ class OrderStatusService
 
     public function hold(Order $order, string $reason, ?string $note = null): bool
     {
-        if (trim($reason) === '') {
+        $reason = trim($reason);
+
+        if ($reason === '') {
             throw new \DomainException('Please provide a reason for the hold.');
         }
 
         if ($order->status === 'on_hold') {
             return false;
+        }
+
+        if ($order->status === 'lost') {
+            throw new \DomainException('This order was written off as lost.');
         }
 
         $order->update([

@@ -23,6 +23,7 @@ class OrderListResource extends JsonResource
             'status_label'    => Order::STATUS_META[$this->status]['label'] ?? $this->status,
             'status_color'    => Order::STATUS_META[$this->status]['color'] ?? 'gray',
             'cancel_reason'   => $this->status === 'cancelled' ? $this->cancel_reason : null,
+            'hold_reason'     => $this->status === 'on_hold' ? $this->hold_reason : null,
             'payment_status'  => $this->payment_status,
             'payment_method'  => $this->payment_method,
             'sales_channel'   => $this->sales_channel_label,
