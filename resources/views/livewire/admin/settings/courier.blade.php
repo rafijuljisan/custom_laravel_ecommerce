@@ -116,6 +116,8 @@
             'model' => 'carrybee_webhook_secret', 'label' => 'Webhook Secret',
             'path' => '/webhooks/carrybee', 'ring' => 'focus:ring-violet-500',
         ])
+
+        @include('livewire.admin.settings.blank-slip-buttons', ['slipCourier' => 'carrybee'])
     </section>
 
     {{-- Steadfast --}}
@@ -178,6 +180,8 @@
             'model' => 'steadfast_webhook_token', 'label' => 'Auth Token (Bearer)',
             'path' => '/webhooks/steadfast', 'ring' => 'focus:ring-emerald-500',
         ])
+
+        @include('livewire.admin.settings.blank-slip-buttons', ['slipCourier' => 'steadfast'])
     </section>
 
     {{-- Pathao --}}
@@ -228,5 +232,7 @@
             'model' => 'pathao_webhook_secret', 'label' => 'Webhook Secret',
             'path' => '/webhooks/pathao', 'ring' => 'focus:ring-rose-500',
         ])
+
+        @include('livewire.admin.settings.blank-slip-buttons', ['slipCourier' => 'pathao'])
     </section>
 </div>

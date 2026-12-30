@@ -396,6 +396,16 @@
                 @include('livewire.admin.partials.wish-card-bar')
             </div>
 
+            @can('orders.edit')
+                <button type="button" wire:click="applyBulkOneClick"
+                    wire:confirm="Book {{ count($selectedOrders) }} order(s) with Steadfast using each order's own district and thana? Unmatched orders are skipped."
+                    wire:loading.attr="disabled" wire:target="applyBulkOneClick"
+                    class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-bold text-xs transition whitespace-nowrap disabled:opacity-60">
+                    <span wire:loading.remove wire:target="applyBulkOneClick">⚡ One-click Steadfast</span>
+                    <span wire:loading wire:target="applyBulkOneClick">Booking…</span>
+                </button>
+            @endcan
+
             {{-- Dispatch to courier --}}
             <div class="flex items-center gap-1.5">
                 <select wire:model.live="bulkDispatchCourier"
@@ -1107,6 +1117,8 @@
 
                         @include('livewire.admin.partials.order-items-summary', ['order' => $order])
 
+                        @include('livewire.admin.partials.one-click-steadfast', ['order' => $order, 'match' => $oneClick[$order->id] ?? null, 'compact' => true])
+
                         <div class="flex items-center justify-between mt-3 text-xs text-gray-400 font-medium">
                             <span>{{ $order->items->count() }} item(s) · {{ $order->created_at->format('d M, h:i A') }}</span>
                         </div>
@@ -1268,6 +1280,7 @@
                                         @if ($order->suggestedCourier())
                                             <p class="text-[10px] text-gray-400">Suggested: {{ ucfirst($order->suggestedCourier()) }}</p>
                                         @endif
+                                        @include('livewire.admin.partials.one-click-steadfast', ['order' => $order, 'match' => $oneClick[$order->id] ?? null, 'compact' => true])
                                     </div>
                                 @endif
                             </td>
@@ -1743,6 +1756,8 @@
                                     💡 Suggested: <strong>{{ ucfirst($qv->suggestedCourier()) }}</strong> (from {{ $qv->shippingZone->name ?? 'zone default' }})
                                 </p>
                             @endif
+
+                            @include('livewire.admin.partials.one-click-steadfast', ['order' => $qv, 'match' => $quickViewMatch])
 
                             <div class="grid grid-cols-4 gap-1.5">
                                 @foreach (['steadfast' => 'Steadfast', 'redx' => 'RedX', 'pathao' => 'Pathao', 'carrybee' => 'Carrybee'] as $val => $label)
@@ -2336,6 +2351,8 @@
                                 <span wire:loading wire:target="syncCourierStatus({{ $selectedOrder->id }})">Syncing…</span>
                             </button>
                         @else
+                            @include('livewire.admin.partials.one-click-steadfast', ['order' => $selectedOrder, 'match' => $selectedMatch])
+
                             <div class="grid grid-cols-4 gap-2">
                                 @foreach ([
                                     ['steadfast', 'steadfast.png', 'Steadfast'],

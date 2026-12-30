@@ -14,6 +14,11 @@ class CourierReport
     public const GOOD_FROM   = 80;
     public const MEDIUM_FROM = 50;
 
+    /** Cancel share (%) from which cancellations are highlighted. */
+    public const HIGH_CANCEL_FROM = 40;
+
+    public const FRAUD_WARNING = 'এই কাস্টমারের নামে ফ্রড রিপোর্ট আছে, খুবই ঝুঁকিপূর্ণ!';
+
     private const COURIERS = [
         'steadfast' => ['label' => 'Steadfast', 'logo' => 'steadfast.png', 'always' => true],
         'pathao'    => ['label' => 'Pathao',    'logo' => 'pathao.png',    'always' => true],
@@ -57,7 +62,7 @@ class CourierReport
                 continue;
             }
 
-            $rows[$key] = ['label' => $meta['label'], 'logo' => $meta['logo']] + $row;
+            $rows[$key] = ['label' => $meta['label'], 'logo' => $meta['logo']] + $row + self::highlights($row['rate']);
         }
 
         $counted = collect($rows)->where('state', 'counts');
@@ -81,7 +86,10 @@ class CourierReport
         $answered = collect($rows)->contains('state', 'new')
             || (isset($fraud['aggregate']) && ! $hasErrors);
 
+        $fraudReports = (int) collect($rows)->sum('fraud_reports');
+
         $level = match (true) {
+            $fraudReports > 0            => 'risky',
             $rate === null               => $answered && ! $hasErrors ? 'new' : 'unchecked',
             $rate >= self::GOOD_FROM     => 'good',
             $rate >= self::MEDIUM_FROM   => 'medium',
@@ -97,6 +105,19 @@ class CourierReport
             'level'      => $level,
             'basis'      => $basis,
             'has_errors' => $hasErrors,
+            'fraud_reports' => $fraudReports,
+            'fraud_warning' => $fraudReports > 0 ? self::FRAUD_WARNING : null,
+        ] + self::highlights($rate);
+    }
+
+    /** @return array{high_success: bool, high_cancel: bool} */
+    private static function highlights(int|float|null $rate): array
+    {
+        $rate = $rate === null ? null : round($rate, 1);
+
+        return [
+            'high_success' => $rate !== null && $rate >= self::GOOD_FROM,
+            'high_cancel'  => $rate !== null && (100 - $rate) >= self::HIGH_CANCEL_FROM,
         ];
     }
 
@@ -148,7 +169,9 @@ class CourierReport
 
         $rating = $report['rows']['pathao']['rating'] ?? null;
 
-        return $report['level'] === 'unchecked' && $rating ? "Pathao: {$rating}" : $label;
+        return in_array($report['level'], ['new', 'unchecked'], true) && $rating && $rating !== 'New Customer'
+            ? "Pathao: {$rating}"
+            : $label;
     }
 
     /** JSON shape used by the mobile app. */
@@ -166,7 +189,14 @@ class CourierReport
                 'rate'     => $row['rate'] === null ? null : round($row['rate'], 1),
                 'rating'   => $row['rating'],
                 'details'  => array_values($row['details']),
+                'alerts'       => array_values($row['alerts']),
+                'high_success' => $row['high_success'],
+                'high_cancel'  => $row['high_cancel'],
+                'pathao_meter' => $row['pathao_meter'],
             ])->values()->all(),
+            'fraud_warning' => $report['fraud_warning'],
+            'high_success'  => $report['high_success'],
+            'high_cancel'   => $report['high_cancel'],
             'total'   => $report['total'],
             'success' => $report['success'],
             'cancel'  => $report['cancel'],
@@ -188,6 +218,9 @@ class CourierReport
             'rating'  => null,
             'details' => [],
             'failed'  => false,
+            'alerts'        => [],
+            'fraud_reports' => 0,
+            'pathao_meter'  => null,
         ];
     }
 
@@ -231,7 +264,11 @@ class CourierReport
             }
 
             if ((int) ($data['fraud_count'] ?? 0) > 0) {
-                $row['details'][] = '🚩 Fraud reports: ' . (int) $data['fraud_count'];
+                $chip = '🚩 Fraud reports: ' . (int) $data['fraud_count'];
+
+                $row['details'][]     = $chip;
+                $row['alerts'][]      = $chip;
+                $row['fraud_reports'] = (int) $data['fraud_count'];
             }
         }
 
@@ -274,7 +311,9 @@ class CourierReport
             $row = self::emptyRow('new');
         }
 
-        $row['details'] = self::steadfastDetails($sf);
+        $row['details']       = self::steadfastDetails($sf);
+        $row['alerts']        = self::steadfastFraudDetails($sf);
+        $row['fraud_reports'] = (int) ($sf['total_reports'] ?? 0);
 
         $row['failed'] = (bool) $savedError;
 
@@ -310,6 +349,21 @@ class CourierReport
                 . (isset($sf['score']) ? ' (' . $sf['score'] . ')' : '');
         }
 
+        $details = array_merge($details, self::steadfastFraudDetails($sf));
+
+        foreach ((array) ($sf['reasons'] ?? []) as $reason) {
+            if (is_string($reason) && $reason !== '') {
+                $details[] = $reason;
+            }
+        }
+
+        return $details;
+    }
+
+    private static function steadfastFraudDetails(array $sf): array
+    {
+        $details = [];
+
         if ((int) ($sf['total_reports'] ?? 0) > 0) {
             $details[] = '🚩 Reports filed: ' . (int) $sf['total_reports'];
         }
@@ -326,13 +380,24 @@ class CourierReport
             $details[] = is_string($code) ? Str::headline($code) . ' × ' . $times : (string) $times;
         }
 
-        foreach ((array) ($sf['reasons'] ?? []) as $reason) {
-            if (is_string($reason) && $reason !== '') {
-                $details[] = $reason;
-            }
-        }
-
         return $details;
+    }
+
+    /** Data for the 4-bar rating box. */
+    private static function ratingMeter(string $rating): array
+    {
+        $value = strtolower($rating);
+
+        [$label, $filled, $tone, $note] = match (true) {
+            str_contains($value, 'new') => ['New', 0, 'blue', 'This customer has no delivery history yet.'],
+            str_contains($value, 'excellent') => ['Excellent', 4, 'green', 'This customer seems to have a very clean track record.'],
+            str_contains($value, 'good') => ['Good', 3, 'lime', 'This customer seems to have a good track record.'],
+            str_contains($value, 'moderate'), str_contains($value, 'average') => ['Moderate', 2, 'orange', 'Mixed track record. Confirm by phone before sending.'],
+            str_contains($value, 'risk'), str_contains($value, 'bad'), str_contains($value, 'poor') => ['Risky', 1, 'red', 'Poor track record. Take advance payment before sending.'],
+            default => [Str::headline($rating), 0, 'gray', 'Unrecognised Pathao rating.'],
+        };
+
+        return compact('label', 'filled', 'tone', 'note');
     }
 
     private static function addPathaoRating(array $row, ?string $rating, ?string $error): array
@@ -340,11 +405,14 @@ class CourierReport
         if ($rating) {
             $label = Str::headline($rating);
 
-            $row['rating']    = $label;
-            $row['details'][] = 'Rating: ' . $label;
+            $row['rating']       = $label;
+            $row['pathao_meter'] = self::ratingMeter($rating);
 
-            if ($row['state'] === 'none') {
+            if (in_array($row['state'], ['none', 'new'], true)) {
+                // The rating is the result, so it isn't repeated as a detail chip.
                 $row['state'] = $rating === 'new_customer' ? 'new' : 'rating';
+            } else {
+                $row['details'][] = 'Rating: ' . $label;
             }
         }
 

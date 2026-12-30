@@ -37,6 +37,7 @@ class OrderShow extends Component
     use \App\Livewire\Concerns\HandlesAddressSuggestion;
     use \App\Livewire\Concerns\HandlesPathaoBooking;
     use \App\Livewire\Concerns\HandlesCourierNote;
+    use \App\Livewire\Concerns\HandlesOneClickBooking;
 
     public int $orderId;
 
@@ -134,6 +135,7 @@ class OrderShow extends Component
 
         // Parcel weight = sum of (product weight × quantity); falls back to the order's weight.
         $this->courierWeightGrams = $order->calculateParcelWeightGrams();
+        $this->prefillSteadfastPicker($order);
     }
 
     /** Receiving the event re-renders the page, so new totals and history show. */
@@ -380,7 +382,7 @@ class OrderShow extends Component
         $this->editingCustomer = false;
     }
 
-    public function updateOrderDetails(): void
+     public function updateOrderDetails(): void
     {
         $this->validate([
             'edit_name'    => 'required|string|max:255',
@@ -398,7 +400,10 @@ class OrderShow extends Component
             'edit_notes'   => 'delivery note',
         ]);
 
-        $this->findOrder()->update([
+        $order      = $this->findOrder();
+        $oldAddress = trim((string) $order->shipping_address);
+
+        $order->update([
             'customer_name'    => trim($this->edit_name),
             'customer_email'   => $this->edit_email ?: null,
             'customer_phone'   => filled($this->edit_phone) ? \App\Support\BdPhone::normalize($this->edit_phone) : null,
@@ -408,8 +413,16 @@ class OrderShow extends Component
             'notes'            => trim($this->edit_notes) !== '' ? trim($this->edit_notes) : null,
         ]);
 
+        // A changed address needs a fresh AI location (does nothing when AI is off).
+        if (! $order->courier && trim((string) $order->shipping_address) !== $oldAddress) {
+            app(\App\Services\AddressAiService::class)->queue($order);
+        }
+
         $this->editingCustomer = false;
-        $this->loadCourierNote($this->findOrder());
+
+        $fresh = $this->findOrder();
+        $this->loadCourierNote($fresh);
+        $this->prefillSteadfastPicker($fresh);
 
         session()->flash('success', 'Order details updated successfully.');
     }
@@ -1178,6 +1191,17 @@ class OrderShow extends Component
     // Courier: booking & sync
     // ---------------------------------------------------------------
 
+    protected function beforeOneClickBooking(Order $order): void
+    {
+        $this->persistCourierNote($order);
+    }
+
+    protected function afterOneClickBooking(Order $order): void
+    {
+        $this->fillTrackingFields($order);
+        $this->edit_phone = (string) $order->customer_phone;
+    }
+
     public function bookShipment(): void
     {
         $order = Order::with('items')->findOrFail($this->orderId);
@@ -1818,6 +1842,7 @@ class OrderShow extends Component
                 ? $this->staffQuery()->where('id', '!=', (int) $order->confirmed_by)->orderBy('name')->get(['id', 'name'])
                 : collect(),
             'settlement'    => $this->settlementSummary($order),
+            'oneClickMatch' => app(\App\Services\SteadfastOneClickService::class)->resolve($order),
             'previousOrders' => $order->customer_phone
                 ? Order::where('customer_phone', $order->customer_phone)
                     ->where('id', '!=', $order->id)

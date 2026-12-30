@@ -856,6 +856,8 @@
                         </div>
                     @endif
                 @else
+                    @include('livewire.admin.partials.one-click-steadfast', ['order' => $order, 'match' => $oneClickMatch])
+
                     {{-- Courier selector --}}
                     <div>
                         <p class="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Select Logistics Partner</p>

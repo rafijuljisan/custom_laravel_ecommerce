@@ -32,6 +32,7 @@ class OrderListResource extends JsonResource
             'utm_campaign'         => $this->utm_campaign,
             'pathao_rating'        => $this->pathao_rating,
             'badges'               => $this->list_badges,
+            'one_click'       => $this->resource->getAttributes()['one_click'] ?? null,
             'courier'         => $this->courier,
             'consignment_id'  => $this->consignment_id,
             'courier_status'  => $this->courier_status,

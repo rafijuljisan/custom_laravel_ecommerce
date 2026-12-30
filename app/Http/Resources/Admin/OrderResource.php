@@ -126,6 +126,10 @@ class OrderResource extends JsonResource
 
             'is_direct_delivery' => $this->isDirectDelivery(),
 
+            'one_click' => $request->user()?->can('orders.edit')
+                ? app(\App\Services\SteadfastOneClickService::class)->toApi($this->resource)
+                : null,
+
             'pathao' => [
                 'rating'       => $this->pathao_rating,
                 'checked_at'   => $this->pathao_checked_at

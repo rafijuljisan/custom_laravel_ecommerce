@@ -74,6 +74,15 @@ class OrderController extends Controller
 
         app(\App\Services\Admin\OrderListBadges::class)->attach($orders->getCollection());
 
+        if ($request->user()->can('orders.edit')) {
+            // One service instance for the page, so the district list is loaded once.
+            $oneClick = app(\App\Services\SteadfastOneClickService::class);
+
+            $orders->getCollection()->each(
+                fn (Order $order) => $order->setAttribute('one_click', $oneClick->toApi($order))
+            );
+        }
+
         return OrderListResource::collection($orders);
     }
 
@@ -110,7 +119,8 @@ class OrderController extends Controller
             'postal'  => 'nullable|string|max:100',
         ]);
 
-        $phone = $validated['phone'] ?? null;
+        $phone      = $validated['phone'] ?? null;
+        $oldAddress = trim((string) $order->shipping_address);
 
         $order->update([
             'customer_name'    => trim($validated['name']),
@@ -120,6 +130,11 @@ class OrderController extends Controller
             'city'             => $validated['city'] ?? null,
             'postal_code'      => $validated['postal'] ?? null,
         ]);
+
+        // A changed address needs a fresh AI location (does nothing when AI is off).
+        if (! $order->courier && trim((string) $order->shipping_address) !== $oldAddress) {
+            app(\App\Services\AddressAiService::class)->queue($order);
+        }
 
         return new OrderResource($order->fresh(self::DETAIL_RELATIONS));
     }
@@ -1190,6 +1205,35 @@ class OrderController extends Controller
                 $skipped[] = $this->orderLabel($order) . ' (' . $e->getMessage() . ')';
             } catch (\Throwable $e) {
                 Log::error('Bulk dispatch failed (API)', ['order' => $order->id, 'error' => $e->getMessage()]);
+                $skipped[] = $this->orderLabel($order) . ' (failed)';
+            }
+        }
+
+        return $this->bulkResponse($done, $skipped);
+    }
+
+    /** Books every matched order with its own district and thana. */
+    public function bulkOneClick(Request $request, \App\Services\SteadfastOneClickService $oneClick)
+    {
+        $validated = $request->validate([
+            'ids'   => 'required|array|min:1|max:10',
+            'ids.*' => 'required|integer|distinct',
+        ]);
+
+        @set_time_limit(180);
+
+        $orders  = Order::whereIn('id', $validated['ids'])->get();
+        $done    = 0;
+        $skipped = $this->missingOrderNotes($validated['ids'], $orders);
+
+        foreach ($orders as $order) {
+            try {
+                $oneClick->book($order, null, 'mobile app bulk one-click');
+                $done++;
+            } catch (ValidationException|CourierBookingException $e) {
+                $skipped[] = $this->orderLabel($order) . ' (' . $e->getMessage() . ')';
+            } catch (\Throwable $e) {
+                Log::error('Bulk one-click failed (API)', ['order' => $order->id, 'error' => $e->getMessage()]);
                 $skipped[] = $this->orderLabel($order) . ' (failed)';
             }
         }

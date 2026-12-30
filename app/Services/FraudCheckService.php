@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Setting;
 use Illuminate\Support\Facades\Log;
 
 class FraudCheckService
@@ -96,6 +97,10 @@ class FraudCheckService
 
                 $stats = $carrybee->check($phone);
             } else {
+                if ($courier === 'pathao') {
+                    $this->useSavedPathaoLogin();
+                }
+
                 $stats = app(self::PACKAGE_COURIERS[$courier])->getDeliveryStats($phone);
             }
 
@@ -112,6 +117,28 @@ class FraudCheckService
         }
 
         return $raw;
+    }
+
+    /**
+     * The package reads its login from .env by default. Use the one saved in
+     * Settings → Courier instead. Both key spellings are set because package
+     * versions differ. A blank Settings login leaves the .env values in place.
+     */
+    private function useSavedPathaoLogin(): void
+    {
+        $username = trim((string) Setting::get('pathao_username', ''));
+        $password = (string) Setting::get('pathao_password', '');
+
+        if ($username === '' || $password === '') {
+            return;
+        }
+
+        config([
+            'courier-checker.pathao.user'      => $username,
+            'courier-checker.pathao.password'  => $password,
+            'courier-checker.pathao.users'     => $username,
+            'courier-checker.pathao.passwords' => $password,
+        ]);
     }
 
     /** Builds the totals, score and status from the courier rows. */

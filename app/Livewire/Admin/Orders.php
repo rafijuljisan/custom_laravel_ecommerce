@@ -48,6 +48,7 @@ class Orders extends Component
     use \App\Livewire\Concerns\HandlesCourierNote;
     use \App\Livewire\Concerns\HandlesBulkCourierNote;
     use \App\Livewire\Concerns\HandlesWishCards;
+    use \App\Livewire\Concerns\HandlesOneClickBooking;
     use \App\Livewire\Concerns\WithPerPage {
         updatedPerPage as protected traitUpdatedPerPage;
     }
@@ -2161,6 +2162,70 @@ class Orders extends Component
         }
     }
 
+    protected function beforeOneClickBooking(Order $order): void
+    {
+        // The courier note box is only loaded for the quick-view order.
+        if ($this->quickViewOrderId === $order->id) {
+            $this->persistCourierNote($order);
+        }
+    }
+
+    protected function afterOneClickBooking(Order $order): void
+    {
+        if ($this->viewingOrder === $order->id) {
+            $this->edit_tracking_number = (string) $order->tracking_number;
+            $this->edit_tracking_url    = (string) $order->tracking_url;
+        }
+    }
+
+    /** Books every matched order with its own district and thana. */
+    public function applyBulkOneClick(): void
+    {
+        abort_unless(auth()->user()->can('orders.edit'), 403);
+
+        if (empty($this->selectedOrders)) {
+            session()->flash('error', 'Select at least one order to dispatch.');
+            return;
+        }
+
+        if (count($this->selectedOrders) > 30) {
+            session()->flash('error', 'Select 30 orders or fewer for one-click booking.');
+            return;
+        }
+
+        set_time_limit(300);
+
+        $service = app(\App\Services\SteadfastOneClickService::class);
+        $booked  = [];
+        $skipped = [];
+        $failed  = [];
+
+        foreach (Order::with('items')->whereIn('id', $this->selectedOrders)->get() as $order) {
+            $label = '#' . ($order->order_number ?? $order->id);
+
+            try {
+                $service->book($order, null, 'bulk one-click');
+                $booked[] = $label;
+            } catch (\Throwable $e) {
+                Log::warning('Bulk one-click skipped', ['order' => $order->id, 'error' => $e->getMessage()]);
+                $skipped[] = "{$label} ({$e->getMessage()})";
+                $failed[]  = $order->id;
+            }
+        }
+
+        // Keep the unbooked ones selected, ready for manual handling.
+        $this->selectedOrders = $failed;
+        $this->selectAll      = false;
+
+        if ($booked !== []) {
+            session()->flash('success', count($booked) . ' order(s) booked: ' . implode(', ', $booked));
+        }
+
+        if ($skipped !== []) {
+            session()->flash('error', count($skipped) . ' skipped: ' . implode('; ', $skipped));
+        }
+    }
+
     private function courierStatusLooksSettled(?string $status): bool
     {
         if (! $status) {
@@ -2657,6 +2722,7 @@ class Orders extends Component
         $this->edit_tracking_url    = $order->tracking_url    ?? '';
 
         $this->resetPathaoBooking();
+        $this->prefillSteadfastPicker($order);
 
         // Parcel weight for courier booking: sum of product weights × quantity
         $this->resetValidation('courierWeightGrams');
@@ -2759,6 +2825,7 @@ class Orders extends Component
         ]);
         $this->steadfastGroupedCache = null;
         $this->resetPathaoBooking();
+        $this->prefillSteadfastPicker($order);
     }
 
     public function closeQuickView(): void
@@ -3046,6 +3113,17 @@ class Orders extends Component
                 ? 'This order is set to Direct Delivery. Undo it from the order page first.'
                 : 'This order is already booked with ' . ucfirst($order->courier) . '.');
             return;
+        }
+
+        $cleanPhone = \App\Support\BdPhone::normalize($order->customer_phone);
+
+        if ($cleanPhone === null) {
+            session()->flash('error', 'The customer phone "' . ($order->customer_phone ?: 'empty') . '" is invalid. Fix it on the order page, then book again.');
+            return;
+        }
+
+        if ($cleanPhone !== $order->customer_phone) {
+            $order->update(['customer_phone' => $cleanPhone]);
         }
 
         $this->persistCourierNote($order);
@@ -4034,6 +4112,8 @@ class Orders extends Component
 
         [$stats, $macroCounts] = $this->buildStats();
 
+        $oneClickService = app(\App\Services\SteadfastOneClickService::class);
+
         // Product filter dropdown: only needed on the Orders tab.
         // Selected products are always shown; the rest is capped at 40 and searchable.
         $productFilterSelected = collect();
@@ -4064,6 +4144,9 @@ class Orders extends Component
 
         return view('livewire.admin.orders', [
             'productStats'        => $productStats,
+            'oneClick'            => $this->mainTab === 'orders' ? $oneClickService->resolveMany($orders) : [],
+            'quickViewMatch'      => $quickViewOrder ? $oneClickService->resolve($quickViewOrder) : null,
+            'selectedMatch'       => $selectedOrder ? $oneClickService->resolve($selectedOrder) : null,
             'sourceStats'         => $this->mainTab === 'orders' ? $this->sourceStats() : [],
             'pickupOverview'      => $this->mainTab === 'orders' ? $this->pickupOverview() : null,
             'mainTab'             => $this->mainTab ?? 'orders',

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Admin\OrderResource;
 use App\Models\Order;
 use App\Services\CourierBookingService;
+use App\Services\SteadfastOneClickService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -53,6 +54,20 @@ class CourierController extends Controller
 
         return (new OrderResource($booked->fresh(self::ORDER_RELATIONS)))
             ->additional(['message' => ucfirst($booked->courier) . ' booked. Tracking: ' . $booked->tracking_number]);
+    }
+
+    /** Books with the matched district and thana. The token is what staff saw on the button. */
+    public function oneClick(Request $request, Order $order, SteadfastOneClickService $oneClick): JsonResponse
+    {
+        $validated = $request->validate([
+            'token' => 'required|string|max:32',
+        ]);
+
+        $booked = $oneClick->book($order, $validated['token'], 'mobile app one-click');
+
+        return response()->json([
+            'message' => 'Steadfast booked. Tracking: ' . $booked->tracking_number,
+        ]);
     }
 
     public function sync(Order $order)

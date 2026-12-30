@@ -217,7 +217,7 @@ class CourierBookingService
      * @throws CourierBookingException
      * @throws ValidationException
      */
-    public function book(Order $order, array $input): Order
+    public function book(Order $order, array $input, string $via = 'mobile app'): Order
     {
         $courierKey = $input['courier'];
 
@@ -268,7 +268,7 @@ class CourierBookingService
         }
 
         try {
-            return DB::transaction(function () use ($order, $courierKey, $options, $storeName) {
+            return DB::transaction(function () use ($order, $courierKey, $options, $storeName, $via) {
                 // Row lock: a double-tap / second device waits here, then sees
                 // the courier column and exits instead of booking twice.
                 $locked = Order::with('items')->lockForUpdate()->findOrFail($order->id);
@@ -297,7 +297,7 @@ class CourierBookingService
                 OrderStatusHistory::create([
                     'order_id'   => $locked->id,
                     'status'     => 'processing',
-                    'note'       => ucfirst($result['courier']) . ' shipment booked via mobile app. Consignment: '
+                    'note'       => ucfirst($result['courier']) . ' shipment booked via ' . $via . '. Consignment: '
                         . $result['consignment_id'] . ($storeName ? " (Store: {$storeName})" : ''),
                     'created_at' => now(),
                 ]);

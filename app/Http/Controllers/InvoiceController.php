@@ -523,6 +523,95 @@ class InvoiceController extends Controller
     }
 
     /**
+     * Courier slips with blank fields to fill in by hand.
+     * Route: GET /admin/orders/blank-slips?courier=steadfast&format=a4&size=2x3&qty=1
+     * Name: admin.orders.blank-slips
+     */
+    public function blankSlips(Request $request): Response
+    {
+        $this->ignoreMpdfParserWarnings();
+
+        $data = $request->validate([
+            'courier' => 'required|in:steadfast,carrybee,pathao',
+            'format'  => 'required|in:single,a4',
+            'size'    => 'required|in:2x3,3x3',
+            'qty'     => 'nullable|integer|min:1',
+        ]);
+
+        $isA4 = $data['format'] === 'a4';
+        $qty  = min((int) ($data['qty'] ?? 1), $isA4 ? 10 : 50);
+
+        [$labelW, $labelH] = $this->labelFormat($data['size']);
+
+        $cols    = 1;
+        $perPage = 1;
+        $offsetX = 0;
+        $offsetY = 0;
+
+        if ($isA4) {
+            // Always 4 rows: the slip height shrinks to share the printable page height.
+            $rows    = 4;
+            $offsetY = 8;
+            $labelH  = round((297 - 2 * $offsetY) / $rows, 2);
+            $cols    = max(1, (int) floor((210 - 6) / $labelW));
+            $perPage = $cols * $rows;
+            $offsetX = round((210 - $cols * $labelW) / 2, 2);
+        }
+
+        $mpdf = new Mpdf(array_merge([
+            'mode'              => 'utf-8',
+            'format'            => $isA4 ? 'A4' : [$labelW, $labelH],
+            'margin_top'        => 0,
+            'margin_bottom'     => 0,
+            'margin_left'       => 0,
+            'margin_right'      => 0,
+            'margin_header'     => 0,
+            'margin_footer'     => 0,
+            'default_font_size' => 7.5,
+            'default_font'      => $this->getDefaultFont(),
+        ], $this->pdfFontConfig()));
+
+        $mpdf->shrink_tables_to_fit = 1;
+        $mpdf->SetTitle('Blank Courier Slips');
+
+        $html = view('pdf.blank-slip', [
+            'shop' => [
+                'name'    => \App\Models\Setting::get('store_name', config('app.name')),
+                'phone'   => \App\Models\Setting::get('store_phone', ''),
+                'address' => \App\Models\Setting::get('store_address', ''),
+            ],
+            'courier'    => $data['courier'],
+            // Same Merchant / Store ID as a booked label (unsaved model, nothing is stored).
+            'courierRef' => $this->courierRef(new Order(['courier' => $data['courier']])),
+            'count'      => $perPage,
+            'cols'       => $cols,
+            'labelW'     => $labelW,
+            'labelH'     => $labelH,
+            'offsetX'    => $offsetX,
+            'offsetY'    => $offsetY,
+        ])->render();
+
+        for ($page = 0; $page < $qty; $page++) {
+            if ($page > 0) {
+                $mpdf->AddPage();
+            }
+
+            $mpdf->WriteHTML($html);
+
+            if ($isA4) {
+                $this->drawCutGuides($mpdf, $perPage, $cols, $labelW, $labelH, $offsetX, $offsetY);
+            }
+        }
+
+        $filename = $this->cleanFilenamePart($data['courier'] . ' blank slips ' . $data['size']) . '.pdf';
+
+        return response($mpdf->Output($filename, 'S'), 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => $this->labelContentDisposition($filename),
+        ]);
+    }
+
+    /**
      * Draws the dashed cut guides natively (real PDF lines, not CSS borders),
      * one line per shared edge, only around slots that actually hold a label.
      */

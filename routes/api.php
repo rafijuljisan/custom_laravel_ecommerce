@@ -62,6 +62,8 @@ Route::prefix('v1')->group(function () {
 
             Route::post('/bulk/dispatch', [OrderController::class, 'bulkDispatch'])
                 ->middleware('can:orders.edit');
+            Route::post('/bulk/one-click', [OrderController::class, 'bulkOneClick'])
+                ->middleware('can:orders.edit');
             Route::post('/bulk/confirm-purchase', [OrderController::class, 'bulkConfirmPurchase'])
                 ->middleware('can:orders.edit');
             Route::post('/bulk/delete', [OrderController::class, 'bulkDelete'])
@@ -163,6 +165,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/{order}/courier/options', [CourierController::class, 'options'])
                 ->middleware('can:orders.edit');
             Route::post('/{order}/courier/book', [CourierController::class, 'book'])
+                ->middleware('can:orders.edit');
+            Route::post('/{order}/courier/one-click', [CourierController::class, 'oneClick'])
                 ->middleware('can:orders.edit');
             Route::post('/{order}/courier/sync', [CourierController::class, 'sync'])
                 ->middleware('can:orders.edit');
