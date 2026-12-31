@@ -3,7 +3,6 @@
 namespace App\Jobs;
 
 use App\Models\Order;
-use App\Services\OrderCourierCheckService;
 use App\Services\TelegramOrderMessage;
 use App\Services\TelegramService;
 use Illuminate\Bus\Queueable;
@@ -18,7 +17,14 @@ class SendTelegramNewOrder implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $tries = 3;
+    private const MAX_REPORT_WAITS = 3;
+
+    private const REPORT_WAIT_SECONDS = 20;
+
+    /** Waiting for the report uses up attempts, so allow more than the error limit. */
+    public int $tries = 6;
+
+    public int $maxExceptions = 3;
 
     public int $timeout = 90;
 
@@ -27,7 +33,6 @@ class SendTelegramNewOrder implements ShouldQueue
     public function __construct(public int $orderId)
     {
     }
-
     public function handle(TelegramService $telegram, TelegramOrderMessage $message): void
     {
         $order = Order::find($this->orderId);
@@ -42,9 +47,15 @@ class SendTelegramNewOrder implements ShouldQueue
             return;
         }
 
-        $this->loadCourierHistory($order);
+        if (empty($order->fraud_data) && filled($order->customer_phone)) {
+            if ($this->canWait()) {
+                $this->release(self::REPORT_WAIT_SECONDS);
 
-        $order = $order->fresh();
+                return;
+            }
+
+            Log::info('Telegram alert sent without a courier report.', ['order' => $order->id]);
+        }
 
         $telegram->request('sendMessage', [
             'chat_id'      => $telegram->chatId(),
@@ -55,23 +66,12 @@ class SendTelegramNewOrder implements ShouldQueue
         Cache::put($sentKey, true, now()->addDays(7));
     }
 
-    /** A courier outage must never stop the alert. */
-    private function loadCourierHistory(Order $order): void
+    /** A sync queue cannot run a released job later, so it must send right away. */
+    private function canWait(): bool
     {
-        if (! empty($order->fraud_data) || Cache::has('steadfast_history_check_paused')) {
-            return;
-        }
-
-        $wasFraud = $order->fraud_status === 'fraud';
-
-        try {
-            app(OrderCourierCheckService::class)->run($order);
-
-            if ($wasFraud) {
-                $order->update(['fraud_status' => 'fraud']);
-            }
-        } catch (\Throwable $e) {
-            Log::warning('Telegram courier history unavailable: ' . $e->getMessage(), ['order' => $order->id]);
-        }
+        return $this->job !== null
+            && $this->job->getConnectionName() !== 'sync'
+            && $this->attempts() <= self::MAX_REPORT_WAITS;
     }
 }
+

@@ -11,6 +11,8 @@ use App\Notifications\CourierNoteNotification;
 use App\Notifications\OrderDeliveredNotification;
 use App\Notifications\OrderShippedNotification;
 use App\Services\ReturnRequestService;
+use App\Services\SteadfastWebhookEventHandler;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -22,28 +24,50 @@ class SteadfastWebhookController extends Controller
 {
     public function handle(Request $request)
     {
-        $expectedToken = Setting::get('steadfast_webhook_token');
+        $expectedToken = (string) Setting::get('steadfast_webhook_token');
         $authHeader    = (string) $request->header('Authorization', '');
         $receivedToken = str_starts_with($authHeader, 'Bearer ')
             ? substr($authHeader, 7)
             : $authHeader;
+        $signature     = (string) $request->header('X-Signature', '');
 
-        if (! $expectedToken || $receivedToken !== $expectedToken) {
-            Log::warning('Steadfast webhook: token mismatch — request rejected.', [
+        if ($expectedToken === ''
+            || ! hash_equals($expectedToken, $receivedToken)
+            || ($signature !== '' && ! hash_equals(hash_hmac('sha256', $request->getContent(), $expectedToken), $signature))) {
+            Log::warning('Steadfast webhook: authentication failed — request rejected.', [
                 'notification_type' => $request->input('notification_type'),
             ]);
 
             return response()->json([
                 'status'  => 'error',
-                'message' => 'Invalid or missing authentication token.',
+                'message' => 'Invalid or missing authentication.',
             ], 401);
         }
 
-        $payload          = $request->all();
-        $notificationType = $payload['notification_type'] ?? null;
+        $key      = (string) $request->header('Idempotency-Key', '');
+        $cacheKey = $key !== '' ? 'steadfast_webhook:' . sha1($key) : null;
 
-        // Pickup events describe a pickup, not a parcel: they carry no consignment_id,
-        // so they must be handled before the consignment check below.
+        if ($cacheKey && ! Cache::add($cacheKey, true, now()->addDays(2))) {
+            return $this->received();
+        }
+
+        try {
+            return $this->process($request->all());
+        } catch (\Throwable $e) {
+            // Let Steadfast's retry run again.
+            if ($cacheKey) {
+                Cache::forget($cacheKey);
+            }
+
+            throw $e;
+        }
+    }
+
+    private function process(array $payload)
+    {
+        $notificationType = (string) ($payload['notification_type'] ?? '');
+
+        // Pickup and account events carry no consignment_id.
         if ($notificationType === 'pickup_request') {
             try {
                 \App\Services\SteadfastPickupWebhookHandler::handle($payload);
@@ -51,15 +75,20 @@ class SteadfastWebhookController extends Controller
                 Log::warning('Steadfast webhook: pickup_request not saved — ' . $e->getMessage());
             }
 
-            return response()->json([
-                'status'  => 'success',
-                'message' => 'Webhook received successfully.',
-            ]);
+            return $this->received();
         }
 
-        $consignmentId    = $payload['consignment_id'] ?? null;
+        $events = app(SteadfastWebhookEventHandler::class);
 
-        if (! $consignmentId) {
+        if (in_array($notificationType, SteadfastWebhookEventHandler::ACCOUNT_EVENTS, true)) {
+            $events->handleAccountEvent($notificationType, $payload);
+
+            return $this->received();
+        }
+
+        $consignmentId = $payload['consignment_id'] ?? null;
+
+        if (! $consignmentId || ! is_scalar($consignmentId)) {
             return response()->json([
                 'status'  => 'error',
                 'message' => 'Invalid consignment ID.',
@@ -73,10 +102,7 @@ class SteadfastWebhookController extends Controller
         if (! $order) {
             Log::info('Steadfast webhook: no matching order for consignment ' . $consignmentId);
 
-            return response()->json([
-                'status'  => 'success',
-                'message' => 'Webhook received successfully.',
-            ]);
+            return $this->received();
         }
 
         Log::debug('Steadfast webhook payload', ['payload' => $payload]);
@@ -84,12 +110,19 @@ class SteadfastWebhookController extends Controller
         $this->captureTrackingUrl($order, $payload);
 
         match ($notificationType) {
-            'delivery_status' => $this->applyDeliveryStatus($order, $payload),
-            'tracking_update' => $this->applyTrackingUpdate($order, $payload),
-            'return_request'  => $this->applyReturnRequest($order, $payload),
-            default           => Log::info('Steadfast webhook: unknown notification_type', ['type' => $notificationType]),
+            'delivery_status'    => $this->applyDeliveryStatus($order, $payload),
+            'tracking_update'    => $this->applyTrackingUpdate($order, $payload),
+            'return_request'     => $this->applyReturnRequest($order, $payload),
+            'consignment_update' => $events->consignmentUpdate($order, $payload),
+            'cancel_request'     => $events->cancelRequest($order, $payload),
+            default              => Log::info('Steadfast webhook: unknown notification_type', ['type' => $notificationType]),
         };
 
+        return $this->received();
+    }
+
+    private function received()
+    {
         return response()->json([
             'status'  => 'success',
             'message' => 'Webhook received successfully.',
@@ -143,7 +176,24 @@ class SteadfastWebhookController extends Controller
             $updates['courier_collected_amount'] = round((float) $payload['cod_amount'], 2);
         }
 
+        $isNewProblem = in_array($courierStatus, ['cancelled', 'partial_delivered'], true)
+            && $order->courier_status !== $courierStatus;
+
+        // Steadfast took back a "delivered" mark. The status stays; staff must check.
+        $isReset = $courierStatus === 'pending'
+            && $order->status === 'delivered'
+            && $order->courier_status !== 'pending';
+
         $order->update($updates);
+
+        if ($isNewProblem || $isReset) {
+            app(SteadfastWebhookEventHandler::class)->notifyAdmins(
+                $order,
+                $isReset
+                    ? 'Steadfast reset a delivered parcel to pending. Check before settling.'
+                    : 'Steadfast: parcel ' . str_replace('_', ' ', $courierStatus)
+            );
+        }
 
         // Config-driven: delivered -> delivered, partial_delivered/cancelled -> returning,
         // pending -> shipped (Steadfast only), in_review/unknown -> null (leave the status alone).

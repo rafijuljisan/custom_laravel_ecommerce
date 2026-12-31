@@ -70,6 +70,41 @@
             <p class="px-5 py-4 text-xs text-gray-500">No payout records returned.</p>
         @endif
     </div>
+    @if ($paymentRequests->isNotEmpty())
+        <div class="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-gray-100">
+                <h2 class="text-sm font-bold text-gray-900">Steadfast payout requests</h2>
+                <p class="text-[11px] text-gray-500 mt-1">The latest 10 requests received by webhook.</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-50">
+                    <thead class="bg-gray-50/50">
+                        <tr>
+                            <th class="px-5 py-3 text-left text-[11px] font-bold text-gray-400 uppercase">Request</th>
+                            <th class="px-5 py-3 text-right text-[11px] font-bold text-gray-400 uppercase">Amount</th>
+                            <th class="px-5 py-3 text-left text-[11px] font-bold text-gray-400 uppercase">Method</th>
+                            <th class="px-5 py-3 text-left text-[11px] font-bold text-gray-400 uppercase">Status</th>
+                            <th class="px-5 py-3 text-left text-[11px] font-bold text-gray-400 uppercase">Note</th>
+                            <th class="px-5 py-3 text-left text-[11px] font-bold text-gray-400 uppercase">Updated</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-50">
+                        @foreach ($paymentRequests as $request)
+                            <tr wire:key="payment-request-{{ $request->id }}">
+                                <td class="px-5 py-3 text-sm font-semibold text-gray-800">{{ $request->payment_request_id }}</td>
+                                <td class="px-5 py-3 text-sm text-right whitespace-nowrap">{{ $request->amount !== null ? $symbol . number_format((float) $request->amount, 2) : '—' }}</td>
+                                <td class="px-5 py-3 text-sm">{{ $request->method ?: '—' }}</td>
+                                <td class="px-5 py-3 text-sm">{{ $request->status ?: '—' }}</td>
+                                <td class="px-5 py-3 text-xs text-gray-500">{{ $request->note ?: '—' }}</td>
+                                <td class="px-5 py-3 text-xs text-gray-500 whitespace-nowrap">{{ $request->updated_at->format('M j, Y h:i A') }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
+
     @unless ($showForm)
         @include('livewire.admin.finance.partials.settlement-alerts')
     @endunless

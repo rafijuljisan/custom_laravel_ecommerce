@@ -11,6 +11,7 @@ use App\Models\Finance\FinanceSetting;
 use App\Models\Finance\FinancialAccount;
 use App\Models\Finance\OrderFinance;
 use App\Models\Order;
+use App\Models\SteadfastPaymentRequest;
 use App\Services\Finance\CourierPayoutImporter;
 use App\Services\Finance\CourierSettlementService;
 use App\Services\SteadfastService;
@@ -663,6 +664,7 @@ class Settlements extends Component
 
         return view('livewire.admin.finance.settlements', [
             'missingParcels' => $this->missingParcels(),
+            'paymentRequests' => SteadfastPaymentRequest::latest('updated_at')->limit(10)->get(),
             'settlements' => $settlements,
             'parcelsOwed' => (int) ($owed->parcels ?? 0),
             'amountOwed'  => (float) ($owed->amount ?? 0),
